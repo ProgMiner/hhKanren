@@ -7,9 +7,9 @@ oracle. Programs are nonrecursive so every tested search is finite.
 from itertools import islice, product
 import unittest
 
-from fohh import (All, Atom, Both, BoundVar, Conj, Disj, Eq, Exists, Forall,
+from fohh import (All, Atom, Both, BoundVar, Conj, Disj, Eq, Exists, Forall, ForwardRule,
                   Implies, LogicVar, Rule, atom, conj, disj, eq, exists,
-                  forall, implies, run)
+                  forall, implies, rule, run)
 
 
 def models():
@@ -45,6 +45,19 @@ def holds(formula, model, world=0, env=None):
         return all(values) if isinstance(formula, Conj) else any(values)
     if isinstance(formula, Both):
         return holds(formula.left, model, world, env) and holds(formula.right, model, world, env)
+    if isinstance(formula, ForwardRule):
+        # Evaluate G ∧ ((forall X. GX => DX) => K) directly, independently
+        # of the engine's matching and generalization implementation.
+        def forward_holds(at):
+            return all(not holds(formula.premise, model, future, local)
+                       or holds(formula.conclusion, model, future, local)
+                       for future in range(at, len(model))
+                       for values in product(model[future][0], repeat=len(formula.variables))
+                       for local in ({**env, **dict(zip(formula.variables, values))},))
+
+        return holds(formula.goal, model, world, env) and all(
+            not forward_holds(future) or holds(formula.continuation, model, future, env)
+            for future in range(world, len(model)))
     if isinstance(formula, (All, Forall, Exists)):
         if isinstance(formula, Exists):
             return any(holds(formula.body, model, world, {**env, formula.variable: x})
@@ -85,7 +98,41 @@ def queries(q):
     yield conj(implies(atom('p', q), atom('p', 'a')), atom('p', q))
 
 
+def forward_queries(q):
+    def p(x):
+        return atom('p', x)
+
+    def r(x):
+        return atom('r', x)
+
+    for tail in (r(q), r('a'), conj(r('a'), r('b')),
+                 forall(lambda x: r(x)), conj(r(q), eq(q, 'a'))):
+        yield rule(p(q), lambda: (p(q), r(q)), tail)
+        yield rule(p(q), lambda t: (p(t), r(t)), tail, arity=1)
+        yield rule(p(q), lambda t: (p(t), r(q)), tail, arity=1)
+        yield rule(p(q), lambda: (p(q), All(lambda unused: r(q))), tail)
+        yield rule(p(q), lambda t: (p(q), r(t)), tail, arity=1)
+    yield exists(lambda x: conj(
+        rule(p(x), lambda: (p(x), r(x)), conj(r('a'), r('b'))), eq(x, 'a')))
+    yield conj(rule(p(q), lambda: (p(q), r(q)), r('a')), eq(q, 'b'))
+
+
 class FiniteModelSoundnessTests(unittest.TestCase):
+    def check_program(self, program, all_models, query_builder):
+        satisfying = tuple(m for m in all_models if all(holds(d, m) for d in program))
+        self.assertTrue(satisfying)
+        # This variable never enters the engine; run supplies its own q.
+        q = LogicVar(-1, 0)
+        for index, goal in enumerate(query_builder(q)):
+            answers = run(32, lambda fresh: next(islice(query_builder(fresh), index, None)), program)
+            with self.subTest(program=program, goal=goal):
+                for answer in set(answers):
+                    for model in satisfying:
+                        values = model[0][0] if answer == '_.0' else ({'a': 0, 'b': 1}[answer],)
+                        for value in values:
+                            if not holds(goal, model, env={q: value}):
+                                self.fail(f'countermodel: {model!r}; answer={answer!r}; q={value}')
+
     def test_oracle_distinguishes_future_worlds_and_new_elements(self):
         # An implication cannot be judged only in the current world.
         future_fact = (((0, 1), frozenset()),
@@ -109,22 +156,27 @@ class FiniteModelSoundnessTests(unittest.TestCase):
         )
         all_models = tuple(models())
         self.assertEqual(len(all_models), 421)
-        # These variables never enter the engine; run supplies its own q.
-        q = LogicVar(-1, 0)
         for program in programs:
-            satisfying = tuple(m for m in all_models if all(holds(d, m) for d in program))
-            self.assertTrue(satisfying)
-            for index, goal in enumerate(queries(q)):
-                # Build identical syntax using run's fresh query variable.
-                answers = run(32, lambda fresh: next(islice(queries(fresh), index, None)), program)
-                with self.subTest(program=program, goal=goal):
-                    # Repeated proofs of the same answer have the same meaning.
-                    for answer in set(answers):
-                        for model in satisfying:
-                            values = model[0][0] if answer == '_.0' else ({'a': 0, 'b': 1}[answer],)
-                            for value in values:
-                                if not holds(goal, model, env={q: value}):
-                                    self.fail(f'countermodel: {model!r}; answer={answer!r}; q={value}')
+            self.check_program(program, all_models, queries)
+
+    def test_rule_answers_hold_in_all_small_kripke_models_of_program(self):
+        all_models = tuple(models())
+        for program in ((), (atom('p', 'a'),),
+                        (All(lambda x: atom('p', x)),),
+                        (atom('p', 'a'), atom('p', 'b'))):
+            self.check_program(program, all_models, forward_queries)
+
+    def test_rule_countermodel_and_local_assumption_semantics(self):
+        p = lambda x: atom('p', x)
+        r = lambda x: atom('r', x)
+        counterexample = exists(lambda x: conj(
+            rule(p(x), lambda: (p(x), r(x)), conj(r('a'), r('b'))), eq(x, 'a')))
+        model = (((0, 1), frozenset({('p', 0), ('p', 1), ('r', 0)})),)
+        self.assertTrue(holds(All(p), model))
+        self.assertFalse(holds(counterexample, model))
+        self.assertEqual(run(1, lambda _: counterexample, [All(p)]), [])
+        tautology = rule(conj(), lambda: (conj(), r('a')), r('a'))
+        self.assertTrue(all(holds(tautology, m) for m in models()))
 
 
 if __name__ == '__main__':

@@ -164,6 +164,7 @@ def rule(goal: Goal, forward: Callable[..., tuple[Goal, Clause]], continuation: 
     forward(*X) returns (GX, DX); arity specifies the number of ∀X binders.
     Declaratively: G ∧ ((∀X.(GX ⇒ DX)) ⇒ K). The forward formula is a
     local assumption, not a theorem the caller or interpreter must prove.
+    Variables free in this assumption remain shared during generalization.
     """
     if arity < 0:
         raise ValueError('arity must be nonnegative')

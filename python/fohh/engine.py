@@ -36,6 +36,8 @@ def backchain(clause: Clause, goal: Atom, program: tuple[Clause, ...],
 
 
 def _execute_rule(goal, binders, premise, conclusion, continuation, p, s, level):
+    forward_body = (premise, conclusion)
+    forward_bound = frozenset(binders)
     xs = tuple(fresh_var(level) for _ in binders)
     renaming = dict(zip(binders, xs))
     premise = _instantiate(premise, renaming)
@@ -49,7 +51,11 @@ def _execute_rule(goal, binders, premise, conclusion, continuation, p, s, level)
         raise RuleDiagnostic('forward premise does not match the goal')
 
     def next_answer(theta):
-        general = _free(goal, theta) - _free(p, theta)
+        # Generalization is under the local assumption L = forall X. GX => DX.
+        # Inspect theta L before sigma: matched X are bound in L, whereas
+        # captured variables (including aliases created by proving G) are free.
+        forward_free = _free(forward_body, theta, forward_bound)
+        general = _free(goal, theta) - _free(p, theta) - forward_free
         remaining = set(xs) - set(sigma)
         derived = _map_formula(conclusion, {**sigma, **theta})
         quantified = tuple(sorted(general | remaining, key=lambda x: x.id))

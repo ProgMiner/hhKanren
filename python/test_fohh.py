@@ -239,6 +239,65 @@ class FOHHTests(unittest.TestCase):
             lambda: (conj(), atom('invented')), atom('invented')),
             atom('invented'))), [])
 
+    def test_rule_does_not_generalize_a_free_forward_assumption_variable(self):
+        p, r = predicate('p'), predicate('r')
+        program = [All(p)]
+        # The old code derived forall x. r(x) from the local p(x) => r(x).
+        self.assertEqual(run(1, lambda _: exists(lambda x: conj(
+            rule(p(x), lambda: (p(x), r(x)), conj(r('a'), r('b'))),
+            eq(x, 'a'))), program), [])
+        # The local variable must remain shared with the query answer.
+        self.assertEqual(run(1, lambda q:
+            rule(p(q), lambda: (p(q), r(q)), r('a')), program), ['a'])
+        self.assertEqual(run(1, lambda q: conj(
+            rule(p(q), lambda: (p(q), r(q)), r('a')), eq(q, 'b')), program), [])
+
+    def test_rule_protects_variables_captured_only_in_the_conclusion(self):
+        p, r = predicate('p'), predicate('r')
+        self.assertEqual(run(1, lambda q: rule(p(q),
+            lambda t: (p(t), r(q)), conj(r('a'), r('b')), arity=1), [All(p)]), [])
+
+    def test_rule_still_generalizes_explicit_forward_parameters(self):
+        p, r = predicate('p'), predicate('r')
+        self.assertEqual(run(1, lambda q: exists(lambda x: conj(
+            rule(p(x), lambda t: (p(t), r(t)), conj(r('a'), r('b')), arity=1),
+            eq(x, 'a'))), [All(p)]), ['_.0'])
+
+    def test_rule_generalizes_only_the_independent_part_of_the_goal(self):
+        p, r = predicate('p'), predicate('r')
+        program = [All(lambda x: All(lambda y: p(x, y)))]
+        self.assertEqual(run(1, lambda q: exists(lambda x: rule(p(q, x),
+            lambda t: (p(q, t), r(q, t)),
+            conj(r('a', 'left'), r('a', 'right')), arity=1)), program), ['a'])
+        self.assertEqual(run(1, lambda q: exists(lambda x: rule(p(q, x),
+            lambda t: (p(q, t), r(q, t)),
+            conj(r('a', 'same'), r('b', 'same')), arity=1)), program), [])
+
+    def test_rule_protects_residual_forward_variables_after_substitution(self):
+        p, r = predicate('p'), predicate('r')
+        for wrap in (lambda x: x, lambda x: ('f', x)):
+            with self.subTest(a=wrap('a')):
+                program = [All(lambda x: p(wrap(x)))]
+                self.assertEqual(run(1, lambda q: exists(lambda captured: rule(
+                    conj(eq(q, captured), p(q)),
+                    lambda t: (conj(eq(t, captured), p(t)), r(captured)),
+                    conj(r(wrap('a')), r(wrap('b'))), arity=1)), program), [])
+
+    def test_rule_protects_captures_inside_nested_conclusion_binders(self):
+        p, r = predicate('p'), predicate('r')
+        self.assertEqual(run(1, lambda q: rule(p(q),
+            lambda t: (p(t), All(lambda z: r(q, z))),
+            conj(r('a', 'left'), r('a', 'right')), arity=1), [All(p)]), ['a'])
+        self.assertEqual(run(1, lambda q: rule(p(q),
+            lambda t: (p(t), All(lambda z: r(q, z))),
+            conj(r('a', 'same'), r('b', 'same')), arity=1), [All(p)]), [])
+
+    def test_rule_preserves_unused_forward_quantifiers_with_captures(self):
+        p, r = predicate('p'), predicate('r')
+        self.assertEqual(run(1, lambda q: rule(p(q),
+            lambda t: (p(q), r(q, t)),
+            conj(r('a', 'left'), r('a', 'right')), arity=1), [All(p)]), ['a'])
+
 
 if __name__ == '__main__':
     unittest.main()
