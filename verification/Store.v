@@ -3,9 +3,18 @@ From Stdlib Require Import List Arith Bool Lia Sorting.Permutation
 Import ListNotations.
 Require Import Terms.
 
+(** * Конечное хранилище связей
+
+    Подстановке при поиске нужно не только находить связь переменной, но и
+    перечислять видимые ключи. Сначала построим сравнение имён, затем отделим
+    свойства хранилища от его списочной реализации. *)
+
+(** Сравниваем обе составляющие имени: одного идентификатора недостаточно. *)
 Definition variable_eqb (x y : variable) : bool :=
   Nat.eqb (fst x) (fst y) && Nat.eqb (snd x) (snd y).
 
+(** Сравнение возвращает истину в точности для равных переменных;
+    это следует из корректности сравнения натуральных компонентов. *)
 Lemma variable_eqb_eq : forall x y, variable_eqb x y = true <-> x = y.
 Proof.
   intros [a b] [c d]. unfold variable_eqb; simpl.
@@ -14,37 +23,57 @@ Proof.
   - intro H. inversion H. auto.
 Qed.
 
+(** Ложный результат сравнения равносилен неравенству: разбираем булево
+    значение и используем характеристику истинного результата. *)
 Lemma variable_eqb_neq : forall x y, variable_eqb x y = false <-> x <> y.
 Proof.
   intros x y. rewrite <- variable_eqb_eq.
   destruct (variable_eqb x y); split; congruence.
 Qed.
 
+(** Интерфейс скрывает представление, но фиксирует поведение поиска и
+    обновления. Каноничность списка ключей важнее простого перечисления:
+    одинаковые по поиску хранилища должны давать один и тот же список. *)
 Module Type STORE.
+  (** Абстрактное представление хранилища. *)
   Parameter t : Type.
+  (** Пустое хранилище. *)
   Parameter empty : t.
+  (** Обновление значения заданной переменной. *)
   Parameter set : variable -> runtime_term -> t -> t.
+  (** Поиск текущего значения переменной, если оно есть. *)
   Parameter lookup : variable -> t -> option runtime_term.
+  (** Канонический список присутствующих переменных. *)
   Parameter keys : t -> list variable.
+  (** В пустом хранилище поиск ничего не находит. *)
   Parameter lookup_empty : forall x, lookup x empty = None.
+  (** Поиск обновлённого ключа возвращает новое значение. *)
   Parameter lookup_set_eq : forall x u s, lookup x (set x u s) = Some u.
+  (** Обновление не меняет поиск другого ключа. *)
   Parameter lookup_set_neq : forall x y u s,
       x <> y -> lookup x (set y u s) = lookup x s.
+  (** Список ключей содержит в точности ключи с успешным поиском. *)
   Parameter keys_spec : forall x s, In x (keys s) <->
       exists u, lookup x s = Some u.
+  (** Каждый ключ перечисляется не более одного раза. *)
   Parameter keys_nodup : forall s, NoDup (keys s).
-  Parameter keys_ext_permutation : forall s s',
-      (forall x, lookup x s = lookup x s') -> Permutation (keys s) (keys s').
+  (** Экстенсионально равные хранилища имеют одинаковые списки ключей. *)
   Parameter keys_ext_eq : forall s s',
       (forall x, lookup x s = lookup x s') -> keys s = keys s'.
 End STORE.
 
+(** Для реализации каноничности выберем лексикографический порядок и докажем
+    его свойства, необходимые сортировке. *)
 Module VariableOrder.
+  (** Сортируем именно пары идентификатора и уровня. *)
   Definition t := variable.
+  (** Сначала сравниваются идентификаторы, при равенстве — уровни. *)
   Definition leb (x y : t) : bool :=
     Nat.ltb (fst x) (fst y) ||
       (Nat.eqb (fst x) (fst y) && Nat.leb (snd x) (snd y)).
 
+  (** Булев порядок соответствует лексикографическому; раскрываем
+      спецификации булевых сравнений и связок. *)
   Lemma leb_spec : forall x y, leb x y = true <->
       fst x < fst y \/ fst x = fst y /\ snd x <= snd y.
   Proof.
@@ -52,17 +81,23 @@ Module VariableOrder.
       Nat.ltb_lt, Nat.eqb_eq, Nat.leb_le. reflexivity.
   Qed.
 
+  (** Любые две переменные сравнимы: после раскрытия спецификации достаточно
+      линейной арифметики по компонентам. *)
   Lemma leb_total : forall x y, leb x y = true \/ leb y x = true.
   Proof.
     intros [a b] [c d]; rewrite !leb_spec; simpl; lia.
   Qed.
 
+  (** Лексикографический порядок транзитивен; случаи по компонентам
+      разрешаются линейной арифметикой. *)
   Lemma leb_trans : forall x y z,
       leb x y = true -> leb y z = true -> leb x z = true.
   Proof.
     intros [a b] [c d] [e f]; rewrite !leb_spec; simpl; lia.
   Qed.
 
+  (** Взаимная сравнимость в обоих направлениях означает равенство пар;
+      арифметика даёт равенство обеих компонент. *)
   Lemma leb_antisym : forall x y,
       leb x y = true -> leb y x = true -> x = y.
   Proof.
@@ -70,9 +105,11 @@ Module VariableOrder.
   Qed.
 End VariableOrder.
 
+(** Сортировка слиянием по выбранному порядку переменных. *)
 Module VariableSort := Mergesort.Sort VariableOrder.
 
-(** Sorted permutations are identical for an antisymmetric order. *)
+(** Отсортированные перестановки совпадают: их головы взаимно ограничены,
+    а после антисимметрии остаётся применить индукцию к хвостам. *)
 Lemma variable_sorted_permutation_eq : forall l l',
     StronglySorted (fun x y => VariableOrder.leb x y = true) l ->
     StronglySorted (fun x y => VariableOrder.leb x y = true) l' ->
@@ -99,28 +136,39 @@ Proof.
     subst y. f_equal. apply IH; [exact Sy | now apply Permutation_cons_inv in P].
 Qed.
 
-(** Sealing hides the representation from kernel reduction. Extraction still
-    retains the executable implementations of these operations. *)
+(** Реализуем интерфейс списком с затенением. Закрытие модулем скрывает это
+    представление при редукции ядра, но извлечение сохраняет исполняемые
+    реализации операций. Клиенты могут опираться на законы интерфейса, не на
+    историю вставок. *)
 Module StoreImpl : STORE.
+  (** Список записей допускает затенение старых значений новыми. *)
   Definition t := list (variable * runtime_term).
+  (** Пустой список реализует пустое хранилище. *)
   Definition empty : t := [].
+  (** Новая запись помещается перед прежними. *)
   Definition set (x : variable) (u : runtime_term) (s : t) : t :=
     (x, u) :: s.
+  (** Поиск возвращает первое совпадение и тем самым учитывает затенение. *)
   Fixpoint lookup (x : variable) (s : t) : option runtime_term :=
     match s with
     | [] => None
     | (y, u) :: rest => if variable_eqb x y then Some u else lookup x rest
     end.
-  (** Sort distinct keys so their order does not reflect insertion history. *)
+  (** Удаляем повторы и сортируем ключи независимо от истории вставок. *)
   Definition keys (s : t) : list variable :=
     VariableSort.sort (nodup variable_eq_dec (map fst s)).
+  (** Поиск в пустом списке вычисляется в [None]. *)
   Lemma lookup_empty : forall x, lookup x empty = None.
   Proof. reflexivity. Qed.
+  (** Первая запись находится по рефлексивности сравнения ключей. *)
   Lemma lookup_set_eq : forall x u s, lookup x (set x u s) = Some u.
   Proof. intros; simpl; now rewrite (proj2 (variable_eqb_eq x x) eq_refl). Qed.
+  (** Для другого ключа сравнение ложно и поиск продолжается в хвосте. *)
   Lemma lookup_set_neq : forall x y u s,
       x <> y -> lookup x (set y u s) = lookup x s.
   Proof. intros; simpl; now rewrite (proj2 (variable_eqb_neq x y) H). Qed.
+  (** Перечисление и поиск задают одну область: сортировка и удаление
+      повторов сохраняют принадлежность, затем применяем индукцию по списку. *)
   Lemma keys_spec : forall x s, In x (keys s) <->
       exists u, lookup x s = Some u.
   Proof.
@@ -135,17 +183,14 @@ Module StoreImpl : STORE.
       + apply variable_eqb_eq in E; subst y. split; eauto.
       + apply variable_eqb_neq in E. rewrite <- IH. intuition congruence.
   Qed.
+  (** Сортировка сохраняет отсутствие повторов, обеспеченное [nodup]. *)
   Lemma keys_nodup : forall s, NoDup (keys s).
   Proof.
     intros s; unfold keys. eapply Permutation_NoDup;
       [apply VariableSort.Permuted_sort | apply NoDup_nodup].
   Qed.
-  Lemma keys_ext_permutation : forall s s',
-      (forall x, lookup x s = lookup x s') -> Permutation (keys s) (keys s').
-  Proof.
-    intros s s' H. apply NoDup_Permutation; try apply keys_nodup.
-    intro x; rewrite !keys_spec, H; reflexivity.
-  Qed.
+  (** Экстенсионально равные хранилища дают равные списки ключей: оба списка
+      отсортированы и являются перестановками друг друга. *)
   Lemma keys_ext_eq : forall s s',
       (forall x, lookup x s = lookup x s') -> keys s = keys s'.
   Proof.
@@ -154,6 +199,7 @@ Module StoreImpl : STORE.
       intros x y z; exact (VariableOrder.leb_trans x y z).
     - apply VariableSort.StronglySorted_sort.
       intros x y z; exact (VariableOrder.leb_trans x y z).
-    - now apply keys_ext_permutation.
+    - apply NoDup_Permutation; try apply keys_nodup.
+      intro x; rewrite !keys_spec, H; reflexivity.
   Qed.
 End StoreImpl.

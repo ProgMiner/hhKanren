@@ -1,103 +1,20 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms Substitution.SubstitutionWalk Unification.Unification
+Require Import Terms Substitution.SubstitutionWalk
+  Substitution.SubstitutionLower Unification.Unification
   Unification.UnificationSoundness.
 
-(** A rigid clash cannot be repaired by any simultaneous instance. *)
-Lemma clash_instance_neq : forall a b rho,
-    clash a b -> instance rho a <> instance rho b.
-Proof.
-  intros a b rho H; inversion H; subst; simpl; congruence.
-Qed.
+(** * Что означает отказ унификации
 
-Definition lower_failure_small (x : variable) (t : runtime_term) (s : state)
-    (result : option (runtime_term * state)) : Prop :=
-  match result with
-  | Some _ => True
-  | None => forall rho, fresh_state s -> fst x < next_id s ->
-      ids_below (next_id s) t -> store_model rho (store s) ->
-      scoped_instance rho -> scoped_term (snd x) (instance rho t) ->
-      term_size (instance rho t) < term_size (rho x) -> False
-  end.
-
-Lemma lower_failure_smaller : forall x,
-    (forall t s result, lower x t s result ->
-       lower_failure_small x t s result) /\
-    (forall t s result, lower_head x t s result ->
-       lower_failure_small x t s result).
-Proof.
-  intro x; apply lower_mutind; unfold lower_failure_small; simpl.
-  - intros t s u result W H IH; destruct result as [[v out]|]; simpl in *; auto.
-    intros rho FS X T M SC S Z.
-    pose proof (walk_ids_below _ _ _ _ W FS T) as U.
-    pose proof (walk_instance _ _ _ _ W M) as E.
-    eapply IH; eauto; now rewrite <- E.
-  - intros s rho FS X T M SC S Z; simpl in Z; lia.
-  - auto.
-  - auto.
-  - auto.
-  - intros y s L rho FS X T M SC S Z; simpl in S; lia.
-  - auto.
-  - intros a b s LA IH rho FS X T M SC S Z.
-    apply ids_below_pair in T as [TA TB]; simpl in S; destruct S as [SA SB].
-    simpl in Z; pose proof (term_size_positive (instance rho b));
-      eapply IH; eauto; lia.
-  - intros a b s a' s' LA IHA LB IHB rho FS X T M SC S Z.
-    apply ids_below_pair in T as [TA TB]; simpl in S; destruct S as [SA SB].
-    destruct (proj1 (lower_extension_mutual x) _ _ _ LA rho FS TA M SC SA)
-      as [q [FQ [NQ [AQ [EQ [MQ [SQ QA]]]]]]].
-    assert (EB : instance rho b = instance q b) by
-      (exact (instance_same_below (next_id s) rho q b TB EQ)).
-    assert (EX : rho x = q x) by (apply EQ; exact X).
-    eapply IHB; eauto.
-    + lia.
-    + eapply ids_below_mono; eauto.
-    + now rewrite <- EB.
-    + simpl in Z; pose proof (term_size_positive (instance rho a));
-        rewrite <- EB, <- EX; lia.
-  - auto.
-Qed.
-
-(** The root exclusion is needed because [lower x (LVar x)] fails, while
-    the reflexive equation is solved before lowering by the unifier. *)
-Lemma lower_failure_no_solution : forall x t s rho,
-    lower x t s None -> fresh_state s -> fst x < next_id s ->
-    ids_below (next_id s) t -> store_model rho (store s) ->
-    scoped_instance rho -> ~ walk (store s) t (LVar x) ->
-    rho x <> instance rho t.
-Proof.
-  intros x t s rho L FS X T M SC ROOT E.
-  inversion L as [t0 s0 u result W LH]; subst.
-  pose proof (walk_ids_below _ _ _ _ W FS T) as U.
-  pose proof (walk_instance _ _ _ _ W M) as EW.
-  rewrite EW in E.
-  assert (S : scoped_term (snd x) (instance rho u)) by
-    (rewrite <- E; apply SC).
-  inversion LH; subst.
-  - apply ROOT; exact W.
-  - simpl in S; lia.
-  - apply ids_below_pair in U as [UA UB]; simpl in S; destruct S as [SA SB].
-    pose proof (proj1 (lower_failure_smaller x) a s None H) as F.
-    cbn [lower_failure_small] in F; eapply F; eauto.
-    simpl in E; rewrite E; simpl.
-    pose proof (term_size_positive (instance rho b)); lia.
-  - apply ids_below_pair in U as [UA UB]; simpl in S; destruct S as [SA SB].
-    pose proof (proj1 (lower_extension_mutual x) _ _ _ H) as EXT.
-    cbn [lower_extension_property] in EXT.
-    destruct (EXT rho FS UA M SC SA)
-      as [q [FQ [NQ [AQ [EQ [MQ [SQ QA]]]]]]].
-    assert (EB : instance rho b = instance q b) by
-      (exact (instance_same_below (next_id s) rho q b UB EQ)).
-    assert (EX : rho x = q x) by (apply EQ; exact X).
-    pose proof (proj1 (lower_failure_smaller x) b s' None H0) as F.
-    cbn [lower_failure_small] in F; eapply F with (rho := q); eauto.
-    + lia.
-    + eapply ids_below_mono; eauto.
-    + now rewrite <- EB.
-    + rewrite <- EB, <- EX, E; simpl.
-      pose proof (term_size_positive (instance rho a)); lia.
-Qed.
-
+    Полнота отказа дополняет корректность успеха: при указанных предпосылках
+    конечный отказ исключает решение, допустимое по уровням переменных. Разбор
+    отказа [lower] уже проведён в [SubstitutionLower]; здесь он сочетается с
+    конфликтом жёстких голов и продолжением модели после успешной связи, чтобы
+    рассмотреть весь вывод поиска. *)
+(** Для индукции по поиску сформулируем условие сразу для произвольного списка.
+    В ветви отказа оно исключает общую модель хранилища и всех уравнений,
+    допустимую по уровням; свежесть и границы входа нужны для продолжения
+    модели при выделении новых имён. При успехе условие тривиально. *)
 Definition work_failure (work : list equation) (s : state)
     (result : option state) : Prop :=
   match result with
@@ -107,6 +24,11 @@ Definition work_failure (work : list equation) (s : state)
       equations_model rho work -> False
   end.
 
+(** При обработке голов сохраняем отдельно и равенство их образов, и модель
+    оставшегося списка. Предпосылки устойчивости голов к [walk] важны для
+    случаев связывания: они позволяют отличить настоящий occurs-check от
+    рефлексивного уравнения. Как и выше, содержательное условие относится
+    только к отказу. *)
 Definition heads_failure (a b : runtime_term) (todo : list equation)
     (s : state) (result : option state) : Prop :=
   match result with
@@ -118,6 +40,9 @@ Definition heads_failure (a b : runtime_term) (todo : list equation)
       walk (store s) a a -> walk (store s) b b -> False
   end.
 
+(** Отказ каждого вывода списка или голов исключает соответствующую модель.
+    Взаимная индукция использует полноту отказа [lower], продолжение модели
+    после успешной связи и инъективность конструктора пары. *)
 Lemma unify_failure_complete :
     (forall work s result, unify_work work s result ->
        work_failure work s result) /\
@@ -174,6 +99,8 @@ Proof.
     exact (clash_instance_neq a b rho C E).
 Qed.
 
+(** Отказ поиска исключает решение, согласованное с хранилищем и уровнями,
+    при свежести и ограниченности входа; берём компоненту списка инварианта. *)
 Corollary unify_work_none_excludes_scoped_solution : forall work s rho,
     unify_work work s None -> fresh_state s ->
     equations_below (next_id s) work -> store_model rho (store s) ->
@@ -184,6 +111,8 @@ Proof.
   exact (F rho FS B M SC EM).
 Qed.
 
+(** Отказ внешней спецификации исключает допустимое решение при тех же
+    предпосылках: извлекаем вывод поиска и применяем полноту отказа. *)
 Theorem unify_none_excludes_scoped_solution : forall work s rho,
     unify work s None -> fresh_state s ->
     equations_below (next_id s) work -> store_model rho (store s) ->
@@ -194,39 +123,3 @@ Proof.
   pose proof (proj1 unify_failure_complete work s None H0) as F.
   exact (F rho FS B M SC EM).
 Qed.
-
-(** Consequently a clash reached by walking refutes a model of the original
-    equation, even without freshness or scope assumptions. *)
-Lemma walked_clash_no_model : forall s a b a' b' rho,
-    walk (store s) a a' -> walk (store s) b b' -> clash a' b' ->
-    store_model rho (store s) -> instance rho a <> instance rho b.
-Proof.
-  intros s a b a' b' rho A B C M E.
-  apply (clash_instance_neq _ _ rho C).
-  rewrite <- (walk_instance _ _ _ _ A M),
-    <- (walk_instance _ _ _ _ B M).
-  exact E.
-Qed.
-
-(** An escaping eigenvariable cannot be the value of a scoped variable. *)
-Lemma walked_escape_no_model : forall s x t y rho,
-    walk (store s) t (EVar y) -> snd x < snd y ->
-    store_model rho (store s) -> scoped_instance rho ->
-    rho x <> instance rho t.
-Proof.
-  intros s x t y rho W L M S E.
-  pose proof (walk_instance _ _ _ _ W M) as I.
-  rewrite I in E; simpl in E.
-  specialize (S x); rewrite E in S; simpl in S; lia.
-Qed.
-
-(** A direct occurrence beneath a pair cannot be solved by a finite term. *)
-Lemma walked_occurs_pair_no_model : forall s x t a b rho,
-    walk (store s) t (Con a b) -> occurs x (Con a b) ->
-    store_model rho (store s) -> rho x <> instance rho t.
-Proof.
-  intros s x t a b rho W O M E.
-  apply (instance_occurs_pair x a b rho O).
-  rewrite <- (walk_instance _ _ _ _ W M). exact E.
-Qed.
-

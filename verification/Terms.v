@@ -1,11 +1,19 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 
+(** * Термы, имена и подстановки
+
+    Начнём с общего синтаксиса: он понадобится и формулам со связанными
+    именами, и вычислению, где все такие имена уже заменены термами. Уровни
+    переменных позже позволят следить за областью видимости при унификации. *)
+
+(** Переменную определяют вместе идентификатор и уровень её вселенной. *)
 Definition variable := (nat * nat)%type.
 
-(** The three variable namespaces are disjoint even when their numeric
-    identifiers coincide. Logical and eigen variables carry an identifier and
-    a universe level. [B] determines which syntactic variables can occur. *)
+(** Три пространства имён переменных различны даже при совпадающих числовых
+    идентификаторах. Логические и эйгенпеременные имеют идентификатор и уровень;
+    [B] задаёт тип имён связанных переменных. Конструкторы также представляют
+    константы и бинарные пары термов. *)
 #[universes(template)]
 Inductive term (B : Type) : Type :=
 | LVar : variable -> term B
@@ -20,12 +28,52 @@ Arguments BVar {B} _.
 Arguments Cst {B} _.
 Arguments Con {B} _ _.
 
-(** Formula terms use de Bruijn indices for syntactic variables. Runtime
-    terms cannot contain them: [Empty_set] has no inhabitants. *)
-Definition formula_term := term nat.
+(** Соберём связанные имена, от которых зависит значение терма. Пара соединяет
+    опоры своих компонентов; повторы не удаляются, поскольку далее важна лишь
+    принадлежность имени списку. Свободные переменные здесь не учитываются. *)
+Fixpoint term_binder_support {B} (t : term B) : list B :=
+  match t with
+  | BVar b => [b]
+  | Con a b => term_binder_support a ++ term_binder_support b
+  | _ => []
+  end.
+
+(** Конечный список логических переменных терма; эйгенпеременные и связанные
+    переменные сюда не входят. *)
+Fixpoint term_logical_support {B} (t : term B) : list variable :=
+  match t with
+  | LVar x => [x]
+  | Con a b => term_logical_support a ++ term_logical_support b
+  | _ => []
+  end.
+
+(** Термы выполнения не содержат связанных переменных: тип [Empty_set] пуст. *)
 Definition runtime_term := term Empty_set.
 
-(** Bounds include identifiers of both logical and rigid variables. *)
+(** Типизированное лексическое окружение сопоставляет каждому связанному
+    имени runtime-терм. *)
+Definition environment (B : Type) := B -> runtime_term.
+
+(** При использовании формулы поиск подставляет сохранённые в окружении
+    термы вместо связанных имён. Это не подстановка логических переменных:
+    они, как и эйгенпеременные, здесь остаются на месте. *)
+Fixpoint instantiate {B} (env : environment B) (t : term B)
+    : runtime_term :=
+  match t with
+  | LVar x => LVar x
+  | EVar x => EVar x
+  | BVar x => env x
+  | Cst c => Cst c
+  | Con a b => Con (instantiate env a) (instantiate env b)
+  end.
+
+(** Голова терма выполнения не является логической переменной: этот признак
+    различает связываемые переменные и остальные формы термов. *)
+Definition non_variable (t : runtime_term) : Prop :=
+  match t with LVar _ => False | _ => True end.
+
+(** Для выделения свежих имён нужны идентификаторы обоих свободных
+    пространств имён. Повторы здесь безвредны: далее важна принадлежность. *)
 Fixpoint term_ids (t : runtime_term) : list nat :=
   match t with
   | LVar x | EVar x => [fst x]
@@ -34,12 +82,17 @@ Fixpoint term_ids (t : runtime_term) : list nat :=
   | Con a b => term_ids a ++ term_ids b
   end.
 
+(** Все идентификаторы переменных терма строго меньше границы [n]. *)
 Definition ids_below n t := forall i, In i (term_ids t) -> i < n.
 
+(** Увеличение границы сохраняет ограниченность идентификаторов;
+    достаточно транзитивности неравенства. *)
 Lemma ids_below_mono : forall n m t,
     n <= m -> ids_below n t -> ids_below m t.
 Proof. unfold ids_below; intros; specialize (H0 _ H1); lia. Qed.
 
+(** Ограниченность пары равносильна ограниченности её компонентов:
+    список идентификаторов пары есть конкатенация списков компонентов. *)
 Lemma ids_below_pair : forall n a b,
     ids_below n (Con a b) <-> ids_below n a /\ ids_below n b.
 Proof.
@@ -48,12 +101,15 @@ Proof.
   - intros [A B] i I; apply in_app_or in I; destruct I; auto.
 Qed.
 
-(** Decidable syntactic equality, independent of unification. *)
+(** Синтаксическое равенство переменных разрешимо независимо от унификации:
+    сравниваем их натуральные компоненты. *)
 Definition variable_eq_dec : forall x y : variable, {x = y} + {x <> y}.
 Proof.
   decide equality; apply Nat.eq_dec.
 Defined.
 
+(** Синтаксическое равенство термов разрешимо при разрешимом равенстве
+    связанных имён; сравниваем конструкторы и их аргументы. *)
 Definition term_eq_dec {B : Type}
     (binder_eq_dec : forall x y : B, {x = y} + {x <> y}) :
     forall x y : term B, {x = y} + {x <> y}.
@@ -62,12 +118,15 @@ Proof.
     apply Nat.eq_dec.
 Defined.
 
+(** Для термов выполнения сравнение связанных имён невозможно, поскольку
+    тип этих имён пуст. *)
 Definition runtime_term_eq_dec :
     forall x y : runtime_term, {x = y} + {x <> y} :=
   term_eq_dec (fun x : Empty_set => match x with end).
 
-(** Simultaneous instantiation of logical variables. Eigenvariables remain
-    rigid; images are not recursively instantiated in the same pass. *)
+(** Теперь можно определить действие подстановки. Она заменяет логические
+    переменные одновременно: эйгенпеременные остаются жёсткими, а в полученные
+    образы за тот же проход подстановка повторно не применяется. *)
 Fixpoint instance (rho : variable -> runtime_term) (t : runtime_term)
     : runtime_term :=
   match t with
@@ -78,7 +137,41 @@ Fixpoint instance (rho : variable -> runtime_term) (t : runtime_term)
   | Con a b => Con (instance rho a) (instance rho b)
   end.
 
-(** Terms permitted as the image of a variable at a given universe level. *)
+(** Две подстановки совпадают на переменных с идентификатором ниже границы. *)
+Definition same_below n (rho sigma : variable -> runtime_term) :=
+  forall x, fst x < n -> rho x = sigma x.
+
+(** Совпадения ниже границы достаточно для одинакового применения к терму;
+    индукция по терму разбирает переменную и компоненты пары. *)
+Lemma instance_same_below : forall n rho sigma t,
+    ids_below n t -> same_below n rho sigma ->
+    instance rho t = instance sigma t.
+Proof.
+  intros n rho sigma t; induction t as [x|x|x|c|a IH1 b IH2];
+    intros B A; simpl; try reflexivity.
+  - apply A, B; simpl; auto.
+  - apply ids_below_pair in B as [Ba Bb]; f_equal; auto.
+Qed.
+
+(** [root_rename] заменяет логическую переменную [old] на [fresh], оставляя
+    остальные переменные на месте. Через [instance] эта подстановка действует
+    на весь терм, в том числе на обе компоненты каждой пары. *)
+Definition root_rename (old fresh : variable) (v : variable) : runtime_term :=
+  if variable_eq_dec v old then LVar fresh else LVar v.
+
+(** Для разыменования нужна другая операция: [rename_head] заменяет [old]
+    только тогда, когда сам терм является логической переменной. В частности,
+    она не спускается в пару; её связь с разыменованием доказывается в
+    [SubstitutionWalk]. *)
+Definition rename_head old fresh (t : runtime_term) : runtime_term :=
+  match t with
+  | LVar v => root_rename old fresh v
+  | _ => t
+  end.
+
+(** Вернёмся к ограничениям уровней. Допустимость образа переменной на данном
+    уровне означает, что уровни всех входящих
+    переменных не превышают его. *)
 Fixpoint scoped_term (level : nat) (t : runtime_term) : Prop :=
   match t with
   | LVar x | EVar x => snd x <= level
@@ -87,12 +180,17 @@ Fixpoint scoped_term (level : nat) (t : runtime_term) : Prop :=
   | Con a b => scoped_term level a /\ scoped_term level b
   end.
 
+(** Подстановка допустима, если образ каждой переменной укладывается в её
+    собственный уровень вселенной. *)
 Definition scoped_instance (rho : variable -> runtime_term) : Prop :=
   forall x, scoped_term (snd x) (rho x).
 
+(** Тождественная подстановка допустима: уровень переменной равен себе. *)
 Lemma scoped_identity : scoped_instance (fun x => LVar x).
 Proof. intros x; simpl; apply Nat.le_refl. Qed.
 
+(** Допустимость терма сохраняется при повышении уровня; индукция по терму
+    сводит случай пары к её компонентам. *)
 Lemma scoped_term_mono : forall t k l,
     k <= l -> scoped_term k t -> scoped_term l t.
 Proof.
@@ -101,6 +199,8 @@ Proof.
   destruct H as [Ha Hb]; split; eauto.
 Qed.
 
+(** Допустимая подстановка сохраняет допустимость терма: для переменной
+    используем допустимость её образа и монотонность уровня. *)
 Lemma instance_scoped : forall t rho level,
     scoped_instance rho -> scoped_term level t ->
     scoped_term level (instance rho t).
@@ -112,6 +212,8 @@ Proof.
   - destruct Ht as [Ha Hb]; split; eauto.
 Qed.
 
+(** Тождественная подстановка не меняет терм; доказательство индукцией
+    по его строению. *)
 Lemma instance_identity : forall t,
     instance (fun x => LVar x) t = t.
 Proof.
@@ -120,6 +222,8 @@ Proof.
   - now rewrite IHa, IHb.
 Qed.
 
+(** Два последовательных применения равны поточечной композиции подстановок;
+    индукция по терму раскрывает случай переменной и случай пары. *)
 Lemma instance_compose : forall rho sigma t,
     instance rho (instance sigma t) =
     instance (fun x => instance rho (sigma x)) t.
@@ -130,6 +234,8 @@ Proof.
   - now rewrite IHa, IHb.
 Qed.
 
+(** Композиция допустимых подстановок допустима по сохранению допустимости
+    при подстановке в каждый образ. *)
 Lemma scoped_instance_compose : forall rho sigma,
     scoped_instance rho -> scoped_instance sigma ->
     scoped_instance (fun x => instance rho (sigma x)).
@@ -137,29 +243,114 @@ Proof.
   intros rho sigma R S x; apply instance_scoped; auto.
 Qed.
 
-(** The finite-tree size and occurrence relation support the occurs check. *)
+(** Для проверки вхождения нам понадобится размер конечного дерева терма.
+    Даже лист имеет положительный размер; это важно при сравнении с парой. *)
 Fixpoint term_size (t : runtime_term) : nat :=
   match t with
   | Con a b => S (term_size a + term_size b)
   | _ => 1
   end.
 
+(** Замена одной переменной другой сохраняет размер терма; индукция по терму. *)
+Lemma root_rename_size : forall old fresh t,
+    term_size (instance (root_rename old fresh) t) = term_size t.
+Proof.
+  intros old fresh t; induction t as [v|v|z|c|a IHa b IHb]; simpl.
+  - unfold root_rename; destruct (variable_eq_dec v old); reflexivity.
+  - reflexivity.
+  - destruct z.
+  - reflexivity.
+  - now rewrite IHa, IHb.
+Qed.
+
+(** Как и размер, ограниченность индексов сохраняется при применении
+    [root_rename], если идентификатор нового имени ниже той же границы.
+    Индукция по терму разбирает переменную и компоненты пары. *)
+Lemma root_rename_ids_below : forall t old fresh n,
+    ids_below n t -> fst fresh < n ->
+    ids_below n (instance (root_rename old fresh) t).
+Proof.
+  induction t as [v|v|z|c|a IH b IH']; intros old fresh n T F; simpl in *.
+  - unfold root_rename. destruct (variable_eq_dec v old); simpl in *;
+      unfold ids_below in *; simpl in *; intros i [<-|[]]; auto.
+  - exact T.
+  - destruct z.
+  - exact T.
+  - apply ids_below_pair in T as [A B]. apply ids_below_pair; split; auto.
+Qed.
+
+(** Теперь можно говорить и о самом вхождении: логическая переменная входит
+    в себя и в пару, если входит хотя бы в одну её компоненту. Жёсткие имена
+    и константы таких вхождений не создают. *)
 Inductive occurs (x : variable) : runtime_term -> Prop :=
 | Occurs_variable : occurs x (LVar x)
 | Occurs_left : forall a b, occurs x a -> occurs x (Con a b)
 | Occurs_right : forall a b, occurs x b -> occurs x (Con a b).
 
+(** Теперь опишем действие переименования на вхождения. Каждое исходное
+    вхождение сохраняется с соответствующим изменением имени; индукция следует
+    пути вхождения в терме. Свежесть нового имени здесь не требуется. *)
+Lemma occurs_root_rename : forall t old fresh v,
+    occurs v t ->
+    occurs (if variable_eq_dec v old then fresh else v)
+      (instance (root_rename old fresh) t).
+Proof.
+  intros t old fresh v O; induction O; simpl.
+  - unfold root_rename; destruct (variable_eq_dec v old); constructor.
+  - now apply Occurs_left.
+  - now apply Occurs_right.
+Qed.
+
+(** Обратно, каждое вхождение после переименования происходит из некоторого
+    исходного вхождения. Без условия свежести разные исходные имена могут иметь
+    один образ. Индукция по терму восстанавливает исходное имя и его образ. *)
+Lemma occurs_root_rename_inv : forall t old fresh v,
+    occurs v (instance (root_rename old fresh) t) ->
+    exists w, occurs w t /\
+      v = (if variable_eq_dec w old then fresh else w).
+Proof.
+  induction t as [w|w|z|c|a IH b IH']; intros old fresh v O; simpl in O.
+  - unfold root_rename in O. destruct (variable_eq_dec w old) as [E|E].
+    + subst w. inversion O; subst. exists old; split; [constructor|].
+      destruct (variable_eq_dec old old); congruence.
+    + inversion O; subst. exists w; split; [constructor|].
+      destruct (variable_eq_dec w old); congruence.
+  - inversion O.
+  - destruct z.
+  - inversion O.
+  - inversion O; subst.
+    + match goal with H : occurs v (instance _ a) |- _ =>
+        destruct (IH old fresh v H) as [w [W E]] end.
+      exists w; split; [now apply Occurs_left|exact E].
+    + match goal with H : occurs v (instance _ b) |- _ =>
+        destruct (IH' old fresh v H) as [w [W E]] end.
+      exists w; split; [now apply Occurs_right|exact E].
+Qed.
+
+(** Свяжем вхождение с введёнными ранее границами: идентификатор встречающейся
+    переменной входит в список идентификаторов терма. *)
+Lemma occurs_id_in_term_ids : forall t x,
+    occurs x t -> In (fst x) (term_ids t).
+Proof.
+  intros t x H; induction H; simpl; auto using in_or_app.
+Qed.
+
+(** Уровень входящей переменной не превышает уровня допустимого терма;
+    индукция по свидетельству вхождения спускается по парам. *)
 Lemma occurs_scoped : forall t k y,
     scoped_term k t -> occurs y t -> snd y <= k.
 Proof.
   intros t k y S O; induction O; simpl in S; intuition.
 Qed.
 
+(** Размер любого терма положителен: каждый конструктор добавляет единицу. *)
 Lemma term_size_positive : forall t, 0 < term_size t.
 Proof.
   destruct t; simpl; lia.
 Qed.
 
+(** Если переменная входит в терм, её образ не больше результата подстановки;
+    индукция по вхождению учитывает положительный размер соседнего подтерма. *)
 Lemma instance_occurs_size : forall x t rho,
     occurs x t -> term_size (rho x) <= term_size (instance rho t).
 Proof.
@@ -169,6 +360,9 @@ Proof.
   - pose proof (term_size_positive (instance rho a)); lia.
 Qed.
 
+(** Образ переменной не может совпадать с образом содержащей её пары:
+    иначе оценка размеров и положительность второго компонента противоречат
+    друг другу. *)
 Lemma instance_occurs_pair : forall x a b rho,
     occurs x (Con a b) -> rho x <> instance rho (Con a b).
 Proof.

@@ -1,4 +1,4 @@
-Require Import Substitution.SubstitutionLower
+Require Import Terms Substitution.SubstitutionLower
   Unification.Unification Unification.UnificationSoundness
   Unification.UnificationCompleteness
   Unification.UnificationTermination.
@@ -13,18 +13,21 @@ Print Assumptions bind_preserves_search_invariants.
 Print Assumptions walked_equation_search_bounds.
 Print Assumptions walked_bind_preserves_search_invariants.
 Print Assumptions unify_terminates.
-Print Assumptions unify_explicit_scoped_mgu.
+Print Assumptions unify_normal_scoped_mgu.
 Print Assumptions unify_scoped_mgu.
 Print Assumptions relational_scoped_mgu.
 Print Assumptions normal_form_correct.
 Print Assumptions normal_substitution_correct.
 Print Assumptions normal_deterministic.
 Print Assumptions normal_substitution_model.
-Print Assumptions search_store_normalize_correct.
+Print Assumptions normal_substitution_is_model.
+Print Assumptions normal_substitution_instance_independent.
+Print Assumptions normal_con_inv.
+Print Assumptions normal_ids_below.
+Print Assumptions occurs_id_in_term_ids.
 Print Assumptions lower_structure.
 Print Assumptions lower_terminates.
 Print Assumptions search_lower.
-Print Assumptions search_lower_from_relation.
 Print Assumptions search_unify.
 Print Assumptions Unification.store_normalizes_normal_work.
 Print Assumptions Unification.unify_iff_unify_work.

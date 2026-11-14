@@ -1,0 +1,32 @@
+# Keep coq_makefile's output separate from this hand-written entry point.
+.DEFAULT_GOAL := all
+# Separate recursive makes must not race while updating coq_makefile's deps.
+.NOTPARALLEL:
+
+VO_TARGETS := $(patsubst %.v,%.vo,$(filter %.v,$(shell sed '/^[[:space:]]*\#/d' _CoqProject)))
+TEST_TARGETS := $(filter tests/%,$(VO_TARGETS))
+PRODUCTION_TARGETS := $(filter-out tests/%,$(VO_TARGETS))
+PRODUCTION_SOURCES := $(PRODUCTION_TARGETS:.vo=.v)
+COQ_TARGETS := clean cleanall archclean vos vok validate only html mlihtml \
+  gallinahtml all.pdf all.ps install uninstall printenv
+MODULE_TARGETS := $(VO_TARGETS) $(VO_TARGETS:.vo=.vos) $(VO_TARGETS:.vo=.vok)
+.PHONY: all tests docs $(COQ_TARGETS) $(MODULE_TARGETS)
+
+docs:
+	mkdir -p docs
+	coqdoc --html --utf8 --no-glob -Q . '' --index coqdoc-index \
+	  --title 'FOHH: документация Rocq' -d docs $(PRODUCTION_SOURCES)
+	cp docs-index.html docs/index.html
+
+Makefile.coq: _CoqProject
+	coq_makefile -f _CoqProject -o $@
+
+all: Makefile.coq
+	+$(MAKE) -f Makefile.coq $(PRODUCTION_TARGETS)
+
+tests: Makefile.coq
+	+$(MAKE) -f Makefile.coq $(TEST_TARGETS)
+
+# Always let the generated makefile check module dependencies and timestamps.
+$(COQ_TARGETS) $(MODULE_TARGETS): Makefile.coq
+	+$(MAKE) -f Makefile.coq $@

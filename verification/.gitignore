@@ -4,4 +4,7 @@
 *.glob
 .*.aux
 .lia.cache
+/.Makefile.coq.d
+
 *.log
+/docs/

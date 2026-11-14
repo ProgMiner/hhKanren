@@ -9,7 +9,16 @@ Fail Require Import Unification.UnificationRoots.
 
 Check search_unify.
 Check search_lower.
-Check search_lower_from_relation.
+Fail Check lower_bound.
+Fail Check Substitution.SubstitutionLower.lower_bound.
+Fail Check LowerSearch.lower_bound.
+Fail Check Substitution.SubstitutionLower.LowerSearch.lower_bound.
+Fail Check lower_bound_spec.
+Fail Check Substitution.SubstitutionLower.lower_bound_spec.
+Fail Check LowerSearch.lower_bound_spec.
+Fail Check Substitution.SubstitutionLower.LowerSearch.lower_bound_spec.
+Fail Check search_lower_from_relation.
+Fail Check LowerSearch.search_lower_from_relation.
 Check unify_result_correct.
 Check unify_iff_unify_result.
 Check lower_iff_search_lower.
@@ -49,6 +58,8 @@ Fail Check UnificationSearch.unify_work_fuel.
 Fail Check preflight_fuel.
 Fail Check UnificationSearch.preflight_fuel.
 Fail Check lower_fuel.
+Fail Check lower_fuel_normal_bound.
+Fail Check LowerSearch.lower_fuel_normal_bound.
 Fail Check UnificationSearch.lower_fuel.
 Fail Check Unification.UnificationCompleteness.UnificationSearch.lower_fuel.
 Fail Check Substitution.SubstitutionLower.lower_fuel.
@@ -68,6 +79,18 @@ Fail Check Timeout.
 Fail Check UnificationSearch.Timeout.
 
 (* These proof helpers are absent even via their implementation modules. *)
+Fail Check walk_bounded.
+Fail Check WalkImplementation.walk_bounded.
+Fail Check Substitution.SubstitutionWalk.walk_bounded.
+Fail Check Substitution.SubstitutionWalk.WalkImplementation.walk_bounded.
+Fail Check walk_bounded_sound.
+Fail Check walk_bounded_complete.
+Fail Check walk_bounded_spec.
+Fail Check walk_bounded_none.
+Fail Check walk_total_bounded.
+Fail Check store_normalizes_walk_bounded.
+Check walk_certificate.
+Check walk_total_spec.
 Fail Check walk_trace.
 Fail Check WalkBoundedProof.walk_trace.
 Fail Check walk_steps.
@@ -124,17 +147,22 @@ Fail Check Substitution.SubstitutionNormal.NormalFormImplementation.store_access
 Fail Check Substitution.SubstitutionNormal.NormalFormImplementation.normal_form_accessible.
 Check normal_form.
 Check normal_form_correct.
+Check Substitution.SubstitutionNormal.normal_con_inv.
+Check Substitution.SubstitutionNormal.normal_ids_below.
+Check Substitution.SubstitutionNormal.normal_substitution_instance_independent.
+Check Terms.occurs_id_in_term_ids.
+Fail Check search_term_normal_form.
+Fail Check search_term_normalize.
+Fail Check search_term_normalize_correct.
+Fail Check search_store_normalize.
+Fail Check search_store_normalize_correct.
 Fail Check certificate_computes.
 Fail Check Substitution.SubstitutionNormal.certificate_computes.
 
-(* Compatibility names compute through the accessibility-based interface. *)
-Example term_normalizer_is_accessibility_based : forall s t H,
-    search_term_normalize s t H = normal_form s H t.
-Proof. reflexivity. Qed.
-
-Example store_normalizer_is_accessibility_based : forall s H x,
-    search_store_normalize s H x = normal_substitution s H x.
-Proof. reflexivity. Qed.
+(** Вычисленная нормальная подстановка моделирует любое нормализуемое хранилище. *)
+Example computed_normal_substitution_is_model : forall s H,
+    store_model (normal_substitution s H) s.
+Proof. apply normal_substitution_is_model. Qed.
 
 Fail Check search_term_fuel.
 Fail Check search_store_fuel.

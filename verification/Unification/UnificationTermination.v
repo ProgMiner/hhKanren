@@ -5,32 +5,52 @@ Require Import Terms Substitution.Substitution Substitution.SubstitutionWalk
   Unification.Unification
   Substitution.SubstitutionLower.
 
+(** * Существование конечного поиска унификации
+
+    Реляционное описание ещё не даёт результата для произвольного входа.
+    Здесь для свежего нормализующегося состояния и ограниченного списка
+    уравнений строится результат вместе с выводом спецификации. Он может быть
+    как успешным состоянием, так и конечным отказом. *)
 Module Type UnificationSearchAPI.
+  (** При свежести, нормализации и ограниченности входа существует результат
+      вместе с выводом реляционной спецификации унификации. *)
   Parameter unify_terminates : forall (work : list equation) (s : state),
     fresh_state s -> store_normalizes (store s) ->
     equations_below (next_id s) work ->
     {r : option state | unify work s r}.
+  (** Публичное имя алгоритма, возвращающего результат с сертификатом вывода. *)
   Definition search_unify := unify_terminates.
+  (** Извлечение вычисленного результата из пары с доказательством корректности. *)
   Definition unify_result (work : list equation) (s : state)
       (FS : fresh_state s) (SN : store_normalizes (store s))
       (B : equations_below (next_id s) work) : option state :=
     proj1_sig (search_unify work s FS SN B).
+  (** Извлечённый результат удовлетворяет спецификации; доказательство берётся
+      из сертификата, возвращаемого поиском. *)
   Parameter unify_result_correct : forall work s FS SN B,
     unify work s (unify_result work s FS SN B).
 End UnificationSearchAPI.
 
 Module UnificationSearchImplementation : UnificationSearchAPI.
+(** Маркер наличия реализации поиска внутри модуля. *)
 Definition unification_implementation_marker := tt.
-Definition measure_fragment_marker := unification_implementation_marker.
 
-(** The first component is intended to count distinct reachable free roots;
-    the second counts the nodes of the normalized remaining equations. *)
+(** Лексикографический порядок: сначала сравнивается число свободных корней,
+    затем суммарный размер нормализованных оставшихся уравнений. Связывание
+    уменьшает первую компоненту; удаление или разложение уменьшает вторую,
+    если первая не уменьшилась. Для связывания нужно учесть выделяемые [lower]
+    псевдонимы, поэтому далее строятся обратные отображения трасс выделения. *)
 Definition unification_measure_lt (p q : nat * nat) : Prop :=
   slexprod nat nat lt lt p q.
 
+(** Порядок меры вполне обоснован как лексикографическое произведение двух
+    вполне обоснованных порядков на натуральных числах. *)
 Lemma unification_measure_wf : well_founded unification_measure_lt.
 Proof. apply wf_slexprod; apply Nat.lt_wf_0. Qed.
 
+(** Вторая компонента считает размеры после применения одной подстановки ко
+    всем сторонам оставшихся уравнений. Позже ею станет нормальная подстановка
+    текущего хранилища: сырой размер не учитывал бы раскрытие связанных имён. *)
 Fixpoint normalized_work_size (sigma : variable -> runtime_term)
     (work : list equation) : nat :=
   match work with
@@ -40,6 +60,8 @@ Fixpoint normalized_work_size (sigma : variable -> runtime_term)
         normalized_work_size sigma rest
   end.
 
+(** Удаление головного уравнения строго уменьшает размер: размер любого образа
+    положителен. *)
 Lemma normalized_work_drop : forall sigma a b todo,
     normalized_work_size sigma todo <
     normalized_work_size sigma ((a, b) :: todo).
@@ -47,15 +69,17 @@ Proof.
   intros; simpl; pose proof (term_size_positive (instance sigma a)); lia.
 Qed.
 
+(** Разложение двух пар уменьшает размер, удаляя два внешних конструктора;
+    утверждение следует раскрытием размера и арифметикой. *)
 Lemma normalized_work_decompose : forall sigma a b c d todo,
     normalized_work_size sigma ((a, c) :: (b, d) :: todo) <
     normalized_work_size sigma ((Con a b, Con c d) :: todo).
 Proof. intros; simpl; lia. Qed.
 
-(** A changing root name is harmless when it can be injected back into the
-    old roots.  To justify strict decrease, one old root must be absent from
-    the image.  These hypotheses still need to be established for lowering
-    and binding; the lemma by itself is not a termination theorem. *)
+(** Если переименованные новые корни без повторов включены в старые, но один
+    старый корень отсутствует в образе, новых корней строго меньше. Добавляем
+    отсутствующий корень к образу и сравниваем длины через включение. Сами
+    предпосылки для [lower] и связывания доказываются позднее. *)
 Lemma root_transfer_strict : forall (old new : list variable) rename x,
     NoDup (map rename new) ->
     incl (map rename new) old -> In x old ->
@@ -70,25 +94,31 @@ Proof.
   simpl in Bound. rewrite length_map in Bound. lia.
 Qed.
 
+(** Строгое уменьшение числа корней уменьшает меру независимо от второй
+    компоненты: используется первый случай лексикографического порядка. *)
 Lemma unification_measure_roots_decrease : forall (old new : list variable) cost cost',
     length new < length old ->
     unification_measure_lt (length new, cost') (length old, cost).
 Proof. intros; left; assumption. Qed.
 
+(** При неизменном числе корней удаление уравнения уменьшает вторую компоненту
+    меры по лемме о размере списка. *)
 Lemma unification_measure_drop : forall roots sigma a b todo,
     unification_measure_lt
       (roots, normalized_work_size sigma todo)
       (roots, normalized_work_size sigma ((a, b) :: todo)).
 Proof. intros; right; apply normalized_work_drop. Qed.
 
+(** При неизменном числе корней разложение пары уменьшает вторую компоненту
+    меры по лемме о размере после разложения. *)
 Lemma unification_measure_decompose : forall roots sigma a b c d todo,
     unification_measure_lt
       (roots, normalized_work_size sigma ((a, c) :: (b, d) :: todo))
       (roots, normalized_work_size sigma ((Con a b, Con c d) :: todo)).
 Proof. intros; right; apply normalized_work_decompose. Qed.
-Definition roots_fragment_marker := unification_implementation_marker.
 
-(** Finite sets of syntactic logical roots, represented without duplicates. *)
+(** Сырой список логических переменных получается обходом дерева и может
+    содержать повторы; следующее определение [term_roots] удаляет их. *)
 Fixpoint term_roots_raw (t : runtime_term) : list variable :=
   match t with
   | LVar x => [x]
@@ -96,9 +126,14 @@ Fixpoint term_roots_raw (t : runtime_term) : list variable :=
   | _ => []
   end.
 
+(** Корни представлены списком без повторов. Один и тот же корень в нескольких
+    местах терма учитывается один раз: это существенно для общей меры задачи,
+    где переменные могут разделяться между разными уравнениями. *)
 Definition term_roots (t : runtime_term) : list variable :=
   nodup variable_eq_dec (term_roots_raw t).
 
+(** Принадлежность сырому списку равносильна вхождению переменной в терм.
+    Индукция по терму использует объединение списков для пары. *)
 Lemma term_roots_raw_spec : forall t x,
     In x (term_roots_raw t) <-> occurs x t.
 Proof.
@@ -114,20 +149,23 @@ Proof.
     + intro H; inversion H; subst; auto.
 Qed.
 
-
-Definition bind_root (x : variable) (u : runtime_term) (y : variable) :=
-  if variable_eq_dec y x then u else LVar y.
-
+(** Удаление повторов не меняет множество вхождений; применяем спецификацию
+    сырого списка и свойство [nodup]. *)
 Lemma term_roots_spec : forall t x, In x (term_roots t) <-> occurs x t.
 Proof. intros; unfold term_roots; rewrite nodup_In; apply term_roots_raw_spec. Qed.
 
+(** Список корней не содержит повторов по свойству операции [nodup]. *)
 Lemma term_roots_nodup : forall t, NoDup (term_roots t).
 Proof. intros; apply NoDup_nodup. Qed.
 
-(** The inverse of the single fresh alias introduced by [Lower_younger]. *)
+(** Чтобы сравнить корни до и после выделения псевдонима, сопоставим новому
+    имени исходное. Отображение ниже возвращает [old] для [fresh], остальные
+    имена оставляя без изменения. *)
 Definition alias_origin (old fresh v : variable) : variable :=
   if variable_eq_dec v fresh then old else v.
 
+(** Обратное отображение отменяет переименование старого корня в свежий,
+    если [v] не было свежим именем. Доказательство разбирает равенства имён. *)
 Lemma alias_origin_rename : forall old fresh v,
     old <> fresh -> v <> fresh ->
     alias_origin old fresh
@@ -139,40 +177,9 @@ Proof.
   - destruct (variable_eq_dec v fresh); congruence.
 Qed.
 
-Lemma occurs_root_rename : forall t old fresh v,
-    occurs v t ->
-    occurs (if variable_eq_dec v old then fresh else v)
-      (instance (root_rename old fresh) t).
-Proof.
-  intros t old fresh v O; induction O; simpl.
-  - unfold root_rename; destruct (variable_eq_dec v old); constructor.
-  - now apply Occurs_left.
-  - now apply Occurs_right.
-Qed.
-
-Lemma occurs_root_rename_inv : forall t old fresh v,
-    occurs v (instance (root_rename old fresh) t) ->
-    exists w, occurs w t /\
-      v = (if variable_eq_dec w old then fresh else w).
-Proof.
-  induction t as [w|w|z|c|a IH b IH']; intros old fresh v O; simpl in O.
-  - unfold root_rename in O. destruct (variable_eq_dec w old) as [E|E].
-    + subst w. inversion O; subst. exists old; split; [constructor|].
-      destruct (variable_eq_dec old old); congruence.
-    + inversion O; subst. exists w; split; [constructor|].
-      destruct (variable_eq_dec w old); congruence.
-  - inversion O.
-  - destruct z.
-  - inversion O.
-  - inversion O; subst.
-    + match goal with H : occurs v (instance _ a) |- _ =>
-        destruct (IH old fresh v H) as [w [W E]] end.
-      exists w; split; [now apply Occurs_left|exact E].
-    + match goal with H : occurs v (instance _ b) |- _ =>
-        destruct (IH' old fresh v H) as [w [W E]] end.
-      exists w; split; [now apply Occurs_right|exact E].
-Qed.
-
+(** При свежести имени происхождение каждого переименованного корня встречается
+    в исходном терме. Применяем [occurs_root_rename_inv] из [Terms], затем
+    отменяем переименование леммой [alias_origin_rename]. *)
 Lemma alias_origin_occurs : forall t old fresh v,
     old <> fresh -> ~ occurs fresh t ->
     occurs v (instance (root_rename old fresh) t) ->
@@ -184,6 +191,8 @@ Proof.
   intro E; subst; contradiction.
 Qed.
 
+(** На корнях переименованного терма отображение происхождения инъективно,
+    если новое имя отсутствовало; восстанавливаем оба исходных вхождения. *)
 Lemma alias_origin_injective_on_renamed : forall t old fresh a b,
     old <> fresh -> ~ occurs fresh t ->
     occurs a (instance (root_rename old fresh) t) ->
@@ -198,6 +207,8 @@ Proof.
   now subst y.
 Qed.
 
+(** Происхождения всех корней переименованного терма включены в исходные корни;
+    это следует из соответствующей леммы о вхождениях. *)
 Lemma alias_origin_roots_incl : forall t old fresh,
     old <> fresh -> ~ occurs fresh t ->
     incl (map (alias_origin old fresh)
@@ -209,6 +220,8 @@ Proof.
   now apply term_roots_spec.
 Qed.
 
+(** Список происхождений переименованных корней не содержит повторов: исходный
+    список без повторов, а отображение происхождения на нём инъективно. *)
 Lemma alias_origin_roots_nodup : forall t old fresh,
     old <> fresh -> ~ occurs fresh t ->
     NoDup (map (alias_origin old fresh)
@@ -229,9 +242,13 @@ Proof.
     + apply IH; intros; apply Inj; simpl; auto.
 Qed.
 
-(** A trace records the actual chronological order of allocator renamings.
-    The freshness premise is global to the term, not per occurrence, so shared
-    roots remain shared. *)
+(** ** История псевдонимов и общие корни
+
+    Само выделение свежего имени не должно уменьшать число корней. Для строгой
+    оценки после связывания нужно отличить такое переименование от настоящего
+    исчезновения корня. Трасса перечисляет переименования в порядке выделения;
+    свежесть проверяется для всего промежуточного терма, поэтому общие корни
+    остаются общими и их можно проследить обратно без смешения. *)
 Inductive alias_trace : list (variable * variable) ->
     runtime_term -> runtime_term -> Prop :=
 | Alias_trace_nil : forall t, alias_trace [] t t
@@ -240,6 +257,8 @@ Inductive alias_trace : list (variable * variable) ->
     alias_trace steps (instance (root_rename old fresh) t) result ->
     alias_trace ((old, fresh) :: steps) t result.
 
+(** Происхождение конечного имени вычисляется в обратном порядке действий:
+    сначала отменяется хвост трассы, затем её первый шаг. *)
 Fixpoint alias_trace_origin (steps : list (variable * variable))
     (v : variable) : variable :=
   match steps with
@@ -248,6 +267,8 @@ Fixpoint alias_trace_origin (steps : list (variable * variable))
       alias_origin old fresh (alias_trace_origin rest v)
   end.
 
+(** Происхождение каждого конечного корня встречалось в начальном терме.
+    Индукция по трассе последовательно применяет обратную лемму для одного шага. *)
 Lemma alias_trace_origin_occurs : forall steps t u,
     alias_trace steps t u -> forall v,
     occurs v u -> occurs (alias_trace_origin steps v) t.
@@ -257,6 +278,9 @@ Proof.
   - eapply alias_origin_occurs; eauto.
 Qed.
 
+(** Разные конечные корни имеют разные происхождения. В индукции сначала
+    используется инъективность первого обратного шага на промежуточных корнях,
+    затем инъективность обратного отображения хвоста. *)
 Lemma alias_trace_origin_injective : forall steps t u,
     alias_trace steps t u -> forall a b,
     occurs a u -> occurs b u ->
@@ -269,6 +293,8 @@ Proof.
       alias_trace_origin_occurs.
 Qed.
 
+(** Каждый исходный корень представлен некоторым конечным корнем. Индукция
+    переносит вхождение вперёд и отменяет первый шаг по условию свежести. *)
 Lemma alias_trace_origin_surjective : forall steps t u,
     alias_trace steps t u -> forall v,
     occurs v t -> exists w, occurs w u /\ alias_trace_origin steps w = v.
@@ -280,6 +306,9 @@ Proof.
     intro Eq; subst; contradiction.
 Qed.
 
+(** Обратное отображение задаёт биекцию конечных корней с исходными: его образ
+    включён в исходные корни, не имеет повторов и покрывает их. Первое и третье
+    свойства следуют из переноса вхождений, второе — из инъективности. *)
 Theorem alias_trace_roots : forall steps t u,
     alias_trace steps t u ->
     incl (map (alias_trace_origin steps) (term_roots u)) (term_roots t) /\
@@ -307,6 +336,8 @@ Proof.
     apply in_map_iff; exists w; split; [exact E|]. now apply term_roots_spec.
 Qed.
 
+(** Переименование по трассе сохраняет число различных корней. Два включения
+    списков без повторов дают противоположные неравенства их длин. *)
 Corollary alias_trace_roots_cardinality : forall steps t u,
     alias_trace steps t u -> length (term_roots u) = length (term_roots t).
 Proof.
@@ -317,8 +348,9 @@ Proof.
   rewrite length_map in ForwardBound, BackBound; lia.
 Qed.
 
-(** One trace for a pair transports both components with the same inverse,
-    including roots shared between the components. *)
+(** Трасса пары раскладывается на трассы её компонентов с теми же шагами и
+    обратным отображением, в том числе для общих корней. Индукция использует
+    свежесть в целой паре для свежести в каждом компоненте. *)
 Lemma alias_trace_pair : forall steps a b u,
     alias_trace steps (Con a b) u ->
     exists a' b', u = Con a' b' /\
@@ -337,8 +369,10 @@ Proof.
       intro O; apply H0; [now apply Occurs_left|now apply Occurs_right].
 Qed.
 
-(** One concrete allocator step preserves the root set up to the inverse
-    alias map, for every term whose old normal form lacks the fresh ID. *)
+(** Один шаг выделения переносит корни нормальной формы обратно в исходные без
+    повторов. Детерминированность нормализации отождествляет новую форму с
+    переименованием старой, после чего применяются леммы об [alias_origin];
+    требуется отсутствие свежего имени в старой нормальной форме. *)
 Theorem normal_one_alias_roots : forall s old fresh t u v,
     old <> fresh -> lookup old s = None -> lookup fresh s = None ->
     normal s t u ->
@@ -354,9 +388,9 @@ Proof.
     assumption.
 Qed.
 
-(** Binding a variable makes it absent from every resulting normal form.
-    Root inclusion is an explicit hypothesis: it must account for all aliases
-    created by lowering before this lemma can establish termination. *)
+(** Связанная переменная отсутствует среди корней любой новой нормальной формы:
+    её вхождение требовало бы отсутствия записи, противоречащего [set]. Для
+    строгого уменьшения далее дополнительно нужно включение остальных корней. *)
 Lemma bound_root_absent : forall s x u t v,
     normal (StoreImpl.set x u s) t v -> ~ In x (term_roots v).
 Proof.
@@ -366,8 +400,9 @@ Proof.
   rewrite lookup_cons_eq in E; discriminate.
 Qed.
 
-(** If binding introduces no roots outside the pre-bind normal form, the
-    same inverse trace proves strict decrease, even when roots were renamed. *)
+(** После трассы и связывания число корней строго уменьшается, если новые корни
+    включены в промежуточные и связываемый корень там встречается. Его образ
+    отсутствует после связывания, а обратная трасса инъективно переносит остальные. *)
 Theorem bind_roots_strict_after_trace : forall steps old mid s x u t v,
     alias_trace steps old mid -> occurs x mid ->
     normal (StoreImpl.set x u s) t v ->
@@ -406,6 +441,8 @@ Proof.
     subst w. eapply bound_root_absent; eauto.
 Qed.
 
+(** Строгое уменьшение корней после трассы и связывания уменьшает всю
+    лексикографическую меру независимо от стоимости оставшейся работы. *)
 Corollary bind_measure_strict_after_trace : forall steps old mid s x u t v
     cost cost',
     alias_trace steps old mid -> occurs x mid ->
@@ -418,6 +455,9 @@ Proof.
   eapply bind_roots_strict_after_trace; eauto.
 Qed.
 
+(** Без переименований достаточно включения новых корней в старый список и
+    наличия там связанного корня. Применяется перенос корней с тождественным
+    отображением; связанный корень отсутствует в результате. *)
 Theorem bind_roots_strict_with_inclusion : forall s x u t v old,
     normal (StoreImpl.set x u s) t v -> In x old ->
     incl (term_roots v) old -> length (term_roots v) < length old.
@@ -430,6 +470,8 @@ Proof.
   - rewrite map_id; eapply bound_root_absent; exact N.
 Qed.
 
+(** Предыдущее строгое неравенство длин даёт уменьшение первой компоненты меры,
+    независимо от значений второй компоненты. *)
 Corollary bind_measure_strict_with_inclusion : forall s x u t v old cost cost',
     normal (StoreImpl.set x u s) t v -> In x old ->
     incl (term_roots v) old ->
@@ -439,7 +481,11 @@ Proof.
   eapply bind_roots_strict_with_inclusion; eauto.
 Qed.
 
-(** A store history records only the allocations actually performed by lower. *)
+(** До сих пор трасса описывала преобразование одного терма. Теперь свяжем её
+    с изменениями хранилища при [lower]. История записывает только действительные
+    выделения псевдонимов: на каждом шаге старый и свежий корни свободны и
+    различны. Одна история затем будет действовать на нормальные формы всех
+    термов, а не только терма, переданного в [lower]. *)
 Inductive alias_store_trace : list (variable * variable) ->
     substitution -> substitution -> Prop :=
 | Alias_store_nil : forall s, alias_store_trace [] s s
@@ -448,6 +494,8 @@ Inductive alias_store_trace : list (variable * variable) ->
     alias_store_trace steps (StoreImpl.set old (LVar fresh) s) out ->
     alias_store_trace ((old, fresh) :: steps) s out.
 
+(** Последовательные истории хранилища склеиваются конкатенацией списков.
+    Индукция по первой истории переносит начальное хранилище ко второй. *)
 Lemma alias_store_trace_app : forall xs s m,
     alias_store_trace xs s m -> forall ys out,
     alias_store_trace ys m out -> alias_store_trace (xs ++ ys) s out.
@@ -456,6 +504,8 @@ Proof.
     alias_store_trace.
 Qed.
 
+(** Инвариант истории для [lower]: при успехе и корректных границах существует
+    трасса от исходного хранилища к выходному; при неудаче условий нет. *)
 Definition lower_alias_history (x : variable) (t : runtime_term) (s : state)
     (result : option (runtime_term * state)) : Prop :=
   match result with
@@ -465,6 +515,9 @@ Definition lower_alias_history (x : variable) (t : runtime_term) (s : state)
       exists steps, alias_store_trace steps (store s) (store out)
   end.
 
+(** Оба отношения [lower] и [lower_head] удовлетворяют инварианту истории.
+    Взаимная индукция записывает выделение одним шагом, а истории компонентов
+    пары склеивает, используя сохранение свежести и расширение границы. *)
 Lemma lower_alias_history_mutual : forall x,
   (forall t s r, lower x t s r -> lower_alias_history x t s r) /\
   (forall t s r, lower_head x t s r -> walk (store s) t t ->
@@ -504,6 +557,8 @@ Proof.
     exists (as_ ++ bs). eapply alias_store_trace_app; eauto.
 Qed.
 
+(** Успешный [lower] действительно допускает историю выделений. Это первая
+    компонента взаимной индукции, специализированная на успешный результат. *)
 Theorem lower_alias_history_exists : forall x t s u out,
     lower x t s (Some (u, out)) -> fresh_state s ->
     fst x < next_id s -> ids_below (next_id s) t ->
@@ -513,6 +568,8 @@ Proof.
   exact (proj1 (lower_alias_history_mutual x) t s _ L).
 Qed.
 
+(** Последовательно применяет переименования истории к терму в прямом
+    хронологическом порядке; обратное отображение задаёт [alias_trace_origin]. *)
 Fixpoint apply_aliases (steps : list (variable * variable))
     (t : runtime_term) : runtime_term :=
   match steps with
@@ -521,6 +578,8 @@ Fixpoint apply_aliases (steps : list (variable * variable))
       apply_aliases rest (instance (root_rename old fresh) t)
   end.
 
+(** История хранилища переводит любую старую нормальную форму в её образ под
+    всеми переименованиями. Индукция применяет [normal_root_rename] на шаге. *)
 Theorem alias_store_trace_normal : forall steps s out,
     alias_store_trace steps s out -> forall t u,
     normal s t u -> normal out t (apply_aliases steps u).
@@ -530,6 +589,9 @@ Proof.
   - apply IHalias_store_trace. eapply normal_root_rename; eauto.
 Qed.
 
+(** Одна история успешного [lower] одновременно описывает изменение нормальных
+    форм всех термов. Равенство произвольной новой формы вычисленному образу
+    получается из переноса по истории и детерминированности нормализации. *)
 Corollary lower_all_normal_forms_alias : forall x t s u out,
     lower x t s (Some (u, out)) -> fresh_state s ->
     fst x < next_id s -> ids_below (next_id s) t ->
@@ -544,13 +606,18 @@ Proof.
   eapply alias_store_trace_normal; eauto.
 Qed.
 
-(** Allocation indices advance in the same order as the recorded aliases. *)
+(** Истории хранилища одной недостаточно для свежести имени в произвольном
+    терме. Запишем также индексы выделений: они последовательно идут от
+    начального счётчика до конечного, увеличиваясь на единицу на каждом шаге.
+    Начальная ограниченность терма тогда исключит в нём каждый новый индекс. *)
 Inductive alias_indices : list (variable * variable) -> nat -> nat -> Prop :=
 | Alias_indices_nil : forall n, alias_indices [] n n
 | Alias_indices_cons : forall old fresh steps n m,
     fst fresh = n -> alias_indices steps (S n) m ->
     alias_indices ((old, fresh) :: steps) n m.
 
+(** Согласованные последовательности индексов составляются конкатенацией;
+    индукция по первой последовательности сохраняет общий промежуточный индекс. *)
 Lemma alias_indices_app : forall xs n m,
     alias_indices xs n m -> forall ys k,
     alias_indices ys m k -> alias_indices (xs ++ ys) n k.
@@ -558,6 +625,8 @@ Proof.
   intros xs n m H; induction H; intros ys k T; simpl; eauto using alias_indices.
 Qed.
 
+(** Усиленный инвариант успешного [lower] совмещает историю хранилища с
+    точным продвижением счётчика выделений; неудача не требует истории. *)
 Definition lower_indexed_history (x : variable) (t : runtime_term) (s : state)
     (result : option (runtime_term * state)) : Prop :=
   match result with
@@ -568,6 +637,9 @@ Definition lower_indexed_history (x : variable) (t : runtime_term) (s : state)
         alias_indices steps (next_id s) (next_id out)
   end.
 
+(** Взаимная индукция по [lower] и [lower_head] строит индексированную историю.
+    Выделение добавляет текущий индекс, а обработка пары склеивает обе истории
+    и использует сохранение границ промежуточным состоянием. *)
 Lemma lower_indexed_history_mutual : forall x,
   (forall t s r, lower x t s r -> lower_indexed_history x t s r) /\
   (forall t s r, lower_head x t s r -> walk (store s) t t ->
@@ -609,6 +681,8 @@ Proof.
       alias_indices_app.
 Qed.
 
+(** При успехе [lower] существует история с точными начальным и конечным
+    индексами; утверждение извлекается из взаимного инварианта. *)
 Theorem lower_indexed_history_exists : forall x t s u out,
     lower x t s (Some (u, out)) -> fresh_state s ->
     fst x < next_id s -> ids_below (next_id s) t ->
@@ -619,37 +693,10 @@ Proof.
   exact (proj1 (lower_indexed_history_mutual x) t s _ L).
 Qed.
 
-Lemma occurs_id_in_term_ids : forall t x,
-    occurs x t -> In (fst x) (term_ids t).
-Proof.
-  intros t x H; induction H; simpl; auto using in_or_app.
-Qed.
-
-Lemma normal_ids_below : forall s t u n,
-    normal s t u -> store_below n s -> ids_below n t -> ids_below n u.
-Proof.
-  intros s t u n H; induction H; intros B T.
-  - eapply walk_ids_below; eauto.
-  - eapply walk_ids_below; eauto.
-  - eapply walk_ids_below; eauto.
-  - apply ids_below_pair.
-    pose proof (walk_ids_below _ _ _ _ H B T) as P.
-    apply ids_below_pair in P as [A C]. split; auto.
-Qed.
-
-Lemma root_rename_ids_below : forall t old fresh n,
-    ids_below n t -> fst fresh < n ->
-    ids_below n (instance (root_rename old fresh) t).
-Proof.
-  induction t as [v|v|z|c|a IH b IH']; intros old fresh n T F; simpl in *.
-  - unfold root_rename. destruct (variable_eq_dec v old); simpl in *;
-      unfold ids_below in *; simpl in *; intros i [<-|[]]; auto.
-  - exact T.
-  - destruct z.
-  - exact T.
-  - apply ids_below_pair in T as [A B]. apply ids_below_pair; split; auto.
-Qed.
-
+(** Индексированная история хранилища задаёт корректную трассу на любом терме,
+    ограниченном начальным счётчиком. Новый индекс не встречается в терме;
+    после переименования [root_rename_ids_below] из [Terms] сохраняет увеличенную
+    границу, позволяя применить индукцию к остальным шагам. *)
 Theorem alias_indices_trace : forall steps s out,
     alias_store_trace steps s out -> forall n m t,
     alias_indices steps n m -> ids_below n t ->
@@ -665,6 +712,9 @@ Proof.
       * lia.
 Qed.
 
+(** Для успешного [lower] одна трасса связывает старую и новую нормальные формы
+    любого исходно ограниченного терма. Индексы обеспечивают свежесть шагов,
+    а детерминированность отождествляет новую форму с результатом трассы. *)
 Theorem lower_normal_alias_trace : forall x t s u out,
     lower x t s (Some (u, out)) -> fresh_state s ->
     fst x < next_id s -> ids_below (next_id s) t ->
@@ -685,6 +735,8 @@ Proof.
   rewrite E. eapply alias_indices_trace; eauto.
 Qed.
 
+(** Сам по себе [lower] сохраняет число корней нормальной формы ограниченного
+    терма: построенная трасса переименований сохраняет мощность множества. *)
 Corollary lower_normal_roots_cardinality : forall x t s u out v a b,
     lower x t s (Some (u, out)) -> fresh_state s ->
     fst x < next_id s -> ids_below (next_id s) t ->
@@ -697,8 +749,10 @@ Proof.
   eapply alias_trace_roots_cardinality; eauto.
 Qed.
 
-(** The remaining inclusion expresses that the subsequent binding introduces
-    no roots outside the intermediate normal form. *)
+(** После [lower] и связывания мера строго уменьшается, если связываемый корень
+    встречается в промежуточной форме и новые корни включены в её корни.
+    Трасса [lower] позволяет применить общую лемму о связывании после трассы;
+    включение исключает появление корней за пределами промежуточной формы. *)
 Corollary lower_bind_measure_strict : forall x t s u out v old mid result
     rhs cost cost',
     lower x t s (Some (u, out)) -> fresh_state s ->
@@ -715,6 +769,16 @@ Proof.
   eapply bind_measure_strict_after_trace; eauto.
 Qed.
 
+(** Осталось обосновать включение корней, предполагавшееся в предыдущей оценке.
+    Для этого опишем связывание как одношаговую подстановку: она отображает [x]
+    в [u], а остальные переменные оставляет на месте. В отличие от
+    [root_rename], образ [u] может быть произвольным термом. *)
+Definition bind_root (x : variable) (u : runtime_term) (y : variable) :=
+  if variable_eq_dec y x then u else LVar y.
+
+(** Добавление связи свободного [x] заменяет в результате [walk] лишь головной
+    корень [x] на [u], если [u] свободен в новом хранилище. Индукция по пути
+    сохраняет прежние связи и отдельно разбирает свободный конечный корень. *)
 Lemma walk_bind_root : forall s x u t h,
     lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
     walk s t h ->
@@ -738,6 +802,9 @@ Proof.
   - constructor.
 Qed.
 
+(** Новая нормальная форма получается подстановкой [u] вместо [x] в старую.
+    Индукция по нормализации использует перенос [walk] и нормальность свободного
+    терма [u] относительно расширенного хранилища. *)
 Lemma normal_bind_root : forall s x u t v,
     lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
     normal s t v ->
@@ -758,6 +825,8 @@ Proof.
     + exact IHN2.
 Qed.
 
+(** Корень результата замены либо уже встречался в терме, либо пришёл из [u]
+    через вхождение [x]. Индукция по терму разбирает переменную и обе ветви пары. *)
 Lemma occurs_bind_root : forall t x u y,
     occurs y (instance (bind_root x u) t) ->
     occurs y t \/ (occurs x t /\ occurs y u).
@@ -780,6 +849,9 @@ Proof.
       * right; split; auto using Occurs_right.
 Qed.
 
+(** Связывание не добавляет корней за пределы старой нормальной формы, если
+    корни правой части уже входят в неё. Отсутствие [x] в [u] сохраняет
+    свободность [u]; затем детерминированность и разбор вхождений дают включение. *)
 Theorem bind_roots_inclusion : forall s x u t mid result,
     lookup x s = None -> unbound_term s u -> ~ occurs x u ->
     normal s t mid -> normal (StoreImpl.set x u s) t result ->
@@ -798,6 +870,9 @@ Proof.
   - apply Sub, term_roots_spec; exact A.
 Qed.
 
+(** Результат успешного [lower] является нормальной формой входного терма в
+    выходном хранилище. Сохранение нормализуемости и корректность [lower] как
+    модели подстановки отождествляют его с существующей нормальной формой. *)
 Theorem lower_output_normal : forall x t s u out,
     lower x t s (Some (u, out)) -> fresh_state s ->
     store_normalizes (store s) -> fst x < next_id s ->
@@ -809,7 +884,7 @@ Proof.
   assert (SO : store_normalizes (store out)).
   { intros y v Y. apply Preserve, store_normalizes_variable; exact SN. }
   pose proof (normal_substitution_correct (store out) SO) as NS.
-  pose proof (normal_substitution_model _ _ NS) as Model.
+  pose proof (normal_substitution_is_model (store out) SO) as Model.
   pose proof ((proj1 (lower_sound_mutual x)) _ _ _ L _ Model) as [_ Eq].
   rewrite (instance_unbound_normal_substitution _ _ NS _ UU) in Eq.
   destruct (Preserve t (store_normalizes_term _ SN t)) as [v V].
@@ -817,6 +892,8 @@ Proof.
   now subst v.
 Qed.
 
+(** Путь к корню [x] сохраняется при расширении хранилища, если [x] остаётся
+    свободным. Индукция по старому пути переносит каждую существующую связь. *)
 Lemma walk_extends_free_result : forall s out t x,
     lookup_extends s out -> lookup x out = None ->
     walk s t (LVar x) -> walk out t (LVar x).
@@ -827,6 +904,9 @@ Proof.
   - eapply Walk_bound; [eapply Ext; exact H|]. now apply IHW.
 Qed.
 
+(** Если [b] проходом сводится к входу [lower], его выход [u] нормализует и
+    исходный [b]. Обе старые формы переносятся одной историей псевдонимов;
+    детерминированность сопоставляет их с результатом [lower]. *)
 Theorem lower_walked_rhs_normal : forall x t s u out b,
     lower x t s (Some (u, out)) -> fresh_state s ->
     store_normalizes (store s) -> fst x < next_id s ->
@@ -844,6 +924,9 @@ Proof.
   now subst u.
 Qed.
 
+(** Для кодировки всей задачи связывание после [lower] не вводит посторонних
+    корней: нормальная форма правой стороны есть [u] и включена в целую пару.
+    Свободность цели и свойства [lower] позволяют применить [bind_roots_inclusion]. *)
 Theorem lower_bind_whole_roots_inclusion : forall x t s u out a b rest mid
     result,
     lower x t s (Some (u, out)) -> fresh_state s ->
@@ -872,8 +955,11 @@ Proof.
   now apply term_roots_spec.
 Qed.
 
-(** [rest] encodes all remaining equations; it is not assumed disjoint from
-    either side of the current equation. *)
+(** В полной задаче связывание левого корня строго уменьшает меру. Корень
+    встречается слева, а все корни результата [lower] уже есть справа;
+    поэтому применима строгая оценка после трассы с доказанным включением.
+    [rest] кодирует оставшиеся уравнения; общие корни между сторонами и хвостом
+    допускаются. *)
 Theorem lower_bind_whole_problem_strict : forall x t s u out a b rest old mid
     result cost cost',
     lower x t s (Some (u, out)) -> fresh_state s ->
@@ -913,6 +999,9 @@ Proof.
     now apply term_roots_spec.
 Qed.
 
+(** После удаления обработанного уравнения мера хвоста также строго меньше
+    исходной. Корни нормального хвоста включены в корни всей новой задачи,
+    а предыдущая теорема уже установила строгое уменьшение последних. *)
 Corollary lower_bind_recursive_problem_strict : forall x t s u out a b rest
     old mid whole tail cost cost',
     lower x t s (Some (u, out)) -> fresh_state s ->
@@ -945,15 +1034,9 @@ Proof.
   - lia.
 Qed.
 
-Lemma normal_con_inv : forall s a b v,
-    normal s (Con a b) v ->
-    exists a' b', v = Con a' b' /\ normal s a a' /\ normal s b b'.
-Proof.
-  intros s a b v N; inversion N; subst;
-    match goal with W : walk _ (Con _ _) _ |- _ => inversion W; subst end.
-  eauto.
-Qed.
-
+(** Перестановка сторон головного уравнения сохраняет число корней полной
+    нормальной задачи. Детерминированность отождествляет компоненты, а взаимное
+    включение списков корней без повторов даёт равенство длин. *)
 Lemma roots_problem_swap : forall s a b rest v w,
     normal s (Con a (Con b rest)) v ->
     normal s (Con b (Con a rest)) w ->
@@ -979,6 +1062,8 @@ Proof.
   lia.
 Qed.
 
+(** Нормализуемость кодировки задачи сохраняется при перестановке её сторон.
+    Разложив данную нормальную форму пары, собираем компоненты в обратном порядке. *)
 Lemma normal_problem_swap : forall s a b rest v,
     normal s (Con a (Con b rest)) v ->
     exists w, normal s (Con b (Con a rest)) w.
@@ -991,6 +1076,8 @@ Proof.
   eapply Normal_pair; [constructor|exact A|exact R].
 Qed.
 
+(** Симметричный случай связывания правого корня сводится к левому: меняем
+    стороны местами, переносим ограниченность и возвращаем исходное число корней. *)
 Corollary lower_bind_right_recursive_problem_strict :
   forall x t s u out a b rest old mid whole tail cost cost',
     lower x t s (Some (u, out)) -> fresh_state s ->
@@ -1020,13 +1107,16 @@ Proof.
   exact Strict.
 Qed.
 
-(** Encode the entire worklist, including its tail, as a single term. *)
+(** Кодировка всего списка уравнений одним термом сохраняет общие корни сторон
+    и хвоста: пустой список представлен константой, каждое уравнение — парой пар. *)
 Fixpoint worklist_term (work : list equation) : runtime_term :=
   match work with
   | [] => Cst 0
   | (a, b) :: todo => Con a (Con b (worklist_term todo))
   end.
 
+(** Ограниченность всех уравнений влечёт ограниченность их общей кодировки.
+    Индукция по списку разбивает ограниченность пары на её компоненты. *)
 Lemma worklist_term_below : forall work n,
     equations_below n work -> ids_below n (worklist_term work).
 Proof.
@@ -1036,8 +1126,12 @@ Proof.
     repeat rewrite ids_below_pair; auto.
 Qed.
 
-(** Normalization is kept in the task so the measure is a total function,
-    rather than a relation that might admit non-normalizing stores. *)
+(** ** Мера и сертифицированные рекурсивные вызовы
+
+    Задача поиска содержит список и состояние вместе со свидетельствами свежести,
+    нормализуемости и ограниченности. Свидетельство нормализуемости позволяет
+    вычислять нормальную форму и тем самым определить меру как всюду заданную
+    функцию на задачах, исключив ненормализующиеся хранилища. *)
 Record unification_task : Type := {
   task_work : list equation;
   task_state : state;
@@ -1046,6 +1140,9 @@ Record unification_task : Type := {
   task_below : equations_below (next_id task_state) task_work
 }.
 
+(** Мера задачи состоит из числа различных корней нормальной формы всей
+    кодировки и суммы размеров нормализованных сторон всех уравнений. Первая
+    компонента учитывает разделяемые корни один раз, вторая служит для разложения. *)
 Definition unification_task_measure (task : unification_task) : nat * nat :=
   (length (term_roots
     (normal_form (store (task_state task)) (task_normalizes task)
@@ -1054,30 +1151,22 @@ Definition unification_task_measure (task : unification_task) : nat * nat :=
      (normal_substitution (store (task_state task)) (task_normalizes task))
      (task_work task)).
 
+(** Порядок задач переносит лексикографический порядок пар по функции меры;
+    именно им ограничиваются рекурсивные вызовы вычислителя. *)
 Definition unification_task_lt (p q : unification_task) : Prop :=
   unification_measure_lt (unification_task_measure p)
     (unification_task_measure q).
 
+(** Порядок задач вполне обоснован как обратный образ вполне обоснованного
+    порядка числовых мер. *)
 Theorem unification_task_lt_wf : well_founded unification_task_lt.
 Proof.
   unfold unification_task_lt.
   apply wf_inverse_image, unification_measure_wf.
 Qed.
 
-Lemma normal_substitution_instance_independent : forall s S S' t,
-    instance (normal_substitution s S) t =
-    instance (normal_substitution s S') t.
-Proof.
-  intros s S S' t.
-  rewrite (instance_normal_substitution s (normal_substitution s S)
-    (normal_substitution_correct s S) t (normal_form s S t)
-    (normal_form_correct s S t)).
-  rewrite (instance_normal_substitution s (normal_substitution s S')
-    (normal_substitution_correct s S') t (normal_form s S' t)
-    (normal_form_correct s S' t)).
-  eapply normal_deterministic; apply normal_form_correct.
-Qed.
-
+(** Размер нормализованного списка не зависит от свидетельства нормализуемости.
+    Индукция по списку использует независимость образов обеих сторон уравнения. *)
 Lemma normalized_work_size_independent : forall s S S' work,
     normalized_work_size (normal_substitution s S) work =
     normalized_work_size (normal_substitution s S') work.
@@ -1087,6 +1176,9 @@ Proof.
     (normal_substitution_instance_independent s S S' b), IH.
 Qed.
 
+(** Удаление головного уравнения при неизменном состоянии уменьшает меру задачи.
+    Корни хвоста включены в корни целого; если их число не уменьшилось, строго
+    уменьшается размер работы, независимо от выбранных свидетельств нормализации. *)
 Lemma unification_task_drop_decreases : forall current next a b todo,
     task_work current = (a, b) :: todo -> task_work next = todo ->
     task_state next = task_state current -> unification_task_lt next current.
@@ -1126,7 +1218,9 @@ Proof.
     apply unification_measure_drop.
 Qed.
 
-(** Both binding orientations decrease the full-worklist measure. *)
+(** Успешное связывание любой стороны уменьшает меру задачи с полным списком.
+    Нормализуемость промежуточного состояния следует из [lower]; затем для каждой
+    ориентации применяется соответствующая строгая оценка рекурсивного хвоста. *)
 Lemma unification_task_bind_decreases :
   forall current next a b todo x t u mid,
     task_work current = (a, b) :: todo -> task_work next = todo ->
@@ -1162,9 +1256,10 @@ Proof.
   - eapply lower_bind_right_recursive_problem_strict; eauto.
 Qed.
 
-(** Decomposition uses the walked heads, which need not be the original
-    syntactic equation sides.  Both sides nevertheless have the same normal
-    forms as their walked heads. *)
+(** Разложение пройденных голов-пар уменьшает меру при неизменном состоянии.
+    Детерминированность связывает нормальные формы голов с исходными сторонами;
+    множества корней совпадают, а удаление двух конструкторов уменьшает размер.
+    Пройденные головы могут отличаться от исходных сторон синтаксически. *)
 Lemma unification_task_decompose_decreases :
   forall current next a b a1 a2 b1 b2 todo,
     task_work current = (a, b) :: todo ->
@@ -1262,8 +1357,10 @@ Proof.
   right; simpl; lia.
 Qed.
 
-(** Certified successor for removing the current equation.  The dependent
-    result can be passed directly to a well-founded recursive call. *)
+(** Перейдём от оценок меры к построению рекурсивных аргументов. Переход
+    удаления сохраняет состояние; ограниченность хвоста наследуется от списка.
+    Вместе с новой задачей возвращается доказательство строгого убывания,
+    необходимое для вызова по вполне обоснованному порядку. *)
 Definition unification_task_drop (current : unification_task)
     (a b : runtime_term) (todo : list equation)
     (E : task_work current = (a, b) :: todo) :
@@ -1281,8 +1378,9 @@ Proof.
   eapply unification_task_drop_decreases; simpl; eauto.
 Defined.
 
-(** A successful walked binding produces a smaller valid task in either
-    orientation, including the freshness and normalization certificates. *)
+(** Сертифицированный переход связывания строит задачу для хвоста с состоянием
+    после [put]. Границы извлекаются из проходов, инварианты сохраняются через
+    [lower], а отдельная лемма доказывает строгое уменьшение в обеих ориентациях. *)
 Definition unification_task_bind (current : unification_task)
     (a b : runtime_term) (todo : list equation) (x : variable)
     (t u : runtime_term) (mid : state)
@@ -1323,7 +1421,9 @@ Proof.
     [exact (proj1 X)|exact (proj2 X)].
 Defined.
 
-(** Certified successor for decomposition of two walked pair heads. *)
+(** Сертифицированный переход разложения сохраняет состояние и строит два новых
+    ограниченных уравнения из компонентов пройденных пар. Доказательство меры
+    позволяет передать полученную задачу рекурсивному вызову. *)
 Definition unification_task_decompose (current : unification_task)
     (a b a1 a2 b1 b2 : runtime_term) (todo : list equation)
     (E : task_work current = (a, b) :: todo)
@@ -1351,8 +1451,10 @@ Proof.
   eapply unification_task_decompose_decreases; simpl; eauto.
 Defined.
 
-(** A left-variable step, including finite lowering failure and the
-    recursive success case.  The continuation is supplied by WF induction. *)
+(** Шаг с переменной слева запускает конечный поиск [lower]: при неудаче
+    возвращает [None] с выводом неудачи, при успехе вызывает продолжение на
+    сертифицированной меньшей задаче и собирает вывод унификации. Продолжение
+    предоставляет индукция по вполне обоснованному порядку. *)
 Definition unification_task_left (current : unification_task)
     (a b : runtime_term) (todo : list equation) (x : variable)
     (t : runtime_term) (E : task_work current = (a, b) :: todo)
@@ -1367,8 +1469,9 @@ Proof.
     (task_fresh current) B WA WB) as [BX [BT Tail]].
   assert (X : fst x < next_id (task_state current))
     by (apply BX; simpl; auto).
-  destruct (search_lower x t (task_state current) (task_fresh current)
-    (task_normalizes current) X BT) as [[[u mid]|] L].
+  destruct (search_lower x t (task_state current)
+    (lower_terminates x t (task_state current) (task_fresh current)
+      (task_normalizes current) X BT)) as [[[u mid]|] L].
   - destruct (unification_task_bind current a b todo x t u mid E
       (or_introl (conj WA WB)) L) as [next [NW [NS LT]]].
     destruct (IH next LT) as [r R]. exists r. rewrite E.
@@ -1379,7 +1482,9 @@ Proof.
     eapply Unify_left_failure; eauto.
 Defined.
 
-(** The symmetric non-variable case uses the same certified binding step. *)
+(** Симметричный шаг с переменной справа и непеременной слева аналогично
+    разбирает результат [lower], используя тот же меньший переход связывания и
+    соответствующие правила правой стороны. *)
 Definition unification_task_right (current : unification_task)
     (a b : runtime_term) (todo : list equation) (x : variable)
     (t : runtime_term) (E : task_work current = (a, b) :: todo)
@@ -1395,8 +1500,9 @@ Proof.
     (task_fresh current) B WA WB) as [BT [BX Tail]].
   assert (X : fst x < next_id (task_state current))
     by (apply BX; simpl; auto).
-  destruct (search_lower x t (task_state current) (task_fresh current)
-    (task_normalizes current) X BT) as [[[u mid]|] L].
+  destruct (search_lower x t (task_state current)
+    (lower_terminates x t (task_state current) (task_fresh current)
+      (task_normalizes current) X BT)) as [[[u mid]|] L].
   - destruct (unification_task_bind current a b todo x t u mid E
       (or_intror (conj WA WB)) L) as [next [NW [NS LT]]].
     destruct (IH next LT) as [r R]. exists r. rewrite E.
@@ -1407,8 +1513,14 @@ Proof.
     eapply Unify_right_failure; eauto.
 Defined.
 
-(** The induction hypothesis is a computational certificate, not a mere
-    existential proposition. *)
+(** ** Конечный сертифицированный поиск
+
+    Вычислитель поиска строится вполне обоснованной индукцией по мере задачи.
+    Пустой список завершается успешно; для голов проходы существуют благодаря
+    нормализуемости. Равные головы удаляются, переменные связываются, конфликт
+    даёт неудачу, а пары разлагаются; каждый рекурсивный вызов сертифицирован.
+    Индукционное предположение возвращает вычислимый результат с выводом,
+    а не только доказательство существования в [Prop]. *)
 Definition unify_task_search (current : unification_task) :
     {r : option state | unify_work (task_work current) (task_state current) r}.
 Proof.
@@ -1417,13 +1529,12 @@ Proof.
   destruct (task_work current) as [|[a b] todo] eqn:E.
   - exists (Some (task_state current)). constructor.
   - pose proof (task_below current) as B. rewrite E in B.
-    destruct (walk_bounded (store (task_state current)) a) as [ha|] eqn:WA.
-    2: { exfalso. apply walk_bounded_none in WA.
-         apply WA. now apply store_normalizes_walkable, task_normalizes. }
-    destruct (walk_bounded (store (task_state current)) b) as [hb|] eqn:WB.
-    2: { exfalso. apply walk_bounded_none in WB.
-         apply WB. now apply store_normalizes_walkable, task_normalizes. }
-    apply walk_bounded_sound in WA; apply walk_bounded_sound in WB.
+    assert (A : walkable (store (task_state current)) a).
+    { now apply store_normalizes_walkable, task_normalizes. }
+    assert (C : walkable (store (task_state current)) b).
+    { now apply store_normalizes_walkable, task_normalizes. }
+    destruct (walk_certificate _ _ A) as [ha WA].
+    destruct (walk_certificate _ _ C) as [hb WB].
     destruct (walked_equation_search_bounds _ _ _ _ _ _
       (task_fresh current) B WA WB) as [BA [BB BT]].
     destruct (runtime_term_eq_dec ha hb) as [Equal|Different].
@@ -1457,6 +1568,8 @@ Proof.
       rewrite NW, NS in R. exact R.
 Defined.
 
+(** Упаковывает корректные входы в задачу и запускает вычислитель, возвращая
+    результат с выводом внутреннего отношения [unify_work]. *)
 Definition unify_work_terminates (work : list equation) (s : state)
     (FS : fresh_state s) (SN : store_normalizes (store s))
     (B : equations_below (next_id s) work) :
@@ -1464,6 +1577,8 @@ Definition unify_work_terminates (work : list equation) (s : state)
   unify_task_search {| task_work := work; task_state := s; task_fresh := FS;
     task_normalizes := SN; task_below := B |}.
 
+(** Завершение публичной унификации следует из завершения [unify_work]:
+    нормализуемость хранилища обеспечивает предварительное условие [unify]. *)
 Definition unify_terminates (work : list equation) (s : state)
     (FS : fresh_state s) (SN : store_normalizes (store s))
     (B : equations_below (next_id s) work) :
@@ -1473,17 +1588,19 @@ Proof.
   exists r. constructor; [now apply store_normalizes_normal_work|exact R].
 Defined.
 
-(** Executable search on valid, bounded inputs; no relational result is
-    required as a precondition. *)
+(** Публичное имя сертифицированного поиска на корректных ограниченных входах;
+    заранее предъявлять реляционный результат не требуется. *)
 Definition search_unify := unify_terminates.
-Definition search_unify_work := unify_work_terminates.
-Definition search_unify_store := unify_terminates.
 
+(** Извлекает вычисленный необязательный результат из сертифицированного поиска,
+    отбрасывая вторую компоненту зависимой пары. *)
 Definition unify_result (work : list equation) (s : state)
     (FS : fresh_state s) (SN : store_normalizes (store s))
     (B : equations_below (next_id s) work) : option state :=
   proj1_sig (search_unify work s FS SN B).
 
+(** Извлечённый результат удовлетворяет [unify]: доказательство является
+    второй компонентой той же пары, из которой взят результат. *)
 Theorem unify_result_correct : forall work s FS SN B,
     unify work s (unify_result work s FS SN B).
 Proof. intros; exact (proj2_sig (search_unify work s FS SN B)). Qed.
@@ -1491,6 +1608,9 @@ Proof. intros; exact (proj2_sig (search_unify work s FS SN B)). Qed.
 End UnificationSearchImplementation.
 Export UnificationSearchImplementation.
 
+(** Реляционная спецификация в точности характеризует вычисленный результат.
+    Вперёд применяется детерминированность [unify] вместе с корректностью
+    вычислителя, назад — подстановка равного результата в эту корректность. *)
 Theorem unify_iff_unify_result : forall work s FS SN B r,
     unify work s r <-> unify_result work s FS SN B = r.
 Proof.

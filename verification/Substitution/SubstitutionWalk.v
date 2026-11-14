@@ -4,20 +4,43 @@ Import ListNotations.
 Require Import Terms.
 Require Export Substitution.Substitution.
 
-(** Dereferencing may have no finite derivation, for example for a cyclic
-    store. Such absence of an answer is not a unification failure. *)
+(** * Разыменование головы
+
+    Поиск одной связи ещё не раскрывает цепочку переменных. Отношение [walk]
+    следует связям головы до свободной переменной или иной формы, но не
+    обходит компоненты пары. При цикле конечного вывода может не быть;
+    отсутствие результата не означает отказ унификации. *)
 Inductive walk (s : substitution) : runtime_term -> runtime_term -> Prop :=
+(** Свободная переменная остаётся собой. *)
 | Walk_free : forall x,
     lookup x s = None -> walk s (LVar x) (LVar x)
+(** Для связанной переменной продолжаем разыменование её значения. *)
 | Walk_bound : forall x t u,
     lookup x s = Some t -> walk s t u -> walk s (LVar x) u
+(** Эйгенпеременная уже является головой. *)
 | Walk_eigen : forall x, walk s (EVar x) (EVar x)
+(** Константа уже является головой. *)
 | Walk_constant : forall c, walk s (Cst c) (Cst c)
+(** Пара является головой: компоненты здесь не обходятся. *)
 | Walk_pair : forall a b, walk s (Con a b) (Con a b).
 
+(** Переменная в результате разыменования свободна: индукция по выводу
+    приводит к правилу [Walk_free]. *)
+Lemma walk_variable_free : forall s t y,
+    walk s t (LVar y) -> lookup y s = None.
+Proof.
+  intros s t y W; remember (LVar y) as h eqn:E.
+  induction W; inversion E; subst; eauto.
+Qed.
+
+(** Поскольку отношение допускает циклическое хранилище, существование
+    конечного разыменования записываем отдельно, а не предполагаем для любого
+    терма. *)
 Definition walkable (s : substitution) (t : runtime_term) : Prop :=
   exists u, walk s t u.
 
+(** Разыменование сохраняет ограничение идентификаторов при store_below;
+    индукция использует ограничение значения каждой найденной связи. *)
 Lemma walk_ids_below : forall s t u n,
     walk s t u -> store_below n s -> ids_below n t -> ids_below n u.
 Proof.
@@ -25,12 +48,14 @@ Proof.
   apply IHW; auto. apply (proj2 (B _ _ H)).
 Qed.
 
+(** Результат разыменовывается в себя; индукция доходит до конечной головы. *)
 Lemma walk_head_stable : forall s t u,
     walk s t u -> walk s u u.
 Proof.
   intros s t u W; induction W; try assumption; constructor; assumption.
 Qed.
 
+(** Конечный результат единственен: индукция сопоставляет выводы и lookup. *)
 Lemma walk_deterministic : forall s t u v,
   walk s t u -> walk s t v -> u = v.
 Proof.
@@ -43,6 +68,8 @@ Proof.
   end.
 Qed.
 
+(** Модель хранилища отождествляет терм с его разыменованной головой;
+    в связанном случае используется уравнение модели и индукция. *)
 Lemma walk_instance : forall s t u rho,
     walk s t u -> store_model rho s -> instance rho t = instance rho u.
 Proof.
@@ -52,6 +79,32 @@ Proof.
   - now apply IHwalk.
 Qed.
 
+(** Собственная переменная уровня выше уровня [x] исключает равенство образов
+    после обхода: оно нарушило бы ограничение видимости в образе [x]. *)
+Lemma walked_escape_no_model : forall s x t y rho,
+    walk (store s) t (EVar y) -> snd x < snd y ->
+    store_model rho (store s) -> scoped_instance rho ->
+    rho x <> instance rho t.
+Proof.
+  intros s x t y rho W L M S E.
+  pose proof (walk_instance _ _ _ _ W M) as I.
+  rewrite I in E; simpl in E.
+  specialize (S x); rewrite E in S; simpl in S; lia.
+Qed.
+
+(** Вхождение [x] под конструктором пары исключает конечное решение уравнения;
+    переносим равенство через [walk] и применяем лемму о вхождении. *)
+Lemma walked_occurs_pair_no_model : forall s x t a b rho,
+    walk (store s) t (Con a b) -> occurs x (Con a b) ->
+    store_model rho (store s) -> rho x <> instance rho t.
+Proof.
+  intros s x t a b rho W O M E.
+  apply (instance_occurs_pair x a b rho O).
+  rewrite <- (walk_instance _ _ _ _ W M). exact E.
+Qed.
+
+(** Разыменование сохраняет область видимости в scoped_store; для связи
+    ограничение её значения переносится монотонностью уровней. *)
 Lemma walk_preserves_scope : forall s t u,
     walk s t u -> scoped_store s -> forall k,
     scoped_term k t -> scoped_term k u.
@@ -62,17 +115,20 @@ Proof.
   now apply S with (x := x).
 Qed.
 
+(** Теперь, имея свойства отношения, можно потребовать от вычисления головы
+    сертификат именно этого отношения. Предпосылка [walkable] не обещает
+    результата для циклической цепочки. *)
 Module Type WALK_API.
-  Parameter walk_bounded : substitution -> runtime_term -> option runtime_term.
-  Parameter walk_bounded_sound : forall s t u,
-    walk_bounded s t = Some u -> walk s t u.
-  Parameter walk_bounded_complete : forall s t u,
-    walk s t u -> walk_bounded s t = Some u.
+  (** Вычисляет голову с сертификатом конечного разыменования. *)
+  Parameter walk_certificate : forall (s : substitution) (t : runtime_term),
+    walkable s t -> {u : runtime_term | walk s t u}.
 End WALK_API.
 
+(** Реализация выбирает достаточную границу по числу видимых ключей. *)
 Module WalkImplementation : WALK_API.
 
-(** [None] means that no finite walk was found, not unification failure. *)
+(** Разыменование с произвольным запасом шагов. [None] здесь может означать
+    только недостаток запаса и не является отказом унификации. *)
 Fixpoint walk_steps (fuel : nat) (s : substitution) (t : runtime_term)
     : option runtime_term :=
   match fuel with
@@ -89,10 +145,16 @@ Fixpoint walk_steps (fuel : nat) (s : substitution) (t : runtime_term)
       end
   end.
 
+(** Для фиксированного запуска берём число видимых ключей и ещё один шаг на
+    распознавание конечной головы. Ниже будет доказано, что этого запаса хватает
+    всякий раз, когда конечный вывод [walk] существует. *)
 Definition walk_bounded (s : substitution) (t : runtime_term)
     : option runtime_term :=
   walk_steps (S (length (keys s))) s t.
 
+(** Ограниченное вычисление не придумывает новых результатов: по каждому его
+    успеху восстанавливается вывод [walk]. Индукция по запасу сопоставляет
+    рекурсивному вызову переход по найденной связи. *)
 Theorem walk_steps_sound : forall fuel s t u,
     walk_steps fuel s t = Some u -> walk s t u.
 Proof.
@@ -107,6 +169,8 @@ Proof.
   - inversion H; subst. constructor.
 Qed.
 
+(** Любой конечный вывод walk воспроизводится при некотором запасе;
+    индукция добавляет единицу на каждую пройденную связь. *)
 Theorem walk_steps_complete : forall s t u,
     walk s t u -> exists fuel, walk_steps fuel s t = Some u.
 Proof.
@@ -118,6 +182,9 @@ Proof.
   - exists 1; reflexivity.
 Qed.
 
+(** Увеличение запаса не меняет успешный результат: индукция по исходному
+    запасу повторяет те же поиски связей, а на конечной голове результат
+    уже не зависит от оставшегося запаса. Для [None] такого утверждения нет. *)
 Lemma walk_steps_more : forall fuel s t u,
     walk_steps fuel s t = Some u -> forall extra,
     walk_steps (fuel + extra) s t = Some u.
@@ -131,6 +198,9 @@ Proof.
   - exact H.
 Qed.
 
+(** Таким образом, существование подходящего запаса характеризует именно
+    конечные выводы [walk]. Эта эквивалентность пока не выбирает запас заранее:
+    фиксированную границу обоснуем с помощью следа связанных переменных. *)
 Theorem walk_steps_spec : forall s t u,
     walk s t u <-> exists fuel, walk_steps fuel s t = Some u.
 Proof.
@@ -138,12 +208,15 @@ Proof.
   intros [fuel H]; eapply walk_steps_sound; eauto.
 Qed.
 
+(** Успех вычисления с фиксированной границей корректен по walk_steps_sound. *)
 Theorem walk_bounded_sound : forall s t u,
     walk_bounded s t = Some u -> walk s t u.
 Proof. unfold walk_bounded; eauto using walk_steps_sound. Qed.
 
-(** The list records precisely the bound variables traversed by the walk.
-    Its length plus one is the least successful budget. *)
+(** След содержит пройденные связанные переменные без повторов и только из
+    ключей хранилища; его длина плюс единица — минимальный успешный запас.
+    Повтор привёл бы к противоречию между неудачей с меньшим запасом и
+    сохранением успеха при увеличении запаса. *)
 Lemma walk_trace : forall s t u, walk s t u ->
     exists xs, NoDup xs /\
       (forall x, In x xs -> In x (keys s)) /\
@@ -180,6 +253,8 @@ Proof.
       intros; contradiction.
 Qed.
 
+(** Фиксированной границы хватает для любого конечного walk: след без повторов
+    не длиннее списка ключей, а дополнительный запас сохраняет результат. *)
 Theorem walk_bounded_complete : forall s t u,
     walk s t u -> walk_bounded s t = Some u.
 Proof.
@@ -193,52 +268,36 @@ Proof.
   now apply walk_steps_more.
 Qed.
 
-End WalkImplementation.
-Export WalkImplementation.
-
-Corollary walk_bounded_spec : forall s t u,
-    walk_bounded s t = Some u <-> walk s t u.
-Proof.
-  split; [apply walk_bounded_sound|apply walk_bounded_complete].
-Qed.
-
-Corollary walk_bounded_none : forall s t,
-    walk_bounded s t = None <-> ~ walkable s t.
-Proof.
-  intros s t; split.
-  - intros N [u W]. apply walk_bounded_complete in W. congruence.
-  - intros N. destruct (walk_bounded s t) as [u|] eqn:W; auto.
-    exfalso; apply N. exists u. now apply walk_bounded_sound.
-Qed.
-
-(** The bounded computation supplies the witness; walkability only rules out
-    its [None] branch, without eliminating an existential proof into [Type]. *)
+(** Ограниченное вычисление даёт голову с доказательством [walk]. *)
 Definition walk_certificate (s : substitution) (t : runtime_term)
     (W : walkable s t) : {u : runtime_term | walk s t u}.
 Proof.
   destruct (walk_bounded s t) as [u|] eqn:Result.
-  - exists u. now apply walk_bounded_spec.
+  - exists u. now apply walk_bounded_sound.
   - exfalso. destruct W as [u H].
     apply walk_bounded_complete in H. congruence.
 Defined.
 
+End WalkImplementation.
+Export WalkImplementation.
+
+(** Извлекает голову из сертификата конечного разыменования. *)
 Definition walk_total (s : substitution) (t : runtime_term)
     (W : walkable s t) : runtime_term :=
   proj1_sig (walk_certificate s t W).
 
+(** Извлечённая голова удовлетворяет walk по второй проекции сертификата. *)
 Theorem walk_total_spec : forall s t W,
     walk s t (walk_total s t W).
 Proof. intros; apply (proj2_sig (walk_certificate s t W)). Qed.
 
-Theorem walk_total_bounded : forall s t W,
-    walk_bounded s t = Some (walk_total s t W).
-Proof. intros; apply walk_bounded_spec, walk_total_spec. Qed.
-
+(** Любой другой результат равен извлечённому по детерминированности walk. *)
 Theorem walk_total_unique : forall s t W u,
     walk s t u -> walk_total s t W = u.
 Proof. intros; eapply walk_deterministic; eauto using walk_total_spec. Qed.
 
-(** A self-loop cannot have a finite relational walk derivation. *)
+(** Петля на себе не допускает конечного walk: индукция по выводу приводит
+    к тому же случаю с меньшим выводом. *)
 Theorem walk_self_loop_no_result : forall s x,
     lookup x s = Some (LVar x) -> forall u, ~ walk s (LVar x) u.
 Proof.
@@ -248,4 +307,26 @@ Proof.
   apply IHW; congruence.
 Qed.
 
-
+(** Рассмотрим теперь добавление связи между двумя различными свободными
+    переменными [old] и [fresh]. Старый конечный вывод [walk] переносится в
+    расширенное хранилище: если его результатом была [old], новая голова есть
+    [fresh]; все остальные головы не меняются. Именно это изменение выражает
+    [rename_head] из [Terms], не затрагивая компоненты пары. Индукция по старому
+    выводу сохраняет прежние связи и разбирает свободную конечную голову. *)
+Lemma walk_root_rename : forall s old fresh t u,
+    old <> fresh -> lookup old s = None -> lookup fresh s = None ->
+    walk s t u ->
+    walk (StoreImpl.set old (LVar fresh) s) t (rename_head old fresh u).
+Proof.
+  intros s old fresh t u Ne Old Fresh W.
+  induction W; simpl.
+  - unfold root_rename. destruct (variable_eq_dec x old) as [E|E].
+    + subst x. eapply Walk_bound; [apply lookup_cons_eq|].
+      apply Walk_free. rewrite lookup_cons_neq; [exact Fresh|congruence].
+    + apply Walk_free. now rewrite lookup_cons_neq.
+  - eapply Walk_bound; [|exact IHW].
+    rewrite lookup_cons_neq; [exact H|]. congruence.
+  - constructor.
+  - constructor.
+  - constructor.
+Qed.

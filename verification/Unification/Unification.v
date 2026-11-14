@@ -3,13 +3,26 @@ Import ListNotations.
 Require Import Terms.
 Require Export Substitution.SubstitutionLower.
 
+(** * Унификация как отношение поиска
+
+    Теперь соберём разыменование и понижение в решение списка уравнений.
+    Унификация работает со списком уравнений и состоянием хранилища. Обход
+    [walk] раскрывает связанные головы, а [lower] проверяет допустимость связи
+    по уровням и при необходимости выделяет свежие псевдонимы. Уровень здесь
+    ограничивает видимость переменных в терме, а не задаёт домен мира Крипке.
+    Ниже сначала определено отношение поиска, затем установлены его
+    детерминированность и инварианты, необходимые для продолжения поиска. *)
+
+(** Уравнение состоит из двух исполняемых термов. *)
 Definition equation := (runtime_term * runtime_term)%type.
 
+(** Подстановка моделирует список уравнений, если у каждой пары равны образы. *)
 Definition equations_model (rho : variable -> runtime_term)
     (work : list equation) : Prop :=
   Forall (fun ab => instance rho (fst ab) = instance rho (snd ab)) work.
 
-(** A rigid clash excludes pairs, which are decomposed left-to-right. *)
+(** Жёсткое несовпадение голов: конструкторы различны либо их метки не равны;
+    две пары разбираются отдельно и сюда не входят. *)
 Inductive clash : runtime_term -> runtime_term -> Prop :=
 | Clash_constants : forall c d, c <> d -> clash (Cst c) (Cst d)
 | Clash_eigens : forall x y, x <> y -> clash (EVar x) (EVar y)
@@ -20,12 +33,33 @@ Inductive clash : runtime_term -> runtime_term -> Prop :=
 | Clash_constant_pair : forall c a b, clash (Cst c) (Con a b)
 | Clash_pair_constant : forall a b c, clash (Con a b) (Cst c).
 
-Definition non_variable (t : runtime_term) : Prop :=
-  match t with LVar _ => False | _ => True end.
+(** Жёсткий конфликт не устраняется подстановкой: после подстановки остаётся
+    различие конструкторов или их меток. Это свойство пригодится при разборе
+    конечного отказа унификации. *)
+Lemma clash_instance_neq : forall a b rho,
+    clash a b -> instance rho a <> instance rho b.
+Proof.
+  intros a b rho H; inversion H; subst; simpl; congruence.
+Qed.
 
-(** Finite derivations yield [Some s] for success or [None] for failure.
-    No derivation represents absence of an answer, not [None]. Equal walked
-    terms are skipped first; otherwise the left variable has priority. *)
+(** Конфликт после обхода исключает равенство исходных образов в любой модели
+    хранилища даже без предпосылок свежести и уровней: [walk] сохраняет образ,
+    а конфликт подстановкой не устраняется. *)
+Lemma walked_clash_no_model : forall s a b a' b' rho,
+    walk (store s) a a' -> walk (store s) b b' -> clash a' b' ->
+    store_model rho (store s) -> instance rho a <> instance rho b.
+Proof.
+  intros s a b a' b' rho A B C M E.
+  apply (clash_instance_neq _ _ rho C).
+  rewrite <- (walk_instance _ _ _ _ A M),
+    <- (walk_instance _ _ _ _ B M).
+  exact E.
+Qed.
+
+(** Конечный вывод списка и взаимное отношение для пройденных голов дают
+    [Some s] при успехе или [None] при отказе. Отсутствие вывода само по себе
+    не означает отказа. Равные головы пропускаются; иначе левая переменная
+    имеет приоритет, пары раскладываются слева направо, а конфликт даёт отказ. *)
 Inductive unify_work : list equation -> state -> option state -> Prop :=
 | Unify_done : forall s, unify_work [] s (Some s)
 | Unify_walk : forall a b todo s a' b' result,
@@ -57,28 +91,29 @@ with unify_heads :
 | Unify_clash : forall a b todo s,
     clash a b -> unify_heads a b todo s None.
 
-Inductive normal_work (s : substitution) : list equation -> Prop :=
-| Normal_work_nil : normal_work s []
-| Normal_work_cons : forall a b a' b' todo,
-    normal s a a' -> normal s b b' -> normal_work s todo ->
-    normal_work s ((a, b) :: todo).
+(** Обе стороны каждого уравнения имеют нормальную форму в подстановке [s]. *)
+Definition normal_work (s : substitution) (work : list equation) : Prop :=
+  Forall (fun ab => normalizes s (fst ab) /\ normalizes s (snd ab)) work.
 
-(** The relational specification requires all input equations to normalize.
-    Their normalized values are not substituted into the worklist. *)
-Inductive unify : list equation -> state -> option state -> Prop :=
-| Unify_run : forall work s result,
-    normal_work (store s) work -> unify_work work s result ->
-    unify work s result.
+(** Отделим сам вывод от условия на вход: спецификация требует нормализуемости
+    обеих сторон каждого уравнения, но не заменяет список нормальными формами.
+    Ниже видно, почему при нормализующемся хранилище это условие выполняется. *)
+Definition unify (work : list equation) (s : state) (result : option state)
+    : Prop :=
+  normal_work (store s) work /\ unify_work work s result.
 
+(** Нормализации хранилища достаточно для нормализации всех входных уравнений.
+    Индукция по списку нормализует обе стороны его головы. *)
 Lemma store_normalizes_normal_work : forall s work,
     store_normalizes s -> normal_work s work.
 Proof.
-  intros s work S; induction work as [|[a b] todo IH]; [constructor|].
-  destruct (store_normalizes_term _ S a) as [a' A].
-  destruct (store_normalizes_term _ S b) as [b' B].
-  eapply Normal_work_cons; eauto.
+  intros s work S; unfold normal_work.
+  induction work as [|[a b] todo IH]; constructor; simpl; auto.
+  split; apply store_normalizes_term; exact S.
 Qed.
 
+(** При нормализующемся хранилище внешняя предпосылка спецификации избыточна.
+    В обратную сторону используется нормализация всех уравнений. *)
 Lemma unify_iff_unify_work : forall work s result,
     store_normalizes (store s) ->
     (unify work s result <-> unify_work work s result).
@@ -88,24 +123,32 @@ Proof.
   - intro H; constructor; [now apply store_normalizes_normal_work|exact H].
 Qed.
 
-(** Rigid clashes are symmetric, unequal, and never involve a logical
-    variable or two pairs. *)
+(** Ориентация уравнения не влияет на жёсткий конфликт. Это позволяет
+    использовать одни и те же рассуждения об отказе для обеих сторон;
+    доказательство разбирает возможные несовпадения конструкторов и меток. *)
 Lemma clash_sym : forall a b, clash a b -> clash b a.
 Proof.
   intros a b H; inversion H; subst; constructor; congruence.
 Qed.
 
+(** Конфликт сильнее простого синтаксического неравенства: он свидетельствует
+    о несовпадении жёстких голов. В частности, конфликтующие термы различны;
+    обратное направление для произвольных термов здесь не утверждается. *)
 Lemma clash_neq : forall a b, clash a b -> a <> b.
 Proof.
   intros a b H; inversion H; subst; congruence.
 Qed.
 
+(** Ни одна сторона жёсткого конфликта не является логической переменной;
+    это непосредственно следует из разбора конструкторов конфликта. *)
 Lemma clash_non_variable : forall a b,
     clash a b -> non_variable a /\ non_variable b.
 Proof.
   intros a b H; inversion H; simpl; auto.
 Qed.
 
+(** Конфликт в точности означает неравенство непеременных голов, не являющихся
+    одновременно парами. Обратное направление — перебор форм обоих термов. *)
 Lemma clash_classification : forall a b,
     clash a b <->
     non_variable a /\ non_variable b /\ a <> b /\
@@ -123,7 +166,8 @@ Proof.
     exfalso; apply Hpair; do 4 eexists; split; reflexivity.
 Qed.
 
-(** Once walked heads clash, no other unification branch can apply. *)
+(** При конфликте голов результат обязательно [None]: остальные правила
+    несовместимы с формами этих голов. *)
 Lemma unify_heads_clash : forall a b todo s result,
     clash a b -> unify_heads a b todo s result -> result = None.
 Proof.
@@ -131,6 +175,8 @@ Proof.
     try reflexivity; inversion Hclash; subst; congruence.
 Qed.
 
+(** Равные головы могут только пропускаться; инверсия вывода исключает
+    связывание, разложение и конфликт. *)
 Lemma unify_heads_equal : forall t todo s result,
     unify_heads t t todo s result -> unify_work todo s result.
 Proof.
@@ -145,6 +191,9 @@ Scheme unify_work_ind' := Induction for unify_work Sort Prop
 with unify_heads_ind' := Induction for unify_heads Sort Prop.
 Combined Scheme unify_mutind from unify_work_ind', unify_heads_ind'.
 
+(** Успешный поиск сохраняет прежние записи хранилища; для голов нужны их
+    свобода в исходном состоянии. Взаимная индукция соединяет расширения
+    после [lower], добавления связи и рекурсивного вызова. *)
 Lemma unify_lookup_extends_mutual :
   (forall w s r, unify_work w s r -> forall out,
     r = Some out -> lookup_extends (store s) (store out)) /\
@@ -168,6 +217,8 @@ Proof.
   - eauto.
 Qed.
 
+(** Успешная унификация расширяет хранилище, не изменяя старые записи.
+    Следует из компоненты для списка взаимной индукции. *)
 Lemma unify_lookup_extends : forall work s out,
   unify work s (Some out) -> lookup_extends (store s) (store out).
 Proof.
@@ -175,6 +226,8 @@ Proof.
   eapply (proj1 unify_lookup_extends_mutual); eauto.
 Qed.
 
+(** Результат списка и результат обработки голов однозначны. Взаимная индукция
+    сопоставляет правила, используя однозначность [walk] и [lower]. *)
 Lemma unify_deterministic_mutual :
   (forall w s r, unify_work w s r ->
     forall r', unify_work w s r' -> r = r') /\
@@ -209,6 +262,8 @@ Proof.
   all: try solve [simpl in *; contradiction | eauto | congruence].
 Qed.
 
+(** Два вывода спецификации на одном входе имеют одинаковый результат;
+    это компонента для списка предыдущей взаимной индукции. *)
 Lemma unify_deterministic : forall work s r r',
   unify work s r -> unify work s r' -> r = r'.
 Proof.
@@ -216,9 +271,13 @@ Proof.
   eapply (proj1 unify_deterministic_mutual); eauto.
 Qed.
 
+(** Общая граница для списка уравнений позволяет выбирать новые имена так,
+    чтобы они не встречались ни в одной из ещё не обработанных сторон. *)
 Definition equations_below n (work : list equation) :=
   Forall (fun ab => ids_below n (fst ab) /\ ids_below n (snd ab)) work.
 
+(** Модель ограниченного списка переносится между подстановками, совпадающими
+    ниже его границы; границу можно увеличить. Доказательство действует поэлементно. *)
 Lemma equations_transport : forall n m rho sigma work,
     n <= m -> same_below n rho sigma -> equations_below n work ->
     equations_model rho work ->
@@ -234,32 +293,10 @@ Proof.
       <- (instance_same_below n rho sigma b Y A).
 Qed.
 
-Theorem bind_preserves_normalization : forall x t s u mid,
-    lower x t s (Some (u, mid)) -> fresh_state s ->
-    fst x < next_id s -> ids_below (next_id s) t ->
-    fresh_state (put x u mid) /\ next_id s <= next_id (put x u mid) /\
-    (forall v, normalizes (store s) v ->
-      normalizes (store (put x u mid)) v).
-Proof.
-  intros x t s u mid L FS X T.
-  destruct (lower_structure x t s u mid L FS X T)
-    as [FM [NM [BU [SU [UU [NX [LOW N]]]]]]].
-  assert (U : unbound_term (StoreImpl.set x u (store mid)) u).
-  { intros y O; rewrite lookup_cons_neq.
-    - apply UU; exact O.
-    - intro E; subst; contradiction. }
-  split.
-  - intros y v I.
-    change (lookup y (StoreImpl.set x u (store mid)) = Some v) in I.
-    destruct (variable_eq_dec y x) as [E|E].
-    + subst y; rewrite lookup_cons_eq in I; inversion I; subst; split;
-        [simpl; lia|exact BU].
-    + rewrite lookup_cons_neq in I by exact E. apply FM; exact I.
-  - split; [exact NM|]. intros v V.
-    apply normalizes_cons_unbound; [exact U|now apply N].
-Qed.
-
-(** The invariants needed to continue a work-list search after a binding. *)
+(** Вернёмся к успешному связыванию: [bind_preserves_normalization] из
+    [SubstitutionLower] сохраняет свежесть и нормализуемость прежних термов.
+    Для продолжения поиска отсюда получаем нормализуемость хранилища и, по
+    монотонности границ, ограниченность оставшихся уравнений. *)
 Corollary bind_preserves_search_invariants : forall x t s u mid todo,
     lower x t s (Some (u, mid)) -> fresh_state s ->
     store_normalizes (store s) -> fst x < next_id s ->
@@ -278,7 +315,8 @@ Proof.
     intros [a b] [A B']; split; eapply ids_below_mono; eauto.
 Qed.
 
-(** Walking the next equation preserves the bounds needed by [search_lower]. *)
+(** Обход обеих сторон сохраняет их ограниченность, а хвост остаётся ограничен.
+    Разбираем ограничение списка и применяем сохранение границ при [walk]. *)
 Lemma walked_equation_search_bounds : forall a b a' b' todo s,
     fresh_state s -> equations_below (next_id s) ((a, b) :: todo) ->
     walk (store s) a a' -> walk (store s) b b' ->
@@ -290,8 +328,8 @@ Proof.
   repeat split; eauto using walk_ids_below.
 Qed.
 
-(** Either orientation of a walked variable equation supplies the same
-    invariants for continuing after its successful binding. *)
+(** В любой ориентации переменной в пройденном уравнении связывание сохраняет
+    инварианты поиска. Границы извлекаются после обхода обеих сторон. *)
 Corollary walked_bind_preserves_search_invariants :
   forall a b a' b' todo s x t u mid,
     fresh_state s -> store_normalizes (store s) ->
@@ -314,6 +352,8 @@ Proof.
   eapply bind_preserves_search_invariants; eauto.
 Qed.
 
+(** Инвариант успешного результата списка фиксирует свежесть, рост счётчика и
+    сохранение нормализуемости; для отказа условие тривиально. *)
 Definition work_normalization work s result : Prop :=
   match result with
   | None => True
@@ -322,9 +362,12 @@ Definition work_normalization work s result : Prop :=
       (forall v, normalizes (store s) v -> normalizes (store out) v)
   end.
 
+(** Тот же инвариант для списка с заданными головами [a] и [b]. *)
 Definition heads_normalization a b todo s result : Prop :=
   work_normalization ((a,b)::todo) s result.
 
+(** Увеличение границы сохраняет ограниченность списка: применяем монотонность
+    идентификаторов к обеим сторонам каждого уравнения. *)
 Lemma equations_below_mono : forall n m work,
     n <= m -> equations_below n work -> equations_below m work.
 Proof.
@@ -332,6 +375,8 @@ Proof.
   intros [a b] [A B']; split; eapply ids_below_mono; eauto.
 Qed.
 
+(** Все выводы списка и голов удовлетворяют инварианту нормализации. Взаимная
+    индукция использует сохранение при связывании и разбирает пары покомпонентно. *)
 Lemma unify_normalization_mutual :
   (forall work s r, unify_work work s r -> work_normalization work s r) /\
   (forall a b todo s r, unify_heads a b todo s r ->
@@ -376,6 +421,8 @@ Proof.
   - auto.
 Qed.
 
+(** Успешный поиск сохраняет свежесть и нормализуемость при ограниченном входе;
+    это непосредственная специализация взаимного инварианта. *)
 Theorem unify_work_preserves_normalization : forall work s out,
     unify_work work s (Some out) -> fresh_state s ->
     equations_below (next_id s) work ->
@@ -385,6 +432,7 @@ Proof.
   intros work s out U; exact (proj1 unify_normalization_mutual work s _ U).
 Qed.
 
+(** То же сохранение для внешней спецификации: извлекаем вывод поиска. *)
 Corollary unify_preserves_normalization : forall work s out,
     unify work s (Some out) -> fresh_state s ->
     equations_below (next_id s) work ->
@@ -395,6 +443,8 @@ Proof.
   eapply unify_work_preserves_normalization; eauto.
 Qed.
 
+(** Если исходное хранилище нормализуется, успешная унификация сохраняет и это
+    свойство: применяем сохранение нормализуемости к каждой переменной. *)
 Theorem unify_preserves_store_normalization : forall work s out,
     unify work s (Some out) -> fresh_state s ->
     equations_below (next_id s) work -> store_normalizes (store s) ->
@@ -407,4 +457,3 @@ Proof.
   split; [exact F|]. split; [exact N|]. split; [|exact P].
   intros x t I; apply P, store_normalizes_variable; exact S.
 Qed.
-

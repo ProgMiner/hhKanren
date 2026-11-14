@@ -1,6 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms Substitution.SubstitutionNormal
+Require Import Terms Substitution.SubstitutionNormal Substitution.SubstitutionLower
   Unification.Unification Unification.UnificationSoundness
   Unification.UnificationCompleteness.
 
@@ -38,9 +38,8 @@ Qed.
 Example unify_constants_fail : forall s,
     unify [(Cst 0, Cst 1)] s None.
 Proof.
-  intro s. apply Unify_run.
-  - eapply Normal_work_cons; [constructor; constructor|
-      constructor; constructor|constructor].
+  intro s. split.
+  - constructor; [split; eexists; constructor; constructor|constructor].
   - eapply Unify_walk; [constructor|constructor|].
     apply Unify_clash, Clash_constants. discriminate.
 Qed.
@@ -52,9 +51,9 @@ Example unify_cycle_no_result : forall r,
     ~ unify [(LVar x, Cst 0)] s r.
 Proof.
   intro r. cbn zeta. intro H.
-  inversion H as [work s result NW UW]; subst.
-  inversion NW; subst.
-  inversion H3; subst.
+  destruct H as [NW UW].
+  inversion NW as [|ab rest [N _] Tail]; subst.
+  destruct N as [u N]. inversion N; subst.
   all: eapply walk_self_loop_no_result; [apply lookup_set_eq|eassumption].
 Qed.
 
