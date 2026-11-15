@@ -1,0 +1,48 @@
+(** Переименование поиска не зависит от итоговой теоремы полноты. *)
+Require Import Pure.Search.PureSearchRenaming.
+
+Check search_rename_var.
+Fail Check uniform_search_lifting.
+Fail Check herbrand_model.
+
+Require Import Pure.Search.PureSearchFactorization.
+
+Print Assumptions search_rename_var_old.
+Print Assumptions search_rename_term_injective.
+Print Assumptions search_clash_rename.
+Print Assumptions search_initial_leaf_rel.
+Print Assumptions search_walk_rename.
+Print Assumptions search_normal_rename.
+Print Assumptions search_lower_rename_mutual.
+Print Assumptions search_unify_rename.
+Print Assumptions search_unify_pair_rename.
+Print Assumptions search_exists_step.
+Print Assumptions search_forall_step.
+Print Assumptions search_back_forall_successor.
+Print Assumptions search_implies_successor.
+Print Assumptions search_atom_successor.
+Print Assumptions search_step_from_atomic.
+Print Assumptions search_rename_atomic_step.
+Print Assumptions search_stream_answer.
+Print Assumptions search_stream_from_step.
+Print Assumptions search_raised_streams_from_atomic.
+Print Assumptions search_raised_streams.
+Print Assumptions search_rename_step.
+Print Assumptions search_model_back_old_eigens.
+Print Assumptions search_lower_protected_mutual.
+Print Assumptions search_active_frozen_protected.
+Print Assumptions search_lower_active_mutual.
+Print Assumptions search_unify_active_mutual.
+Print Assumptions search_initial_active_tree.
+Print Assumptions search_active_step.
+Print Assumptions search_active_reaches.
+Print Assumptions search_old_normal_eigens_initial.
+Print Assumptions search_old_dependencies_not_store_monotone.
+Print Assumptions search_old_dependencies_strictly_weaker.
+Print Assumptions search_model_back_old_dependencies.
+Print Assumptions search_reachable_old_normal_eigens.
+Print Assumptions search_rename_represents_back.
+Print Assumptions search_stream_factor_back.
+Print Assumptions search_raised_factorization.
+Print Assumptions search_rigid_model_back_counterexample.
+Print Assumptions search_old_eigens_not_invariant.

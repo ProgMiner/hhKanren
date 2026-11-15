@@ -52,24 +52,24 @@ Proof.
     constructor; auto.
   - destruct result; simpl in *; auto.
     intros rho R; destruct (H rho R) as [M E].
-    assert (Fresh : lookup x (store s') = None).
+    assert (Fresh : StoreImpl.lookup x (store s') = None).
     { rewrite (lower_lookup_target _ _ _ _ _ l).
       apply H0 with (y := x); reflexivity. }
     assert (M' : store_model rho (store s')).
     { eapply store_model_restrict; [apply lookup_extends_put; exact Fresh|exact M]. }
     destruct ((proj1 (lower_sound_mutual x)) _ _ _ l rho M') as [Ms Et].
     split; [exact Ms|]. constructor; [|exact E]. simpl.
-    rewrite Et. apply M; apply lookup_cons_eq.
+    rewrite Et. apply M; apply StoreImpl.lookup_set_eq.
   - destruct result; simpl in *; auto.
     intros rho R; destruct (H rho R) as [M E].
-    assert (Fresh : lookup x (store s') = None).
+    assert (Fresh : StoreImpl.lookup x (store s') = None).
     { rewrite (lower_lookup_target _ _ _ _ _ l).
       apply H1 with (y := x); reflexivity. }
     assert (M' : store_model rho (store s')).
     { eapply store_model_restrict; [apply lookup_extends_put; exact Fresh|exact M]. }
     destruct ((proj1 (lower_sound_mutual x)) _ _ _ l rho M') as [Ms Et].
     split; [exact Ms|]. constructor; [|exact E]. simpl.
-    rewrite Et. symmetry; apply M; apply lookup_cons_eq.
+    rewrite Et. symmetry; apply M; apply StoreImpl.lookup_set_eq.
   - destruct result; simpl in *; auto.
     intros rho R; destruct (H rho R) as [M E].
     inversion E as [|? ? Ea E']; subst.
@@ -225,17 +225,16 @@ Proof.
         (le_n _) A' B ES) as [_ E]; exact E.
 Qed.
 
-(** Любое допустимое по уровням исходное решение факторизуется через нормальные
-    формы переменных с ID < [next_id s]. Остаток допустим по уровням и является
-    продолженной моделью выходного хранилища; глобальная факторизация не следует. *)
+(** Выходное состояние представляет любое допустимое по уровням исходное
+    решение на идентификаторах ниже [next_id s]: его факторизация через
+    нормальные формы имеет допустимый остаток, моделирующий выходное хранилище.
+    В качестве остатка берём продолженную модель и применяем сохранение образа
+    при нормализации. Глобальная факторизация не следует. *)
 Theorem unify_factorization : forall work s out rho,
     unify work s (Some out) -> fresh_state s ->
     equations_below (next_id s) work -> store_model rho (store s) ->
     scoped_instance rho -> equations_model rho work ->
-    exists residual, scoped_instance residual /\
-      store_model residual (store out) /\
-      forall x u, fst x < next_id s ->
-        normal (store out) (LVar x) u -> rho x = instance residual u.
+    represents_below (next_id s) rho out.
 Proof.
   intros work s out rho U FS B M SC E.
   destruct (unify_solution_extension work s out rho U FS B M SC E)
@@ -258,7 +257,8 @@ Definition work_scoped_result work s r : Prop :=
   end.
 
 (** Выводы списка и голов сохраняют инвариант уровней. При связывании
-    используется допустимость результата [lower], затем индукция для хвоста. *)
+    используется допустимость результата [lower], затем индукция для хвоста;
+    разложение пар сохраняет ограниченность каждой новой стороны уравнения. *)
 Lemma unify_scoped_mutual :
   (forall work s r, unify_work work s r -> work_scoped_result work s r) /\
   (forall a b todo s r, unify_heads a b todo s r ->

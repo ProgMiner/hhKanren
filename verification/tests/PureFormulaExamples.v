@@ -6,11 +6,11 @@ Section UnaryAtoms.
 
   Example goal_and_fact_agree p t :
     forces_goal M w rho (GAtom p t) <->
-    forces_program M w rho (DAtom p t).
+    forces_clause M w rho (DAtom p t).
   Proof. reflexivity. Qed.
 
   Example implication_uses_future_worlds g p t :
-    forces_program M w rho (DImplies g p t) <->
+    forces_clause M w rho (DImplies g p t) <->
     forall v, future M w v -> forces_goal M v rho g ->
       predicate M p (eval M rho t) v.
   Proof. reflexivity. Qed.

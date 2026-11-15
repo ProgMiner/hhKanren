@@ -5,8 +5,8 @@ Require Import Terms Substitution.SubstitutionNormal Substitution.SubstitutionLo
   Unification.UnificationCompleteness.
 
 Example cyclic_store_has_no_walk : forall x u,
-    ~ walk (set x (LVar x) empty) (LVar x) u.
-Proof. intros; apply walk_self_loop_no_result, lookup_set_eq. Qed.
+    ~ walk (StoreImpl.set x (LVar x) StoreImpl.empty) (LVar x) u.
+Proof. intros; apply walk_self_loop_no_result, StoreImpl.lookup_set_eq. Qed.
 
 (** A shadowed conflicting equation does not constrain the visible model. *)
 Example shadowed_binding_has_visible_model :
@@ -20,16 +20,16 @@ Proof.
   split.
   - intros x t L; exists (Cst 0).
     destruct (variable_eq_dec x (0, 0)) as [E|E].
-    2: { rewrite !lookup_cons_neq, StoreImpl.lookup_empty in L by exact E;
+    2: { rewrite !StoreImpl.lookup_set_neq, StoreImpl.lookup_empty in L by exact E;
          discriminate. }
     subst x.
-    eapply Normal_constant, Walk_bound; [apply lookup_cons_eq|constructor].
+    eapply Normal_constant, Walk_bound; [apply StoreImpl.lookup_set_eq|constructor].
   - exists (fun _ => Cst 0).
     split.
     + intros x t H.
       destruct (variable_eq_dec x (0, 0)) as [E|E].
-      * subst x; rewrite lookup_cons_eq in H; inversion H; reflexivity.
-      * rewrite !lookup_cons_neq, StoreImpl.lookup_empty in H by exact E;
+      * subst x; rewrite StoreImpl.lookup_set_eq in H; inversion H; reflexivity.
+      * rewrite !StoreImpl.lookup_set_neq, StoreImpl.lookup_empty in H by exact E;
           discriminate.
     + split; [reflexivity | discriminate].
 Qed.
@@ -47,14 +47,14 @@ Qed.
 (** A cyclic input has no finite result, neither success nor failure. *)
 Example unify_cycle_no_result : forall r,
     let x := (0, 0) in
-    let s := {| store := set x (LVar x) empty; next_id := 1 |} in
+    let s := {| store := StoreImpl.set x (LVar x) StoreImpl.empty; next_id := 1 |} in
     ~ unify [(LVar x, Cst 0)] s r.
 Proof.
   intro r. cbn zeta. intro H.
   destruct H as [NW UW].
   inversion NW as [|ab rest [N _] Tail]; subst.
   destruct N as [u N]. inversion N; subst.
-  all: eapply walk_self_loop_no_result; [apply lookup_set_eq|eassumption].
+  all: eapply walk_self_loop_no_result; [apply StoreImpl.lookup_set_eq|eassumption].
 Qed.
 
 (** Normalization alone does not enforce universe levels. *)
@@ -66,18 +66,18 @@ Proof.
   cbn zeta; split.
   - intros x t E.
     destruct (variable_eq_dec x (0, 0)) as [Ex|Ex].
-    2: { rewrite lookup_cons_neq, StoreImpl.lookup_empty in E by exact Ex; discriminate. }
-    subst x; rewrite lookup_cons_eq in E; inversion E; subst.
+    2: { rewrite StoreImpl.lookup_set_neq, StoreImpl.lookup_empty in E by exact Ex; discriminate. }
+    subst x; rewrite StoreImpl.lookup_set_eq in E; inversion E; subst.
     exists (EVar (0, 1)). eapply Normal_eigen, Walk_bound.
-    + apply lookup_cons_eq.
+    + apply StoreImpl.lookup_set_eq.
     + constructor.
   - intros [rho [S M]].
-    specialize (M (0, 0) (EVar (0, 1)) (lookup_cons_eq _ _ _)).
+    specialize (M (0, 0) (EVar (0, 1)) (StoreImpl.lookup_set_eq _ _ _)).
     specialize (S (0, 0)). rewrite M in S. simpl in S. lia.
 Qed.
 
 (** A binding and its nested free variable have the expected normal form. *)
-Definition example_store : substitution :=
+Definition example_store : StoreImpl.t :=
   StoreImpl.set (0, 0) (Con (Cst 4) (LVar (1, 0))) StoreImpl.empty.
 
 Example example_computes :
@@ -85,11 +85,11 @@ Example example_computes :
 Proof.
   eapply Normal_pair with (a := Cst 4) (b := LVar (1, 0)).
   - eapply Walk_bound with (t := Con (Cst 4) (LVar (1, 0))).
-    + apply lookup_cons_eq.
+    + apply StoreImpl.lookup_set_eq.
     + constructor.
   - constructor; constructor.
   - constructor; constructor. unfold example_store.
-    rewrite lookup_cons_neq by discriminate. apply lookup_empty.
+    rewrite StoreImpl.lookup_set_neq by discriminate. apply StoreImpl.lookup_empty.
 Qed.
 
 Example example_normal_form : forall S : store_normalizes example_store,
@@ -105,7 +105,7 @@ Qed.
     the empty worklist does not inspect an unrelated cyclic input store. *)
 Lemma walk_not_self_binding : forall s t u,
     walk s t u -> forall x, t = LVar x ->
-    lookup x s <> Some (LVar x).
+    StoreImpl.lookup x s <> Some (LVar x).
 Proof.
   intros s t u W; induction W; intros y E L; inversion E; subst;
     try discriminate; try congruence.
@@ -123,8 +123,8 @@ Proof.
   split.
   - intros x t E; simpl in E.
     destruct (variable_eq_dec x (0, 0)) as [Ex|Ex].
-    2: { rewrite lookup_cons_neq, StoreImpl.lookup_empty in E by exact Ex; discriminate. }
-    subst x; rewrite lookup_cons_eq in E; inversion E; subst; simpl; split; [lia|].
+    2: { rewrite StoreImpl.lookup_set_neq, StoreImpl.lookup_empty in E by exact Ex; discriminate. }
+    subst x; rewrite StoreImpl.lookup_set_eq in E; inversion E; subst; simpl; split; [lia|].
     intros i [Ei|[]]; subst; simpl in *; lia.
   - split; [simpl; lia|]. split.
     + constructor; constructor.
@@ -132,6 +132,6 @@ Proof.
         match goal with
         | W : walk _ (LVar _) _ |- _ =>
             eapply (walk_not_self_binding _ _ _ W (0,0) eq_refl);
-            apply lookup_cons_eq
+            apply StoreImpl.lookup_set_eq
         end.
 Qed.

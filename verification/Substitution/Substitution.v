@@ -1,5 +1,4 @@
-From Stdlib Require Import List Arith Bool Lia Sorting.Permutation
-  Sorting.Sorted Sorting.Mergesort.
+From Stdlib Require Import List Lia.
 Import ListNotations.
 Require Import Terms.
 
@@ -19,7 +18,8 @@ Lemma factors_through_identity : forall rho,
     factors_through rho (fun x => LVar x).
 Proof. intros rho; exists rho; reflexivity. Qed.
 
-(** Остаточные подстановки компонуются при последовательной факторизации. *)
+(** Остаточные подстановки компонуются при последовательной факторизации:
+    подставляем одно равенство в другое и используем [instance_compose]. *)
 Lemma factors_through_trans : forall rho sigma tau,
     factors_through rho sigma -> factors_through sigma tau ->
     factors_through rho tau.
@@ -45,55 +45,17 @@ Proof. intros n m rho sigma tau L A B x X; rewrite A by exact X;
     подготовит его к связыванию с переменной заданного уровня. Здесь же
     соберём общие определения состояния и его инвариантов. *)
 
-(** Подстановка представлена выбранной реализацией хранилища. *)
-Definition substitution := StoreImpl.t.
-(** Пустое хранилище связей. *)
-Definition empty := StoreImpl.empty.
-(** Установка или замена видимой связи переменной. *)
-Definition set := StoreImpl.set.
-(** Поиск видимого значения переменной. *)
-Definition lookup := StoreImpl.lookup.
-(** Список видимых ключей хранилища. *)
-Definition keys := StoreImpl.keys.
+(** Подстановка представлена хранилищем [StoreImpl.t]. Его интерфейс задаёт
+    пустое хранилище, установку и поиск связей, а также перечисление ключей без
+    повторов в каноническом порядке и соответствующие законы.
 
-(** В пустом хранилище ключ отсутствует; применяется свойство реализации. *)
-Lemma lookup_empty : forall x, lookup x empty = None.
-Proof. exact StoreImpl.lookup_empty. Qed.
-
-(** Установленное значение видно по своему ключу; свойство реализации. *)
-Lemma lookup_set_eq : forall x u s, lookup x (set x u s) = Some u.
-Proof. exact StoreImpl.lookup_set_eq. Qed.
-
-(** Установка другого ключа не меняет поиск; свойство реализации. *)
-Lemma lookup_set_neq : forall x y u s,
-    x <> y -> lookup x (set y u s) = lookup x s.
-Proof. exact StoreImpl.lookup_set_neq. Qed.
-
-(** Перечисление ключей описывает именно видимые связи: оно позволяет перейти
-    от успешного поиска к конечному списку и обратно, не обращаясь к устройству
-    хранилища. *)
-Lemma keys_spec : forall x s, In x (keys s) <->
-    exists u, lookup x s = Some u.
-Proof. exact StoreImpl.keys_spec. Qed.
-
-(** В этом списке нет повторов. Вместе с предыдущим свойством это позволяет
-    оценивать длину цепочки различных связанных переменных числом ключей. *)
-Lemma keys_nodup : forall s, NoDup (keys s).
-Proof. exact StoreImpl.keys_nodup. Qed.
-
-(** Экстенсионально равные хранилища имеют одинаковые списки ключей;
-    их канонический порядок обеспечен реализацией [StoreImpl]. *)
-Lemma keys_ext_eq : forall s s',
-    (forall x, lookup x s = lookup x s') -> keys s = keys s'.
-Proof. exact StoreImpl.keys_ext_eq. Qed.
-
-(** Состояние хранит подстановку и следующий идентификатор. Вторая компонента
+    Состояние хранит подстановку и следующий идентификатор. Вторая компонента
     переменной задаёт её уровень. Вызывающий код обязан поддерживать свежесть
     [next_id] относительно входных термов и видимых связей; сам тип состояния
     этого не гарантирует. *)
 Record state : Type := {
   (** Текущее хранилище видимых связей. *)
-  store : substitution;
+  store : StoreImpl.t;
   (** Идентификатор для следующего выделения; свежесть является инвариантом. *)
   next_id : nat
 }.
@@ -102,30 +64,23 @@ Record state : Type := {
 Definition put (x : variable) (t : runtime_term) (s : state) : state :=
   {| store := StoreImpl.set x t (store s); next_id := next_id s |}.
 
-(** Выделяет переменную заданного уровня и увеличивает счётчик на единицу. *)
+(** Выделяет логическую переменную заданного уровня и увеличивает счётчик.
+    Свежесть результата относительно хранилища и входов зависит от отдельно
+    предъявляемых инвариантов, а не от одного вызова [fresh]. *)
 Definition fresh (level : nat) (s : state) : runtime_term * state :=
   (LVar (next_id s, level),
    {| store := store s; next_id := S (next_id s) |}).
 
-(** Поиск установленного ключа возвращает его значение; свойство StoreImpl. *)
-Lemma lookup_cons_eq : forall x t s, lookup x (StoreImpl.set x t s) = Some t.
-Proof. exact StoreImpl.lookup_set_eq. Qed.
-
-(** Поиск другого ключа не меняется при установке; свойство StoreImpl. *)
-Lemma lookup_cons_neq : forall x y t s,
-  x <> y -> lookup x (StoreImpl.set y t s) = lookup x s.
-Proof. exact StoreImpl.lookup_set_neq. Qed.
-
 (** Посмотрим на связи как на систему уравнений. Модель удовлетворяет каждой
-    видимой через [lookup] связи; затенённые записи отдельно не проверяются. *)
+    видимой через [StoreImpl.lookup] связи; затенённые записи отдельно не проверяются. *)
 Definition store_model (rho : variable -> runtime_term)
-    (s : substitution) : Prop :=
-  forall x t, lookup x s = Some t -> rho x = instance rho t.
+    (s : StoreImpl.t) : Prop :=
+  forall x t, StoreImpl.lookup x s = Some t -> rho x = instance rho t.
 
 (** Идентификаторы видимых ключей и переменных в их значениях строго меньше
     границы. Это ограничение понадобится при выделении свежей переменной. *)
-Definition store_below n (s : substitution) :=
-  forall x t, lookup x s = Some t -> fst x < n /\ ids_below n t.
+Definition store_below n (s : StoreImpl.t) :=
+  forall x t, StoreImpl.lookup x s = Some t -> fst x < n /\ ids_below n t.
 (** Счётчик превышает идентификаторы всех видимых связей хранилища. *)
 Definition fresh_state s := store_below (next_id s) (store s).
 (** Модель ограниченного хранилища переносится на совпадающую ниже границы
@@ -166,11 +121,11 @@ Proof.
       [subst; exact S|apply SC].
   - split; [|exact Q].
     intros x t I.
-    change (lookup x (StoreImpl.set y (LVar (next_id s, level)) (store s)) = Some t) in I.
+    change (StoreImpl.lookup x (StoreImpl.set y (LVar (next_id s, level)) (store s)) = Some t) in I.
     destruct (variable_eq_dec x y) as [E|E].
-    + subst x; rewrite lookup_cons_eq in I; inversion I; subst t.
+    + subst x; rewrite StoreImpl.lookup_set_eq in I; inversion I; subst t.
       simpl; rewrite Q; symmetry; apply A; assumption.
-    + rewrite lookup_cons_neq in I by exact E.
+    + rewrite StoreImpl.lookup_set_neq in I by exact E.
       eapply store_model_transport; eauto.
 Qed.
 
@@ -178,15 +133,15 @@ Qed.
     переменная с идентификатором на границе или выше ещё не связана: в противном
     случае найденная запись противоречила бы [store_below]. *)
 Lemma lookup_above_bound : forall n s x,
-    store_below n s -> n <= fst x -> lookup x s = None.
+    store_below n s -> n <= fst x -> StoreImpl.lookup x s = None.
 Proof.
-  intros n s x B X; destruct (lookup x s) as [u|] eqn:L; auto.
+  intros n s x B X; destruct (StoreImpl.lookup x s) as [u|] eqn:L; auto.
   destruct (B _ _ L); lia.
 Qed.
 
 (** Расширение сохраняет все прежние видимые связи без изменения значений. *)
-Definition lookup_extends (s out : substitution) : Prop :=
-  forall x t, lookup x s = Some t -> lookup x out = Some t.
+Definition lookup_extends (s out : StoreImpl.t) : Prop :=
+  forall x t, StoreImpl.lookup x s = Some t -> StoreImpl.lookup x out = Some t.
 
 (** Сохранение связей транзитивно; достаточно последовательно применить его. *)
 Lemma lookup_extends_trans : forall s mid out,
@@ -197,17 +152,17 @@ Proof. unfold lookup_extends; eauto. Qed.
     свободы существенно: иначе установка могла бы затенить старое значение.
     Для остальных ключей поиск не меняется. *)
 Lemma lookup_extends_cons : forall x t s,
-    lookup x s = None -> lookup_extends s (StoreImpl.set x t s).
+    StoreImpl.lookup x s = None -> lookup_extends s (StoreImpl.set x t s).
 Proof.
   intros x t s Fresh y u L.
   destruct (variable_eq_dec y x) as [E | E].
   - subst; congruence.
-  - now rewrite lookup_cons_neq.
+  - now rewrite StoreImpl.lookup_set_neq.
 Qed.
 
 (** put расширяет хранилище при отсутствующем ключе; применяется предыдущая лемма. *)
 Lemma lookup_extends_put : forall x t s,
-    lookup x (store s) = None ->
+    StoreImpl.lookup x (store s) = None ->
     lookup_extends (store s) (store (put x t s)).
 Proof. intros; now apply lookup_extends_cons. Qed.
 
@@ -220,31 +175,31 @@ Proof. unfold lookup_extends, store_model; eauto. Qed.
 (** При свежем ключе модель обновления эквивалентна старой модели и новому
     уравнению; обратное направление разбирает равенство ключей. *)
 Lemma store_model_cons : forall rho x t s,
-    lookup x s = None ->
+    StoreImpl.lookup x s = None ->
     store_model rho (StoreImpl.set x t s) <->
     rho x = instance rho t /\ store_model rho s.
 Proof.
   intros rho x t s Fresh; split.
   - intro H; split.
-    + apply H, lookup_cons_eq.
+    + apply H, StoreImpl.lookup_set_eq.
     + eapply store_model_restrict; eauto using lookup_extends_cons.
   - intros [H M] y u L.
     destruct (variable_eq_dec y x) as [E | E].
-    + subst y. rewrite lookup_cons_eq in L. inversion L; subst; exact H.
-    + rewrite lookup_cons_neq in L by exact E. now apply M.
+    + subst y. rewrite StoreImpl.lookup_set_eq in L. inversion L; subst; exact H.
+    + rewrite StoreImpl.lookup_set_neq in L by exact E. now apply M.
 Qed.
 
 (** Критерий модели для put при свободном ключе следует из store_model_cons. *)
 Lemma store_model_put : forall rho x t s,
-    lookup x (store s) = None ->
+    StoreImpl.lookup x (store s) = None ->
     store_model rho (store (put x t s)) <->
     rho x = instance rho t /\ store_model rho (store s).
 Proof. intros; now apply store_model_cons. Qed.
 
 (** Значение каждой видимой связи допустимо в области видимости её ключа.
     Это отдельный инвариант, не вытекающий из свежести идентификаторов. *)
-Definition scoped_store (s : substitution) : Prop :=
-  forall x t, lookup x s = Some t -> scoped_term (snd x) t.
+Definition scoped_store (s : StoreImpl.t) : Prop :=
+  forall x t, StoreImpl.lookup x s = Some t -> scoped_term (snd x) t.
 
 (** Обновление сохраняет ограничение уровней, если новое значение допустимо;
     доказательство разбирает совпадение ключа с обновлённым. *)
@@ -253,10 +208,12 @@ Lemma scoped_store_cons : forall s x t,
 Proof.
   intros s x t S T y u L.
   destruct (variable_eq_dec y x) as [E | E].
-  - subst y. rewrite lookup_cons_eq in L. inversion L; subst; exact T.
-  - rewrite lookup_cons_neq in L by exact E. now apply S.
+  - subst y. rewrite StoreImpl.lookup_set_eq in L. inversion L; subst; exact T.
+  - rewrite StoreImpl.lookup_set_neq in L by exact E. now apply S.
 Qed.
 
-(** Все логические переменные, встречающиеся в терме, свободны в хранилище. *)
-Definition unbound_term (s : substitution) (t : runtime_term) : Prop :=
-  forall x, occurs x t -> lookup x s = None.
+(** Все логические переменные, встречающиеся в терме, свободны в хранилище:
+    для каждой поиск не находит записи. Это условие далее позволяет показать,
+    что терм уже является собственной нормальной формой. *)
+Definition unbound_term (s : StoreImpl.t) (t : runtime_term) : Prop :=
+  forall x, occurs x t -> StoreImpl.lookup x s = None.

@@ -7,7 +7,7 @@ Require Export Substitution.SubstitutionNormal.
     Для подготовки связывания [lower] сначала разыменовывает голову, а
     [lower_head] проверяет её форму и при необходимости понижает уровни
     логических переменных. [None] обозначает конечный отказ из-за проверки
-    вхождения или выхода эйгенпеременной из области видимости; [Some]
+    вхождения или выхода eigen-переменной из области видимости; [Some]
     возвращает терм и состояние. При отказе промежуточное состояние не
     возвращается. Отсутствие конечного вывода, например из-за цикла, не есть
     такой отказ. Для отдельного [lower_head] свобода головы не включена в
@@ -27,15 +27,16 @@ with lower_head (x : variable) :
 | Lower_variable : forall y s,
     y <> x -> snd y <= snd x ->
     lower_head x (LVar y) s (Some (LVar y, s))
-(** Более молодая переменная связывается со свежей на уровне цели. *)
+(** Более молодая логическая переменная получает связь со свежей логической
+    переменной на уровне цели. *)
 | Lower_younger : forall y s,
     y <> x -> snd x < snd y ->
     let '(v, s') := fresh (snd x) s in
     lower_head x (LVar y) s (Some (v, put y v s'))
-(** Эйгенпеременная допустимого уровня остаётся без изменений. *)
+(** Eigen-переменная допустимого уровня остаётся без изменений. *)
 | Lower_eigen : forall y s,
     snd y <= snd x -> lower_head x (EVar y) s (Some (EVar y, s))
-(** Слишком молодая эйгенпеременная вызывает конечную неудачу. *)
+(** Слишком молодая eigen-переменная вызывает конечную неудачу. *)
 | Lower_escape : forall y s,
     snd x < snd y -> lower_head x (EVar y) s None
 (** Константа возвращается без изменения состояния. *)
@@ -91,7 +92,7 @@ Qed.
     [lower_head] это не следует из определения, поэтому нужное условие
     выделено отдельно и используется в следующих леммах. *)
 Definition lower_head_free (s : state) (t : runtime_term) : Prop :=
-  forall y, t = LVar y -> lookup y (store s) = None.
+  forall y, t = LVar y -> StoreImpl.lookup y (store s) = None.
 
 (** Успешный lower сохраняет прежние связи и значение целевого ключа;
     для lower_head нужна свобода головы. Взаимная индукция рассматривает
@@ -100,11 +101,11 @@ Lemma lower_lookup_properties_mutual : forall x,
   (forall t s r, lower x t s r -> forall u out,
     r = Some (u, out) ->
     lookup_extends (store s) (store out) /\
-    lookup x (store out) = lookup x (store s)) /\
+    StoreImpl.lookup x (store out) = StoreImpl.lookup x (store s)) /\
   (forall t s r, lower_head x t s r -> lower_head_free s t ->
     forall u out, r = Some (u, out) ->
     lookup_extends (store s) (store out) /\
-    lookup x (store out) = lookup x (store s)).
+    StoreImpl.lookup x (store out) = StoreImpl.lookup x (store s)).
 Proof.
   intro x. apply lower_mutind; intros; try discriminate.
   - eapply H; [|exact H0].
@@ -117,7 +118,7 @@ Proof.
     + apply lookup_extends_cons. match goal with
       | F : lower_head_free _ _ |- _ => apply F with (y := y); reflexivity
       end.
-    + apply lookup_cons_neq. congruence.
+    + apply StoreImpl.lookup_set_neq. congruence.
   - match goal with E : Some _ = Some _ |- _ => inversion E; subst end.
     split; [unfold lookup_extends; auto | reflexivity].
   - match goal with E : Some _ = Some _ |- _ => inversion E; subst end.
@@ -143,7 +144,7 @@ Qed.
 (** Успешный lower не изменяет поиск целевой переменной; проекция леммы. *)
 Lemma lower_lookup_target : forall x t s u out,
   lower x t s (Some (u, out)) ->
-  lookup x (store out) = lookup x (store s).
+  StoreImpl.lookup x (store out) = StoreImpl.lookup x (store s).
 Proof.
   intros; eapply (proj2 (proj1 (lower_lookup_properties_mutual x) _ _ _ H
     _ _ eq_refl)).
@@ -236,7 +237,7 @@ Definition lower_shape x t s result : Prop :=
       ids_below (next_id out) u /\ scoped_term (snd x) u /\
       unbound_term (store out) u /\ ~ occurs x u /\
       (forall y, snd y <= snd x ->
-        lookup y (store out) = lookup y (store s)) /\
+        StoreImpl.lookup y (store out) = StoreImpl.lookup y (store s)) /\
       (forall v, normalizes (store s) v -> normalizes (store out) v)
   end.
 
@@ -266,9 +267,9 @@ Proof.
       split; auto.
   - intros y s NE LT W FS X T.
     assert (Y : fst y < next_id s) by (apply T; simpl; auto).
-    assert (LY : lookup y (store s) = None)
+    assert (LY : StoreImpl.lookup y (store s) = None)
       by (eapply walk_variable_free; exact W).
-    assert (LF : lookup (next_id s, snd x) (store s) = None).
+    assert (LF : StoreImpl.lookup (next_id s, snd x) (store s) = None).
     { eapply lookup_above_bound; [exact FS|simpl; lia]. }
     assert (NF : (next_id s, snd x) <> y).
     { intro E; apply (f_equal fst) in E; simpl in E; lia. }
@@ -276,29 +277,29 @@ Proof.
     { intro E; apply (f_equal fst) in E; simpl in E; lia. }
     split.
     + intros z v I.
-      change (lookup z (StoreImpl.set y (LVar (next_id s, snd x)) (store s)) = Some v) in I.
+      change (StoreImpl.lookup z (StoreImpl.set y (LVar (next_id s, snd x)) (store s)) = Some v) in I.
       destruct (variable_eq_dec z y) as [E|E].
-      * subst z; rewrite lookup_cons_eq in I; inversion I; subst; split; [simpl; lia|].
+      * subst z; rewrite StoreImpl.lookup_set_eq in I; inversion I; subst; split; [simpl; lia|].
         intros i [<-|[]]; simpl; lia.
-      * rewrite lookup_cons_neq in I by exact E.
+      * rewrite StoreImpl.lookup_set_neq in I by exact E.
         destruct (FS _ _ I) as [Z V]; split; [simpl; lia|].
         eapply (ids_below_mono (next_id s)); [simpl; lia|exact V].
     + split; [simpl; lia|]. split.
       * intros i [<-|[]]; simpl; lia.
       * split; [simpl; lia|]. split.
         -- intros z O; inversion O; subst.
-           rewrite lookup_cons_neq; [exact LF|exact NF].
+           rewrite StoreImpl.lookup_set_neq; [exact LF|exact NF].
         -- split.
            ++ intro O; inversion O; subst; apply NX; assumption.
            ++ split.
               ** intros z Z.
-                  change (lookup z (StoreImpl.set y (LVar (next_id s, snd x))
-                    (store s)) = lookup z (store s)).
-                 rewrite lookup_cons_neq; [reflexivity|].
+                  change (StoreImpl.lookup z (StoreImpl.set y (LVar (next_id s, snd x))
+                    (store s)) = StoreImpl.lookup z (store s)).
+                 rewrite StoreImpl.lookup_set_neq; [reflexivity|].
                  intro E; subst; simpl in *; lia.
               ** intros v V; apply normalizes_cons_unbound; [|exact V].
                  intros z O; inversion O; subst.
-                 rewrite lookup_cons_neq; [exact LF|exact NF].
+                 rewrite StoreImpl.lookup_set_neq; [exact LF|exact NF].
   - intros y s LE W FS X T.
     split; [exact FS|]. split; [lia|]. split; [exact T|].
     split; [exact LE|]. split; [intros z O; inversion O|].
@@ -338,7 +339,7 @@ Theorem lower_structure : forall x t s u out,
     ids_below (next_id out) u /\ scoped_term (snd x) u /\
     unbound_term (store out) u /\ ~ occurs x u /\
     (forall y, snd y <= snd x ->
-      lookup y (store out) = lookup y (store s)) /\
+      StoreImpl.lookup y (store out) = StoreImpl.lookup y (store s)) /\
     (forall v, normalizes (store s) v -> normalizes (store out) v).
 Proof.
   intros x t s u out L; exact (proj1 (lower_shape_mutual x) t s _ L).
@@ -360,16 +361,16 @@ Proof.
   destruct (lower_structure x t s u mid L FS X T)
     as [FM [NM [BU [SU [UU [NX [LOW N]]]]]]].
   assert (U : unbound_term (StoreImpl.set x u (store mid)) u).
-  { intros y O; rewrite lookup_cons_neq.
+  { intros y O; rewrite StoreImpl.lookup_set_neq.
     - apply UU; exact O.
     - intro E; subst; contradiction. }
   split.
   - intros y v I.
-    change (lookup y (StoreImpl.set x u (store mid)) = Some v) in I.
+    change (StoreImpl.lookup y (StoreImpl.set x u (store mid)) = Some v) in I.
     destruct (variable_eq_dec y x) as [E|E].
-    + subst y; rewrite lookup_cons_eq in I; inversion I; subst; split;
+    + subst y; rewrite StoreImpl.lookup_set_eq in I; inversion I; subst; split;
         [simpl; lia|exact BU].
-    + rewrite lookup_cons_neq in I by exact E. apply FM; exact I.
+    + rewrite StoreImpl.lookup_set_neq in I by exact E. apply FM; exact I.
   - split; [exact NM|]. intros v V.
     apply normalizes_cons_unbound; [exact U|now apply N].
 Qed.
@@ -408,9 +409,9 @@ Proof.
   - intros; eapply normal_deterministic in H3; eauto; now subst.
   - intros y s NE LT W FS X T v a b A B.
     assert (Y : fst y < next_id s) by (apply T; simpl; auto).
-    assert (LY : lookup y (store s) = None)
+    assert (LY : StoreImpl.lookup y (store s) = None)
       by (eapply walk_variable_free; exact W).
-    assert (LF : lookup (next_id s, snd x) (store s) = None).
+    assert (LF : StoreImpl.lookup (next_id s, snd x) (store s) = None).
     { eapply lookup_above_bound; [exact FS|simpl; lia]. }
     eapply (normal_root_rename_size (store s) y (next_id s, snd x)
       v a b); try exact LY; try exact LF; try exact A; try exact B.
@@ -531,7 +532,7 @@ Proof.
     + eapply store_model_restrict; [apply lookup_extends_cons | exact H0].
       apply H with (y := y); reflexivity.
     + change (rho y = instance rho (LVar (next_id s, snd x))).
-      apply H0; apply lookup_cons_eq.
+      apply H0; apply StoreImpl.lookup_set_eq.
   - destruct (H0 rho H2) as [M2 E2].
     destruct (H rho M2) as [M1 E1].
     split; [exact M1|]. simpl; now rewrite E1, E2.
@@ -736,7 +737,7 @@ Proof.
   apply (H1 (bound - S n)); lia.
 Qed.
 
-(** Структурная рекурсия по единственному доказательству [Acc] проверяет
+(** Структурная рекурсия по доказательству доступности [Acc] проверяет
     запасы начиная с данного и при тайм-ауте переходит к следующему.
     Извлечение стирает доказательства и оставляет вычисление поиска; при этом
     непрозрачное доказательство [Acc] не обещает редукции самого терма в Rocq. *)
@@ -803,12 +804,12 @@ Proof.
       as [q [A [SQ [MQ Q]]]].
     exists q; split.
     + intros z v I.
-      change (lookup z (StoreImpl.set y (LVar (next_id s, snd x)) (store s)) = Some v) in I.
+      change (StoreImpl.lookup z (StoreImpl.set y (LVar (next_id s, snd x)) (store s)) = Some v) in I.
       destruct (variable_eq_dec z y) as [E|E].
-      * subst z; rewrite lookup_cons_eq in I; inversion I; subst; split;
+      * subst z; rewrite StoreImpl.lookup_set_eq in I; inversion I; subst; split;
           [simpl; lia|].
         intros i [Ei|[]]; subst; simpl; lia.
-      * rewrite lookup_cons_neq in I by exact E.
+      * rewrite StoreImpl.lookup_set_neq in I by exact E.
         destruct (FS _ _ I) as [Z V]; split; [simpl; lia|].
         eapply (ids_below_mono (next_id s)); [simpl; lia|exact V].
     + split; [simpl; lia|]. split.
@@ -860,18 +861,18 @@ Proof.
     as [q [FQ [NQ [UQ [A [MQ [SQ EQ]]]]]]].
   exists q; split.
   - intros y v I.
-    change (lookup y (StoreImpl.set x u (store mid)) = Some v) in I.
+    change (StoreImpl.lookup y (StoreImpl.set x u (store mid)) = Some v) in I.
     destruct (variable_eq_dec y x) as [H|H].
-    + subst y; rewrite lookup_cons_eq in I; inversion I; subst; split;
+    + subst y; rewrite StoreImpl.lookup_set_eq in I; inversion I; subst; split;
         [simpl; lia|exact UQ].
-    + rewrite lookup_cons_neq in I by exact H. apply FQ; exact I.
+    + rewrite StoreImpl.lookup_set_neq in I by exact H. apply FQ; exact I.
   - split; [exact NQ|]. split; [exact A|]. split; [|exact SQ].
     intros y v I.
-    change (lookup y (StoreImpl.set x u (store mid)) = Some v) in I.
+    change (StoreImpl.lookup y (StoreImpl.set x u (store mid)) = Some v) in I.
     destruct (variable_eq_dec y x) as [H|H].
-    + subst y; rewrite lookup_cons_eq in I; inversion I; subst v.
+    + subst y; rewrite StoreImpl.lookup_set_eq in I; inversion I; subst v.
       rewrite <- (A x X), E; symmetry; exact EQ.
-    + rewrite lookup_cons_neq in I by exact H; now apply MQ.
+    + rewrite StoreImpl.lookup_set_neq in I by exact H; now apply MQ.
 Qed.
 
 (** При отказе [lower] исключается модель, где образ [t] допустим на уровне [x]
@@ -969,7 +970,9 @@ Proof.
       pose proof (term_size_positive (instance rho a)); lia.
 Qed.
 
-(** Отношение совпадает с результатом сертифицированного поиска. *)
+(** При наличии предпосылки существования реляционный результат совпадает с
+    результатом сертифицированного поиска: одно направление использует
+    детерминированность, другое — сертификат возвращённого результата. *)
 Theorem lower_iff_search_lower : forall x t s H r,
     lower x t s r <-> proj1_sig (search_lower x t s H) = r.
 Proof.

@@ -7,7 +7,6 @@ Require Import Substitution.SubstitutionNormal Substitution.SubstitutionLower.
 Fail Require Import Unification.UnificationMeasure.
 Fail Require Import Unification.UnificationRoots.
 
-Check search_unify.
 Check search_lower.
 Fail Check lower_bound.
 Fail Check Substitution.SubstitutionLower.lower_bound.
@@ -170,7 +169,7 @@ Fail Check FuelMGU.fuel_unifier_principal.
 
 (* A cycle has no normal derivation; it is not a logical failure result. *)
 Example self_loop_has_no_normal_form : forall s x u,
-    lookup x s = Some (Terms.LVar x) ->
+    StoreImpl.lookup x s = Some (Terms.LVar x) ->
     ~ normal s (Terms.LVar x) u.
 Proof.
   intros s x u L N; inversion N; subst;

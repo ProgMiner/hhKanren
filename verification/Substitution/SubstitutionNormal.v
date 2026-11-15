@@ -8,11 +8,11 @@ Require Export Substitution.SubstitutionWalk.
     В отличие от [walk], останавливающегося на голове пары, [normal] после
     разыменования рекурсивно обходит обе её компоненты. При цикле конечного
     вывода может не быть; отдельной ветви отказа здесь нет. *)
-Inductive normal (s : substitution) : runtime_term -> runtime_term -> Prop :=
+Inductive normal (s : StoreImpl.t) : runtime_term -> runtime_term -> Prop :=
 (** После walk получена свободная логическая переменная. *)
 | Normal_variable : forall t x,
     walk s t (LVar x) -> normal s t (LVar x)
-(** После walk получена эйгенпеременная. *)
+(** После [walk] получена eigen-переменная. *)
 | Normal_eigen : forall t x,
     walk s t (EVar x) -> normal s t (EVar x)
 (** После walk получена константа. *)
@@ -81,7 +81,7 @@ Qed.
 
 (** Как и для [walk], существование результата следует оговорить отдельно:
     единственность нормальной формы ещё не гарантирует её существования. *)
-Definition normalizes (s : substitution) (t : runtime_term) : Prop :=
+Definition normalizes (s : StoreImpl.t) (t : runtime_term) : Prop :=
   exists u, normal s t u.
 
 (** Если голова уже нормализована, путь разыменования до неё можно добавить
@@ -98,7 +98,7 @@ Proof.
   - eapply Normal_pair; eauto using Walk_bound.
 Qed.
 
-(** Если ни одна логическая переменная терма не связана в хранилище,
+(** Если ни одна логическая переменная терма не имеет записи в хранилище,
     нормализация ничего не изменит. Индукция проверяет это и внутри пары. *)
 Lemma unbound_normal_self : forall s t,
     unbound_term s t -> normal s t t.
@@ -112,10 +112,10 @@ Proof.
       intros x X; apply U; [apply Occurs_left | apply Occurs_right]; exact X.
 Qed.
 
-(** Нормализацию значения можно предварить его связанной переменной;
+(** Нормализацию значения можно предварить логической переменной с этой записью;
     инверсия нормализации добавляет шаг Walk_bound. *)
 Lemma normal_bound : forall s x u v,
-    lookup x s = Some u -> normal s u v -> normal s (LVar x) v.
+    StoreImpl.lookup x s = Some u -> normal s u v -> normal s (LVar x) v.
 Proof.
   intros s x u v L N; inversion N; subst;
     eauto using normal, Walk_bound.
@@ -131,10 +131,10 @@ Proof.
   intros x u s [v V] t h W; induction W; intros [z Z];
     try solve [exists z; exact Z].
   destruct (variable_eq_dec x0 x) as [E | E].
-  - subst x0; exists v; eapply normal_bound; [apply lookup_cons_eq | exact V].
+  - subst x0; exists v; eapply normal_bound; [apply StoreImpl.lookup_set_eq | exact V].
   - destruct (IHW (ex_intro _ z Z)) as [q Q].
     exists q; eapply normal_bound;
-      [rewrite lookup_cons_neq by congruence; eauto | exact Q].
+      [rewrite StoreImpl.lookup_set_neq by congruence; eauto | exact Q].
 Qed.
 
 (** Если значение нормализуется в обновлённом хранилище, нормализуемость
@@ -148,9 +148,9 @@ Proof.
   all: assert (P := normalizes_walk_cons x u s (ex_intro _ v V) t).
   - apply P with (h := LVar y); [exact W |].
     destruct (variable_eq_dec y x) as [E | E].
-    + subst y; exists v; eapply normal_bound; [apply lookup_cons_eq | exact V].
+    + subst y; exists v; eapply normal_bound; [apply StoreImpl.lookup_set_eq | exact V].
     + exists (LVar y); apply Normal_variable, Walk_free;
-        rewrite lookup_cons_neq by assumption; eapply walk_variable_free; eauto.
+        rewrite StoreImpl.lookup_set_neq by assumption; eapply walk_variable_free; eauto.
   - apply P with (h := EVar y); [exact W |].
     exists (EVar y); constructor; constructor.
   - apply P with (h := Cst c); [exact W |].
@@ -173,15 +173,15 @@ Qed.
 (** Все переменные с видимыми связями нормализуются в этом хранилище.
     Этого достаточно для всех переменных: свободная уже имеет нормальную форму. *)
 Definition store_normalizes s :=
-  forall x t, lookup x s = Some t -> normalizes s (LVar x).
+  forall x t, StoreImpl.lookup x s = Some t -> normalizes s (LVar x).
 
-(** Условие на хранилище проверяет только связанные переменные, но этого
+(** Условие на хранилище проверяет только переменные с записью, но этого
     достаточно и для произвольной переменной: если поиск не нашёл связи,
     она сама служит своей нормальной формой. *)
 Lemma store_normalizes_variable : forall s,
     store_normalizes s -> forall x, normalizes s (LVar x).
 Proof.
-  intros s S x; destruct (lookup x s) as [t|] eqn:L.
+  intros s S x; destruct (StoreImpl.lookup x s) as [t|] eqn:L.
   - now apply S with (t := t).
   - exists (LVar x); apply Normal_variable, Walk_free; exact L.
 Qed.
@@ -203,7 +203,7 @@ Qed.
     позволяет построить тотальную нормализацию без численной границы. *)
 Module Type NormalFormInterface.
   (** Вычисление нормальной формы при нормализуемости хранилища. *)
-  Parameter normal_form : forall (s : substitution),
+  Parameter normal_form : forall (s : StoreImpl.t),
     store_normalizes s -> runtime_term -> runtime_term.
   (** Вычисленная форма удовлетворяет отношению нормализации. *)
   Parameter normal_form_correct : forall s S t,
@@ -215,9 +215,9 @@ Module NormalFormImplementation : NormalFormInterface.
 
 (** Отношение рекурсивных вызовов: значение связи либо компонент пары
     предшествует исходному терму. *)
-Inductive normal_step (s : substitution) : runtime_term -> runtime_term -> Prop :=
-(** Рекурсивный переход к значению связанной переменной. *)
-| step_binding : forall x t, lookup x s = Some t -> normal_step s t (LVar x)
+Inductive normal_step (s : StoreImpl.t) : runtime_term -> runtime_term -> Prop :=
+(** Рекурсивный переход к значению логической переменной с записью. *)
+| step_binding : forall x t, StoreImpl.lookup x s = Some t -> normal_step s t (LVar x)
 (** Рекурсивный переход к левой компоненте. *)
 | step_left : forall a b, normal_step s a (Con a b)
 (** Рекурсивный переход к правой компоненте. *)
@@ -230,7 +230,7 @@ Proof.
   intros s t h W; induction W; intros A; try assumption.
   constructor; intros y Step; inversion Step; subst; try congruence.
   match goal with
-  | L : lookup _ _ = Some _ |- _ => rewrite H in L; inversion L; subst
+  | L : StoreImpl.lookup _ _ = Some _ |- _ => rewrite H in L; inversion L; subst
   end.
   now apply IHW.
 Qed.
@@ -252,7 +252,8 @@ Proof.
     constructor; intros y Step; inversion Step; subst; assumption.
 Qed.
 
-(** Нормализующееся хранилище делает все термы доступными: существуют normal. *)
+(** Нормализуемость хранилища даёт вывод [normal] для каждого терма, а
+    предыдущая лемма превращает такой вывод в доступность рекурсивных вызовов. *)
 Lemma store_accessible : forall s,
     store_normalizes s -> forall t, Acc (normal_step s) t.
 Proof.
@@ -262,13 +263,13 @@ Qed.
 
 (** Строит нормальную форму с сертификатом рекурсией по доступности: следует
     связям и нормализует обе компоненты пары. *)
-Fixpoint normal_form_accessible (s : substitution) (t : runtime_term)
+Fixpoint normal_form_accessible (s : StoreImpl.t) (t : runtime_term)
     (A : Acc (normal_step s) t) {struct A} :
     {u : runtime_term | normal s t u}.
 Proof.
   destruct A as [A].
   destruct t as [x|x|z|c|a b].
-  - destruct (lookup x s) as [u|] eqn:L.
+  - destruct (StoreImpl.lookup x s) as [u|] eqn:L.
     + destruct (normal_form_accessible s u (A u (step_binding s x u L)))
         as [v V].
       exists v; eapply normal_bound; eauto.
@@ -281,8 +282,9 @@ Proof.
     exists (Con u v); eapply Normal_pair; [constructor|exact U|exact V].
 Defined.
 
-(** Нормальная форма при доказанной нормализуемости хранилища. *)
-Definition normal_form (s : substitution) (S : store_normalizes s)
+(** Нормальная форма при доказанной нормализуемости хранилища получается
+    первой проекцией сертификата, построенного рекурсией по доступности. *)
+Definition normal_form (s : StoreImpl.t) (S : store_normalizes s)
     (t : runtime_term) : runtime_term :=
   proj1_sig (normal_form_accessible s t (store_accessible s S t)).
 
@@ -317,12 +319,12 @@ Qed.
     в константу, но такой выбор не удовлетворяет [normalizes_variables].
     Любой выбор нормальных форм всё же является моделью: это показывает ниже
     [normal_substitution_model]. *)
-Definition normalizes_variables (s : substitution)
+Definition normalizes_variables (s : StoreImpl.t)
     (sigma : variable -> runtime_term) : Prop :=
   forall x, normal s (LVar x) (sigma x).
 
 (** Отображает переменную в нормальную форму соответствующего LVar. *)
-Definition normal_substitution (s : substitution) (S : store_normalizes s)
+Definition normal_substitution (s : StoreImpl.t) (S : store_normalizes s)
     (x : variable) : runtime_term := normal_form s S (LVar x).
 
 (** Образ переменной является её нормальной формой по normal_form_correct. *)
@@ -372,7 +374,9 @@ Proof.
   - eauto using Walk_pair.
 Qed.
 
-(** В нормальной форме нет связанных переменных; индукция по normal. *)
+(** В нормальной форме нет логических переменных с записью в хранилище;
+    индукция по [normal]. Связанных синтаксических переменных в runtime-термах
+    вообще нет. *)
 Lemma normal_result_unbound : forall s t u,
     normal s t u -> unbound_term s u.
 Proof.
@@ -386,7 +390,7 @@ Qed.
 (** Выбор нормальных форм фиксирует свободную переменную по единственности. *)
 Lemma normal_substitution_free : forall s sigma,
     normalizes_variables s sigma ->
-    forall x, lookup x s = None -> sigma x = LVar x.
+    forall x, StoreImpl.lookup x s = None -> sigma x = LVar x.
 Proof.
   intros s sigma N x L.
   eapply normal_deterministic; [apply N|].
@@ -443,7 +447,7 @@ Proof.
       | W : walk s (LVar x) _ |- _ =>
           inversion W; subst; try congruence;
           match goal with
-          | L' : lookup x s = Some _ |- _ =>
+          | L' : StoreImpl.lookup x s = Some _ |- _ =>
               rewrite L in L'; inversion L'; subst
           end
       end; eauto using normal. }
@@ -451,7 +455,8 @@ Proof.
   eapply instance_normal_substitution; eauto.
 Qed.
 
-(** Вычисленная нормальная подстановка является моделью хранилища. *)
+(** Вычисленная нормальная подстановка является моделью хранилища: её образы
+    удовлетворяют условию предыдущей леммы по [normal_substitution_correct]. *)
 Lemma normal_substitution_is_model : forall s S,
     store_model (normal_substitution s S) s.
 Proof.
@@ -483,7 +488,7 @@ Qed.
     старой форме, а не только к её голове. В [SubstitutionLower] сохранение
     размера при таком переименовании позволит доказать завершение понижения. *)
 Lemma normal_root_rename : forall s old fresh t u,
-    old <> fresh -> lookup old s = None -> lookup fresh s = None ->
+    old <> fresh -> StoreImpl.lookup old s = None -> StoreImpl.lookup fresh s = None ->
     normal s t u ->
     normal (StoreImpl.set old (LVar fresh) s) t
       (instance (root_rename old fresh) u).
@@ -506,7 +511,7 @@ Qed.
     форму переименованием, [normal_deterministic] отождествляет её с данной,
     а [root_rename_size] сохраняет размер. *)
 Corollary normal_root_rename_size : forall s old fresh t u v,
-    old <> fresh -> lookup old s = None -> lookup fresh s = None ->
+    old <> fresh -> StoreImpl.lookup old s = None -> StoreImpl.lookup fresh s = None ->
     normal s t u -> normal (StoreImpl.set old (LVar fresh) s) t v ->
     term_size u = term_size v.
 Proof.
@@ -514,4 +519,51 @@ Proof.
   pose proof (normal_root_rename _ _ _ _ _ Ne Old Fresh N) as R.
   pose proof (normal_deterministic _ _ _ _ R N') as E.
   rewrite <- E, root_rename_size; reflexivity.
+Qed.
+
+(** Ответ представляет исходное решение на наблюдаемых идентификаторах:
+    остаток допустим и удовлетворяет выходному хранилищу; для каждой нормальной
+    формы переменной ниже границы её образ получается применением остатка. *)
+Definition represents_below (bound : nat) (rho : variable -> runtime_term)
+    (out : state) : Prop :=
+  exists residual, scoped_instance residual /\
+    store_model residual (store out) /\
+    forall x u, fst x < bound -> normal (store out) (LVar x) u ->
+      rho x = instance residual u.
+
+(** Любая допустимая модель уже представлена текущим хранилищем: нормальная
+    форма не меняет значения терма в модели хранилища. *)
+Lemma model_represents_itself : forall bound rho s,
+    scoped_instance rho -> store_model rho (store s) ->
+    represents_below bound rho s.
+Proof.
+  intros bound rho s SC M. exists rho; split; [exact SC|].
+  split; [exact M|]. intros x u _ N.
+  exact (normal_instance _ _ _ _ N M).
+Qed.
+
+(** Нормализуемость выходного хранилища позволяет восстановить поточечное
+    совпадение решения с остатком на всей наблюдаемой границе. Для каждой
+    переменной выбираем нормальную форму и применяем сохранение образа в модели;
+    дополнительной границы на идентификаторы внутри образов не требуется. *)
+Lemma represents_below_residual : forall bound rho s,
+    store_normalizes (store s) -> represents_below bound rho s ->
+    exists q, scoped_instance q /\ store_model q (store s) /\
+      same_below bound rho q.
+Proof.
+  intros bound rho s N [q [SC [M R]]]. exists q; repeat split; try assumption.
+  intros x X.
+  destruct (store_normalizes_variable _ N x) as [u U].
+  rewrite (R x u X U). symmetry. exact (normal_instance _ _ _ _ U M).
+Qed.
+
+(** Представление остатка на большей границе сохраняет представление
+    исходного решения на меньшей, если решения совпадают на старой границе. *)
+Lemma represents_below_same_trans : forall n m rho q out,
+    n <= m -> same_below n rho q -> represents_below m q out ->
+    represents_below n rho out.
+Proof.
+  intros n m rho q out Bound Same [r [SC [M R]]].
+  exists r; repeat split; try assumption.
+  intros x u X U. rewrite (Same x X). apply R; [lia|exact U].
 Qed.

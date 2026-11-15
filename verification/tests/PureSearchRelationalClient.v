@@ -1,4 +1,4 @@
-Require Import Terms Pure.PureFormulas Pure.PureSemantics Pure.PureSearch.
+Require Import Terms Pure.PureFormulas Pure.PureSemantics Pure.Search.PureSearchInvariants.
 
 (* Semantic clients can use executions without loading termination proofs. *)
 Check forces_goal.
@@ -14,4 +14,4 @@ Definition client_closed_goal : goal Empty_set :=
 
 Check (Leaf nil client_empty_env 0 client_closed_goal).
 Fail Check Unification.UnificationTermination.unify_terminates.
-Fail Check Pure.PureSearchProgress.ready_trace.
+Fail Check Pure.Search.PureSearchProgress.ready_trace.

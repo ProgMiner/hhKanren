@@ -1,15 +1,17 @@
 From Stdlib Require Import List Arith.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Streams Unification.Unification
-  Unification.UnificationTermination Pure.PureSearch.
+  Unification.UnificationTermination Pure.Search.PureSearchInvariants.
 
 (** * Прогресс и существование исполнения
 
-    В [PureSearch] мы описали возможные переходы и инварианты. Теперь покажем,
+    В [PureSearch] и [PureSearchInvariants] описаны переходы и инварианты. Покажем,
     что достаточно корректное дерево действительно может сделать следующий
     шаг, и коиндуктивно построим поток меток. Такой поток может не содержать
     ответов и не обязан завершаться; смысл выданных ответов рассматривается
-    отдельно в [PureSoundness]. *)
+    отдельно в [PureSearchSoundness]. Завершимость отдельного вызова унификации
+    используется для шага равенства и обратного вывода, но не означает
+    завершимости всего дерева поиска. *)
 
 (** Для корректного листа конструктивно существует следующий шаг, но не
     обязательно ответ. Разбор цели использует завершимость унификации для

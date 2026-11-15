@@ -1,7 +1,7 @@
 From Stdlib Require Import List Lia.
 Import ListNotations.
-Require Import Terms Pure.PureFormulas Streams Pure.PureSearch
-  Pure.PureSearchProgress
+Require Import Terms Pure.PureFormulas Streams Pure.Search.PureSearchInvariants
+  Pure.Search.PureSearchProgress
   Substitution.SubstitutionLower Unification.Unification.
 
 Definition empty_env : environment Empty_set := fun x => match x with end.
@@ -10,7 +10,7 @@ Definition one_env (t : runtime_term) : environment (option Empty_set) :=
   extend_environment t empty_env.
 
 Definition initial_store : state :=
-  {| store := empty; next_id := 0 |}.
+  {| store := StoreImpl.empty; next_id := 0 |}.
 
 Example search_trace_uses_shared_interleave :
   interleave (Cons Tick Nil)
@@ -30,7 +30,7 @@ Example implication_captures_environment :
              initial_store) Tick
     (Running (Leaf
       [{| closure_binders := option Empty_set;
-          closure_program := DAtom 1 (BVar None);
+          closure_clause := DAtom 1 (BVar None);
           closure_env := one_env (Cst 3) |}]
       (one_env (Cst 3)) 0 GTrue initial_store)).
 Proof. constructor. Qed.
@@ -38,7 +38,7 @@ Proof. constructor. Qed.
 Example universal_allocates_rigid_at_new_level :
   step (Leaf [] empty_env 0 (GForall GTrue) initial_store) Tick
     (Running (Leaf [] (one_env (EVar (0, 1))) 1 GTrue
-      {| store := empty; next_id := 1 |})).
+      {| store := StoreImpl.empty; next_id := 1 |})).
 Proof. constructor. Qed.
 
 Example equality_uses_relational_unification :
@@ -78,10 +78,10 @@ Example empty_context_exhausted :
 Proof. constructor. Qed.
 
 Definition two_clauses : context :=
-  [{| closure_binders := Empty_set; closure_program := DAtom 1 (Cst 0);
+  [{| closure_binders := Empty_set; closure_clause := DAtom 1 (Cst 0);
       closure_env := empty_env |};
    {| closure_binders := option Empty_set;
-      closure_program := DAtom 2 (BVar None);
+      closure_clause := DAtom 2 (BVar None);
       closure_env := one_env (Cst 4) |}].
 
 Example selection_preserves_full_context :
@@ -116,7 +116,7 @@ Example clause_forall_extends_lexical_environment :
   step (Backchain [] (one_env (Cst 4)) 0 (DForall (DAtom 2 (BVar (Some None)))) 2 (Cst 4)
     initial_store) Tick
     (Running (Backchain [] (extend_environment (LVar (0, 0)) (one_env (Cst 4))) 0
-      (DAtom 2 (BVar (Some None))) 2 (Cst 4) {| store := empty; next_id := 1 |})).
+      (DAtom 2 (BVar (Some None))) 2 (Cst 4) {| store := StoreImpl.empty; next_id := 1 |})).
 Proof. constructor. Qed.
 
 Example implication_body_receives_full_context_and_clause_environment :
@@ -147,19 +147,19 @@ Example typed_quantified_atom_step :
     (Running (Leaf []
       (extend_environment (LVar (0, 0))
         (fun x : Empty_set => match x with end)) 0
-      (GAtom 2 (BVar None)) {| store := empty; next_id := 1 |})).
+      (GAtom 2 (BVar None)) {| store := StoreImpl.empty; next_id := 1 |})).
 Proof. constructor. Qed.
 
 Example implication_scope_is_restored_for_continuation :
   step (Product
-    (Leaf [{| closure_binders := Empty_set; closure_program := DAtom 1 (Cst 0);
+    (Leaf [{| closure_binders := Empty_set; closure_clause := DAtom 1 (Cst 0);
               closure_env := empty_env |}] empty_env 0 GTrue initial_store)
     {| cont_context := []; cont_binders := Empty_set; cont_env := empty_env; cont_level := 0;
        cont_goal := GAtom 1 (Cst 0) |}) Tick
     (Running (Leaf [] empty_env 0 (GAtom 1 (Cst 0)) initial_store)).
 Proof. apply Step_product_answer_stop, Step_true. Qed.
 
-Definition allocated_store : state := {| store := empty; next_id := 1 |}.
+Definition allocated_store : state := {| store := StoreImpl.empty; next_id := 1 |}.
 Definition bound_store : state := put (0, 0) (Cst 4) allocated_store.
 
 Example quantified_fact_binds_fresh_variable :
@@ -169,9 +169,9 @@ Proof.
   eapply Step_back_atom_success; [reflexivity |].
   split.
   - constructor; [split|constructor].
-    + eexists; apply Normal_variable, Walk_free, lookup_empty.
+    + eexists; apply Normal_variable, Walk_free, StoreImpl.lookup_empty.
     + eexists; constructor; constructor.
-  - eapply Unify_walk; [apply Walk_free, lookup_empty | constructor |].
+  - eapply Unify_walk; [apply Walk_free, StoreImpl.lookup_empty | constructor |].
     eapply Unify_left_success with (u := Cst 4) (s' := allocated_store).
     + discriminate.
     + apply Lower_walk with (u := Cst 4); constructor.
@@ -179,10 +179,10 @@ Proof.
 Qed.
 
 Definition rule_context : context :=
-  [{| closure_binders := Empty_set; closure_program := DAtom 1 (Cst 4);
+  [{| closure_binders := Empty_set; closure_clause := DAtom 1 (Cst 4);
       closure_env := empty_env |};
    {| closure_binders := option Empty_set;
-      closure_program := DImplies (GAtom 1 (BVar None)) 2 (BVar None);
+      closure_clause := DImplies (GAtom 1 (BVar None)) 2 (BVar None);
       closure_env := one_env (Cst 4) |}].
 
 (** The second clause calls the first one. The selection tail alone is
@@ -224,16 +224,16 @@ Definition exists_forall_eq : goal Empty_set :=
   GExists (GForall (GEq (BVar (Some None)) (BVar None))).
 Definition forall_exists_eq : goal Empty_set :=
   GForall (GExists (GEq (BVar None) (BVar (Some None)))).
-Definition two_allocations : state := {| store := empty; next_id := 2 |}.
+Definition two_allocations : state := {| store := StoreImpl.empty; next_id := 2 |}.
 
 Lemma older_variable_eigen_fails :
   unify [(LVar (0, 0), EVar (1, 1))] two_allocations None.
 Proof.
   constructor.
   - constructor; [split|constructor].
-    + eexists; apply Normal_variable, Walk_free, lookup_empty.
+    + eexists; apply Normal_variable, Walk_free, StoreImpl.lookup_empty.
     + eexists; constructor; constructor.
-  - eapply Unify_walk; [apply Walk_free, lookup_empty | constructor |].
+  - eapply Unify_walk; [apply Walk_free, StoreImpl.lookup_empty | constructor |].
     apply Unify_left_failure; [discriminate |].
     apply Lower_walk with (u := EVar (1, 1)); [constructor |].
     apply Lower_escape; simpl; auto.
@@ -300,9 +300,9 @@ Proof.
     + eapply Step_eq_success; [reflexivity | reflexivity |].
       constructor.
       * constructor; [split|constructor].
-        -- eexists; apply Normal_variable, Walk_free, lookup_empty.
+        -- eexists; apply Normal_variable, Walk_free, StoreImpl.lookup_empty.
         -- eexists; constructor; constructor.
-      * eapply Unify_walk; [apply Walk_free, lookup_empty | constructor |].
+      * eapply Unify_walk; [apply Walk_free, StoreImpl.lookup_empty | constructor |].
         eapply Unify_left_success with (u := EVar (0, 1))
           (s' := two_allocations).
         -- discriminate.
@@ -341,8 +341,8 @@ Definition occupied_allocated : state :=
 Example occupied_store_is_not_fresh : ~ fresh_state occupied_store.
 Proof.
   intro H.
-  assert (L : lookup (0, 0) (store occupied_store) = Some (Cst 7)).
-  { apply lookup_cons_eq. }
+  assert (L : StoreImpl.lookup (0, 0) (store occupied_store) = Some (Cst 7)).
+  { apply StoreImpl.lookup_set_eq. }
   specialize (H (0, 0) (Cst 7) L). destruct H as [H _].
   simpl in H. inversion H.
 Qed.
@@ -380,7 +380,7 @@ Print Assumptions occupied_id_is_allocated_again.
 
 Lemma initial_store_wf : state_wf initial_store.
 Proof.
-  split; [|split]; intros x t H; rewrite lookup_empty in H; discriminate.
+  split; [|split]; intros x t H; rewrite StoreImpl.lookup_empty in H; discriminate.
 Qed.
 
 (** A visible singleton binding is fresh and normalizing independently of
@@ -392,25 +392,25 @@ Lemma singleton_eigen_fresh : forall key eigen,
     fst key < 2 -> fst eigen < 2 -> fresh_state (singleton_eigen key eigen).
 Proof.
   intros key eigen K E x t L.
-  change (lookup x (StoreImpl.set key (EVar eigen) empty) = Some t) in L.
+  change (StoreImpl.lookup x (StoreImpl.set key (EVar eigen) StoreImpl.empty) = Some t) in L.
   destruct (variable_eq_dec x key) as [->|Ne].
-  - rewrite lookup_cons_eq in L. inversion L; subst. split; simpl; auto.
+  - rewrite StoreImpl.lookup_set_eq in L. inversion L; subst. split; simpl; auto.
     intros i [<-|[]]; exact E.
-  - rewrite lookup_cons_neq in L by exact Ne.
-    rewrite lookup_empty in L; discriminate.
+  - rewrite StoreImpl.lookup_set_neq in L by exact Ne.
+    rewrite StoreImpl.lookup_empty in L; discriminate.
 Qed.
 
 Lemma singleton_eigen_normalizes : forall key eigen,
     store_normalizes (store (singleton_eigen key eigen)).
 Proof.
   intros key eigen x t L.
-  change (lookup x (StoreImpl.set key (EVar eigen) empty) = Some t) in L.
+  change (StoreImpl.lookup x (StoreImpl.set key (EVar eigen) StoreImpl.empty) = Some t) in L.
   destruct (variable_eq_dec x key) as [->|Ne].
-  - rewrite lookup_cons_eq in L. inversion L; subst.
+  - rewrite StoreImpl.lookup_set_eq in L. inversion L; subst.
     exists (EVar eigen). apply Normal_eigen.
-    eapply Walk_bound; [apply lookup_cons_eq|constructor].
-  - rewrite lookup_cons_neq in L by exact Ne.
-    rewrite lookup_empty in L; discriminate.
+    eapply Walk_bound; [apply StoreImpl.lookup_set_eq|constructor].
+  - rewrite StoreImpl.lookup_set_neq in L by exact Ne.
+    rewrite StoreImpl.lookup_empty in L; discriminate.
 Qed.
 
 Example fresh_normalizing_escape_is_not_wf :
@@ -421,7 +421,7 @@ Proof.
   split; [apply singleton_eigen_fresh; simpl; lia|].
   split; [apply singleton_eigen_normalizes|].
   intros [_ [_ S]].
-  specialize (S (0, 0) (EVar (1, 1)) (lookup_cons_eq _ _ _)).
+  specialize (S (0, 0) (EVar (1, 1)) (StoreImpl.lookup_set_eq _ _ _)).
   simpl in S; lia.
 Qed.
 
@@ -436,7 +436,7 @@ Proof.
     + split; [apply singleton_eigen_fresh; simpl; lia|].
       split; [apply singleton_eigen_normalizes|].
       apply scoped_store_cons; [|simpl; lia].
-      intros x t L; rewrite lookup_empty in L; discriminate.
+      intros x t L; rewrite StoreImpl.lookup_empty in L; discriminate.
     + split; [constructor|]. split; [intros []|constructor].
   - simpl; lia.
 Qed.

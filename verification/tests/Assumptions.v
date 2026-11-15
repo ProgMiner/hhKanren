@@ -28,7 +28,6 @@ Print Assumptions occurs_id_in_term_ids.
 Print Assumptions lower_structure.
 Print Assumptions lower_terminates.
 Print Assumptions search_lower.
-Print Assumptions search_unify.
 Print Assumptions Unification.store_normalizes_normal_work.
 Print Assumptions Unification.unify_iff_unify_work.
 Print Assumptions unify_result_correct.

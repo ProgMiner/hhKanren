@@ -1,14 +1,14 @@
-From Stdlib Require Import List.
+From Stdlib Require Import List Lia.
 Import ListNotations.
 Require Import Terms.
 
 (** * Синтаксис чистого фрагмента
 
     Перейдём от термов к запросам и доступным для их решения правилам.
-    Связанные имена представлены типом [B]; логические переменные и
-    эйгенпеременные (собственные имена) остаются свободными. Сам синтаксис
+    Связанные переменные [BVar] представлены типом [B]; логические переменные
+    [LVar] и eigen-переменные [EVar] остаются свободными. Сам синтаксис
     ещё не выбирает способ поиска: переходы определены в [PureSearch],
-    а вынуждение в модели Крипке — в [PureSemantics]. *)
+    а оценка истинности в модели Крипке — в [PureSemantics]. *)
 
 (** Цели и программные формулы [clause] определяются одновременно:
     импликация цели содержит программную формулу, а тело правила — цель.
@@ -34,7 +34,7 @@ Inductive goal : Type -> Type :=
 (** Временное добавление программной формулы при решении цели. *)
 | GImplies : forall {B}, clause B -> goal B -> goal B
 (** Программная формула: факт, правило с телом-целью, всеобщность или
-    конъюнкция программных формул. Это не обязательно дизъюнкт. *)
+    конъюнкция программных формул. *)
 with clause : Type -> Type :=
 (** Факт с головой-предикатом. *)
 | DAtom : forall {B}, nat -> term B -> clause B
@@ -44,6 +44,46 @@ with clause : Type -> Type :=
 | DForall : forall {B}, clause (option B) -> clause B
 (** Обе программные формулы доступны для обратного вывода. *)
 | DAnd : forall {B}, clause B -> clause B -> clause B.
+
+(** Свободные переменные терма имеют идентификаторы ниже счётчика и уровни не
+    выше текущего. Связанные имена типизированы, их образы проверяются отдельно. *)
+Fixpoint formula_term_wf {B} (bound level : nat) (t : term B) : Prop :=
+  match t with
+  | LVar x | EVar x => fst x < bound /\ snd x <= level
+  | BVar _ => True
+  | Cst _ => True
+  | Con a b => formula_term_wf bound level a /\
+               formula_term_wf bound level b
+  end.
+
+(** Взаимная корректность цели и программы требует корректности всех их
+    термов при указанной границе идентификаторов и уровне. *)
+Fixpoint goal_wf {B} (bound level : nat) (g : goal B) : Prop :=
+  match g with
+  | GAtom _ t => formula_term_wf bound level t
+  | GEq a b => formula_term_wf bound level a /\
+               formula_term_wf bound level b
+  | GTrue | GFalse => True
+  | GAnd a b | GOr a b => goal_wf bound level a /\
+                           goal_wf bound level b
+  | GExists g | GForall g => goal_wf bound level g
+  | GImplies d g => clause_wf bound level d /\
+                    goal_wf bound level g
+  end
+(** Для программных формул проверяются головы, тела и вложенные формулы. *)
+with clause_wf {B} (bound level : nat) (d : clause B) : Prop :=
+  match d with
+  | DAtom _ t => formula_term_wf bound level t
+  | DImplies g _ t => goal_wf bound level g /\
+                      formula_term_wf bound level t
+  | DForall d => clause_wf bound level d
+  | DAnd a b => clause_wf bound level a /\
+                clause_wf bound level b
+  end.
+
+(** Закрытость запрещает свободные логические и eigen-переменные, но не исключает
+    никаких конструкторов FOHH и не ограничивает вложенность кванторов. *)
+Definition closed_goal (g : goal Empty_set) : Prop := goal_wf 0 0 g.
 
 (** Взаимные принципы индукции позволяют доказывать свойства целей и
     программных формул с гипотезами для формул обоих видов. *)
@@ -57,10 +97,9 @@ Combined Scheme formula_mutual_ind from goal_mutual_ind, clause_mutual_ind.
 Definition outer_binder_support {B} (xs : list (option B)) : list B :=
   flat_map (fun x => match x with Some b => [b] | None => [] end) xs.
 
-(** Используя опору терма из [Terms], взаимно собираем встречающиеся
+(** Используя список связанных имён терма из [Terms], взаимно собираем встречающиеся
     внешние связанные имена цели и программной формулы. Под квантором
-    удаляется его собственное имя; повторы в списках сохраняются.
-    Название [program_binder_support] относится к формуле типа [clause]. *)
+    удаляется его собственное имя; повторы в списках сохраняются. *)
 Fixpoint goal_binder_support {B} (g : goal B) : list B :=
   match g with
   | GAtom _ t => term_binder_support t
@@ -68,18 +107,18 @@ Fixpoint goal_binder_support {B} (g : goal B) : list B :=
   | GTrue | GFalse => []
   | GAnd a b | GOr a b => goal_binder_support a ++ goal_binder_support b
   | GExists a | GForall a => outer_binder_support (goal_binder_support a)
-  | GImplies d a => program_binder_support d ++ goal_binder_support a
+  | GImplies d a => clause_binder_support d ++ goal_binder_support a
   end
 (** Внешние связанные имена программной формулы вычисляются аналогично. *)
-with program_binder_support {B} (d : clause B) : list B :=
+with clause_binder_support {B} (d : clause B) : list B :=
   match d with
   | DAtom _ t => term_binder_support t
   | DImplies g _ t => goal_binder_support g ++ term_binder_support t
-  | DForall a => outer_binder_support (program_binder_support a)
-  | DAnd a b => program_binder_support a ++ program_binder_support b
+  | DForall a => outer_binder_support (clause_binder_support a)
+  | DAnd a b => clause_binder_support a ++ clause_binder_support b
   end.
 
-(** Вхождение [Some b] под квантором даёт вхождение [b] во внешней опоре.
+(** Вхождение [Some b] под квантором даёт вхождение [b] во внешнем списке.
     Доказательство выбирает [Some b] в определении [flat_map]. *)
 Lemma outer_binder_support_some : forall B (xs : list (option B)) b,
     In (Some b) xs -> In b (outer_binder_support xs).
@@ -88,8 +127,9 @@ Proof.
   apply in_flat_map. exists (Some b); simpl; auto.
 Qed.
 
-(** Взаимная рекурсия собирает логические переменные цели и программы,
-    включая формулы под кванторами и в импликациях. *)
+(** Взаимная рекурсия собирает список встречающихся логических имён цели и
+    программной формулы, включая формулы под кванторами и в импликациях;
+    повторы сохраняются. *)
 Fixpoint goal_logical_support {B} (g : goal B) : list variable :=
   match g with
   | GAtom _ t => term_logical_support t
@@ -108,3 +148,110 @@ with clause_logical_support {B} (d : clause B) : list variable :=
   | DForall a => clause_logical_support a
   | DAnd a b => clause_logical_support a ++ clause_logical_support b
   end.
+
+(** Замыкание сохраняет программную формулу и лексическое окружение связанных имён. *)
+Record closure := {
+  (** Тип связанных имён замыкания. *)
+  closure_binders : Type;
+  (** Сохранённая программная формула. *)
+  closure_clause : clause closure_binders;
+  (** Лексические значения её связанных имён. *)
+  closure_env : environment closure_binders
+}.
+
+(** Контекст — список доступных программных замыканий. *)
+Definition context := list closure.
+
+(** Новое связанное имя отображается в данный runtime-терм, а прежние
+    разрешаются в старом окружении. *)
+Definition extend_environment {B} (t : runtime_term) (env : environment B)
+    : environment (option B) :=
+  fun x => match x with None => t | Some y => env y end.
+
+(** Runtime-терм корректен относительно границы имён и уровня видимости. *)
+Definition runtime_wf bound level t :=
+  ids_below bound t /\ scoped_term level t.
+
+(** Каждый образ связанного имени окружения является корректным термом. *)
+Definition environment_wf {B} bound level (env : environment B) :=
+  forall x, runtime_wf bound level (env x).
+
+(** Замыкание корректно, когда корректны его окружение и программная формула. *)
+Definition closure_wf bound level (c : closure) :=
+  environment_wf bound level (closure_env c) /\
+  clause_wf bound level (closure_clause c).
+
+(** Контекст корректен, когда корректно каждое его замыкание. *)
+Definition context_wf bound level (d : context) :=
+  Forall (closure_wf bound level) d.
+
+(** Увеличение границы и уровня сохраняет корректность терма. Индукция по
+    терму использует транзитивность неравенств для переменных. *)
+Lemma formula_term_wf_mono : forall B (t : term B) n m k l,
+    n <= m -> k <= l -> formula_term_wf n k t ->
+    formula_term_wf m l t.
+Proof.
+  intros B t; induction t; simpl; intros; try tauto; try lia.
+  destruct H1; split; eauto.
+Qed.
+
+(** Корректность целей и программных формул также монотонна по границе и уровню.
+    Взаимная индукция сводит термы к предыдущей лемме. *)
+Lemma formulas_wf_mono :
+  (forall B (g : goal B) n m k l, n <= m -> k <= l ->
+    goal_wf n k g -> goal_wf m l g) /\
+  (forall B (d : clause B) n m k l, n <= m -> k <= l ->
+    clause_wf n k d -> clause_wf m l d).
+Proof.
+  apply formula_mutual_ind; simpl; intros;
+    intuition eauto using formula_term_wf_mono.
+Qed.
+
+(** Корректный runtime-терм остаётся корректным при увеличении обеих границ;
+    отдельно применяются монотонность идентификаторов и области видимости. *)
+Lemma runtime_wf_mono : forall t n m k l,
+    n <= m -> k <= l -> runtime_wf n k t -> runtime_wf m l t.
+Proof.
+  intros t n m k l N L [B S]; split.
+  - eapply ids_below_mono; eauto.
+  - eapply scoped_term_mono; eauto.
+Qed.
+
+(** Увеличение границы и уровня сохраняет корректность контекста. Для каждого
+    замыкания применяем монотонность термов окружения и программной формулы. *)
+Lemma context_wf_mono : forall d n m k l,
+    n <= m -> k <= l -> context_wf n k d -> context_wf m l d.
+Proof.
+  intros d n m k l N L D. unfold context_wf in *.
+  eapply Forall_impl; [|exact D]. intros [B p env] [E P]; simpl in *.
+  split.
+  - intros x. eapply runtime_wf_mono; eauto.
+  - eapply (proj2 formulas_wf_mono); eauto.
+Qed.
+
+(** Инстанцирование корректного терма в корректном окружении даёт корректный
+    runtime-терм. Индукция использует окружение для связанных переменных. *)
+Lemma instantiate_wf : forall {B} (t : term B) env n level u,
+    formula_term_wf n level t ->
+    environment_wf n level env -> instantiate env t = u ->
+    runtime_wf n level u.
+Proof.
+  intros B t; induction t as [x|x|i|c|a IHa b IHb];
+    intros env n level u W E I; simpl in *.
+  - inversion I; subst; destruct W; split; simpl; auto.
+    intros j [<-|[]]; auto.
+  - inversion I; subst; destruct W; split; simpl; auto.
+    intros j [<-|[]]; auto.
+  - subst u; apply E.
+  - inversion I; subst; split; simpl; auto. intros j J; contradiction.
+  - destruct W as [A Wb].
+    subst u; destruct (IHa _ _ _ _ A E eq_refl) as [AA AS].
+    destruct (IHb _ _ _ _ Wb E eq_refl) as [BA BS].
+    split; [apply ids_below_pair; auto|simpl; auto].
+Qed.
+
+(** Инстанцирование всегда имеет результат; указанная корректность терма
+    для этого не нужна, свидетель — само значение функции. *)
+Lemma instantiate_exists : forall {B} (t : term B) (env : environment B) n level,
+    formula_term_wf n level t -> exists u, instantiate env t = u.
+Proof. intros; eexists; reflexivity. Qed.

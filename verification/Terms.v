@@ -7,11 +7,13 @@ Import ListNotations.
     именами, и вычислению, где все такие имена уже заменены термами. Уровни
     переменных позже позволят следить за областью видимости при унификации. *)
 
-(** Переменную определяют вместе идентификатор и уровень её вселенной. *)
+(** Имя свободной переменной состоит из идентификатора и уровня вселенной.
+    Одинаковая пара ещё не отождествляет логическую и eigen-переменную: их
+    различают конструкторы терма. *)
 Definition variable := (nat * nat)%type.
 
-(** Три пространства имён переменных различны даже при совпадающих числовых
-    идентификаторах. Логические и эйгенпеременные имеют идентификатор и уровень;
+(** Три пространства имён переменных независимы даже при совпадающих числовых
+    идентификаторах. Логические и eigen-переменные имеют идентификатор и уровень;
     [B] задаёт тип имён связанных переменных. Конструкторы также представляют
     константы и бинарные пары термов. *)
 #[universes(template)]
@@ -28,8 +30,8 @@ Arguments BVar {B} _.
 Arguments Cst {B} _.
 Arguments Con {B} _ _.
 
-(** Соберём связанные имена, от которых зависит значение терма. Пара соединяет
-    опоры своих компонентов; повторы не удаляются, поскольку далее важна лишь
+(** Соберём встречающиеся в терме связанные имена. Пара соединяет
+    списки своих компонентов; повторы не удаляются, поскольку далее важна лишь
     принадлежность имени списку. Свободные переменные здесь не учитываются. *)
 Fixpoint term_binder_support {B} (t : term B) : list B :=
   match t with
@@ -38,8 +40,8 @@ Fixpoint term_binder_support {B} (t : term B) : list B :=
   | _ => []
   end.
 
-(** Конечный список логических переменных терма; эйгенпеременные и связанные
-    переменные сюда не входят. *)
+(** Конечный список встречающихся в терме логических переменных, возможно с
+    повторами; eigen-переменные и связанные переменные сюда не входят. *)
 Fixpoint term_logical_support {B} (t : term B) : list variable :=
   match t with
   | LVar x => [x]
@@ -47,16 +49,20 @@ Fixpoint term_logical_support {B} (t : term B) : list variable :=
   | _ => []
   end.
 
-(** Термы выполнения не содержат связанных переменных: тип [Empty_set] пуст. *)
+(** Runtime-терм не содержит связанных переменных: тип [Empty_set] пуст. *)
 Definition runtime_term := term Empty_set.
 
 (** Типизированное лексическое окружение сопоставляет каждому связанному
     имени runtime-терм. *)
 Definition environment (B : Type) := B -> runtime_term.
 
+(** Начальное окружение не содержит связанных имён. *)
+Definition closed_environment : environment Empty_set :=
+  fun x => match x with end.
+
 (** При использовании формулы поиск подставляет сохранённые в окружении
     термы вместо связанных имён. Это не подстановка логических переменных:
-    они, как и эйгенпеременные, здесь остаются на месте. *)
+    они, как и eigen-переменные, здесь остаются на месте. *)
 Fixpoint instantiate {B} (env : environment B) (t : term B)
     : runtime_term :=
   match t with
@@ -67,7 +73,7 @@ Fixpoint instantiate {B} (env : environment B) (t : term B)
   | Con a b => Con (instantiate env a) (instantiate env b)
   end.
 
-(** Голова терма выполнения не является логической переменной: этот признак
+(** Голова runtime-терма не является логической переменной: этот признак
     различает связываемые переменные и остальные формы термов. *)
 Definition non_variable (t : runtime_term) : Prop :=
   match t with LVar _ => False | _ => True end.
@@ -118,14 +124,14 @@ Proof.
     apply Nat.eq_dec.
 Defined.
 
-(** Для термов выполнения сравнение связанных имён невозможно, поскольку
+(** Для runtime-термов сравнение связанных имён невозможно, поскольку
     тип этих имён пуст. *)
 Definition runtime_term_eq_dec :
     forall x y : runtime_term, {x = y} + {x <> y} :=
   term_eq_dec (fun x : Empty_set => match x with end).
 
 (** Теперь можно определить действие подстановки. Она заменяет логические
-    переменные одновременно: эйгенпеременные остаются жёсткими, а в полученные
+    переменные одновременно: eigen-переменные остаются жёсткими, а в полученные
     образы за тот же проход подстановка повторно не применяется. *)
 Fixpoint instance (rho : variable -> runtime_term) (t : runtime_term)
     : runtime_term :=
@@ -179,6 +185,12 @@ Fixpoint scoped_term (level : nat) (t : runtime_term) : Prop :=
   | Cst _ => True
   | Con a b => scoped_term level a /\ scoped_term level b
   end.
+
+(** Свидетель допустим в сечении, если каждый его идентификатор строго ниже
+    границы, а каждый уровень не превосходит заданного. Это два независимых
+    ограничения, совместно используемых при выборе терма для квантора. *)
+Definition proof_term (bound level : nat) (t : runtime_term) : Prop :=
+  ids_below bound t /\ scoped_term level t.
 
 (** Подстановка допустима, если образ каждой переменной укладывается в её
     собственный уровень вселенной. *)
@@ -280,7 +292,7 @@ Proof.
 Qed.
 
 (** Теперь можно говорить и о самом вхождении: логическая переменная входит
-    в себя и в пару, если входит хотя бы в одну её компоненту. Жёсткие имена
+    в себя и в пару, если входит хотя бы в одну её компоненту. Eigen-переменные
     и константы таких вхождений не создают. *)
 Inductive occurs (x : variable) : runtime_term -> Prop :=
 | Occurs_variable : occurs x (LVar x)
@@ -373,4 +385,53 @@ Proof.
   - pose proof (instance_occurs_size _ _ rho Hocc) as Hsize.
     pose proof (term_size_positive (instance rho a)).
     rewrite E in Hsize; simpl in Hsize; lia.
+Qed.
+
+(** Вставка runtime-терма в терм с произвольным типом связанных имён. *)
+Fixpoint lift_runtime {B} (t : runtime_term) : term B :=
+  match t with
+  | LVar x => LVar x
+  | EVar x => EVar x
+  | BVar x => match x with end
+  | Cst c => Cst c
+  | Con a b => Con (lift_runtime a) (lift_runtime b)
+  end.
+
+(** Подстановка действует на свободные логические переменные, но оставляет
+    связанные имена и eigen-переменные неизменными. *)
+Fixpoint solution_term {B} (rho : variable -> runtime_term) (t : term B)
+    : term B :=
+  match t with
+  | LVar x => lift_runtime (rho x)
+  | EVar x => EVar x
+  | BVar x => BVar x
+  | Cst c => Cst c
+  | Con a b => Con (solution_term rho a) (solution_term rho b)
+  end.
+
+(** Решение преобразует и лексическое окружение, а не только формулу. *)
+Definition solution_environment {B} (rho : variable -> runtime_term)
+    (env : environment B) : environment B := fun x => instance rho (env x).
+
+(** Инстанцирование вставленного runtime-терма не зависит от окружения. *)
+Lemma instantiate_lift_runtime : forall B (env : environment B) t,
+    instantiate env (lift_runtime t) = t.
+Proof.
+  intros B env t; induction t as [x|x|x|c|a IHa b IHb];
+    simpl; try reflexivity.
+  - destruct x.
+  - now rewrite IHa, IHb.
+Qed.
+
+(** Раскрытие преобразованного терма и окружения совпадает с применением
+    решения к раскрытому исходному терму. Индукция по терму использует
+    предыдущую лемму для образа логической переменной; случай связанной
+    переменной следует из преобразования окружения. *)
+Lemma instantiate_solution_term : forall B (env : environment B) rho t,
+    instantiate (solution_environment rho env) (solution_term rho t) =
+      instance rho (instantiate env t).
+Proof.
+  intros B env rho t; induction t; simpl; try reflexivity.
+  - apply instantiate_lift_runtime.
+  - now rewrite IHt1, IHt2.
 Qed.

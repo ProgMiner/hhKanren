@@ -18,23 +18,20 @@ Module Type UnificationSearchAPI.
     fresh_state s -> store_normalizes (store s) ->
     equations_below (next_id s) work ->
     {r : option state | unify work s r}.
-  (** Публичное имя алгоритма, возвращающего результат с сертификатом вывода. *)
-  Definition search_unify := unify_terminates.
   (** Извлечение вычисленного результата из пары с доказательством корректности. *)
   Definition unify_result (work : list equation) (s : state)
       (FS : fresh_state s) (SN : store_normalizes (store s))
       (B : equations_below (next_id s) work) : option state :=
-    proj1_sig (search_unify work s FS SN B).
+    proj1_sig (unify_terminates work s FS SN B).
   (** Извлечённый результат удовлетворяет спецификации; доказательство берётся
       из сертификата, возвращаемого поиском. *)
   Parameter unify_result_correct : forall work s FS SN B,
     unify work s (unify_result work s FS SN B).
 End UnificationSearchAPI.
 
+(** Реализация ниже сначала обосновывает меру, затем использует её для
+    построения сертифицированных рекурсивных вызовов. *)
 Module UnificationSearchImplementation : UnificationSearchAPI.
-(** Маркер наличия реализации поиска внутри модуля. *)
-Definition unification_implementation_marker := tt.
-
 (** Лексикографический порядок: сначала сравнивается число свободных корней,
     затем суммарный размер нормализованных оставшихся уравнений. Связывание
     уменьшает первую компоненту; удаление или разложение уменьшает вторую,
@@ -50,7 +47,8 @@ Proof. apply wf_slexprod; apply Nat.lt_wf_0. Qed.
 
 (** Вторая компонента считает размеры после применения одной подстановки ко
     всем сторонам оставшихся уравнений. Позже ею станет нормальная подстановка
-    текущего хранилища: сырой размер не учитывал бы раскрытие связанных имён. *)
+    текущего хранилища: сырой размер не учитывал бы раскрытие записей
+    логических переменных. *)
 Fixpoint normalized_work_size (sigma : variable -> runtime_term)
     (work : list equation) : nat :=
   match work with
@@ -118,7 +116,9 @@ Lemma unification_measure_decompose : forall roots sigma a b c d todo,
 Proof. intros; right; apply normalized_work_decompose. Qed.
 
 (** Сырой список логических переменных получается обходом дерева и может
-    содержать повторы; следующее определение [term_roots] удаляет их. *)
+    содержать повторы; следующее определение [term_roots] удаляет их. В общем
+    терме это все логические переменные, а свободными в хранилище они становятся
+    при рассмотрении нормальной формы. *)
 Fixpoint term_roots_raw (t : runtime_term) : list variable :=
   match t with
   | LVar x => [x]
@@ -374,7 +374,7 @@ Qed.
     переименованием старой, после чего применяются леммы об [alias_origin];
     требуется отсутствие свежего имени в старой нормальной форме. *)
 Theorem normal_one_alias_roots : forall s old fresh t u v,
-    old <> fresh -> lookup old s = None -> lookup fresh s = None ->
+    old <> fresh -> StoreImpl.lookup old s = None -> StoreImpl.lookup fresh s = None ->
     normal s t u ->
     normal (StoreImpl.set old (LVar fresh) s) t v ->
     ~ occurs fresh u ->
@@ -388,16 +388,17 @@ Proof.
     assumption.
 Qed.
 
-(** Связанная переменная отсутствует среди корней любой новой нормальной формы:
-    её вхождение требовало бы отсутствия записи, противоречащего [set]. Для
-    строгого уменьшения далее дополнительно нужно включение остальных корней. *)
+(** Логическая переменная с новой записью отсутствует среди корней нормальной
+    формы: её вхождение требовало бы отсутствия записи, противоречащего
+    [StoreImpl.set]. Для строгого уменьшения далее дополнительно нужно включение
+    остальных корней. *)
 Lemma bound_root_absent : forall s x u t v,
     normal (StoreImpl.set x u s) t v -> ~ In x (term_roots v).
 Proof.
   intros s x u t v N InV.
   apply term_roots_spec in InV.
   pose proof (normal_result_unbound _ _ _ N x InV) as E.
-  rewrite lookup_cons_eq in E; discriminate.
+  rewrite StoreImpl.lookup_set_eq in E; discriminate.
 Qed.
 
 (** После трассы и связывания число корней строго уменьшается, если новые корни
@@ -456,8 +457,8 @@ Proof.
 Qed.
 
 (** Без переименований достаточно включения новых корней в старый список и
-    наличия там связанного корня. Применяется перенос корней с тождественным
-    отображением; связанный корень отсутствует в результате. *)
+    наличия там корня с новой записью. Применяется перенос с тождественным
+    отображением; корень с новой записью отсутствует в результате. *)
 Theorem bind_roots_strict_with_inclusion : forall s x u t v old,
     normal (StoreImpl.set x u s) t v -> In x old ->
     incl (term_roots v) old -> length (term_roots v) < length old.
@@ -487,10 +488,10 @@ Qed.
     различны. Одна история затем будет действовать на нормальные формы всех
     термов, а не только терма, переданного в [lower]. *)
 Inductive alias_store_trace : list (variable * variable) ->
-    substitution -> substitution -> Prop :=
+    StoreImpl.t -> StoreImpl.t -> Prop :=
 | Alias_store_nil : forall s, alias_store_trace [] s s
 | Alias_store_cons : forall old fresh steps s out,
-    old <> fresh -> lookup old s = None -> lookup fresh s = None ->
+    old <> fresh -> StoreImpl.lookup old s = None -> StoreImpl.lookup fresh s = None ->
     alias_store_trace steps (StoreImpl.set old (LVar fresh) s) out ->
     alias_store_trace ((old, fresh) :: steps) s out.
 
@@ -534,9 +535,9 @@ Proof.
   - intros; exists []; constructor.
   - intros y s NE LT W FS X T.
     assert (Y : fst y < next_id s) by (apply T; simpl; auto).
-    assert (LY : lookup y (store s) = None)
+    assert (LY : StoreImpl.lookup y (store s) = None)
       by (eapply walk_variable_free; exact W).
-    assert (LF : lookup (next_id s, snd x) (store s) = None).
+    assert (LF : StoreImpl.lookup (next_id s, snd x) (store s) = None).
     { eapply lookup_above_bound; [exact FS|simpl; lia]. }
     assert (N : y <> (next_id s, snd x)).
     { intro E; apply (f_equal fst) in E; simpl in E; lia. }
@@ -656,9 +657,9 @@ Proof.
   - intros; exists []; split; constructor.
   - intros y s NE LT W FS X T.
     assert (Y : fst y < next_id s) by (apply T; simpl; auto).
-    assert (LY : lookup y (store s) = None)
+    assert (LY : StoreImpl.lookup y (store s) = None)
       by (eapply walk_variable_free; exact W).
-    assert (LF : lookup (next_id s, snd x) (store s) = None).
+    assert (LF : StoreImpl.lookup (next_id s, snd x) (store s) = None).
     { eapply lookup_above_bound; [exact FS|simpl; lia]. }
     assert (N : y <> (next_id s, snd x)).
     { intro E; apply (f_equal fst) in E; simpl in E; lia. }
@@ -780,23 +781,23 @@ Definition bind_root (x : variable) (u : runtime_term) (y : variable) :=
     корень [x] на [u], если [u] свободен в новом хранилище. Индукция по пути
     сохраняет прежние связи и отдельно разбирает свободный конечный корень. *)
 Lemma walk_bind_root : forall s x u t h,
-    lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
+    StoreImpl.lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
     walk s t h ->
     walk (StoreImpl.set x u s) t
       (match h with LVar y => bind_root x u y | _ => h end).
 Proof.
   intros s x u t h Free U W; induction W; simpl.
   - unfold bind_root. destruct (variable_eq_dec x0 x) as [E|E].
-    + subst. eapply Walk_bound; [apply lookup_cons_eq|].
+    + subst. eapply Walk_bound; [apply StoreImpl.lookup_set_eq|].
       destruct u as [v|v|z|c|a b].
       * apply Walk_free, U, Occurs_variable.
       * constructor.
       * destruct z.
       * constructor.
       * constructor.
-    + apply Walk_free. now rewrite lookup_cons_neq.
+    + apply Walk_free. now rewrite StoreImpl.lookup_set_neq.
   - eapply Walk_bound; [|exact IHW].
-    rewrite lookup_cons_neq; [exact H|congruence].
+    rewrite StoreImpl.lookup_set_neq; [exact H|congruence].
   - constructor.
   - constructor.
   - constructor.
@@ -806,7 +807,7 @@ Qed.
     Индукция по нормализации использует перенос [walk] и нормальность свободного
     терма [u] относительно расширенного хранилища. *)
 Lemma normal_bind_root : forall s x u t v,
-    lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
+    StoreImpl.lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
     normal s t v ->
     normal (StoreImpl.set x u s) t (instance (bind_root x u) v).
 Proof.
@@ -853,14 +854,14 @@ Qed.
     корни правой части уже входят в неё. Отсутствие [x] в [u] сохраняет
     свободность [u]; затем детерминированность и разбор вхождений дают включение. *)
 Theorem bind_roots_inclusion : forall s x u t mid result,
-    lookup x s = None -> unbound_term s u -> ~ occurs x u ->
+    StoreImpl.lookup x s = None -> unbound_term s u -> ~ occurs x u ->
     normal s t mid -> normal (StoreImpl.set x u s) t result ->
     incl (term_roots u) (term_roots mid) ->
     incl (term_roots result) (term_roots mid).
 Proof.
   intros s x u t mid result Free U NoX N N' Sub y Y.
   assert (U' : unbound_term (StoreImpl.set x u s) u).
-  { intros z O. rewrite lookup_cons_neq; [now apply U|].
+  { intros z O. rewrite StoreImpl.lookup_set_neq; [now apply U|].
     intro E; subst; contradiction. }
   pose proof (normal_bind_root _ _ _ _ _ Free U' N) as B.
   pose proof (normal_deterministic _ _ _ _ B N') as E; subst result.
@@ -870,9 +871,10 @@ Proof.
   - apply Sub, term_roots_spec; exact A.
 Qed.
 
-(** Результат успешного [lower] является нормальной формой входного терма в
-    выходном хранилище. Сохранение нормализуемости и корректность [lower] как
-    модели подстановки отождествляют его с существующей нормальной формой. *)
+(** При указанных границах и нормализуемости результат успешного [lower]
+    является нормальной формой входа в выходном хранилище. Нормальная
+    подстановка выходного хранилища является его моделью; корректность [lower]
+    и свобода его результата отождествляют результат с нормальной формой входа. *)
 Theorem lower_output_normal : forall x t s u out,
     lower x t s (Some (u, out)) -> fresh_state s ->
     store_normalizes (store s) -> fst x < next_id s ->
@@ -895,7 +897,7 @@ Qed.
 (** Путь к корню [x] сохраняется при расширении хранилища, если [x] остаётся
     свободным. Индукция по старому пути переносит каждую существующую связь. *)
 Lemma walk_extends_free_result : forall s out t x,
-    lookup_extends s out -> lookup x out = None ->
+    lookup_extends s out -> StoreImpl.lookup x out = None ->
     walk s t (LVar x) -> walk out t (LVar x).
 Proof.
   intros s out t x Ext Free W.
@@ -940,7 +942,7 @@ Proof.
   intros x t s u out a b rest mid result L FS SN X T WA WB Mid Result.
   destruct (lower_structure _ _ _ _ _ L FS X T)
     as [FO [NO [BU [SU [UU [NX [LOW Preserve]]]]]]].
-  assert (Free : lookup x (store out) = None).
+  assert (Free : StoreImpl.lookup x (store out) = None).
   { rewrite (lower_lookup_target _ _ _ _ _ L).
     eapply walk_variable_free; exact WA. }
   assert (B : normal (store out) b u).
@@ -977,7 +979,7 @@ Proof.
     WA WB Old Mid Result.
   destruct (lower_structure _ _ _ _ _ L FS X T)
     as [FO [NO [BU [SU [UU [NX [LOW Preserve]]]]]]].
-  assert (Free : lookup x (store out) = None).
+  assert (Free : StoreImpl.lookup x (store out) = None).
   { rewrite (lower_lookup_target _ _ _ _ _ L).
     eapply walk_variable_free; exact WA. }
   assert (A : normal (store out) a (LVar x)).
@@ -1133,8 +1135,10 @@ Qed.
     вычислять нормальную форму и тем самым определить меру как всюду заданную
     функцию на задачах, исключив ненормализующиеся хранилища. *)
 Record unification_task : Type := {
+  (** Оставшиеся уравнения и текущее состояние поиска. *)
   task_work : list equation;
   task_state : state;
+  (** Свежесть состояния, нормализуемость и граница оставшихся уравнений. *)
   task_fresh : fresh_state task_state;
   task_normalizes : store_normalizes (store task_state);
   task_below : equations_below (next_id task_state) task_work
@@ -1588,22 +1592,18 @@ Proof.
   exists r. constructor; [now apply store_normalizes_normal_work|exact R].
 Defined.
 
-(** Публичное имя сертифицированного поиска на корректных ограниченных входах;
-    заранее предъявлять реляционный результат не требуется. *)
-Definition search_unify := unify_terminates.
-
 (** Извлекает вычисленный необязательный результат из сертифицированного поиска,
     отбрасывая вторую компоненту зависимой пары. *)
 Definition unify_result (work : list equation) (s : state)
     (FS : fresh_state s) (SN : store_normalizes (store s))
     (B : equations_below (next_id s) work) : option state :=
-  proj1_sig (search_unify work s FS SN B).
+  proj1_sig (unify_terminates work s FS SN B).
 
 (** Извлечённый результат удовлетворяет [unify]: доказательство является
     второй компонентой той же пары, из которой взят результат. *)
 Theorem unify_result_correct : forall work s FS SN B,
     unify work s (unify_result work s FS SN B).
-Proof. intros; exact (proj2_sig (search_unify work s FS SN B)). Qed.
+Proof. intros; exact (proj2_sig (unify_terminates work s FS SN B)). Qed.
 
 End UnificationSearchImplementation.
 Export UnificationSearchImplementation.

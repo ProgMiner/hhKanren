@@ -13,6 +13,11 @@ Check bind_solution_extension.
 Check lower_failure_small.
 Check lower_failure_smaller.
 Check lower_failure_no_solution.
+Check Terms.lift_runtime.
+Check Terms.solution_term.
+Check Terms.instantiate_solution_term.
+Check represents_below.
+Check represents_below_residual.
 
 (** Импорт слоя подстановок не загружает отношение унификации. *)
 Fail Check unify_work.

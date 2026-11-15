@@ -7,14 +7,17 @@ VO_TARGETS := $(patsubst %.v,%.vo,$(filter %.v,$(shell sed '/^[[:space:]]*\#/d' 
 TEST_TARGETS := $(filter tests/%,$(VO_TARGETS))
 PRODUCTION_TARGETS := $(filter-out tests/%,$(VO_TARGETS))
 PRODUCTION_SOURCES := $(PRODUCTION_TARGETS:.vo=.v)
+PRODUCTION_GLOBS := $(PRODUCTION_TARGETS:.vo=.glob)
 COQ_TARGETS := clean cleanall archclean vos vok validate only html mlihtml \
   gallinahtml all.pdf all.ps install uninstall printenv
 MODULE_TARGETS := $(VO_TARGETS) $(VO_TARGETS:.vo=.vos) $(VO_TARGETS:.vo=.vok)
 .PHONY: all tests docs $(COQ_TARGETS) $(MODULE_TARGETS)
 
-docs:
+# Build both targets: an existing .vo alone does not guarantee a .glob exists.
+docs: Makefile.coq
+	+$(MAKE) -f Makefile.coq $(PRODUCTION_GLOBS)
 	mkdir -p docs
-	coqdoc --html --utf8 --no-glob -Q . '' --index coqdoc-index \
+	coqdoc --html --utf8 -Q . '' --index coqdoc-index \
 	  --title 'FOHH: документация Rocq' -d docs $(PRODUCTION_SOURCES)
 	cp docs-index.html docs/index.html
 

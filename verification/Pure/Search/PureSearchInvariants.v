@@ -1,277 +1,17 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
+Require Export Pure.Search.PureSearch.
 Require Import Terms Pure.PureFormulas Streams Unification.Unification
   Unification.UnificationSoundness.
 
-(** * LTS чистого поиска
+(** * Инварианты чистого поиска
 
-    Оставим пока модели в стороне и опишем, как решается запрос: переходы
-    преобразуют дерево поиска и помечаются внутренним тактом или ответом.
-    Для продолжения поиска понадобятся также инварианты его состояний. Уровень
-    здесь ограничивает синтаксическую область видимости, а не домен мира.
-    Прогресс и построение потока рассматриваются в [PureSearchProgress],
-    связь ответов с семантикой — в [PureSoundness]. *)
+    После определения LTS отделим локальную корректность узла от свойства
+    всего дерева. [tree_structural] сохраняется каждым шагом и обеспечивает
+    корректность достигнутых ответов и нижнюю границу их счётчиков. Отсюда
+    следует будущая готовность, используемая при построении исполнения; ни
+    инвариант, ни готовность сами по себе не обещают появления ответа. *)
 
-(** Программную формулу можно сохранить и применить позже, уже в другом
-    месте поиска. Поэтому замыкание хранит не только формулу, но и тип её
-    связанных имён вместе с их лексическим окружением. *)
-Record closure := {
-  (** Тип связанных имён замыкания. *)
-  closure_binders : Type;
-  (** Сохранённая программная формула. *)
-  closure_program : clause closure_binders;
-  (** Лексические значения её связанных имён. *)
-  closure_env : environment closure_binders
-}.
-(** Контекст поиска — список доступных программных замыканий. *)
-Definition context := list closure.
-
-(** Новое связанное имя [None] отображается в данный runtime-терм,
-    а прежние имена [Some y] разрешаются в старом окружении. *)
-Definition extend_environment {B} (t : runtime_term) (env : environment B)
-    : environment (option B) :=
-  fun x => match x with None => t | Some y => env y end.
-
-(** Для последовательной конъюнкции надо помнить, что делать с каждым
-    ответом первой цели. Продолжение сохраняет контекст, окружение, уровень
-    и оставшуюся цель, а подстановку и счётчик берёт из ответа левой ветви.
-    В частности, после всеобщей цели восстанавливается уровень вызывающей стороны. *)
-Record continuation := {
-  (** Контекст вызывающей стороны. *)
-  cont_context : context;
-  (** Тип связанных имён продолжения. *)
-  cont_binders : Type;
-  (** Сохранённое лексическое окружение. *)
-  cont_env : environment cont_binders;
-  (** Уровень вызывающей стороны. *)
-  cont_level : nat;
-  (** Цель, решаемая после ответа левой ветви. *)
-  cont_goal : goal cont_binders
-}.
-
-(** [Leaf] решает цель; [Select] перебирает замыкания, сохраняя полный
-    контекст и оставшийся список; [Backchain] разбирает выбранную программную
-    формулу, которая может быть не только правилом, но и фактом или конъюнкцией.
-    [Sum] чередует альтернативы, [Product] передаёт ответы левой ветви
-    продолжению. *)
-Inductive search_tree : Type :=
-| Leaf : forall {B}, context -> environment B -> nat -> goal B -> state ->
-    search_tree
-| Select : context -> context -> nat -> nat -> runtime_term -> state ->
-    search_tree
-| Backchain : forall {B}, context -> environment B -> nat ->
-    clause B -> nat -> runtime_term -> state -> search_tree
-| Sum : search_tree -> search_tree -> search_tree
-| Product : search_tree -> continuation -> search_tree.
-
-(** Конфигурация либо остановлена, либо содержит активное дерево поиска. *)
-Inductive configuration : Type :=
-(** Остановленное исполнение. *)
-| Stop : configuration
-(** Исполнение активного дерева. *)
-| Running : search_tree -> configuration.
-
-(** Шаг выдаёт внутренний такт или ответ с полученным состоянием. *)
-Inductive label : Type :=
-(** Внутренний шаг без ответа. *)
-| Tick : label
-(** Ответ с полученным состоянием. *)
-| Answer : state -> label.
-
-(** Продолжение возобновляется как лист с сохранённым лексическим окружением
-    и состоянием, полученным от левой ветви. *)
-Definition resume (k : continuation) (s : state) : search_tree :=
-  Leaf (cont_context k) (cont_env k) (cont_level k) (cont_goal k) s.
-
-(** Отношение одного конечного шага задаёт правила поиска и планирования.
-    [unify] — существующее реляционное отношение унификации: отсутствие
-    вывода не означает результат [None]. Общий счётчик выделяет идентификаторы
-    логических переменных и эйгенпеременных; корректность состояний доказывается
-    отдельно для начальных конфигураций и их преемников. *)
-(** Правила цели: истина и успешное равенство выдают ответ; ложь и конечная
-    неудача унификации останавливают ветвь. Конъюнкция создаёт произведение,
-    дизъюнкция — сумму. Существование выделяет логическую переменную,
-    всеобщность — эйгенпеременную нового уровня, импликация добавляет
-    замыкание, атом начинает выбор правила. *)
-Inductive step : search_tree -> label -> configuration -> Prop :=
-| Step_true : forall B d (env : environment B) level s,
-    step (Leaf d env level GTrue s) (Answer s) Stop
-| Step_false : forall B d (env : environment B) level s,
-    step (Leaf d env level GFalse s) Tick Stop
-| Step_eq_success : forall B d (env : environment B) level a b a' b' s s',
-    instantiate env a = a' -> instantiate env b = b' ->
-    unify [(a', b')] s (Some s') ->
-    step (Leaf d env level (GEq a b) s) (Answer s') Stop
-| Step_eq_failure : forall B d (env : environment B) level a b a' b' s,
-    instantiate env a = a' -> instantiate env b = b' ->
-    unify [(a', b')] s None ->
-    step (Leaf d env level (GEq a b) s) Tick Stop
-| Step_or : forall B d (env : environment B) level a b s,
-    step (Leaf d env level (GOr a b) s) Tick
-      (Running (Sum (Leaf d env level a s) (Leaf d env level b s)))
-| Step_and : forall B d (env : environment B) level a b s,
-    step (Leaf d env level (GAnd a b) s) Tick
-      (Running (Product (Leaf d env level a s)
-        {| cont_context := d; cont_binders := _; cont_env := env; cont_level := level;
-           cont_goal := b |}))
-| Step_exists : forall B d (env : environment B) level g s,
-    step (Leaf d env level (GExists g) s) Tick
-      (Running (Leaf d (extend_environment (fst (fresh level s)) env) level g
-                     (snd (fresh level s))))
-| Step_forall : forall B d (env : environment B) level g s,
-    step (Leaf d env level (GForall g) s) Tick
-      (Running (Leaf d (extend_environment (EVar (next_id s, S level)) env) (S level) g
-        {| store := store s; next_id := S (next_id s) |}))
-| Step_implies : forall B d (env : environment B) level clause g s,
-    step (Leaf d env level (GImplies clause g) s) Tick
-      (Running (Leaf ({| closure_binders := _; closure_program := clause;
-                        closure_env := env |} :: d) env level g s))
-| Step_atom : forall B d (env : environment B) level p t t' s,
-    instantiate env t = t' ->
-    step (Leaf d env level (GAtom p t) s) Tick
-      (Running (Select d d level p t' s))
-(** Выбор перебирает список; обратный вывод раскрывает конъюнкцию или
-    всеобщность программы и сопоставляет голову с целью. Несовпадающий
-    предикат или конечная неудача унификации останавливают ветвь; успешный
-    факт выдаёт ответ, успешное правило запускает его тело. *)
-| Step_select_nil : forall d level p t s,
-    step (Select d [] level p t s) Tick Stop
-| Step_select_cons : forall B d clause (env : environment B) rest level p t s,
-    step (Select d ({| closure_binders := _; closure_program := clause;
-                      closure_env := env |} :: rest) level p t s) Tick
-      (Running (Sum (Backchain d env level clause p t s)
-                    (Select d rest level p t s)))
-| Step_back_and : forall B d (env : environment B) level a b p t s,
-    step (Backchain d env level (DAnd a b) p t s) Tick
-      (Running (Sum (Backchain d env level a p t s)
-                    (Backchain d env level b p t s)))
-| Step_back_forall : forall B d (env : environment B) level clause p t s,
-    step (Backchain d env level (DForall clause) p t s) Tick
-      (Running (Backchain d (extend_environment (fst (fresh level s)) env) level clause p t
-                          (snd (fresh level s))))
-| Step_back_atom_other : forall B d (env : environment B) level q head p t s,
-    q <> p -> step (Backchain d env level (DAtom q head) p t s) Tick Stop
-| Step_back_atom_success : forall B d (env : environment B) level p head h t s s',
-    instantiate env head = h -> unify [(h, t)] s (Some s') ->
-    step (Backchain d env level (DAtom p head) p t s) (Answer s') Stop
-| Step_back_atom_failure : forall B d (env : environment B) level p head h t s,
-    instantiate env head = h -> unify [(h, t)] s None ->
-    step (Backchain d env level (DAtom p head) p t s) Tick Stop
-| Step_back_implies_other : forall B d (env : environment B) level body q head p t s,
-    q <> p ->
-    step (Backchain d env level (DImplies body q head) p t s) Tick Stop
-| Step_back_implies_success : forall B d (env : environment B) level body p head h t s s',
-    instantiate env head = h -> unify [(h, t)] s (Some s') ->
-    step (Backchain d env level (DImplies body p head) p t s) Tick
-      (Running (Leaf d env level body s'))
-| Step_back_implies_failure : forall B d (env : environment B) level body p head h t s,
-    instantiate env head = h -> unify [(h, t)] s None ->
-    step (Backchain d env level (DImplies body p head) p t s) Tick Stop
-(** Сумма передаёт метку левой ветви и при продолжении меняет порядок ветвей.
-    Произведение скрывает её ответы как [Tick], запуская продолжение и,
-    если левая ветвь жива, сохраняя её для дальнейшего поиска. *)
-| Step_sum_stop : forall left right l,
-    step left l Stop -> step (Sum left right) l (Running right)
-| Step_sum_more : forall left right left' l,
-    step left l (Running left') ->
-    step (Sum left right) l (Running (Sum right left'))
-| Step_product_tick_stop : forall left k,
-    step left Tick Stop -> step (Product left k) Tick Stop
-| Step_product_answer_stop : forall left k s,
-    step left (Answer s) Stop ->
-    step (Product left k) Tick (Running (resume k s))
-| Step_product_tick_more : forall left left' k,
-    step left Tick (Running left') ->
-    step (Product left k) Tick (Running (Product left' k))
-| Step_product_answer_more : forall left left' k s,
-    step left (Answer s) (Running left') ->
-    step (Product left k) Tick
-      (Running (Sum (resume k s) (Product left' k))).
-
-(** Из отдельных переходов складывается наблюдаемое исполнение. Коиндуктивное
-    отношение связывает конфигурацию с конечным или бесконечным
-    потоком меток: каждый элемент потока обоснован шагом поиска. *)
-CoInductive executes : configuration -> @stream label -> Prop :=
-(** Остановленная конфигурация порождает пустой поток. *)
-| Executes_stop : executes Stop Nil
-(** Метка шага предваряет исполнение его конфигурации-преемника. *)
-| Executes_step : forall tree l next rest,
-    step tree l next -> executes next rest ->
-    executes (Running tree) (Cons l rest).
-
-(** Если обе ветви могут сделать шаг, после шага живой левой ветви следующая
-    очередь принадлежит правой, независимо от метки. Доказательство разбирает,
-    останавливается ли правая ветвь; существование ответа не предполагается. *)
-Lemma sum_two_turns : forall left left' right l r next,
-    step left l (Running left') -> step right r next ->
-    step (Sum left right) l (Running (Sum right left')) /\
-    exists out, step (Sum right left') r out.
-Proof.
-  intros left left' right l r next L R; split.
-  - now apply Step_sum_more.
-  - destruct next as [|right'].
-    + exists (Running left'); now apply Step_sum_stop.
-    + exists (Running (Sum left' right')); now apply Step_sum_more.
-Qed.
-
-(** Нефинальный ответ левой ветви запускает продолжение параллельно остатку
-    поиска. Утверждение непосредственно следует из конструктора шага. *)
-Lemma product_spawns : forall left left' k s,
-    step left (Answer s) (Running left') ->
-    step (Product left k) Tick
-      (Running (Sum (resume k s) (Product left' k))).
-Proof. intros; now apply Step_product_answer_more. Qed.
-
-(** Свободные переменные терма имеют идентификаторы ниже счётчика и уровни не
-    выше текущего. Связанные имена типизированы, их образы проверяются отдельно. *)
-Fixpoint formula_term_wf {B} (bound level : nat) (t : term B) : Prop :=
-  match t with
-  | LVar x | EVar x => fst x < bound /\ snd x <= level
-  | BVar _ => True
-  | Cst _ => True
-  | Con a b => formula_term_wf bound level a /\
-               formula_term_wf bound level b
-  end.
-
-(** Взаимная корректность цели и программы требует корректности всех их
-    термов при указанной границе идентификаторов и уровне. *)
-Fixpoint goal_wf {B} (bound level : nat) (g : goal B) : Prop :=
-  match g with
-  | GAtom _ t => formula_term_wf bound level t
-  | GEq a b => formula_term_wf bound level a /\
-               formula_term_wf bound level b
-  | GTrue | GFalse => True
-  | GAnd a b | GOr a b => goal_wf bound level a /\
-                           goal_wf bound level b
-  | GExists g | GForall g => goal_wf bound level g
-  | GImplies d g => program_wf bound level d /\
-                    goal_wf bound level g
-  end
-(** Для программных формул проверяются головы, тела и вложенные формулы. *)
-with program_wf {B} (bound level : nat) (d : clause B) : Prop :=
-  match d with
-  | DAtom _ t => formula_term_wf bound level t
-  | DImplies g _ t => goal_wf bound level g /\
-                      formula_term_wf bound level t
-  | DForall d => program_wf bound level d
-  | DAnd a b => program_wf bound level a /\
-                program_wf bound level b
-  end.
-
-(** Runtime-терм корректен, если его идентификаторы ниже границы, а все
-    переменные находятся в допустимой области видимости уровня. *)
-Definition runtime_wf bound level t :=
-  ids_below bound t /\ scoped_term level t.
-(** Каждый образ связанного имени в окружении является корректным термом. *)
-Definition environment_wf {B} bound level (env : environment B) :=
-  forall x, runtime_wf bound level (env x).
-(** Замыкание корректно, когда корректны его окружение и программа. *)
-Definition closure_wf bound level (c : closure) :=
-  environment_wf bound level (closure_env c) /\
-  program_wf bound level (closure_program c).
-(** Контекст корректен, когда корректно каждое его замыкание. *)
-Definition context_wf bound level (d : context) :=
-  Forall (closure_wf bound level) d.
 (** Состояние имеет свежий счётчик, нормализуемое и корректное по области
     видимости хранилище; область проверяется относительно каждого ключа. *)
 Definition state_wf s :=
@@ -282,13 +22,13 @@ Definition leaf_wf {B} d (env : environment B) level (g : goal B) s :=
   state_wf s /\ context_wf (next_id s) level d /\
   environment_wf (next_id s) level env /\
   goal_wf (next_id s) level g.
-(** Для обратного вывода дополнительно проверяются выбранная программа и
+(** Для обратного вывода дополнительно проверяются выбранная программная формула и
     runtime-терм целевого атома. *)
 Definition backchain_wf {B} d (env : environment B) level
     (clause : clause B) target s :=
   state_wf s /\ context_wf (next_id s) level d /\
   environment_wf (next_id s) level env /\
-  program_wf (next_id s) level clause /\
+  clause_wf (next_id s) level clause /\
   runtime_wf (next_id s) level target.
 (** При выборе правила корректны состояние, полный и оставшийся контексты,
     а также аргумент искомого атома. *)
@@ -303,77 +43,6 @@ Definition continuation_wf bound (k : continuation) :=
   environment_wf bound (cont_level k) (cont_env k) /\
   goal_wf bound (cont_level k) (cont_goal k).
 
-(** Увеличение границы и уровня сохраняет корректность терма. Индукция по
-    терму использует транзитивность неравенств для переменных. *)
-Lemma formula_term_wf_mono : forall B (t : term B) n m k l,
-    n <= m -> k <= l -> formula_term_wf n k t ->
-    formula_term_wf m l t.
-Proof.
-  intros B t; induction t; simpl; intros; try tauto; try lia.
-  destruct H1; split; eauto.
-Qed.
-
-(** Корректность целей и программ также монотонна по границе и уровню.
-    Взаимная индукция сводит термы к предыдущей лемме. *)
-Lemma formulas_wf_mono :
-  (forall B (g : goal B) n m k l, n <= m -> k <= l ->
-    goal_wf n k g -> goal_wf m l g) /\
-  (forall B (d : clause B) n m k l, n <= m -> k <= l ->
-    program_wf n k d -> program_wf m l d).
-Proof.
-  apply formula_mutual_ind; simpl; intros;
-    intuition eauto using formula_term_wf_mono.
-Qed.
-
-(** Корректный runtime-терм остаётся корректным при увеличении обеих границ;
-    отдельно применяются монотонность идентификаторов и области видимости. *)
-Lemma runtime_wf_mono : forall t n m k l,
-    n <= m -> k <= l -> runtime_wf n k t -> runtime_wf m l t.
-Proof.
-  intros t n m k l N L [B S]; split.
-  - eapply ids_below_mono; eauto.
-  - eapply scoped_term_mono; eauto.
-Qed.
-
-(** Увеличение границы и уровня сохраняет корректность контекста. Для каждого
-    замыкания применяем монотонность термов окружения и программы. *)
-Lemma context_wf_mono : forall d n m k l,
-    n <= m -> k <= l -> context_wf n k d -> context_wf m l d.
-Proof.
-  intros d n m k l N L D. unfold context_wf in *.
-  eapply Forall_impl; [|exact D]. intros [B p env] [E P]; simpl in *.
-  split.
-  - intros x. eapply runtime_wf_mono; eauto.
-  - eapply (proj2 formulas_wf_mono); eauto.
-Qed.
-
-(** Инстанцирование корректного терма в корректном окружении даёт корректный
-    runtime-терм. Индукция использует окружение для связанных переменных. *)
-Lemma instantiate_wf : forall {B} (t : term B) env n level u,
-    formula_term_wf n level t ->
-    environment_wf n level env -> instantiate env t = u ->
-    runtime_wf n level u.
-Proof.
-  intros B t; induction t as [x|x|i|c|a IHa b IHb];
-    intros env n level u W E I; simpl in *.
-  - inversion I; subst; destruct W; split; simpl; auto.
-    intros j [<-|[]]; auto.
-  - inversion I; subst; destruct W; split; simpl; auto.
-    intros j [<-|[]]; auto.
-  - subst u; apply E.
-  - inversion I; subst; split; simpl; auto. intros j J; contradiction.
-  - destruct W as [A Wb].
-    subst u; destruct (IHa _ _ _ _ A E eq_refl) as [AA AS].
-    destruct (IHb _ _ _ _ Wb E eq_refl) as [BA BS].
-    split; [apply ids_below_pair; auto|simpl; auto].
-Qed.
-
-(** Инстанцирование всегда имеет результат; указанная корректность терма
-    для этого не нужна, свидетель — само значение функции. *)
-Lemma instantiate_exists : forall {B} (t : term B) (env : environment B) n level,
-    formula_term_wf n level t -> exists u, instantiate env t = u.
-Proof. intros; eexists; reflexivity. Qed.
-
 (** Увеличение счётчика без изменения хранилища сохраняет корректность
     состояния: прежние идентификаторы остаются ниже новой границы. *)
 Lemma state_wf_allocate : forall s,
@@ -385,7 +54,7 @@ Proof.
   eapply (ids_below_mono (next_id s)); [simpl; lia|exact T].
 Qed.
 
-(** Добавление свежей логической переменной либо эйгенпеременной нового
+(** Добавление свежей логической переменной либо eigen-переменной нового
     уровня сохраняет корректность окружения при увеличенном счётчике. Случаи
     нового и прежних имён проверяются отдельно. *)
 Lemma allocate_environment : forall {B} (env : environment B) s level,
@@ -427,7 +96,7 @@ Qed.
     добавляется в контекст как замыкание с текущим окружением. *)
 Lemma implies_leaf_wf : forall B d (env : environment B) level clause g s,
     leaf_wf d env level (GImplies clause g) s ->
-    leaf_wf ({| closure_binders := B; closure_program := clause;
+    leaf_wf ({| closure_binders := B; closure_clause := clause;
                 closure_env := env |} :: d) env level g s.
 Proof.
   intros B d env level clause g s [S [D [E [C G]]]].
@@ -452,7 +121,7 @@ Proof.
       level level); [lia|lia|exact G].
 Qed.
 
-(** Шаг всеобщности сохраняет корректность при новой эйгенпеременной,
+(** Шаг всеобщности сохраняет корректность при новой eigen-переменной,
     увеличивая счётчик и уровень. Остальные данные ослабляются монотонностью. *)
 Lemma forall_leaf_wf : forall {B} d (env : environment B) level g s,
     leaf_wf d env level (GForall g) s ->
@@ -482,7 +151,7 @@ Qed.
 (** Выбор первого замыкания корректного непустого списка даёт корректные
     обратный вывод и поиск по хвосту. Инвертируем корректность списка. *)
 Lemma select_cons_wf : forall {B} d clause (env : environment B) rest level target s,
-    select_wf d ({| closure_binders := B; closure_program := clause;
+    select_wf d ({| closure_binders := B; closure_clause := clause;
                     closure_env := env |} :: rest) level target s ->
     backchain_wf d env level clause target s /\
     select_wf d rest level target s.
@@ -494,7 +163,7 @@ Proof.
   - unfold select_wf; tauto.
 Qed.
 
-(** При обратном выводе всеобщего правила свежая логическая переменная
+(** При обратном выводе всеобщей программной формулы свежая логическая переменная
     сохраняет корректность узла; граница остальных данных увеличивается. *)
 Lemma back_forall_wf : forall {B} d (env : environment B) level clause target s,
     backchain_wf d env level (DForall clause) target s ->

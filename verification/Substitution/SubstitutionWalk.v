@@ -1,5 +1,4 @@
-From Stdlib Require Import List Arith Bool Lia Sorting.Permutation
-  Sorting.Sorted Sorting.Mergesort.
+From Stdlib Require Import List Lia.
 Import ListNotations.
 Require Import Terms.
 Require Export Substitution.Substitution.
@@ -10,14 +9,14 @@ Require Export Substitution.Substitution.
     следует связям головы до свободной переменной или иной формы, но не
     обходит компоненты пары. При цикле конечного вывода может не быть;
     отсутствие результата не означает отказ унификации. *)
-Inductive walk (s : substitution) : runtime_term -> runtime_term -> Prop :=
+Inductive walk (s : StoreImpl.t) : runtime_term -> runtime_term -> Prop :=
 (** Свободная переменная остаётся собой. *)
 | Walk_free : forall x,
-    lookup x s = None -> walk s (LVar x) (LVar x)
-(** Для связанной переменной продолжаем разыменование её значения. *)
+    StoreImpl.lookup x s = None -> walk s (LVar x) (LVar x)
+(** Для логической переменной с записью продолжаем разыменование её значения. *)
 | Walk_bound : forall x t u,
-    lookup x s = Some t -> walk s t u -> walk s (LVar x) u
-(** Эйгенпеременная уже является головой. *)
+    StoreImpl.lookup x s = Some t -> walk s t u -> walk s (LVar x) u
+(** Eigen-переменная уже является головой. *)
 | Walk_eigen : forall x, walk s (EVar x) (EVar x)
 (** Константа уже является головой. *)
 | Walk_constant : forall c, walk s (Cst c) (Cst c)
@@ -27,7 +26,7 @@ Inductive walk (s : substitution) : runtime_term -> runtime_term -> Prop :=
 (** Переменная в результате разыменования свободна: индукция по выводу
     приводит к правилу [Walk_free]. *)
 Lemma walk_variable_free : forall s t y,
-    walk s t (LVar y) -> lookup y s = None.
+    walk s t (LVar y) -> StoreImpl.lookup y s = None.
 Proof.
   intros s t y W; remember (LVar y) as h eqn:E.
   induction W; inversion E; subst; eauto.
@@ -36,7 +35,7 @@ Qed.
 (** Поскольку отношение допускает циклическое хранилище, существование
     конечного разыменования записываем отдельно, а не предполагаем для любого
     терма. *)
-Definition walkable (s : substitution) (t : runtime_term) : Prop :=
+Definition walkable (s : StoreImpl.t) (t : runtime_term) : Prop :=
   exists u, walk s t u.
 
 (** Разыменование сохраняет ограничение идентификаторов при store_below;
@@ -63,13 +62,13 @@ Proof.
   induction H; intros v Hv; inversion Hv; subst; try reflexivity;
     try congruence.
   match goal with
-  | H1 : lookup _ _ = Some _, H2 : lookup _ _ = Some _ |- _ =>
+  | H1 : StoreImpl.lookup _ _ = Some _, H2 : StoreImpl.lookup _ _ = Some _ |- _ =>
       rewrite H1 in H2; inversion H2; subst; eauto
   end.
 Qed.
 
 (** Модель хранилища отождествляет терм с его разыменованной головой;
-    в связанном случае используется уравнение модели и индукция. *)
+    при переходе по записи используется уравнение модели и индукция. *)
 Lemma walk_instance : forall s t u rho,
     walk s t u -> store_model rho s -> instance rho t = instance rho u.
 Proof.
@@ -79,7 +78,7 @@ Proof.
   - now apply IHwalk.
 Qed.
 
-(** Собственная переменная уровня выше уровня [x] исключает равенство образов
+(** Eigen-переменная уровня выше уровня [x] исключает равенство образов
     после обхода: оно нарушило бы ограничение видимости в образе [x]. *)
 Lemma walked_escape_no_model : forall s x t y rho,
     walk (store s) t (EVar y) -> snd x < snd y ->
@@ -120,7 +119,7 @@ Qed.
     результата для циклической цепочки. *)
 Module Type WALK_API.
   (** Вычисляет голову с сертификатом конечного разыменования. *)
-  Parameter walk_certificate : forall (s : substitution) (t : runtime_term),
+  Parameter walk_certificate : forall (s : StoreImpl.t) (t : runtime_term),
     walkable s t -> {u : runtime_term | walk s t u}.
 End WALK_API.
 
@@ -129,14 +128,14 @@ Module WalkImplementation : WALK_API.
 
 (** Разыменование с произвольным запасом шагов. [None] здесь может означать
     только недостаток запаса и не является отказом унификации. *)
-Fixpoint walk_steps (fuel : nat) (s : substitution) (t : runtime_term)
+Fixpoint walk_steps (fuel : nat) (s : StoreImpl.t) (t : runtime_term)
     : option runtime_term :=
   match fuel with
   | O => None
   | S fuel' =>
       match t with
       | LVar x =>
-          match lookup x s with
+          match StoreImpl.lookup x s with
           | None => Some t
           | Some t' => walk_steps fuel' s t'
           end
@@ -148,9 +147,9 @@ Fixpoint walk_steps (fuel : nat) (s : substitution) (t : runtime_term)
 (** Для фиксированного запуска берём число видимых ключей и ещё один шаг на
     распознавание конечной головы. Ниже будет доказано, что этого запаса хватает
     всякий раз, когда конечный вывод [walk] существует. *)
-Definition walk_bounded (s : substitution) (t : runtime_term)
+Definition walk_bounded (s : StoreImpl.t) (t : runtime_term)
     : option runtime_term :=
-  walk_steps (S (length (keys s))) s t.
+  walk_steps (S (length (StoreImpl.keys s))) s t.
 
 (** Ограниченное вычисление не придумывает новых результатов: по каждому его
     успеху восстанавливается вывод [walk]. Индукция по запасу сопоставляет
@@ -160,7 +159,7 @@ Theorem walk_steps_sound : forall fuel s t u,
 Proof.
   induction fuel as [|fuel IH]; intros s t u H; [discriminate|].
   destruct t as [x|x|x|c|a b]; simpl in H.
-  - destruct (lookup x s) as [v|] eqn:E.
+  - destruct (StoreImpl.lookup x s) as [v|] eqn:E.
     + eapply Walk_bound; [exact E|]. now apply IH.
     + inversion H; subst. now apply Walk_free.
   - inversion H; subst. constructor.
@@ -191,7 +190,7 @@ Lemma walk_steps_more : forall fuel s t u,
 Proof.
   induction fuel as [|fuel IH]; intros s t u H extra; [discriminate|].
   destruct t as [x|x|x|c|a b]; simpl in *.
-  - destruct (lookup x s) as [v|] eqn:E; [now apply IH|exact H].
+  - destruct (StoreImpl.lookup x s) as [v|] eqn:E; [now apply IH|exact H].
   - exact H.
   - destruct x.
   - exact H.
@@ -200,7 +199,8 @@ Qed.
 
 (** Таким образом, существование подходящего запаса характеризует именно
     конечные выводы [walk]. Эта эквивалентность пока не выбирает запас заранее:
-    фиксированную границу обоснуем с помощью следа связанных переменных. *)
+    фиксированную границу обоснуем с помощью следа логических переменных
+    с записями в хранилище. *)
 Theorem walk_steps_spec : forall s t u,
     walk s t u <-> exists fuel, walk_steps fuel s t = Some u.
 Proof.
@@ -213,13 +213,14 @@ Theorem walk_bounded_sound : forall s t u,
     walk_bounded s t = Some u -> walk s t u.
 Proof. unfold walk_bounded; eauto using walk_steps_sound. Qed.
 
-(** След содержит пройденные связанные переменные без повторов и только из
-    ключей хранилища; его длина плюс единица — минимальный успешный запас.
+(** След содержит пройденные логические переменные с записями без повторов;
+    все они входят в ключи хранилища. Длина следа плюс единица — минимальный
+    успешный запас.
     Повтор привёл бы к противоречию между неудачей с меньшим запасом и
     сохранением успеха при увеличении запаса. *)
 Lemma walk_trace : forall s t u, walk s t u ->
     exists xs, NoDup xs /\
-      (forall x, In x xs -> In x (keys s)) /\
+      (forall x, In x xs -> In x (StoreImpl.keys s)) /\
       walk_steps (S (length xs)) s t = Some u /\
       walk_steps (length xs) s t = None /\
       (forall x, In x xs -> exists n, n <= S (length xs) /\
@@ -237,7 +238,7 @@ Proof.
       simpl in AtBound. rewrite H, Failure in AtBound. discriminate. }
     exists (x :: xs). simpl. repeat split.
     + constructor; assumption.
-    + intros y [E|InY]; [subst; apply keys_spec; eauto|now apply Keys].
+    + intros y [E|InY]; [subst; apply StoreImpl.keys_spec; eauto|now apply Keys].
     + rewrite H. exact Success.
     + rewrite H. exact Failure.
     + intros y [E|InY].
@@ -260,16 +261,18 @@ Theorem walk_bounded_complete : forall s t u,
 Proof.
   intros s t u W.
   destruct (walk_trace s t u W) as [xs [ND [Keys [Success _]]]].
-  assert (Bound : length xs <= length (keys s)).
+  assert (Bound : length xs <= length (StoreImpl.keys s)).
   { apply NoDup_incl_length; assumption. }
   unfold walk_bounded.
-  replace (S (length (keys s))) with
-    (S (length xs) + (length (keys s) - length xs)) by lia.
+  replace (S (length (StoreImpl.keys s))) with
+    (S (length xs) + (length (StoreImpl.keys s) - length xs)) by lia.
   now apply walk_steps_more.
 Qed.
 
-(** Ограниченное вычисление даёт голову с доказательством [walk]. *)
-Definition walk_certificate (s : substitution) (t : runtime_term)
+(** Ограниченное вычисление даёт голову с доказательством [walk]. Ветвь
+    исчерпания запаса противоречит предпосылке [walkable] по только что
+    доказанной полноте фиксированной границы. *)
+Definition walk_certificate (s : StoreImpl.t) (t : runtime_term)
     (W : walkable s t) : {u : runtime_term | walk s t u}.
 Proof.
   destruct (walk_bounded s t) as [u|] eqn:Result.
@@ -282,7 +285,7 @@ End WalkImplementation.
 Export WalkImplementation.
 
 (** Извлекает голову из сертификата конечного разыменования. *)
-Definition walk_total (s : substitution) (t : runtime_term)
+Definition walk_total (s : StoreImpl.t) (t : runtime_term)
     (W : walkable s t) : runtime_term :=
   proj1_sig (walk_certificate s t W).
 
@@ -299,7 +302,7 @@ Proof. intros; eapply walk_deterministic; eauto using walk_total_spec. Qed.
 (** Петля на себе не допускает конечного walk: индукция по выводу приводит
     к тому же случаю с меньшим выводом. *)
 Theorem walk_self_loop_no_result : forall s x,
-    lookup x s = Some (LVar x) -> forall u, ~ walk s (LVar x) u.
+    StoreImpl.lookup x s = Some (LVar x) -> forall u, ~ walk s (LVar x) u.
 Proof.
   intros s x L u W.
   remember (LVar x) as t eqn:E.
@@ -314,18 +317,18 @@ Qed.
     [rename_head] из [Terms], не затрагивая компоненты пары. Индукция по старому
     выводу сохраняет прежние связи и разбирает свободную конечную голову. *)
 Lemma walk_root_rename : forall s old fresh t u,
-    old <> fresh -> lookup old s = None -> lookup fresh s = None ->
+    old <> fresh -> StoreImpl.lookup old s = None -> StoreImpl.lookup fresh s = None ->
     walk s t u ->
     walk (StoreImpl.set old (LVar fresh) s) t (rename_head old fresh u).
 Proof.
   intros s old fresh t u Ne Old Fresh W.
   induction W; simpl.
   - unfold root_rename. destruct (variable_eq_dec x old) as [E|E].
-    + subst x. eapply Walk_bound; [apply lookup_cons_eq|].
-      apply Walk_free. rewrite lookup_cons_neq; [exact Fresh|congruence].
-    + apply Walk_free. now rewrite lookup_cons_neq.
+    + subst x. eapply Walk_bound; [apply StoreImpl.lookup_set_eq|].
+      apply Walk_free. rewrite StoreImpl.lookup_set_neq; [exact Fresh|congruence].
+    + apply Walk_free. now rewrite StoreImpl.lookup_set_neq.
   - eapply Walk_bound; [|exact IHW].
-    rewrite lookup_cons_neq; [exact H|]. congruence.
+    rewrite StoreImpl.lookup_set_neq; [exact H|]. congruence.
   - constructor.
   - constructor.
   - constructor.
