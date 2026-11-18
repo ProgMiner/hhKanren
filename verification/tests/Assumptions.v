@@ -1,8 +1,20 @@
 Require Import Terms Substitution.SubstitutionLower
   Unification.Unification Unification.UnificationSoundness
   Unification.UnificationCompleteness
-  Unification.UnificationTermination.
+  Unification.UnificationTermination
+  Matching.Matching Matching.MatchingSoundness
+  Matching.MatchingCompleteness.
 
+Print Assumptions match_term_sound.
+Print Assumptions match_term_model_sound.
+Print Assumptions match_term_extends.
+Print Assumptions match_term_domain.
+Print Assumptions match_term_binds_head.
+Print Assumptions match_term_preserves_scoped_store.
+Print Assumptions match_term_complete.
+Print Assumptions match_term_model_complete.
+Print Assumptions match_term_model_complete_empty.
+Print Assumptions match_term_none_not_refutation.
 Print Assumptions unify_model_sound.
 Print Assumptions unify_solution_extension.
 Print Assumptions unify_scoped_solution_iff.

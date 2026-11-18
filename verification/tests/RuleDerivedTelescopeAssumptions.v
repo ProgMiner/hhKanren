@@ -1,0 +1,44 @@
+From Stdlib Require Import List Arith Lia.
+Require Import Terms Store Substitution.Substitution
+  Substitution.SubstitutionNormal Matching.Matching
+  Pure.Uniform.PureUniformLemmaReuse Rule.RuleTranslation Rule.Preparation.RulePreparation
+  Rule.Preparation.RulePreparationDerive
+  Rule.Search.RuleSearch Rule.Search.RuleSearchFreshness Rule.Search.RuleSearchFreshnessConnection
+  Rule.Reduction.RuleReductionSyntacticBridge Rule.Search.RuleSearchSoundness
+  Rule.Reduction.RuleReductionSyntacticMatching Rule.Reduction.RuleReductionSyntacticMatchTransport
+  Rule.Reduction.RuleReductionSyntacticTrace Rule.Search.RuleSearchInvariantsSupport
+  Rule.Search.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
+Require Rule.Search.RuleSearchInvariants.
+Require Pure.Search.PureSearchCompleteness.
+Require Import Pure.Uniform.PureUniformObservations.
+Require Export Rule.Derived.RuleDerivedOpening.
+Require Import Rule.Derived.RuleDerivedTelescope.
+
+(** Проверка аксиоматических зависимостей результатов модуля. *)
+Print Assumptions mid_final_witness_normal_factor.
+Print Assumptions mid_final_witness_term_factor.
+Print Assumptions mid_final_witness_formulas_factor.
+Print Assumptions mid_final_witness_environment_factor.
+Print Assumptions derived_body_mid_final_factor.
+Print Assumptions derive_mid_opened_matching.
+Print Assumptions close_open_solution_term.
+Print Assumptions close_subst_solution_fusion.
+Print Assumptions close_open_solution_formulas.
+Print Assumptions pure_open_many_open.
+Print Assumptions close_many_parallel_open.
+Print Assumptions close_many_back_parallel.
+Print Assumptions pure_open_total_rename.
+Print Assumptions uniform_back_pure_guard.
+Print Assumptions pure_telescope_back_reverse.
+Print Assumptions pure_telescope_open_translate.
+Print Assumptions pure_open_solution_commute.
+Print Assumptions pure_telescope_solution_commute.
+Print Assumptions pure_telescope_open_pointwise.
+Print Assumptions pure_telescope_solution_three.
+Print Assumptions law_binders_environment_solution.
+Print Assumptions law_binders_environment_pointwise.
+Print Assumptions law_telescope_atom_instantiate.
+Print Assumptions law_binders_instantiate_solution.
+Print Assumptions law_binders_environment_wf.
+Print Assumptions uniform_back_guard_close.
+Print Assumptions uniform_back_law.

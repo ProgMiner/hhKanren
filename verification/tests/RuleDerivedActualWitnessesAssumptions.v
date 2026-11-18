@@ -1,0 +1,42 @@
+From Stdlib Require Import List Arith Lia.
+Require Import Terms Store Substitution.Substitution
+  Substitution.SubstitutionNormal Matching.Matching
+  Pure.Uniform.PureUniformLemmaReuse Rule.RuleTranslation Rule.Preparation.RulePreparation
+  Rule.Preparation.RulePreparationDerive
+  Rule.Search.RuleSearch Rule.Search.RuleSearchFreshness Rule.Search.RuleSearchFreshnessConnection
+  Rule.Reduction.RuleReductionSyntacticBridge Rule.Search.RuleSearchSoundness
+  Rule.Reduction.RuleReductionSyntacticMatching Rule.Reduction.RuleReductionSyntacticMatchTransport
+  Rule.Reduction.RuleReductionSyntacticTrace Rule.Search.RuleSearchInvariantsSupport
+  Rule.Search.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
+Require Rule.Search.RuleSearchInvariants.
+Require Pure.Search.PureSearchCompleteness.
+Require Import Pure.Uniform.PureUniformObservations.
+Require Export Rule.Derived.RuleDerivedTelescope.
+Require Import Rule.Derived.RuleDerivedActualWitnesses.
+
+(** Проверка аксиоматических зависимостей результатов модуля. *)
+Print Assumptions final_normal_instance_proof_term.
+Print Assumptions final_normal_witness_proof_term.
+Print Assumptions prepared_law_binders_witness_wf.
+Print Assumptions actual_prepare_match_store_wf.
+Print Assumptions actual_prepare_answer_fresh_proof_term.
+Print Assumptions actual_prepare_answer_law_witness_wf.
+Print Assumptions parallel_final_witness_instance_wf.
+Print Assumptions bounded_parallel_residual_wf.
+Print Assumptions bounded_parallel_residual_instance.
+Print Assumptions bounded_parallel_residual_formulas.
+Print Assumptions uniform_bounded_parallel_residual.
+Print Assumptions uniform_raise_wf.
+Print Assumptions solution_formulas_support_agree.
+Print Assumptions instance_logical_support_agree.
+Print Assumptions inst_pure_uniform_iff.
+Print Assumptions inst_pure_solution.
+Print Assumptions inst_pure_goal_wf.
+Print Assumptions inst_pure_binder_support.
+Print Assumptions inst_pure_open.
+Print Assumptions inst_pure_law_telescope.
+Print Assumptions prepare_opened_telescope_exact.
+Print Assumptions pure_open_solution_support.
+Print Assumptions pure_open_binder_support.
+Print Assumptions telescope_solution_support.
+Print Assumptions telescope_binder_support.

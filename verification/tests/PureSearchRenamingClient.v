@@ -1,3 +1,5 @@
+Require Import tests.PureSearchFactorizationExamples.
+
 (** Переименование поиска не зависит от итоговой теоремы полноты. *)
 Require Import Pure.Search.PureSearchRenaming.
 
