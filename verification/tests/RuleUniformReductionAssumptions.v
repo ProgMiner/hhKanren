@@ -2,13 +2,13 @@ From Stdlib Require Import List Arith Lia Bool.
 Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniform Rule.RuleFormulas Rule.RuleTranslation
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.RuleSearchSoundness
-  Rule.Search.RuleSearchInvariants Rule.Search.RuleSearchStoreInvariant
-  Rule.Reduction.RuleReductionSyntacticTrace Pure.Search.PureSearchAnswerUniform
-  Rule.Search.RuleSearchStepDeterminism Pure.Uniform.PureUniformCut
-  Rule.Reduction.RuleReductionSyntacticMatchTransport Rule.Reduction.RuleReductionSyntacticStreamBridge
-  Rule.Reduction.RuleReductionAnswerCoverage.
-Require Import Rule.Reduction.RuleReductionUniformReduction.
+  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.RuleSearchBridge
+  Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Pure.Search.PureSearchAnswerUniform
+  Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism Pure.Uniform.PureUniformCut
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
+  Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions rule_chain_uniform_answer_coverage.

@@ -5,7 +5,7 @@ Require Import Terms Store Substitution.Substitution
   Matching.Matching Matching.MatchingSoundness
   Rule.RuleFormulas Rule.RuleTranslation Rule.RuleInstantiation
   Rule.Preparation.RulePreparation.
-Require Import Rule.Reduction.RuleReductionSyntacticMatching.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticMatching.
 
 Require Import tests.RuleSyntacticMatchingExamples.
 

@@ -1,3 +1,4 @@
+Require Import tests.RuleOrdinarySearchBridge.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Kripke Streams Substitution.Substitution
@@ -7,21 +8,21 @@ Require Import Terms Store Kripke Streams Substitution.Substitution
   Pure.Search.PureSearchSoundness Pure.Search.PureSearchFairness
   Pure.Search.PureSearchOpenCompleteness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearch
-  Rule.Reduction.RuleReductionAnswerCoverage Rule.Search.RuleSearchSoundness.
+  Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage Rule.Search.RuleSearchBridge.
 
 Module RT := RuleTranslation.
 Module RS := RuleSearch.
 Module PS := PureSearch.
 Module PI := PureSearchInvariants.
-Module RB := RuleSearchSoundness.
+Module RB := RuleOrdinarySearchBridge.
 Module RF := RuleFormulas.
 
 (** * Мост от денотации обычного ответа к открытой общезначимости
 
     Файл закрывает ту часть композиции «Rule-поиск → чистый вывод», которая
     до сих пор оставалась явной гипотезой [open_solution_valid] в
-    [RuleReductionAnswerCoverage.open_answer_coverage] и в
-    [RuleSearchSoundness.rule_ordinary_answer_coverage]. А именно: денотация
+    [RuleReductionSyntacticAnswerCoverage.open_answer_coverage] и в
+    [RuleOrdinarySearchBridge.rule_ordinary_answer_coverage]. А именно: денотация
     фактического ответа обычного (свободного от [GRule]) листа уже содержит
     ровно ту семантическую информацию, которую требует открытая
     общезначимость преобразованной секвенции.
@@ -443,7 +444,7 @@ Theorem rule_ordinary_answer_open_coverage : forall B (ctx : RF.context)
   RS.tree_reaches (RS.RLeaf ctx env level g s) u ->
   RS.step u (RS.RAnswer out) next ->
   lookup_extends (store s) (store out) ->
-  PS.executes (PS.Running (PS.Leaf (RB.translate_context ctx) env level
+  PS.executes (PS.Running (PS.Leaf (RuleSearchBridge.translate_context ctx) env level
     (RT.translate_goal g) s)) tr ->
   exists pure_out, in_stream (PS.Answer pure_out) tr /\
     (forall rho, scoped_instance rho -> store_model rho (store out) ->
@@ -452,22 +453,22 @@ Proof.
   intros B ctx env level g s u out next tr W FC FG R S Ext Ex.
   pose proof (RB.translate_tree_leaf B ctx env level g s FC FG) as Ht.
   destruct (RB.translate_answer_step (RS.RLeaf ctx env level g s) u
-    (PS.Leaf (RB.translate_context ctx) env level (RT.translate_goal g) s)
+    (PS.Leaf (RuleSearchBridge.translate_context ctx) env level (RT.translate_goal g) s)
     out next Ht R S) as [q [next' [Rq [Sq _]]]].
-  assert (W' : PI.leaf_wf (RB.translate_context ctx) env level
+  assert (W' : PI.leaf_wf (RuleSearchBridge.translate_context ctx) env level
       (RT.translate_goal g) s).
-  { exact (RB.rule_leaf_wf_translate B ctx env level g s W). }
+  { exact (RuleSearchBridge.rule_leaf_wf_translate B ctx env level g s W). }
   assert (Str : PI.tree_structural (next_id s)
-      (PS.Leaf (RB.translate_context ctx) env level
+      (PS.Leaf (RuleSearchBridge.translate_context ctx) env level
         (RT.translate_goal g) s)).
-  { exact (PI.leaf_structural_initial (RB.translate_context ctx) env level
+  { exact (PI.leaf_structural_initial (RuleSearchBridge.translate_context ctx) env level
       (RT.translate_goal g) s W'). }
   destruct (PI.structural_answer_contract _ _ Str q out next' Rq Sq)
     as [SWf _].
   destruct SWf as [_ [Norm Scoped]].
-  assert (Valid : open_solution_valid (RB.translate_context ctx) env
+  assert (Valid : open_solution_valid (RuleSearchBridge.translate_context ctx) env
       (RT.translate_goal g) (normal_substitution (store out) Norm)).
-  { apply (leaf_denotation_open_solution_valid B (RB.translate_context ctx)
+  { apply (leaf_denotation_open_solution_valid B (RuleSearchBridge.translate_context ctx)
       env (RT.translate_goal g) s out (normal_substitution (store out) Norm)).
     - intro M.
       exact (RB.rule_ordinary_answer_denotation M B ctx env level g s u out
@@ -480,8 +481,8 @@ Proof.
   assert (ScopedSigma : scoped_instance
       (normal_substitution (store out) Norm)).
   { apply normal_substitution_scoped; exact Scoped. }
-  exact (RuleReductionAnswerCoverage.open_answer_coverage B
-    (RB.translate_context ctx) env level (RT.translate_goal g) s out Norm tr
+  exact (RuleReductionSyntacticAnswerCoverage.open_answer_coverage B
+    (RuleSearchBridge.translate_context ctx) env level (RT.translate_goal g) s out Norm tr
     W' Scoped ScopedSigma ModelIn Valid Ex).
 Qed.
 
@@ -503,11 +504,11 @@ Corollary rule_ordinary_answer_open_coverage_exists : forall B
 Proof.
   intros B ctx env level g s u out next W FC FG R S Ext.
   destruct (PureSearchFairness.structural_execution_exists
-    (PS.Leaf (RB.translate_context ctx) env level (RT.translate_goal g) s)
+    (PS.Leaf (RuleSearchBridge.translate_context ctx) env level (RT.translate_goal g) s)
     (next_id s)
-    (PI.leaf_structural_initial (RB.translate_context ctx) env level
+    (PI.leaf_structural_initial (RuleSearchBridge.translate_context ctx) env level
       (RT.translate_goal g) s
-      (RB.rule_leaf_wf_translate B ctx env level g s W))) as [tr Ex].
+      (RuleSearchBridge.rule_leaf_wf_translate B ctx env level g s W))) as [tr Ex].
   exists tr. eapply rule_ordinary_answer_open_coverage; eauto.
 Qed.
 

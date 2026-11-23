@@ -3,9 +3,9 @@ Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Streams
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch
-  Rule.Search.RuleSearchInvariants Rule.Search.RuleSearchFairness
-  Rule.Search.RuleSearchStepDeterminism.
-Require Import Rule.Search.RuleSearchScheduling.
+  Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Scheduling.RuleSearchSchedulingFairness
+  Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism.
+Require Import Rule.Search.Scheduling.RuleSearchScheduling.
 
 Require Import tests.RuleSearchSchedulingExamples.
 

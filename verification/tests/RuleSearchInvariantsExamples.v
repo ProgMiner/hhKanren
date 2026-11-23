@@ -11,7 +11,7 @@ Module RP := RulePreparation.
 Module RD := RulePreparationDerive.
 Module M := Matching.
 
-Require Import Rule.Search.RuleSearchInvariantsSupport Rule.Search.RuleSearchInvariants.
+Require Import Rule.Search.Invariants.RuleSearchInvariantsSupport Rule.Search.Invariants.RuleSearchInvariants.
 (** ** Контрпример к прежней формулировке обязательства
 
     Прежняя формулировка [legacy_rule_continuation_wf] не ограничивала

@@ -1,4 +1,4 @@
-Require Import Rule.RuleSemanticSoundness.
+Require Import Rule.Search.RuleSearchSoundness.
 Require Import Terms Kripke Store Streams Substitution.Substitution
   Substitution.SubstitutionSemantics
   Pure.PureSemanticsContext

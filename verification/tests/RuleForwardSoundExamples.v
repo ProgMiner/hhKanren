@@ -5,7 +5,7 @@ Require Import Terms Store Kripke Substitution.Substitution
   Pure.PureSemantics
   Matching.Matching Rule.RuleFormulas Rule.RuleTranslation Rule.RuleGuard
   Rule.RuleInstantiation Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch
-  Rule.Search.RuleSearchSoundness.
+  Rule.Search.RuleSearchBridge.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -14,7 +14,8 @@ Module RI := RuleInstantiation.
 Module RP := RulePreparation.
 Module RD := RulePreparationDerive.
 Module RS := RuleSearch.
-Module RSnd := RuleSearchSoundness.
+Require Import tests.RuleSearchHistoricalObligation.
+Module RSnd := RuleSearchHistoricalObligation.
 
 Require Import Rule.Preparation.RulePreparationForwardSound.
 (** ** Контрпример к [derive_forward_sound]

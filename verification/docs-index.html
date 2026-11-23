@@ -10,183 +10,248 @@
 <main style="max-width: 65em; margin: 2em auto; padding: 0 1em; line-height: 1.55">
 <h1>Путеводитель по формализации FOHH</h1>
 
-<h2>Термы и общие структуры</h2>
+<p>Путеводитель охватывает производственные модули формализации, сгруппированные по каталогам; каждый пункт соответствует одному файлу. Тесты не включены. Семантическая корректность Rule и условная полнота — разные направления; формализация не объявляет достигнутой полную цель об эквивалентности вывода типов Хиндли — Милнера.</p>
+<p>Группировка сохраняет структуру каталогов, а не изображает линейный порядок импортов: между разделами есть перекрёстные зависимости. Для математического чтения после оснований Pure и определений Rule полезно познакомиться с RuleSearch.v и RuleSearchBridge.v, затем с синтаксическим сведением и производными правилами, перейти к RuleSearchSoundness.v и завершить основную линию разделом Completeness. Остальные вспомогательные результаты Reduction и Search можно читать по мере необходимости.</p>
+
+<h2>Основания</h2>
 <ol>
-<li><a href="Terms.html">Terms</a> — термы, переменные и операции над ними.</li>
-<li><a href="Renaming.html">Renaming</a> — переименование переменных и его свойства.</li>
-<li><a href="Kripke.html">Kripke</a> — модели Крипке, оценки и интерпретация термов.</li>
-<li><a href="Store.html">Store</a> — хранилища связей и ограничения на состояние поиска.</li>
-<li><a href="Streams.html">Streams</a> — конечные и бесконечные потоки наблюдений.</li>
+<li><a href="Terms.html">Terms.v</a> — термы, переменные и операции над ними.</li>
+<li><a href="Renaming.html">Renaming.v</a> — переименование eigen-переменных и его свойства.</li>
+<li><a href="Kripke.html">Kripke.v</a> — модели Крипке, оценки и интерпретация термов.</li>
+<li><a href="Store.html">Store.v</a> — хранилища связей и ограничения на состояние поиска.</li>
+<li><a href="Streams.html">Streams.v</a> — конечные и бесконечные потоки наблюдений.</li>
 </ol>
 
-<h2>Подстановки и унификация</h2>
+<h2>Substitution — подстановки</h2>
 <ol>
-<li><a href="Substitution.Substitution.html">Substitution.Substitution</a> — подстановки, модели хранилища и нормальные формы.</li>
-<li><a href="Substitution.SubstitutionWalk.html">Substitution.SubstitutionWalk</a> — обход цепочек связей хранилища.</li>
-<li><a href="Substitution.SubstitutionNormal.html">Substitution.SubstitutionNormal</a> — нормализация термов и нормальная подстановка хранилища.</li>
-<li><a href="Substitution.SubstitutionLower.html">Substitution.SubstitutionLower</a> — понижение уровней и его свойства.</li>
-<li><a href="Substitution.SubstitutionSemantics.html">Substitution.SubstitutionSemantics</a> — семантика подстановок и хранилищ в моделях Крипке.</li>
-<li><a href="Unification.Unification.html">Unification.Unification</a> — алгоритм унификации термов.</li>
-<li><a href="Unification.UnificationSoundness.html">Unification.UnificationSoundness</a> — корректность унификации.</li>
-<li><a href="Unification.UnificationCompleteness.html">Unification.UnificationCompleteness</a> — полнота унификации.</li>
-<li><a href="Unification.UnificationTermination.html">Unification.UnificationTermination</a> — завершение унификации.</li>
+<li><a href="Substitution.Substitution.html">Substitution.v</a> — подстановки, модели хранилища и нормальные формы.</li>
+<li><a href="Substitution.SubstitutionWalk.html">SubstitutionWalk.v</a> — обход цепочек связей хранилища.</li>
+<li><a href="Substitution.SubstitutionNormal.html">SubstitutionNormal.v</a> — нормализация термов и нормальная подстановка хранилища.</li>
+<li><a href="Substitution.SubstitutionLower.html">SubstitutionLower.v</a> — понижение уровней и его свойства.</li>
+<li><a href="Substitution.SubstitutionSemantics.html">SubstitutionSemantics.v</a> — семантика подстановок и хранилищ в моделях Крипке.</li>
 </ol>
 
-<h2>Чистый фрагмент: синтаксис и семантика</h2>
+<h2>Unification — унификация</h2>
 <ol>
-<li><a href="Pure.PureFormulas.html">Pure.PureFormulas</a> — синтаксис целей и программных формул чистого фрагмента.</li>
-<li><a href="Pure.PureSolution.html">Pure.PureSolution</a> — применение решений к чистым формулам.</li>
-<li><a href="Pure.PureRenaming.html">Pure.PureRenaming</a> — переименование в чистых формулах.</li>
-<li><a href="Pure.PureSemanticsCore.html">Pure.PureSemanticsCore</a> — оценка истинности чистых формул в моделях Крипке.</li>
-<li><a href="Pure.PureSemanticsSupport.html">Pure.PureSemanticsSupport</a> — зависимость истинности от списков встречающихся имён.</li>
-<li><a href="Pure.PureSemanticsContext.html">Pure.PureSemanticsContext</a> — семантика контекстов и окружений.</li>
-<li><a href="Pure.PureSemanticsBounded.html">Pure.PureSemanticsBounded</a> — перенос истинности при согласии оценок ниже границы.</li>
-<li><a href="Pure.PureSemantics.html">Pure.PureSemantics</a> — семантические результаты для чистого фрагмента.</li>
-<li><a href="Pure.PureStoreSemantics.html">Pure.PureStoreSemantics</a> — связь хранилищ и семантики чистых формул.</li>
-<li><a href="Pure.PureUnificationSemantics.html">Pure.PureUnificationSemantics</a> — семантические свойства унификации в чистом фрагменте.</li>
+<li><a href="Unification.Unification.html">Unification.v</a> — алгоритм унификации термов.</li>
+<li><a href="Unification.UnificationSoundness.html">UnificationSoundness.v</a> — корректность унификации.</li>
+<li><a href="Unification.UnificationCompleteness.html">UnificationCompleteness.v</a> — полнота конечного отказа унификации при условиях теорем.</li>
+<li><a href="Unification.UnificationTermination.html">UnificationTermination.v</a> — завершение унификации.</li>
 </ol>
 
-<h2>Равномерные выводы</h2>
+<h2>Matching — сопоставление термов</h2>
 <ol>
-<li><a href="Pure.Uniform.PureUniform.html">Pure.Uniform.PureUniform</a> — равномерные выводы чистых секвенций.</li>
-<li><a href="Pure.Uniform.PureUniformObservations.html">Pure.Uniform.PureUniformObservations</a> — наблюдения и свойства равномерных выводов.</li>
-<li><a href="Pure.Uniform.PureUniformRenaming.html">Pure.Uniform.PureUniformRenaming</a> — переименование в равномерных выводах.</li>
-<li><a href="Pure.Uniform.PureUniformTransport.html">Pure.Uniform.PureUniformTransport</a> — перенос равномерных выводов.</li>
-<li><a href="Pure.Uniform.PureUniformStructural.html">Pure.Uniform.PureUniformStructural</a> — структурные свойства равномерных выводов.</li>
-<li><a href="Pure.Uniform.PureUniformCut.html">Pure.Uniform.PureUniformCut</a> — сечение равномерных выводов.</li>
-<li><a href="Pure.Uniform.PureUniformLemmaReuse.html">Pure.Uniform.PureUniformLemmaReuse</a> — повторное использование выводов как лемм.</li>
-<li><a href="Pure.Uniform.PureUniformBoundedCut.html">Pure.Uniform.PureUniformBoundedCut</a> — сечение с ограничениями на имена.</li>
+<li><a href="Matching.Matching.html">Matching.v</a> — алгоритм однонаправленного сопоставления термов.</li>
+<li><a href="Matching.MatchingSoundness.html">MatchingSoundness.v</a> — корректность сопоставления.</li>
+<li><a href="Matching.MatchingCompleteness.html">MatchingCompleteness.v</a> — полнота однонаправленного сопоставления при условиях на подстановку и хранилище.</li>
 </ol>
 
-<h2>Модель Эрбрана и логическая полнота</h2>
+<h2>Pure — чистый язык и семантика</h2>
 <ol>
-<li><a href="Pure.Herbrand.PureHerbrandGrounding.html">Pure.Herbrand.PureHerbrandGrounding</a> — замена логических переменных константой для построения модели Эрбрана.</li>
-<li><a href="Pure.Herbrand.PureHerbrandSyntax.html">Pure.Herbrand.PureHerbrandSyntax</a> — синтаксические конструкции модели Эрбрана.</li>
-<li><a href="Pure.Herbrand.PureHerbrandWorlds.html">Pure.Herbrand.PureHerbrandWorlds</a> — миры модели Эрбрана и их отношения.</li>
-<li><a href="Pure.Herbrand.PureHerbrandModel.html">Pure.Herbrand.PureHerbrandModel</a> — построение модели Эрбрана.</li>
-<li><a href="Pure.Herbrand.PureHerbrandValuations.html">Pure.Herbrand.PureHerbrandValuations</a> — оценки переменных в модели Эрбрана.</li>
-<li><a href="Pure.Herbrand.PureHerbrandReflection.html">Pure.Herbrand.PureHerbrandReflection</a> — связь истинности в модели Эрбрана с выводимостью.</li>
-<li><a href="Pure.Herbrand.PureHerbrandCompleteness.html">Pure.Herbrand.PureHerbrandCompleteness</a> — логическая полнота через модель Эрбрана.</li>
-<li><a href="Pure.Herbrand.PureHerbrandOpenCompleteness.html">Pure.Herbrand.PureHerbrandOpenCompleteness</a> — полнота для открытых секвенций.</li>
+<li><a href="Pure.PureFormulas.html">PureFormulas.v</a> — синтаксис целей и программных формул чистого фрагмента.</li>
+<li><a href="Pure.PureSolution.html">PureSolution.v</a> — применение решений к чистым формулам.</li>
+<li><a href="Pure.PureRenaming.html">PureRenaming.v</a> — переименование в чистых формулах.</li>
+<li><a href="Pure.PureSemanticsCore.html">PureSemanticsCore.v</a> — оценка истинности чистых формул в моделях Крипке.</li>
+<li><a href="Pure.PureSemanticsSupport.html">PureSemanticsSupport.v</a> — зависимость истинности от списков встречающихся имён.</li>
+<li><a href="Pure.PureSemanticsContext.html">PureSemanticsContext.v</a> — семантика контекстов и окружений.</li>
+<li><a href="Pure.PureSemanticsBounded.html">PureSemanticsBounded.v</a> — перенос истинности при согласии оценок ниже границы.</li>
+<li><a href="Pure.PureSemantics.html">PureSemantics.v</a> — семантические результаты для чистого фрагмента.</li>
+<li><a href="Pure.PureStoreSemantics.html">PureStoreSemantics.v</a> — связь хранилищ и семантики чистых формул.</li>
+<li><a href="Pure.PureUnificationSemantics.html">PureUnificationSemantics.v</a> — семантические свойства унификации в чистом фрагменте.</li>
 </ol>
 
-<h2>Чистый операционный поиск</h2>
+<h3>Uniform — равномерные выводы</h3>
 <ol>
-<li><a href="Pure.Search.PureSearch.html">Pure.Search.PureSearch</a> — операционная система переходов чистого поиска.</li>
-<li><a href="Pure.Search.PureSearchInvariants.html">Pure.Search.PureSearchInvariants</a> — инварианты состояний и деревьев поиска.</li>
-<li><a href="Pure.Search.PureSearchSoundness.html">Pure.Search.PureSearchSoundness</a> — корректность ответов чистого поиска.</li>
-<li><a href="Pure.Search.PureSearchProjection.html">Pure.Search.PureSearchProjection</a> — корректность проекции ответов на наблюдаемые логические переменные.</li>
-<li><a href="Pure.Search.PureSearchProgress.html">Pure.Search.PureSearchProgress</a> — продвижение чистого поиска.</li>
-<li><a href="Pure.Search.PureSearchStepDeterminism.html">Pure.Search.PureSearchStepDeterminism</a> — детерминированность шага поиска.</li>
-<li><a href="Pure.Search.PureSearchFairness.html">Pure.Search.PureSearchFairness</a> — справедливость планирования и потоки поиска.</li>
-<li><a href="Pure.Search.PureSearchPreparation.html">Pure.Search.PureSearchPreparation</a> — подготовительные результаты для полноты поиска.</li>
-<li><a href="Pure.Search.PureSearchLifting.html">Pure.Search.PureSearchLifting</a> — поднятие чистого поиска.</li>
-<li><a href="Pure.Search.PureSearchRenaming.html">Pure.Search.PureSearchRenaming</a> — переименование в чистом поиске.</li>
-<li><a href="Pure.Search.PureSearchFactorization.html">Pure.Search.PureSearchFactorization</a> — факторизация решений и ответов поиска.</li>
-<li><a href="Pure.Search.PureSearchCompleteness.html">Pure.Search.PureSearchCompleteness</a> — операционная полнота чистого поиска.</li>
-<li><a href="Pure.Search.PureSearchOpenCompleteness.html">Pure.Search.PureSearchOpenCompleteness</a> — полнота чистого поиска для открытых секвенций.</li>
-<li><a href="Pure.Search.PureSearchAnswerUniform.html">Pure.Search.PureSearchAnswerUniform</a> — связь ответов чистого поиска с равномерными выводами.</li>
+<li><a href="Pure.Uniform.PureUniform.html">PureUniform.v</a> — равномерные выводы чистых секвенций.</li>
+<li><a href="Pure.Uniform.PureUniformObservations.html">PureUniformObservations.v</a> — наблюдения и свойства равномерных выводов.</li>
+<li><a href="Pure.Uniform.PureUniformRenaming.html">PureUniformRenaming.v</a> — переименование в равномерных выводах.</li>
+<li><a href="Pure.Uniform.PureUniformTransport.html">PureUniformTransport.v</a> — перенос равномерных выводов.</li>
+<li><a href="Pure.Uniform.PureUniformStructural.html">PureUniformStructural.v</a> — структурные свойства равномерных выводов.</li>
+<li><a href="Pure.Uniform.PureUniformCut.html">PureUniformCut.v</a> — сечение равномерных выводов.</li>
+<li><a href="Pure.Uniform.PureUniformLemmaReuse.html">PureUniformLemmaReuse.v</a> — повторное использование выводов как лемм.</li>
+<li><a href="Pure.Uniform.PureUniformBoundedCut.html">PureUniformBoundedCut.v</a> — сечение с ограничениями на имена.</li>
 </ol>
 
-<h2>Однонаправленное сопоставление термов</h2>
+<h3>Herbrand — модель Эрбрана и логическая полнота</h3>
 <ol>
-<li><a href="Matching.Matching.html">Matching.Matching</a> — алгоритм однонаправленного сопоставления термов.</li>
-<li><a href="Matching.MatchingSoundness.html">Matching.MatchingSoundness</a> — корректность сопоставления.</li>
-<li><a href="Matching.MatchingCompleteness.html">Matching.MatchingCompleteness</a> — полнота сопоставления.</li>
+<li><a href="Pure.Herbrand.PureHerbrandGrounding.html">PureHerbrandGrounding.v</a> — замена логических переменных константой для построения модели Эрбрана.</li>
+<li><a href="Pure.Herbrand.PureHerbrandSyntax.html">PureHerbrandSyntax.v</a> — синтаксические конструкции модели Эрбрана.</li>
+<li><a href="Pure.Herbrand.PureHerbrandWorlds.html">PureHerbrandWorlds.v</a> — миры модели Эрбрана и их отношения.</li>
+<li><a href="Pure.Herbrand.PureHerbrandModel.html">PureHerbrandModel.v</a> — построение модели Эрбрана.</li>
+<li><a href="Pure.Herbrand.PureHerbrandValuations.html">PureHerbrandValuations.v</a> — оценки переменных в модели Эрбрана.</li>
+<li><a href="Pure.Herbrand.PureHerbrandReflection.html">PureHerbrandReflection.v</a> — связь истинности в модели Эрбрана с выводимостью.</li>
+<li><a href="Pure.Herbrand.PureHerbrandCompleteness.html">PureHerbrandCompleteness.v</a> — логическая полнота через модель Эрбрана.</li>
+<li><a href="Pure.Herbrand.PureHerbrandOpenCompleteness.html">PureHerbrandOpenCompleteness.v</a> — полнота для открытых секвенций.</li>
 </ol>
 
-<p>Далее файлы Rule перечислены в порядке чтения и зависимостей, а не
-строго по каталогам: семантические свойства подготовки используют уже
-введённые поиск и свежесть, а ранний мост поиска опирается на покрытие
-ответов. Итоговое сведение завершает этот маршрут.</p>
-
-<h2>Rule: Формулы и синтаксическое сопоставление</h2>
+<h3>Search — чистый операционный поиск</h3>
 <ol>
-<li><a href="Rule.RuleFormulas.html">Rule.RuleFormulas</a> — синтаксис формул с конструкцией rule.</li>
-<li><a href="Rule.MatchingSyntax.RuleMatchingSyntax.html">Rule.MatchingSyntax.RuleMatchingSyntax</a> — синтаксическое представление для сопоставления формул.</li>
-<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxProjections.html">Rule.MatchingSyntax.RuleMatchingSyntaxProjections</a> — проекции синтаксического представления.</li>
-<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxProjectionProof.html">Rule.MatchingSyntax.RuleMatchingSyntaxProjectionProof</a> — свойства проекций синтаксического представления.</li>
-<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxSoundness.html">Rule.MatchingSyntax.RuleMatchingSyntaxSoundness</a> — корректность синтаксического сопоставления.</li>
-<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxExtends.html">Rule.MatchingSyntax.RuleMatchingSyntaxExtends</a> — свойства расширения при синтаксическом сопоставлении.</li>
-<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxFormulas.html">Rule.MatchingSyntax.RuleMatchingSyntaxFormulas</a> — синтаксическое сопоставление целей и программных формул.</li>
-<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxFullSpec.html">Rule.MatchingSyntax.RuleMatchingSyntaxFullSpec</a> — спецификация полного синтаксического сопоставления и свойства его результатов.</li>
+<li><a href="Pure.Search.PureSearch.html">PureSearch.v</a> — операционная система переходов чистого поиска.</li>
+<li><a href="Pure.Search.PureSearchInvariants.html">PureSearchInvariants.v</a> — инварианты состояний и деревьев поиска.</li>
+<li><a href="Pure.Search.PureSearchSoundness.html">PureSearchSoundness.v</a> — корректность ответов чистого поиска.</li>
+<li><a href="Pure.Search.PureSearchProjection.html">PureSearchProjection.v</a> — корректность проекции ответов на наблюдаемые логические переменные.</li>
+<li><a href="Pure.Search.PureSearchProgress.html">PureSearchProgress.v</a> — продвижение чистого поиска.</li>
+<li><a href="Pure.Search.PureSearchStepDeterminism.html">PureSearchStepDeterminism.v</a> — детерминированность шага поиска.</li>
+<li><a href="Pure.Search.PureSearchFairness.html">PureSearchFairness.v</a> — справедливость планирования и потоки поиска.</li>
+<li><a href="Pure.Search.PureSearchPreparation.html">PureSearchPreparation.v</a> — подготовительные результаты для полноты поиска.</li>
+<li><a href="Pure.Search.PureSearchLifting.html">PureSearchLifting.v</a> — поднятие чистого поиска.</li>
+<li><a href="Pure.Search.PureSearchRenaming.html">PureSearchRenaming.v</a> — переименование в чистом поиске.</li>
+<li><a href="Pure.Search.PureSearchFactorization.html">PureSearchFactorization.v</a> — факторизация решений и ответов поиска.</li>
+<li><a href="Pure.Search.PureSearchAnswerUniform.html">PureSearchAnswerUniform.v</a> — вспомогательные свойства ответов и нормальных подстановок для равномерных выводов.</li>
+<li><a href="Pure.Search.PureSearchCompleteness.html">PureSearchCompleteness.v</a> — полнота чистого поиска для замкнутой цели в построенной трассе, без утверждения её завершения.</li>
+<li><a href="Pure.Search.PureSearchOpenCompleteness.html">PureSearchOpenCompleteness.v</a> — полнота чистого поиска для открытых секвенций.</li>
 </ol>
 
-<h2>Rule: Перевод и подготовка</h2>
+<h2>Rule — язык, перевод и семантическая корректность</h2>
 <ol>
-<li><a href="Rule.RuleGuard.html">Rule.RuleGuard</a> — компиляция условия в чистую программную формулу.</li>
-<li><a href="Rule.RuleTranslation.html">Rule.RuleTranslation</a> — перевод Rule-формул в чистые формулы и его семантика.</li>
-<li><a href="Rule.RuleInstantiation.html">Rule.RuleInstantiation</a> — инстанцирование и открытие связанных переменных.</li>
-<li><a href="Rule.Preparation.RulePreparation.html">Rule.Preparation.RulePreparation</a> — подготовка rule к поиску и сопоставлению.</li>
-<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant.html">Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant</a> — сохранение инвариантов хранилища при полном сопоставлении.</li>
-<li><a href="Rule.Preparation.RulePreparationDerive.html">Rule.Preparation.RulePreparationDerive</a> — построение производной программной формулы.</li>
+<li><a href="Rule.RuleFormulas.html">RuleFormulas.v</a> — синтаксис формул с конструкцией rule.</li>
+<li><a href="Rule.RuleGuard.html">RuleGuard.v</a> — компиляция условия в чистую программную формулу.</li>
+<li><a href="Rule.RuleTranslation.html">RuleTranslation.v</a> — перевод Rule-формул в чистые формулы и его семантика.</li>
+<li><a href="Rule.RuleInstantiation.html">RuleInstantiation.v</a> — инстанцирование и открытие связанных переменных.</li>
 </ol>
 
-<h2>Rule: Операционный поиск, свежесть и покрытие</h2>
+<h3>MatchingSyntax — сопоставление формул</h3>
 <ol>
-<li><a href="Rule.Search.RuleSearch.html">Rule.Search.RuleSearch</a> — операционный поиск для формул с rule.</li>
-<li><a href="Rule.Preparation.RulePreparationFullSpec.html">Rule.Preparation.RulePreparationFullSpec</a> — полнота подготовки и минимальность носителя при условиях свежести.</li>
-<li><a href="Rule.Search.RuleSearchFreshness.html">Rule.Search.RuleSearchFreshness</a> — условия свежести имён в Rule-поиске.</li>
-<li><a href="Rule.Reduction.RuleReductionAnswerCoverage.html">Rule.Reduction.RuleReductionAnswerCoverage</a> — условное покрытие моделей хранилища одного Rule-ответа чистым ответом ниже границы.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntax.html">RuleMatchingSyntax.v</a> — синтаксическое представление для сопоставления формул.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxProjections.html">RuleMatchingSyntaxProjections.v</a> — проекции синтаксического представления.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxProjectionProof.html">RuleMatchingSyntaxProjectionProof.v</a> — свойства проекций синтаксического представления.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxSoundness.html">RuleMatchingSyntaxSoundness.v</a> — корректность синтаксического сопоставления.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxExtends.html">RuleMatchingSyntaxExtends.v</a> — свойства расширения при синтаксическом сопоставлении.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxFormulas.html">RuleMatchingSyntaxFormulas.v</a> — синтаксическое сопоставление целей и программных формул.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxFullSpec.html">RuleMatchingSyntaxFullSpec.v</a> — спецификация полного синтаксического сопоставления и свойства его результатов.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant.html">RuleMatchingSyntaxFullInvariant.v</a> — сохранение инвариантов хранилища при полном сопоставлении.</li>
 </ol>
 
-<h2>Rule: Ранний мост и семантика производного шага</h2>
+<h3>Preparation — подготовка и символический интерфейс</h3>
 <ol>
-<li><a href="Rule.Search.RuleSearchSoundness.html">Rule.Search.RuleSearchSoundness</a> — мост к чистому поиску для обычного фрагмента и локальное обязательство для rule.</li>
-<li><a href="Rule.Preparation.RulePreparationForwardSound.html">Rule.Preparation.RulePreparationForwardSound</a> — разбор ложного локального обязательства и исследование уточнённых условий.</li>
-<li><a href="Rule.Preparation.RulePreparationCloseSemantics.html">Rule.Preparation.RulePreparationCloseSemantics</a> — семантические условия для закрытия переменных.</li>
-<li><a href="Rule.Preparation.RulePreparationMatchingSemantics.html">Rule.Preparation.RulePreparationMatchingSemantics</a> — семантика сопоставления формул Rule.</li>
+<li><a href="Rule.Preparation.RulePreparation.html">RulePreparation.v</a> — подготовка rule к поиску и сопоставлению.</li>
+<li><a href="Rule.Preparation.RulePreparationDerive.html">RulePreparationDerive.v</a> — построение производной программной формулы.</li>
+<li><a href="Rule.Preparation.RulePreparationFullSpec.html">RulePreparationFullSpec.v</a> — полнота подготовки и минимальность носителя при условиях свежести.</li>
+<li><a href="Rule.Preparation.RulePreparationForwardSound.html">RulePreparationForwardSound.v</a> — семантика нормализации, подстановки и телескопического forward-шага закона.</li>
+<li><a href="Rule.Preparation.RulePreparationCloseSemantics.html">RulePreparationCloseSemantics.v</a> — семантические условия для закрытия переменных.</li>
+<li><a href="Rule.Preparation.RulePreparationMatchingSemantics.html">RulePreparationMatchingSemantics.v</a> — семантика сопоставления формул Rule.</li>
+<li><a href="Rule.Preparation.RulePreparationSymbolicInterface.html">RulePreparationSymbolicInterface.v</a> — Символический локальный контракт продолжения как предпосылка полноты.</li>
+<li><a href="Rule.Preparation.RulePreparationSymbolicGeneralization.html">RulePreparationSymbolicGeneralization.v</a> — Символическая производная, её поддержка и связь с фактической подготовкой.</li>
+<li><a href="Rule.Preparation.RulePreparationSymbolicInstantiation.html">RulePreparationSymbolicInstantiation.v</a> — Свойства инстанцирования символических формул и производных.</li>
 </ol>
 
-<h2>Rule: Инварианты поиска</h2>
+<h3>Derived — вывод производного правила</h3>
 <ol>
-<li><a href="Rule.Search.RuleSearchFreshnessSupport.html">Rule.Search.RuleSearchFreshnessSupport</a> — вспомогательные результаты о свежести формул и трасс.</li>
-<li><a href="Rule.Search.RuleSearchFreshnessProof.html">Rule.Search.RuleSearchFreshnessProof</a> — доказательство сохранения свежести в поиске.</li>
-<li><a href="Rule.Search.RuleSearchStoreInvariant.html">Rule.Search.RuleSearchStoreInvariant</a> — инварианты хранилища в Rule-поиске.</li>
-<li><a href="Rule.Search.RuleSearchFreshnessConnection.html">Rule.Search.RuleSearchFreshnessConnection</a> — связь условий свежести с данными поиска.</li>
-<li><a href="Rule.Search.RuleSearchInvariantsSupport.html">Rule.Search.RuleSearchInvariantsSupport</a> — вспомогательные результаты для инвариантов поиска.</li>
-<li><a href="Rule.Search.RuleSearchInvariants.html">Rule.Search.RuleSearchInvariants</a> — сохранение инвариантов Rule-поиска.</li>
+<li><a href="Rule.Derived.RuleDerivedCut.html">RuleDerivedCut.v</a> — сечение для производной программной формулы.</li>
+<li><a href="Rule.Derived.RuleDerivedGeneralization.html">RuleDerivedGeneralization.v</a> — обобщение в выводах производной программной формулы.</li>
+<li><a href="Rule.Derived.RuleDerivedWitnesses.html">RuleDerivedWitnesses.v</a> — свидетели для выводов производной программной формулы.</li>
+<li><a href="Rule.Derived.RuleDerivedOpening.html">RuleDerivedOpening.v</a> — открытие связанных имён в производных выводах.</li>
+<li><a href="Rule.Derived.RuleDerivedTelescope.html">RuleDerivedTelescope.v</a> — перенос выводов по телескопу связанных имён.</li>
+<li><a href="Rule.Derived.RuleDerivedActualWitnesses.html">RuleDerivedActualWitnesses.v</a> — корректность фактических свидетелей и остаточных подстановок.</li>
+<li><a href="Rule.Derived.RuleDerivedEnvironment.html">RuleDerivedEnvironment.v</a> — подстановка окружений в формулы и её свойства.</li>
+<li><a href="Rule.Derived.RuleDerivedEnvironmentUniform.html">RuleDerivedEnvironmentUniform.v</a> — перенос равномерных выводов при подстановке окружений.</li>
+<li><a href="Rule.Derived.RuleDerivedMatchingBridge.html">RuleDerivedMatchingBridge.v</a> — связь подстановки окружений с переводом и сопоставлением.</li>
+<li><a href="Rule.Derived.RuleDerivedUniform.html">RuleDerivedUniform.v</a> — доказательство локального равномерного обязательства для фактического шага rule.</li>
 </ol>
 
-<h2>Rule: Синтаксический мост и конечные цепочки</h2>
+<h3>Reduction — сведение, ранги и сертификаты</h3>
+<p>Помеченное ранговое исчисление относится к доказательству полноты Rule: оно использует чистый синтаксис с метками происхождения Rule, а не является самостоятельным результатом полноты Pure. Сертификат гарантирует выдачу при его наличии; общее существование сертификатов не утверждается. Символические и количественные результаты описывают заданные данные и контракты, а не существование успешного поиска.</p>
+<p>Этот каталог объединяет как опоры корректности, так и дальнейшие материалы об условной полноте. В частности, некоторые результаты о сертификатах и символических подстановках используют уже доказанную корректность поиска; поэтому порядок каталогов здесь не является порядком доказательных зависимостей.</p>
 <ol>
-<li><a href="Rule.Reduction.RuleReductionSyntacticBridge.html">Rule.Reduction.RuleReductionSyntacticBridge</a> — алгебра перевода и условные свойства производной программной формулы.</li>
-<li><a href="Rule.Reduction.RuleReductionSyntacticMatching.html">Rule.Reduction.RuleReductionSyntacticMatching</a> — синтаксические свойства сопоставления для моста.</li>
-<li><a href="Rule.Reduction.RuleReductionSyntacticMatchTransport.html">Rule.Reduction.RuleReductionSyntacticMatchTransport</a> — перенос результатов сопоставления.</li>
-<li><a href="Rule.Reduction.RuleReductionSyntacticTrace.html">Rule.Reduction.RuleReductionSyntacticTrace</a> — конечные цепочки шагов и индуктивные ответы.</li>
+<li><a href="Rule.Reduction.RuleReductionChosenPure.html">RuleReductionChosenPure.v</a> — Выбор решения в чистом символическом рассуждении, без построения ответа поиска.</li>
+<li><a href="Rule.Reduction.RuleReductionSmallWorld.html">RuleReductionSmallWorld.v</a> — Малая модель и перенос вывода для применения условия допустимости matching.</li>
 </ol>
 
-<h2>Rule: Справедливость и планирование</h2>
+<h4>Syntactic — синтаксический мост и ответы</h4>
 <ol>
-<li><a href="Rule.Search.RuleSearchFairness.html">Rule.Search.RuleSearchFairness</a> — справедливость Rule-поиска.</li>
-<li><a href="Rule.Search.RuleSearchStepDeterminism.html">Rule.Search.RuleSearchStepDeterminism</a> — детерминированность шага Rule-поиска.</li>
-<li><a href="Rule.Search.RuleSearchScheduling.html">Rule.Search.RuleSearchScheduling</a> — планирование ветвей Rule-поиска.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.html">RuleReductionSyntacticAnswerCoverage.v</a> — условное покрытие моделей хранилища одного Rule-ответа чистым ответом ниже границы.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticBridge.html">RuleReductionSyntacticBridge.v</a> — алгебра перевода и условные свойства производной программной формулы.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticMatching.html">RuleReductionSyntacticMatching.v</a> — синтаксические свойства сопоставления для моста.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport.html">RuleReductionSyntacticMatchTransport.v</a> — перенос результатов сопоставления.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticTrace.html">RuleReductionSyntacticTrace.v</a> — конечные цепочки шагов и индуктивные ответы.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition.html">RuleReductionSyntacticAnswerDecomposition.v</a> — разложение цепочек, приводящих к ответу.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge.html">RuleReductionSyntacticStreamBridge.v</a> — связь конечных ответов с наблюдениями при заданном исполнении.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.html">RuleReductionSyntacticUniformReduction.v</a> — условное сведение конечных ответов к равномерным выводам и покрытию.</li>
 </ol>
 
-<h2>Rule: Разложение ответов и равномерное сведение</h2>
+<h4>Ranked — ранговые выводы и ограничения</h4>
 <ol>
-<li><a href="Rule.Reduction.RuleReductionAnswerDecomposition.html">Rule.Reduction.RuleReductionAnswerDecomposition</a> — разложение цепочек, приводящих к ответу.</li>
-<li><a href="Rule.Reduction.RuleReductionSyntacticStreamBridge.html">Rule.Reduction.RuleReductionSyntacticStreamBridge</a> — связь конечных ответов с наблюдениями при заданном исполнении.</li>
-<li><a href="Rule.Reduction.RuleReductionUniformReduction.html">Rule.Reduction.RuleReductionUniformReduction</a> — условное сведение конечных ответов к равномерным выводам и покрытию.</li>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedConcrete.html">RuleReductionRankedConcrete.v</a> — общие оценки высоты факта с административными кванторами; конкретный пример находится в тестах.</li>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedAdministrativeCut.html">RuleReductionRankedAdministrativeCut.v</a> — Устранение кванторов конкретного факта чистым разрезом без оценки высоты.</li>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedStructural.html">RuleReductionRankedStructural.v</a> — Граница наивной синтаксической меры числа конструкций rule.</li>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedSyntax.html">RuleReductionRankedSyntax.v</a> — Помеченный язык и ранговые выводы для отслеживания происхождения Rule.</li>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedUniform.html">RuleReductionRankedUniform.v</a> — Помеченный перевод Rule, переносы ранговых выводов и локальный ранговый контракт.</li>
 </ol>
 
-<h2>Rule: Вывод производного правила</h2>
+<h4>Certificate — конечные сертификаты</h4>
 <ol>
-<li><a href="Rule.Derived.RuleDerivedCut.html">Rule.Derived.RuleDerivedCut</a> — сечение для производной программной формулы.</li>
-<li><a href="Rule.Derived.RuleDerivedGeneralization.html">Rule.Derived.RuleDerivedGeneralization</a> — обобщение в выводах производной программной формулы.</li>
-<li><a href="Rule.Derived.RuleDerivedWitnesses.html">Rule.Derived.RuleDerivedWitnesses</a> — свидетели для выводов производной программной формулы.</li>
-<li><a href="Rule.Derived.RuleDerivedOpening.html">Rule.Derived.RuleDerivedOpening</a> — открытие связанных имён в производных выводах.</li>
-<li><a href="Rule.Derived.RuleDerivedTelescope.html">Rule.Derived.RuleDerivedTelescope</a> — перенос выводов по телескопу связанных имён.</li>
-<li><a href="Rule.Derived.RuleDerivedActualWitnesses.html">Rule.Derived.RuleDerivedActualWitnesses</a> — корректность фактических свидетелей и остаточных подстановок.</li>
-<li><a href="Rule.Derived.RuleDerivedEnvironment.html">Rule.Derived.RuleDerivedEnvironment</a> — подстановка окружений в формулы и её свойства.</li>
-<li><a href="Rule.Derived.RuleDerivedEnvironmentUniform.html">Rule.Derived.RuleDerivedEnvironmentUniform</a> — перенос равномерных выводов при подстановке окружений.</li>
-<li><a href="Rule.Derived.RuleDerivedMatchingBridge.html">Rule.Derived.RuleDerivedMatchingBridge</a> — связь подстановки окружений с переводом и сопоставлением.</li>
-<li><a href="Rule.Derived.RuleDerivedUniform.html">Rule.Derived.RuleDerivedUniform</a> — доказательство локального равномерного обязательства для фактического шага rule.</li>
+<li><a href="Rule.Reduction.Certificate.RuleReductionCertificateFinite.html">RuleReductionCertificateFinite.v</a> — Конечные продуктивные сертификаты: заданный сертификат обеспечивает выдачу ответа.</li>
+<li><a href="Rule.Reduction.Certificate.RuleReductionCertificateConstructors.html">RuleReductionCertificateConstructors.v</a> — Композиционные правила сборки сертификата из сертификатов подзадач полного языка.</li>
+<li><a href="Rule.Reduction.Certificate.RuleReductionCertificateExtraction.html">RuleReductionCertificateExtraction.v</a> — Извлечение сертификатов в начальных случаях, а не для произвольного Rule.</li>
+<li><a href="Rule.Reduction.Certificate.RuleReductionCertificateForward.html">RuleReductionCertificateForward.v</a> — Фактическая производная и аннотированный вывод при заданном сертификате запроса.</li>
 </ol>
 
-<h2>Rule: Итоговая семантическая корректность</h2>
+<h4>Demand — аннотированные обращения и количественный перенос</h4>
 <ol>
-<li><a href="Rule.RuleSemanticSoundness.html">Rule.RuleSemanticSoundness</a> — семантическая корректность фактического Rule-ответа в модели Крипке при условиях теоремы.</li>
+<li><a href="Rule.Reduction.Demand.RuleReductionDemandAnnotations.html">RuleReductionDemandAnnotations.v</a> — Аннотированные чистые выводы и счётчик обращений к выбранным вхождениям.</li>
+<li><a href="Rule.Reduction.Demand.RuleReductionDemandRaising.html">RuleReductionDemandRaising.v</a> — Перенос границ уже имеющихся аннотированных выводов.</li>
+<li><a href="Rule.Reduction.Demand.RuleReductionDemandReplay.html">RuleReductionDemandReplay.v</a> — Воспроизведение вывода при нулевом числе обращений к отмеченному закону.</li>
+<li><a href="Rule.Reduction.Demand.RuleReductionDemandInnermost.html">RuleReductionDemandInnermost.v</a> — Выделение внутреннего обращения в данном конечном выводе.</li>
+<li><a href="Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut.html">RuleReductionDemandQuantitativeCut.v</a> — Количественный разрез при условии атомарного обслуживания.</li>
+<li><a href="Rule.Reduction.Demand.RuleReductionDemandQuantitativeTransfer.html">RuleReductionDemandQuantitativeTransfer.v</a> — Перенос выводов с ограничением высоты при допустимой подстановке.</li>
+<li><a href="Rule.Reduction.Demand.RuleReductionDemandResidual.html">RuleReductionDemandResidual.v</a> — Конечная поддержка для переноса произвольной scoped-остаточной подстановки.</li>
+</ol>
+
+<h4>Symbolic — символические подстановки и раскрытие</h4>
+<ol>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicMGU.html">RuleReductionSymbolicMGU.v</a> — Символические свойства наиболее общего унификатора.</li>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicSupport.html">RuleReductionSymbolicSupport.v</a> — поддержка композиции подстановок вычисляется по поддержкам образов живых имён.</li>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicOpening.html">RuleReductionSymbolicOpening.v</a> — Символическое раскрытие связанных переменных.</li>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicMGUFrame.html">RuleReductionSymbolicMGUFrame.v</a> — факторизация переносится на ограниченные термы; взаимная факторизация сохраняет и отражает их равенства.</li>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicSupportOpening.html">RuleReductionSymbolicSupportOpening.v</a> — происхождение обобщаемых имён при пересчёте захвата без предположения инъективности подстановки.</li>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicTarget.html">RuleReductionSymbolicTarget.v</a> — Продолжение целевой подстановки за исходную границу.</li>
+</ol>
+
+<h4>Lexical — лексическое происхождение и зависимости</h4>
+<ol>
+<li><a href="Rule.Reduction.Lexical.RuleReductionLexicalDependencyGraph.html">RuleReductionLexicalDependencyGraph.v</a> — Зависимости и конечный защитный фрагмент для заданного ответа запроса.</li>
+<li><a href="Rule.Reduction.Lexical.RuleReductionLexicalInduction.html">RuleReductionLexicalInduction.v</a> — Лексическая структура и применение локального контракта в ограниченном контексте.</li>
+<li><a href="Rule.Reduction.Lexical.RuleReductionLexicalSymbolicOrigin.html">RuleReductionLexicalSymbolicOrigin.v</a> — глобальная граница вложенности rule в достижимой формуле; она не ограничивает длину контекста или число вызовов.</li>
+</ol>
+
+<h3>Search — поиск и условная полнота</h3>
+<p>RuleSearchBridge.v содержит перевод контекстов и сохранение корректности листа. Симуляция фрагмента без <code>GRule</code> вынесена в тесты. Корректность фактического Rule-ответа в RuleSearchSoundness.v использует также отдельное равномерное сведение и полноту чистого поиска; она не означает полноты Rule-поиска.</p>
+<p>Семантическая полнота ranked_wide предполагает корректность листа, <code>symbolic_invariant</code>, отдельный <code>ranked_symbolic_invariant_wide</code> и операционное <code>matching_well_formed</code>. Для каждого scoped-решения, моделирующего исходное хранилище и делающего переведённую секвенцию истинной во всех моделях Крипке при допустимых оценках, в каждом заданном исполнении имеется представляющий его ответ. Ответ может зависеть от решения и исполнения; ни общий ответ для всех решений, ни завершение потока не утверждаются.</p>
+<ol>
+<li><a href="Rule.Search.RuleSearch.html">RuleSearch.v</a> — операционный поиск для формул с rule.</li>
+<li><a href="Rule.Search.RuleSearchBridge.html">RuleSearchBridge.v</a> — перевод замыканий и контекстов и сохранение корректности листа.</li>
+<li><a href="Rule.Search.RuleSearchSoundness.html">RuleSearchSoundness.v</a> — семантическая корректность фактического Rule-ответа в модели Крипке при условиях теоремы.</li>
+</ol>
+
+<h4>Freshness — свежесть имён</h4>
+<ol>
+<li><a href="Rule.Search.Freshness.RuleSearchFreshness.html">RuleSearchFreshness.v</a> — условия свежести имён в Rule-поиске.</li>
+<li><a href="Rule.Search.Freshness.RuleSearchFreshnessSupport.html">RuleSearchFreshnessSupport.v</a> — вспомогательные результаты о свежести формул и трасс.</li>
+<li><a href="Rule.Search.Freshness.RuleSearchFreshnessProof.html">RuleSearchFreshnessProof.v</a> — доказательство сохранения свежести в поиске.</li>
+<li><a href="Rule.Search.Freshness.RuleSearchFreshnessConnection.html">RuleSearchFreshnessConnection.v</a> — связь условий свежести с данными поиска.</li>
+</ol>
+
+<h4>Invariants — структурные инварианты и хранилище</h4>
+<ol>
+<li><a href="Rule.Search.Invariants.RuleSearchInvariantsStore.html">RuleSearchInvariantsStore.v</a> — инварианты хранилища в Rule-поиске.</li>
+<li><a href="Rule.Search.Invariants.RuleSearchInvariantsSupport.html">RuleSearchInvariantsSupport.v</a> — вспомогательные результаты для инвариантов поиска.</li>
+<li><a href="Rule.Search.Invariants.RuleSearchInvariants.html">RuleSearchInvariants.v</a> — сохранение инвариантов Rule-поиска.</li>
+</ol>
+
+<h4>Scheduling — планирование и справедливость</h4>
+<ol>
+<li><a href="Rule.Search.Scheduling.RuleSearchSchedulingFairness.html">RuleSearchSchedulingFairness.v</a> — справедливость Rule-поиска.</li>
+<li><a href="Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism.html">RuleSearchSchedulingStepDeterminism.v</a> — детерминированность шага Rule-поиска.</li>
+<li><a href="Rule.Search.Scheduling.RuleSearchScheduling.html">RuleSearchScheduling.v</a> — планирование ветвей Rule-поиска.</li>
+</ol>
+
+<h4>Completeness — условная полнота</h4>
+<ol>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessMatchingEligibility.html">RuleSearchCompletenessMatchingEligibility.v</a> — Операционная допустимость сопоставления в достижимых деревьях поиска.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompleteness.html">RuleSearchCompleteness.v</a> — Символическая достижимость и локальные инварианты условной полноты.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessRanked.html">RuleSearchCompletenessRanked.v</a> — Лексикографическая индукция по рангу и высоте помеченного вывода.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessWideLifting.html">RuleSearchCompletenessWideLifting.v</a> — Широкий ранговый контракт и взаимный lifting с независимыми границами.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessWide.html">RuleSearchCompletenessWide.v</a> — Условная семантическая полнота для каждого допустимого решения и заданного исполнения.</li>
 </ol>
 
 </main>

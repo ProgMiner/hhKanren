@@ -3,21 +3,21 @@ Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Matching.Matching
   Pure.Uniform.PureUniformLemmaReuse Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Preparation.RulePreparationDerive
-  Rule.Search.RuleSearch Rule.Search.RuleSearchFreshness Rule.Search.RuleSearchFreshnessConnection
-  Rule.Reduction.RuleReductionSyntacticBridge Rule.Search.RuleSearchSoundness
-  Rule.Reduction.RuleReductionSyntacticMatching Rule.Reduction.RuleReductionSyntacticMatchTransport
-  Rule.Reduction.RuleReductionSyntacticTrace Rule.Search.RuleSearchInvariantsSupport
-  Rule.Search.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
-Require Rule.Search.RuleSearchInvariants.
+  Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness Rule.Search.Freshness.RuleSearchFreshnessConnection
+  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge Rule.Search.RuleSearchBridge
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatching Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Rule.Search.Invariants.RuleSearchInvariantsSupport
+  Rule.Search.Freshness.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
+Require Rule.Search.Invariants.RuleSearchInvariants.
 Require Pure.Search.PureSearchCompleteness.
 Require Import Pure.Uniform.PureUniformObservations.
 Require Export Rule.Derived.RuleDerivedActualWitnesses.
-Require Rule.Reduction.RuleReductionUniformReduction.
+Require Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
 Require Import Rule.Derived.RuleDerivedUniform.
 
 (** Проверка совпадения локальной формулировки с контрактом индукции. *)
 Check (concrete_forward_uniform_complete :
-  RuleReductionUniformReduction.concrete_forward_uniform).
+  RuleReductionSyntacticUniformReduction.concrete_forward_uniform).
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions rule_answer_chain_uniform_complete.
@@ -30,8 +30,8 @@ Print Assumptions PureSearchAnswerUniform.solution_formulas_wf_both.
 Print Assumptions RuleSearch.prepare_opened_formulas_wf.
 Print Assumptions inst_pure_uniform_iff.
 Print Assumptions parallel_final_witness_instance_wf.
-Print Assumptions RuleReductionUniformReduction.rule_answer_chain_uniform.
-Print Assumptions RuleReductionUniformReduction.rule_execution_uniform_answer_coverage.
+Print Assumptions RuleReductionSyntacticUniformReduction.rule_answer_chain_uniform.
+Print Assumptions RuleReductionSyntacticUniformReduction.rule_execution_uniform_answer_coverage.
 Print Assumptions law_binders_environment_solution3.
 Print Assumptions law_binders_environment_base_agree.
 Print Assumptions law_binders_environment_external_agree.

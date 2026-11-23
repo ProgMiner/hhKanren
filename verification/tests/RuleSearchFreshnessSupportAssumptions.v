@@ -3,8 +3,8 @@ Require Import Terms Store Kripke Substitution.Substitution
   Substitution.SubstitutionNormal Substitution.SubstitutionSemantics
   Unification.Unification
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.RuleSearchFreshness.
-Require Import Rule.Search.RuleSearchFreshnessSupport.
+  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness.
+Require Import Rule.Search.Freshness.RuleSearchFreshnessSupport.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions solution_term_fresh.

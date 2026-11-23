@@ -3,12 +3,12 @@ Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Matching.Matching
   Pure.Uniform.PureUniformLemmaReuse Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Preparation.RulePreparationDerive
-  Rule.Search.RuleSearch Rule.Search.RuleSearchFreshness Rule.Search.RuleSearchFreshnessConnection
-  Rule.Reduction.RuleReductionSyntacticBridge Rule.Search.RuleSearchSoundness
-  Rule.Reduction.RuleReductionSyntacticMatching Rule.Reduction.RuleReductionSyntacticMatchTransport
-  Rule.Reduction.RuleReductionSyntacticTrace Rule.Search.RuleSearchInvariantsSupport
-  Rule.Search.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
-Require Rule.Search.RuleSearchInvariants.
+  Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness Rule.Search.Freshness.RuleSearchFreshnessConnection
+  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge Rule.Search.RuleSearchBridge
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatching Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Rule.Search.Invariants.RuleSearchInvariantsSupport
+  Rule.Search.Freshness.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
+Require Rule.Search.Invariants.RuleSearchInvariants.
 Require Pure.Search.PureSearchCompleteness.
 Require Import Pure.Uniform.PureUniformObservations.
 Require Export Rule.Derived.RuleDerivedCut.

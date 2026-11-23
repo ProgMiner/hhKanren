@@ -15,7 +15,7 @@ Module RD := RulePreparationDerive.
 Module PU := PureUniform.
 Module PF := PureFormulas.
 
-Require Import Rule.Reduction.RuleReductionSyntacticBridge.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticBridge.
 
 (** КОНТРПРИМЕР к наивной форме pass_cons (условие «не глубокая
     дорожка» на [c]): при [qs = [y]] и [c = None] (условие

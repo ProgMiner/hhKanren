@@ -2,13 +2,13 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Substitution.SubstitutionWalk
-  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.RuleSearchStoreInvariant
-  Rule.Reduction.RuleReductionSyntacticTrace.
+  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
 
-Require Import Rule.Reduction.RuleReductionAnswerDecomposition.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition.
 (** ** 6. Контрпримеры: без инварианта готовности сборка неверна
 
     Достаточность [future_ready] доказана выше. Покажем, что её нельзя

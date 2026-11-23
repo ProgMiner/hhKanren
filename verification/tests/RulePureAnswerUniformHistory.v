@@ -16,7 +16,7 @@ Require Import Pure.Search.PureSearchAnswerUniform.
 (** * Исторические локальные случаи чистого поиска
 
     Локальные обёртки и частные случаи сохранены отдельно от основного
-    доказательства. Общий вывод ответов построен в [RuleReductionUniformReduction]. *)
+    доказательства. Общий вывод ответов построен в [RuleReductionSyntacticUniformReduction]. *)
 
 (** Введение импликации: вывод тела в расширенном контексте. *)
 Lemma uniform_implies_intro : forall n level d B (e : environment B)

@@ -4,17 +4,17 @@ Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Streams
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch
-  Rule.Search.RuleSearchInvariants Rule.Search.RuleSearchFairness
-  Rule.Search.RuleSearchStepDeterminism.
+  Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Scheduling.RuleSearchSchedulingFairness
+  Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism.
 
 Module RF := RuleFormulas.
 Module RI := RuleInstantiation.
 Module RP := RulePreparation.
 Module RD := RulePreparationDerive.
-Module RSF := RuleSearchFairness.
-Module RSD := RuleSearchStepDeterminism.
+Module RSF := RuleSearchSchedulingFairness.
+Module RSD := RuleSearchSchedulingStepDeterminism.
 
-Require Import Rule.Search.RuleSearchScheduling.
+Require Import Rule.Search.Scheduling.RuleSearchScheduling.
 (** ** Точный блокер для обращения суммы на уровне листа
 
     Для трассы начального листа [GOr a b] обратное включение

@@ -3,7 +3,7 @@ Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Matching.Matching
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch.
-Require Import Rule.Search.RuleSearchInvariantsSupport.
+Require Import Rule.Search.Invariants.RuleSearchInvariantsSupport.
 
 Require Import tests.RuleSearchInvariantsExamples.
 

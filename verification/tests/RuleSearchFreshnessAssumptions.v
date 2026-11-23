@@ -4,7 +4,7 @@ Require Import Terms Store Kripke Substitution.Substitution
   Unification.Unification
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch.
-Require Import Rule.Search.RuleSearchFreshness.
+Require Import Rule.Search.Freshness.RuleSearchFreshness.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions unify_preserves_absent.

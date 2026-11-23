@@ -4,12 +4,12 @@ Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Matching.Matching
   Pure.Uniform.PureUniformLemmaReuse Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Preparation.RulePreparationDerive
-  Rule.Search.RuleSearch Rule.Search.RuleSearchFreshness Rule.Search.RuleSearchFreshnessConnection
-  Rule.Reduction.RuleReductionSyntacticBridge Rule.Search.RuleSearchSoundness
-  Rule.Reduction.RuleReductionSyntacticMatching Rule.Reduction.RuleReductionSyntacticMatchTransport
-  Rule.Reduction.RuleReductionSyntacticTrace Rule.Search.RuleSearchInvariantsSupport
-  Rule.Search.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
-Require Rule.Search.RuleSearchInvariants.
+  Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness Rule.Search.Freshness.RuleSearchFreshnessConnection
+  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge Rule.Search.RuleSearchBridge
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatching Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Rule.Search.Invariants.RuleSearchInvariantsSupport
+  Rule.Search.Freshness.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
+Require Rule.Search.Invariants.RuleSearchInvariants.
 Require Pure.Search.PureSearchCompleteness.
 Require Import Pure.Uniform.PureUniformObservations.
 
@@ -22,10 +22,10 @@ Require Export Rule.Derived.RuleDerivedActualWitnesses.
 
 Require Export Rule.Derived.RuleDerivedMatchingBridge.
 
-(** * Полнота равномерного вывода производного правила *)
+(** * Локальное равномерное обязательство производного правила *)
 
 (** Полное локальное обязательство конкретного forward-шага в соответствии
-    с определением [concrete_forward_uniform] в [RuleReductionUniformReduction].
+    с определением [concrete_forward_uniform] в [RuleReductionSyntacticUniformReduction].
     Запрос действительно выдаёт [mid], его uniform-вывод на [mid]
     предоставляется индукционным предположением по меньшей фактической
     субтрассе; продолжение расширяет хранилище до [out]. Отдельный вывод
@@ -61,7 +61,7 @@ Theorem concrete_forward_uniform_complete :
   lookup_extends (store mid) (store out) ->
   next_id s <= bound -> next_id mid <= bound -> next_id out <= bound ->
   let rho := normal_substitution (store out) Sout in
-  let base := solution_context rho (RuleSearchSoundness.translate_context ctx) in
+  let base := solution_context rho (RuleSearchBridge.translate_context ctx) in
   let ee := solution_environment rho env in
   let derived :=
     {| closure_binders := B;
@@ -74,7 +74,7 @@ Theorem concrete_forward_uniform_complete :
        closure_env := env |} in
   uniform bound level
     (solution_context (normal_substitution (store mid) Smid)
-      (RuleSearchSoundness.translate_context ctx))
+      (RuleSearchBridge.translate_context ctx))
     B (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RT.translate_goal q)) ->
@@ -109,8 +109,8 @@ Proof.
       eapply (proj2 RF.formulas_wf_mono _ d (next_id s) bound level level);
         [exact Bs|lia|exact DW]. }
   assert (Context0 : context_wf bound level
-    (RuleSearchSoundness.translate_context ctx)).
-  { apply RuleSearchSoundness.translate_context_wf.
+    (RuleSearchBridge.translate_context ctx)).
+  { apply RuleSearchBridge.translate_context_wf.
     eapply (RuleSearchInvariants.context_wf_mono ctx (next_id s) bound
       level level); [exact Bs|lia|exact CW]. }
   assert (BaseW : context_wf bound level base).
@@ -298,7 +298,7 @@ Proof.
         [exact Bs|lia|exact QW]. }
     assert (MidBaseW : context_wf bound level
       (solution_context (normal_substitution (store mid) Smid)
-        (RuleSearchSoundness.translate_context ctx))).
+        (RuleSearchBridge.translate_context ctx))).
     { unfold solution_context.
       apply Forall_forall. intros c I.
       apply in_map_iff in I. destruct I as [c0 [<- I]].
@@ -326,14 +326,14 @@ Proof.
       rewrite Nat.max_l in G by exact Bm. exact G. }
     assert (MidQueryRaised : uniform nb ll
       (solution_context (normal_substitution (store mid) Smid)
-        (RuleSearchSoundness.translate_context ctx))
+        (RuleSearchBridge.translate_context ctx))
       B (solution_environment (normal_substitution (store mid) Smid) env)
       (solution_goal (normal_substitution (store mid) Smid)
         (RT.translate_goal q))).
     { eapply uniform_raise_wf; eauto. }
     pose proof (uniform_bounded_parallel_residual nb ll
       (solution_context (normal_substitution (store mid) Smid)
-        (RuleSearchSoundness.translate_context ctx)) B
+        (RuleSearchBridge.translate_context ctx)) B
       (solution_environment (normal_substitution (store mid) Smid) env)
       (solution_goal (normal_substitution (store mid) Smid) (RT.translate_goal q))
       quantified ws out Sout OW ltac:(lia) WitnessW MidQueryRaised) as SubQuery.
@@ -341,7 +341,7 @@ Proof.
       in *.
     assert (MidBaseRaised : context_wf nb ll
       (solution_context (normal_substitution (store mid) Smid)
-        (RuleSearchSoundness.translate_context ctx))).
+        (RuleSearchBridge.translate_context ctx))).
     { eapply context_wf_mono; eauto. }
     assert (ResidualW : substitution_wf nb ll residual).
     { unfold residual. eapply bounded_parallel_residual_wf; eauto; lia. }
@@ -349,17 +349,17 @@ Proof.
       supported_closure_rel
         (solution_closure residual
           (solution_closure (normal_substitution (store mid) Smid)
-            (RuleSearchSoundness.translate_closure c)))
-        (solution_closure rho (RuleSearchSoundness.translate_closure c))).
+            (RuleSearchBridge.translate_closure c)))
+        (solution_closure rho (RuleSearchBridge.translate_closure c))).
     { intros c Ic.
       assert (MC : closure_wf nb ll
         (solution_closure (normal_substitution (store mid) Smid)
-          (RuleSearchSoundness.translate_closure c))).
+          (RuleSearchBridge.translate_closure c))).
       { apply Forall_forall with
           (x := solution_closure (normal_substitution (store mid) Smid)
-            (RuleSearchSoundness.translate_closure c)) in MidBaseRaised.
+            (RuleSearchBridge.translate_closure c)) in MidBaseRaised.
         - exact MidBaseRaised.
-        - unfold solution_context, RuleSearchSoundness.translate_context.
+        - unfold solution_context, RuleSearchBridge.translate_context.
           apply in_map. apply in_map. exact Ic. }
       pose proof (ResidualClause c Ic) as CE.
       pose proof (ResidualEnv c Ic) as EE.
@@ -390,27 +390,27 @@ Proof.
       supported_context_rel
         (solution_context residual
           (solution_context (normal_substitution (store mid) Smid)
-            (RuleSearchSoundness.translate_context ctx))) base).
+            (RuleSearchBridge.translate_context ctx))) base).
     { split.
       - intros c I.
-        unfold solution_context, RuleSearchSoundness.translate_context in I.
+        unfold solution_context, RuleSearchBridge.translate_context in I.
         apply in_map_iff in I. destruct I as [c1 [<- I]].
         apply in_map_iff in I. destruct I as [c2 [<- I]].
         apply in_map_iff in I. destruct I as [rc [<- I]].
-        exists (solution_closure rho (RuleSearchSoundness.translate_closure rc)).
+        exists (solution_closure rho (RuleSearchBridge.translate_closure rc)).
         split.
-        + unfold base, solution_context, RuleSearchSoundness.translate_context.
+        + unfold base, solution_context, RuleSearchBridge.translate_context.
           apply in_map. apply in_map. exact I.
         + apply PairRel. exact I.
       - intros c I.
-        unfold base, solution_context, RuleSearchSoundness.translate_context in I.
+        unfold base, solution_context, RuleSearchBridge.translate_context in I.
         apply in_map_iff in I. destruct I as [c1 [<- I]].
         apply in_map_iff in I. destruct I as [rc [<- I]].
         exists (solution_closure residual
           (solution_closure (normal_substitution (store mid) Smid)
-            (RuleSearchSoundness.translate_closure rc))).
+            (RuleSearchBridge.translate_closure rc))).
         split.
-        + unfold solution_context, RuleSearchSoundness.translate_context.
+        + unfold solution_context, RuleSearchBridge.translate_context.
           apply in_map. apply in_map. apply in_map. exact I.
         + apply PairRel. exact I. }
     assert (MidEnvRaised : environment_wf nb ll
@@ -1057,14 +1057,14 @@ Proof.
   - exact Continue.
 Qed.
 
-Require Rule.Reduction.RuleReductionUniformReduction.
+Require Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
 
 (** Равномерный вывод каждого ответа цепочки Rule получается применением
     общей теоремы о цепочке к доказанному локальному обязательству шага.
     «Безусловный» здесь относится к устранению этого обязательства, а не к
     существованию произвольной цепочки или её ответа. *)
 Definition rule_answer_chain_uniform_complete :=
-  RuleReductionUniformReduction.rule_answer_chain_uniform
+  RuleReductionSyntacticUniformReduction.rule_answer_chain_uniform
     concrete_forward_uniform_complete.
 
 (** Покрытие наблюдённого ответа: при заданных исполнениях Rule и чистого
@@ -1076,7 +1076,7 @@ Definition rule_answer_chain_uniform_complete :=
     покрытия к локальному обязательству выше. Существование потоков не
     выводится; сама эта теорема не утверждает семантической корректности.
     Корректность фактического ответа в произвольной модели Крипке отдельно
-    выводится в [RuleSemanticSoundness]. *)
+    выводится в [RuleSearchSoundness]. *)
 Definition rule_execution_uniform_answer_coverage_complete :=
-  RuleReductionUniformReduction.rule_execution_uniform_answer_coverage
+  RuleReductionSyntacticUniformReduction.rule_execution_uniform_answer_coverage
     concrete_forward_uniform_complete.

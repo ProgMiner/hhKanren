@@ -4,12 +4,12 @@ Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Matching.Matching
   Pure.Uniform.PureUniformLemmaReuse Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Preparation.RulePreparationDerive
-  Rule.Search.RuleSearch Rule.Search.RuleSearchFreshness Rule.Search.RuleSearchFreshnessConnection
-  Rule.Reduction.RuleReductionSyntacticBridge Rule.Search.RuleSearchSoundness
-  Rule.Reduction.RuleReductionSyntacticMatching Rule.Reduction.RuleReductionSyntacticMatchTransport
-  Rule.Reduction.RuleReductionSyntacticTrace Rule.Search.RuleSearchInvariantsSupport
-  Rule.Search.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
-Require Rule.Search.RuleSearchInvariants.
+  Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness Rule.Search.Freshness.RuleSearchFreshnessConnection
+  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge Rule.Search.RuleSearchBridge
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatching Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Rule.Search.Invariants.RuleSearchInvariantsSupport
+  Rule.Search.Freshness.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
+Require Rule.Search.Invariants.RuleSearchInvariants.
 Require Pure.Search.PureSearchCompleteness.
 Require Import Pure.Uniform.PureUniformObservations.
 
@@ -362,7 +362,7 @@ Theorem derive_ctx_witnesses_transport_query :
   RuleSearch.tree_reaches (RuleSearch.RLeaf ctx env level q s') u ->
   RuleSearch.step u (RuleSearch.RAnswer out) next ->
   let theta := normal_substitution (store out) Sout in
-  let C := solution_context theta (RuleSearchSoundness.translate_context ctx) in
+  let C := solution_context theta (RuleSearchBridge.translate_context ctx) in
   context_wf bound lev C ->
   environment_wf bound lev (solution_environment theta env) ->
   goal_wf bound lev (solution_goal theta (RT.translate_goal q)) ->
@@ -414,14 +414,14 @@ Proof.
   - intros x X.
     exact (quantified_witness_assignment_wf bound lev quantified ws WF x).
   - intros pc I.
-    unfold C, solution_context, RuleSearchSoundness.translate_context in I.
+    unfold C, solution_context, RuleSearchBridge.translate_context in I.
     apply in_map_iff in I. destruct I as [pc0 [Eq I]].
     apply in_map_iff in I. destruct I as [rc [Eq0 Irc]].
     subst pc0 pc.
     pose proof (query_answer_quantified_pure_context_fresh B level s S env
       ctx q arity a d k vs a' d' sigma s' u out next Sout
       P FS Wq We Wc R St rc Irc) as Fresh.
-    cbn [solution_closure RuleSearchSoundness.translate_closure].
+    cbn [solution_closure RuleSearchBridge.translate_closure].
     split.
     + intros x In Xq. exact (proj1 (Fresh x Xq) In).
     + intros b Ib x In Xq.
@@ -674,7 +674,7 @@ Proof.
     Sout tau P FS R St.
   eapply prepare_match_in_model; [exact P|exact FS|].
   assert (Ext : lookup_extends (store s) (store out)).
-  { pose proof (RuleSearchStoreInvariant.leaf_answer_lookup_extends B ctx env
+  { pose proof (RuleSearchInvariantsStore.leaf_answer_lookup_extends B ctx env
       level q s' u out next R St) as E.
     destruct (RP.prepare_spec B level s S env q arity a d vs a' d' sigma s' P)
       as [_ [_ [_ [Same _]]]].
@@ -721,7 +721,7 @@ Proof.
   destruct (RuleReductionSyntacticTrace.emits_reaches _ _ Emits) as [u [next [R St]]].
   eapply prepare_match_in_model; [exact P|exact FS|].
   assert (Ext0 : lookup_extends (store s) (store out)).
-  { pose proof (RuleSearchStoreInvariant.leaf_answer_lookup_extends B ctx env
+  { pose proof (RuleSearchInvariantsStore.leaf_answer_lookup_extends B ctx env
       level q prepared u mid next R St) as E.
     destruct (RP.prepare_spec B level s S env q arity a d vs a' d' sigma
       prepared P) as [_ [_ [_ [Same _]]]].

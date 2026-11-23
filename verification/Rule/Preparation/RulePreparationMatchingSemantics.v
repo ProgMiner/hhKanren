@@ -6,7 +6,7 @@ Require Import Terms Store Kripke
   Pure.PureFormulas Pure.PureSemantics
   Matching.Matching Matching.MatchingSoundness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
-  Rule.Search.RuleSearchFreshness.
+  Rule.Search.Freshness.RuleSearchFreshness.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -26,11 +26,11 @@ Module MF := RuleSearchFreshness.
     [prepare] переносит истинность запроса [q] на открытую посылку [a'] в
     [σX]-инстанциации.
 
-    Формулировка [sigma_premise_link] из [RulePreparationForwardSound] ложна: она не
+    Формулировка [sigma_premise_link] из тестового исследования ложна: она не
     связывает [a'] с [q] и не требует ни [dom σX ⊆ vs], ни свежести [vs].
-    Точный контрпример приведён в [tests.RuleMatchingSemanticsExamples]. Корректная
-    формулировка ([matching_premise_link]) предъявляет условия, связанные
-    с подготовкой и инвариантами поиска:
+    Отдельный контрпример демонстрирует недостаточность этих предпосылок.
+    Корректная формулировка ([matching_premise_link]) предъявляет условия,
+    связанные с подготовкой и инвариантами поиска:
 
     - синтаксическое уравнение шага 1: [match_tree]/[prepare_match_image],
       то есть [σX(θ a') = θ q] на нормализованных деревьях;

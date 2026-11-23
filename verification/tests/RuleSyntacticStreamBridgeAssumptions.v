@@ -1,10 +1,10 @@
 From Stdlib Require Import List Arith Lia.
 Require Import Terms Streams Store Substitution.Substitution
   Substitution.SubstitutionNormal
-  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.RuleSearchStoreInvariant
-  Rule.Search.RuleSearchStepDeterminism
-  Rule.Reduction.RuleReductionSyntacticTrace Rule.Reduction.RuleReductionAnswerDecomposition.
-Require Import Rule.Reduction.RuleReductionSyntacticStreamBridge.
+  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge.
 Require Import tests.RuleSyntacticStreamExamples.
 
 Require Import tests.RuleSyntacticStreamCounterexample.

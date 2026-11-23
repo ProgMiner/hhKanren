@@ -1,0 +1,20 @@
+Require Import Rule.Reduction.Lexical.RuleReductionLexicalInduction.
+
+Print Assumptions lexical_guarded_contract_bridge.
+Print Assumptions lexical_empty_support_strict_base_descent.
+Print Assumptions lexical_unmarked_avoidance_bridge.
+Print Assumptions lexical_keep_avoidance_witness_when_weakening.
+Print Assumptions lexical_rename_open_shape.
+Print Assumptions lexical_sigma_shape.
+Print Assumptions lexical_close_shape.
+Print Assumptions lexical_close_many_shape.
+Print Assumptions lexical_symbolic_derived_shape.
+Print Assumptions lexical_open_telescope_clause_shape.
+Print Assumptions lexical_prepared_conclusion_shape.
+Print Assumptions lexical_actual_prepared_derived_shape.
+Print Assumptions lexical_wrap_rule_count.
+Print Assumptions lexical_actual_derived_strict_origin.
+Print Assumptions lexical_bounded_context_weaken_mutual.
+Print Assumptions lexical_erase_repeated_pure_goal.
+Print Assumptions lexical_erase_repeated_pure_back.
+Print Assumptions lexical_minimal_pure_goal_no_repeat.

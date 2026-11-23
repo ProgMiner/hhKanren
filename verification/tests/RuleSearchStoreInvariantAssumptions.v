@@ -3,7 +3,7 @@ Require Import Terms Store Substitution.Substitution
   Unification.Unification
   Rule.RuleFormulas Rule.Preparation.RulePreparation Rule.Search.RuleSearch
   Rule.Preparation.RulePreparationDerive.
-Require Import Rule.Search.RuleSearchStoreInvariant.
+Require Import Rule.Search.Invariants.RuleSearchInvariantsStore.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions store_step.

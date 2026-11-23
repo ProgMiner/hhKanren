@@ -1,0 +1,6 @@
+Require Import Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut.
+
+Print Assumptions quantitative_cut_above_mutual.
+Print Assumptions quantitative_reverse_replace.
+Print Assumptions quantitative_cut_wf_mutual.
+Print Assumptions quantitative_reverse_replace_wf.

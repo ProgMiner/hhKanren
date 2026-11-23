@@ -1,8 +1,8 @@
 From Stdlib Require Import List Arith.
 Require Import Streams Terms Store Unification.Unification
   Pure.PureFormulas Rule.RuleFormulas Rule.Preparation.RulePreparation Rule.Search.RuleSearch
-  Rule.Search.RuleSearchFairness.
-Require Import Rule.Search.RuleSearchStepDeterminism.
+  Rule.Search.Scheduling.RuleSearchSchedulingFairness.
+Require Import Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions prepare_witness_independent.

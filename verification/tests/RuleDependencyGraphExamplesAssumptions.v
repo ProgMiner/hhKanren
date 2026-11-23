@@ -1,0 +1,7 @@
+Require Import tests.RuleDependencyGraphExamples.
+
+Print Assumptions dependency_min_local.
+Print Assumptions dependency_min_prepare.
+Print Assumptions dependency_min_query_proof.
+Print Assumptions dependency_min_no_strict_context.
+Print Assumptions dependency_duplicate_positions_example.

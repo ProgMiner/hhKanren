@@ -2,10 +2,10 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Streams Store Substitution.Substitution
   Substitution.SubstitutionNormal
-  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.RuleSearchStoreInvariant
-  Rule.Search.RuleSearchStepDeterminism
-  Rule.Reduction.RuleReductionSyntacticTrace Rule.Reduction.RuleReductionAnswerDecomposition
-  Rule.Reduction.RuleReductionSyntacticStreamBridge.
+  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition
+  Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
@@ -142,7 +142,7 @@ Qed.
     Сборка ответа суммы требует будущей готовности передней ветви
     ([emits_sum_back_ready]). Здесь она ВЫВЕДЕНА, а не предположена:
     [witness_true_future_ready] доказана в
-    [Rule.Reduction.RuleReductionAnswerDecomposition] из локальной корректности листа.
+    [Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition] из локальной корректности листа.
     Композиция даёт [emits], а мост — принадлежность ответа реальному
     потоку суммы. *)
 

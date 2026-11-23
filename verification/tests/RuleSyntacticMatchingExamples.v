@@ -14,7 +14,7 @@ Module RP := RulePreparation.
 Module M := Matching.Matching.
 Module MS := Matching.MatchingSoundness.
 
-Require Import Rule.Reduction.RuleReductionSyntacticMatching.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticMatching.
 (** ** 7. Контрпримеры: нормализация и подстановка существенны
 
     Нормализация может менять листья: ниже

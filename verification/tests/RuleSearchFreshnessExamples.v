@@ -4,8 +4,8 @@ Require Import Terms Store Kripke Substitution.Substitution
   Substitution.SubstitutionNormal Substitution.SubstitutionSemantics
   Unification.Unification
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.RuleSearchFreshness
-  Rule.Search.RuleSearchFreshnessSupport.
+  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness
+  Rule.Search.Freshness.RuleSearchFreshnessSupport.
 
 Module RF := RuleFormulas.
 Module RI := RuleInstantiation.
@@ -14,7 +14,7 @@ Module RD := RulePreparationDerive.
 Module RS := RuleSearch.
 Module RSF := RuleSearchFreshness.
 
-Require Import Rule.Search.RuleSearchFreshnessProof.
+Require Import Rule.Search.Freshness.RuleSearchFreshnessProof.
 (** ** Контрпример: [step_fresh_obligation] ложно
 
     Берём [vs = [(0,0)]], пустой контекст, пустое окружение над

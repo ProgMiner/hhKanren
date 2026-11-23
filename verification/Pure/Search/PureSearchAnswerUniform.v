@@ -16,9 +16,10 @@ Module PI := PureSearchInvariants.
 
     Здесь собраны свойства унификации, повышения границы и корректности
     нормальной подстановки ответа, используемые синтаксическим маршрутом.
-    Локальные обёртки и частные случаи прежнего маршрута сохранены в
-    [tests.RulePureAnswerUniformHistory]. Общий вывод для ответов Rule-поиска
-    построен в [Rule.Reduction.RuleReductionUniformReduction] и [Rule.Derived.RuleDerivedUniform].
+    Локальные обёртки и частные случаи прежнего маршрута сохранены среди
+    проверочных материалов. Условное сведение ответов Rule-поиска дано в
+    [Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction], а
+    его локальное обязательство доказано в [Rule.Derived.RuleDerivedUniform].
 
     При нормализуемости хранилища, свежести выходного состояния и
     корректности хранилища по области видимости нормальная подстановка
@@ -400,7 +401,7 @@ Proof.
 Qed.
 
 (** Аналогичная корректность решённого контекста устанавливается и
-    используется в [RuleReductionUniformReduction.canonical_context_wf]; отдельного
+    используется в [RuleReductionSyntacticUniformReduction.canonical_context_wf]; отдельного
     следствия для контекста в этом файле нет. *)
 
 (** Проверки оснований утверждений находятся в

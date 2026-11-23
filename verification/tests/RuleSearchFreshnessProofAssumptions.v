@@ -3,9 +3,9 @@ Require Import Terms Store Kripke Substitution.Substitution
   Substitution.SubstitutionNormal Substitution.SubstitutionSemantics
   Unification.Unification
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.RuleSearchFreshness
-  Rule.Search.RuleSearchFreshnessSupport.
-Require Import Rule.Search.RuleSearchFreshnessProof.
+  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness
+  Rule.Search.Freshness.RuleSearchFreshnessSupport.
+Require Import Rule.Search.Freshness.RuleSearchFreshnessProof.
 
 Require Import tests.RuleSearchFreshnessExamples.
 

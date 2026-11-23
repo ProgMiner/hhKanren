@@ -1,3 +1,4 @@
+Require Import tests.RuleForwardSoundCandidates.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Kripke
@@ -12,7 +13,7 @@ Module RD := RulePreparationDerive.
 
 (** * Контрпример к [close_many_bridge]
 
-    В [RulePreparationForwardSound] семантика замыкания производной программной формулы
+    В [RuleForwardSoundCandidates] семантика замыкания производной программной формулы
     ([close_many_bridge]) сформулирована как гипотеза, призванная оправдать
     замыкание [∀X′∀Y]. Здесь показывается, что в ВИДЕ, ЗАПИСАННОМ ТАМ, она
     ЛОЖНА: квантор в заключении пробегает элементы областей БУДУЩИХ миров, а
@@ -146,7 +147,7 @@ Qed.
 (** ** Итог: [close_many_bridge] ложно *)
 
 Theorem close_many_bridge_false :
-  ~ RulePreparationForwardSound.close_many_bridge cmodel.
+  ~ RuleForwardSoundCandidates.close_many_bridge cmodel.
 Proof.
   intro H.
   pose (rho0 := Build_valuation cmodel Empty_set

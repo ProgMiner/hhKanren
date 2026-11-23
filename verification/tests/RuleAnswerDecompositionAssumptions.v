@@ -1,9 +1,9 @@
 From Stdlib Require Import List Arith Lia.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Substitution.SubstitutionWalk
-  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.RuleSearchStoreInvariant
-  Rule.Reduction.RuleReductionSyntacticTrace.
-Require Import Rule.Reduction.RuleReductionAnswerDecomposition.
+  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition.
 Require Import tests.RuleSyntacticStreamExamples.
 
 Require Import tests.RuleAnswerDecompositionExamples.

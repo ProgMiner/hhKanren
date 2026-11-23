@@ -1,0 +1,62 @@
+Require Import tests.RuleRankedProductivity.
+From Stdlib Require Import List Arith Lia.
+Import ListNotations.
+Require Import Terms Store Streams Substitution.Substitution
+  Substitution.SubstitutionNormal Pure.PureFormulas Pure.PureSolution
+  Pure.Uniform.PureUniform Pure.Uniform.PureUniformTransport
+  Pure.Uniform.PureUniformObservations
+  Pure.Search.PureSearchPreparation Pure.Search.PureSearchLifting
+  Rule.RuleFormulas Rule.RuleInstantiation
+  Rule.RuleTranslation Rule.Preparation.RulePreparation
+  Rule.Search.RuleSearch Rule.Search.RuleSearchBridge
+  Rule.Search.Scheduling.RuleSearchSchedulingFairness
+  Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Scheduling.RuleSearchScheduling
+  Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
+  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
+  Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
+  Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction
+  Rule.Derived.RuleDerivedUniform
+  Rule.MatchingSyntax.RuleMatchingSyntax
+  Rule.Preparation.RulePreparationSymbolicInterface
+  Rule.Preparation.RulePreparationSymbolicGeneralization.
+Require Rule.Search.RuleSearchSoundness Rule.Search.Invariants.RuleSearchInvariantsStore.
+
+Require Import Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessWide
+  tests.RuleCounterexampleFinal
+  tests.RuleCounterexampleSemantic.
+
+Print Assumptions symbolic_fresh_allocate.
+Print Assumptions symbolic_prepare_prepare.
+Print Assumptions canonical_query_compatible.
+Print Assumptions local_symbolic_rule_finite_height.
+Print Assumptions symbolic_reachable_derive_ctx.
+Print Assumptions rule_search_true_complete.
+Print Assumptions rule_search_equality_complete.
+Print Assumptions rule_backchain_fact_complete.
+Print Assumptions sum_left_reaches_active.
+Print Assumptions sum_right_reaches_active.
+Print Assumptions rule_select_member_fair.
+Print Assumptions rule_select_member_matching.
+Print Assumptions rule_bounded_conjunction_transport.
+Print Assumptions rule_prepared_query_bounded.
+Print Assumptions rule_query_answer_single_factor.
+Print Assumptions rule_query_answer_uniform.
+Print Assumptions model_absorbs_normal_substitution.
+Print Assumptions symbolic_continuation_absorb_store.
+Print Assumptions rule_rule_continuation_fair.
+Print Assumptions product_left_reaches_active.
+Print Assumptions product_resume_reaches_active.
+Print Assumptions matching_well_formed_product_left.
+Print Assumptions matching_well_formed_product_resume.
+Print Assumptions rule_product_answer_normalizes.
+Print Assumptions rule_product_left_reaches_active.
+Print Assumptions matching_well_formed_rule_product_left.
+Print Assumptions rule_product_resume_reaches_active.
+Print Assumptions matching_well_formed_rule_product_resume.
+Print Assumptions productive_continuation_decreases.
+
+Print Assumptions ranked_wide_kripke_completeness.
+Print Assumptions counterexample_not_rule_search_symbolic_completeness.
+Print Assumptions counterexample_not_semantic_completeness.

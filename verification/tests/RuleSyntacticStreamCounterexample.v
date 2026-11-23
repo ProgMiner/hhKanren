@@ -2,20 +2,20 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Streams Store Substitution.Substitution
   Substitution.SubstitutionNormal
-  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.RuleSearchStoreInvariant
-  Rule.Search.RuleSearchStepDeterminism
-  Rule.Reduction.RuleReductionSyntacticTrace Rule.Reduction.RuleReductionAnswerDecomposition.
+  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
-Module RSD := RuleSearchStepDeterminism.
+Module RSD := RuleSearchSchedulingStepDeterminism.
 
-Require Import Rule.Reduction.RuleReductionSyntacticStreamBridge tests.RuleAnswerDecompositionExamples.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge tests.RuleAnswerDecompositionExamples.
 (** ** 7. Ответ без потока: точная роль гипотезы [executes]
 
     Существование потока исполнения не следует из [emits] безусловно.
     Контрпример использует застрявший узел подготовки с циклическим
-    хранилищем из [Rule.Reduction.RuleReductionAnswerDecomposition]: сумма истинного листа с
+    хранилищем из [Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition]: сумма истинного листа с
     ним выдаёт ответ первым шагом (правило суммы передаёт метку передней
     ветви), но после этого шага исполнение обязано продолжать застрявший
     узел — и потока нет. *)

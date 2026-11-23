@@ -2,8 +2,8 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Pure.Uniform.PureUniformLemmaReuse
-  Rule.RuleTranslation Rule.Preparation.RulePreparation Rule.Reduction.RuleReductionSyntacticBridge
-  Rule.Reduction.RuleReductionSyntacticMatching Rule.Derived.RuleDerivedOpening.
+  Rule.RuleTranslation Rule.Preparation.RulePreparation Rule.Reduction.Syntactic.RuleReductionSyntacticBridge
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatching Rule.Derived.RuleDerivedOpening.
 
 Module RF := RuleFormulas.
 Module RP := RulePreparation.

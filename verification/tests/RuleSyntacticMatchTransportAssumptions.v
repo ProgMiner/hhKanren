@@ -4,10 +4,10 @@ Require Import Terms Store Substitution.Substitution
   Pure.PureFormulas Pure.PureSolution
   Matching.Matching Matching.MatchingSoundness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation
-  Rule.Search.RuleSearch Rule.Search.RuleSearchStoreInvariant
-  Rule.Search.RuleSearchFreshness
-  Rule.Reduction.RuleReductionSyntacticMatching.
-Require Import Rule.Reduction.RuleReductionSyntacticMatchTransport.
+  Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Search.Freshness.RuleSearchFreshness
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatching.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions solution_term_lift_runtime.

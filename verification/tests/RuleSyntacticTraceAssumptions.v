@@ -1,8 +1,8 @@
 From Stdlib Require Import List Arith Lia.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal
-  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.RuleSearchStoreInvariant.
-Require Import Rule.Reduction.RuleReductionSyntacticTrace.
+  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticTrace.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions emits_iff_reaches.

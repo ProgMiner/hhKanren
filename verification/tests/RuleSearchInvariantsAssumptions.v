@@ -2,8 +2,8 @@ From Stdlib Require Import List Arith Lia.
 Require Export Rule.Search.RuleSearch.
 Require Import Terms Store Substitution.Substitution
   Unification.Unification Rule.RuleFormulas Rule.Preparation.RulePreparation
-  Rule.Preparation.RulePreparationDerive Pure.PureFormulas Rule.Search.RuleSearchInvariantsSupport.
-Require Import Rule.Search.RuleSearchInvariants.
+  Rule.Preparation.RulePreparationDerive Pure.PureFormulas Rule.Search.Invariants.RuleSearchInvariantsSupport.
+Require Import Rule.Search.Invariants.RuleSearchInvariants.
 
 Require Import tests.RuleSearchInvariantsExamples.
 

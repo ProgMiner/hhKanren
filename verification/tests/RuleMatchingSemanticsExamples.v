@@ -1,3 +1,4 @@
+Require Import tests.RuleForwardSoundCandidates.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Kripke
@@ -6,7 +7,7 @@ Require Import Terms Store Kripke
   Pure.PureFormulas Pure.PureSemantics
   Matching.Matching Matching.MatchingSoundness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
-  Rule.Search.RuleSearchFreshness.
+  Rule.Search.Freshness.RuleSearchFreshness.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -18,7 +19,7 @@ Module MF := RuleSearchFreshness.
 Require Import Rule.Preparation.RulePreparationForwardSound tests.RuleForwardSoundExamples.
 (** * Контрпример к [sigma_premise_link]
 
-    Формулировка [sigma_premise_link] из [RulePreparationForwardSound] не связывает
+    Формулировка [sigma_premise_link] из [RuleForwardSoundCandidates] не связывает
     посылку [a'] с запросом [q] и не требует ни [dom σX ⊆ vs], ни свежести
     [vs]. Поэтому она ложна уже на простейших данных: достаточно взять
     тождественно истинный запрос и посылку-атом с ложным образом.
@@ -61,7 +62,7 @@ Lemma sigma_link_concl_false :
           forces_goal RuleForwardSoundExamples.counter_model w
             (environment_valuation RuleForwardSoundExamples.counter_model
                (RulePreparationForwardSound.sigma_valuation RuleForwardSoundExamples.counter_model
-                  rho (RulePreparationForwardSound.derive_sigma StoreImpl.empty))
+                  rho (RuleForwardSoundCandidates.derive_sigma StoreImpl.empty))
                closed_environment)
             (RT.translate_goal (RF.GAtom 0 (Cst 1)))).
 Proof.
@@ -70,14 +71,14 @@ Proof.
     RuleForwardSoundExamples.counter_valuation_in
     (realizes_empty_store _ Empty_set _)) as C.
   cbn [RT.translate_goal forces_goal eval environment_valuation
-    RulePreparationForwardSound.sigma_valuation RulePreparationForwardSound.derive_sigma
+    RulePreparationForwardSound.sigma_valuation RuleForwardSoundCandidates.derive_sigma
     RuleForwardSoundExamples.counter_valuation constant] in C.
   cbn in C. discriminate C.
 Qed.
 
 (** Итог: [sigma_premise_link] ЛОЖНО как утверждение. *)
 Theorem sigma_premise_link_false :
-  ~ RulePreparationForwardSound.sigma_premise_link RuleForwardSoundExamples.counter_model.
+  ~ RuleForwardSoundCandidates.sigma_premise_link RuleForwardSoundExamples.counter_model.
 Proof.
   intro H.
   pose proof (H Empty_set closed_environment RF.GTrue
