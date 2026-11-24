@@ -72,6 +72,8 @@ Proof.
       apply (Occurs_right _ _ _ Xo).
 Qed.
 
+(** Успешное сопоставление преобразует образец в цель одношаговой
+    подстановкой, считывающей выделенные ключи результата. *)
 Lemma match_term_sound : forall bindable a b s out,
     match_term bindable a b s = Some out ->
     instance (match_image bindable out) a = b.
@@ -164,6 +166,8 @@ Proof.
     + apply IH2. intros x Xo. apply A. apply (Occurs_right _ _ _ Xo).
 Qed.
 
+(** Любая модель успешного результата моделирует входное хранилище
+    и уравнивает образы образца и цели. *)
 Lemma match_term_model_sound : forall bindable a b s out,
     match_term bindable a b s = Some out ->
     forall rho, store_model rho out ->

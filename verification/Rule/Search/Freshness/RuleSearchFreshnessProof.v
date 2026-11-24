@@ -41,7 +41,7 @@ Module RSF := RuleSearchFreshness.
     [Rule.Search.Freshness.RuleSearchFreshnessSupport.derived_clause_fresh_proof] и здесь
     используется как готовая лемма. Инвариант контролирует отсутствие имён
     в видимых связях и образах, а также в проверяемых формулах и окружениях;
-    он не утверждает существование ответа. Допущенный [RulePreparationDerive.close_body_open]
+    он не утверждает существование ответа. Доказанная [RulePreparationDerive.close_body_open]
     не используется нигде; FE/Eqdep/равенство доказательств не используются. *)
 
 (** ** Корректный инвариант
@@ -510,12 +510,10 @@ Qed.
 
 (** ** Что доказано, а что нет
 
-    Доказано (все леммы — «Closed under the global context», без аксиом,
-    FE, Eqdep и равенства доказательств):
+    Доказано:
 
-    - [tests.RuleSearchFreshnessExamples.step_fresh_obligation_false]: обязательство
-      [RuleSearchFreshness.step_fresh_obligation] в прежнем виде ЛОЖНО;
-      приведён полностью конструктивный контрпример;
+    - обязательство [RuleSearchFreshness.step_fresh_obligation] в прежнем
+      виде ложно: конструктивный контрпример приведён в тестах;
     - [derived_clause_fresh_proof] (в
       [Rule.Search.Freshness.RuleSearchFreshnessSupport]): свежесть производной программной
       формулы
@@ -531,6 +529,5 @@ Qed.
 
     Не доказано здесь (и не постулировано): семантическое согласование
     [σX θ] с запросом и посылкой — оно отнесено к
-    [Rule.Preparation.RulePreparationMatchingSemantics]; допущения проекта вне этих файлов
-    ([RulePreparationDerive.close_body_open]) на результаты настоящего файла не
-    влияют. *)
+    [Rule.Preparation.RulePreparationMatchingSemantics].
+    Лемма [RulePreparationDerive.close_body_open] доказана и завершена [Qed]. *)

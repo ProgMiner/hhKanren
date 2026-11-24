@@ -21,8 +21,9 @@ Require Export Pure.Herbrand.PureHerbrandOpenCompleteness.
 Definition open_raise_state (s : state) (n : nat) : state :=
   {| store := store s; next_id := n |}.
 
-(** Увеличение счётчика сохраняет корректность исходного листа, включая
-    лексические окружения и видимое хранилище; сам поиск здесь не меняется. *)
+(** Увеличение счётчика сохраняет исходные данные листа и его корректность,
+    включая лексические окружения и хранилище. О совпадении поиска или
+    трасс здесь не утверждается. *)
 Lemma open_raise_leaf_wf : forall B d (e : environment B) level (g : goal B)
     s n, next_id s <= n -> leaf_wf d e level g s ->
     leaf_wf d e level g (open_raise_state s n).

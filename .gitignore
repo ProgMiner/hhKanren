@@ -1,3 +1,5 @@
 
 .*.sw?
+.lia.cache
+
 /sources/

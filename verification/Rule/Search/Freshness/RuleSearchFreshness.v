@@ -44,9 +44,9 @@ Module RS := RuleSearch.
     следствиями [step_eq_preserves_absent],
     [step_back_atom_preserves_absent], [step_back_implies_preserves_absent].
     Слабый инвариант [tree_fresh] сохраняет слишком мало данных:
-    [tests.RuleSearchFreshnessExamples.step_fresh_obligation_false] опровергает его
-    сохранение на шаге. Там же доказано сохранение усиленного
-    [tree_fresh_strong], проверяющего продолжения. Свежесть производной
+    контрпример в файле тестов RuleSearchFreshnessExamples опровергает его
+    сохранение на шаге. В [RuleSearchFreshnessProof] доказано сохранение
+    усиленного [tree_fresh_strong], проверяющего продолжения. Свежесть производной
     программной формулы доказана в [RuleSearchFreshnessSupport].
 
     Согласование сопоставления (связь [σX] с запросом и посылкой) разобрано
@@ -92,7 +92,7 @@ Proof.
   - apply (H v I); now apply Occurs_right.
 Qed.
 
-(** Отсутствие переменной в [LVar x] равносильно [x ∉ vs]. *)
+(** Отсутствие отслеживаемых имён в [LVar x] влечёт [x ∉ vs]. *)
 Lemma rt_absent_var_inv : forall vs x,
     rt_absent vs (LVar x) -> ~ In x vs.
 Proof.
@@ -1082,7 +1082,7 @@ Fixpoint tree_fresh (vs : list variable) (t : RS.search_tree) : Prop :=
     отсутствие [vs] в своём хранилище.
 
     Эта гипотеза в действительности ложна: контрпример с продолжением
-    обычного произведения построен в [RuleSearchFreshnessProof].
+    обычного произведения построен в тестах.
     Условное следствие ниже остаётся корректным, но для фактического ответа
     следует пользоваться доказанным сильным инвариантом. *)
 
@@ -1245,6 +1245,6 @@ Qed.
 
     Здесь [answer_store_absent] условна и принимает
     [step_fresh_obligation] гипотезой. Эта гипотеза опровергнута в
-    [RuleSearchFreshnessProof], где доказан безусловный перенос для
+    тестах; в [RuleSearchFreshnessProof] доказан безусловный перенос для
     усиленного инварианта. Свежесть производной программной формулы
     отдельно доказана в [RuleSearchFreshnessSupport]. *)

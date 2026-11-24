@@ -406,8 +406,8 @@ Proof.
   - eapply solution_environment_same_below; eauto.
 Qed.
 
-(** Полное переименование свободных логических и eigen-имён сохраняет
-    помеченную структуру, включая формулы в динамических замыканиях. *)
+(** Переименование свободных eigen-имён сохраняет логические переменные
+    и помеченную структуру, включая формулы в динамических замыканиях. *)
 Fixpoint marked_full_rename_goal {B} (f : variable -> variable)
     (g : marked_goal B) : marked_goal B :=
   match g with

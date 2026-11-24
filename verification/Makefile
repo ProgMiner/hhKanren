@@ -11,7 +11,7 @@ PRODUCTION_GLOBS := $(PRODUCTION_TARGETS:.vo=.glob)
 COQ_TARGETS := clean cleanall archclean vos vok validate only html mlihtml \
   gallinahtml all.pdf all.ps install uninstall printenv
 MODULE_TARGETS := $(VO_TARGETS) $(VO_TARGETS:.vo=.vos) $(VO_TARGETS:.vo=.vok)
-.PHONY: all tests docs $(COQ_TARGETS) $(MODULE_TARGETS)
+.PHONY: all tests docs cleaner $(COQ_TARGETS) $(MODULE_TARGETS)
 
 # Build both targets: an existing .vo alone does not guarantee a .glob exists.
 docs: Makefile.coq
@@ -29,6 +29,14 @@ all: Makefile.coq
 
 tests: Makefile.coq
 	+$(MAKE) -f Makefile.coq $(TEST_TARGETS)
+
+# Also remove Rocq artifacts left by modules no longer in _CoqProject.
+cleaner: cleanall
+	@find . -type f -name '*.vo' -delete
+	@find . -type f -name '*.vos' -delete
+	@find . -type f -name '*.vok' -delete
+	@find . -type f -name '*.glob' -delete
+	@find . -type f -name '.*.aux' -delete
 
 # Always let the generated makefile check module dependencies and timestamps.
 $(COQ_TARGETS) $(MODULE_TARGETS): Makefile.coq

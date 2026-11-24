@@ -178,15 +178,11 @@ Proof.
   exact (leaf_answer_lookup_extends B ctx env level g s u out next R Stp).
 Qed.
 
-(** ** Отчёт об основаниях
+(** ** Проверка оснований
 
-    Все три утверждения этого файла (и шесть утверждений
-    [RuleSearchInvariantsStore]) замкнуты в глобальном контексте: новых
-    аксиом, функциональной экстенсиональности, [Eqdep] и
-    [proof_irrelevance] нет. Файл собран [coqc] против уже существующих
-    [.vo], в частности против старого [RulePreparationDerive.vo]; текущий
-    [RulePreparationDerive.v] (с [Admitted] в [close_body_open]) в этой сборке не
-    перекомпилировался, и чистая пересборка проекта не выполнялась. *)
+    Следующие команды показывают предположения трёх утверждений этого файла.
+    Лемма [close_body_open] теперь доказана; её прежнее допущение не следует
+    считать частью текущего доказательства. *)
 Print Assumptions rule_ordinary_answer_open_coverage_complete.
 Print Assumptions rule_ordinary_answer_open_coverage_complete_exists.
 Print Assumptions rule_ordinary_answer_open_coverage_via_bridge.

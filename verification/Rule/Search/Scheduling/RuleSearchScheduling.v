@@ -428,8 +428,8 @@ Qed.
 
 (** Наблюдения ветви дизъюнкции встречаются в трассе начального листа
     [GOr a b]. Обратное включение для трассы листа неверно из-за
-    собственной метки [RTick] первого шага (формальный контрпример в [tests.RuleSearchSchedulingExamples] —
-    [or_leaf_reverse_inclusion_fails] ниже); поэтому формулируется только
+    собственной метки [RTick] первого шага: формальный контрпример приведён
+    в файле тестов RuleSearchSchedulingExamples. Поэтому формулируется только
     перенос наблюдений ветвей. *)
 Theorem or_leaf_scheduling_fair : forall (B : Type) (ctx : RF.context)
     (env : environment B) (level : nat) (a b : RF.goal B) (s : state)

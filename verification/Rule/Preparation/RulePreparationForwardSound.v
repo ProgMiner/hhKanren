@@ -370,8 +370,6 @@ Section Semantics.
       которые дают вставленные телескопом термы. Это позволяет применить
       закон к ТОЙ ЖЕ инстанциации, в которой истинна посылка. *)
 
-  (** Семантическая оценка телескопа равна [binders_valuation] от значений
-      элементов списка: [i]-й слой получает [nth i ts dflt]. *)
   (** Равенство расширений оценок по значению и по старой оценке. *)
   Lemma extend_eq : forall B (a b : individual M) (X Y : valuation M B),
     a = b -> X = Y -> extend M a X = extend M b Y.
@@ -393,6 +391,8 @@ Section Semantics.
     - rewrite (E 0). f_equal. apply IHn. intros i. apply E.
   Qed.
 
+  (** Семантическая оценка телескопа равна [binders_valuation] от значений
+      элементов списка: [i]-й слой получает значение [nth i ts dflt]. *)
   Lemma telescope_valuation_binders : forall B n (ts : list runtime_term)
       (dflt : runtime_term) (rho : valuation M B),
     RI.telescope_valuation M dflt ts n rho =
@@ -508,4 +508,3 @@ Section Semantics.
   Qed.
 
 End Semantics.
-
