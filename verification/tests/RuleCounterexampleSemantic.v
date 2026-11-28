@@ -3,16 +3,16 @@ Import ListNotations.
 Require Import Terms Kripke Store Streams Substitution.SubstitutionNormal
   Pure.PureSemantics Pure.PureSolution
   Rule.RuleFormulas Rule.RuleTranslation Rule.RuleGuard Rule.Search.RuleSearch
-  Rule.Search.RuleSearchBridge Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.RuleTranslationContext Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   tests.RuleCounterexampleSearch
   tests.RuleCounterexampleFinal.
 
 Module CE := RuleCounterexampleSearch.
 Module RT := RuleTranslation.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module CF := RuleCounterexampleFinal.
 
 (** * Семантическое следствие контрпримера

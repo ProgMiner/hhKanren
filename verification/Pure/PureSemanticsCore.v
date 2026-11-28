@@ -49,60 +49,15 @@ Section Semantics.
     end) rho.
 End Semantics.
 
-(** Истинность закрытого запроса во всех моделях Крипке, мирах и допустимых
-    оценках. Константы и пара могут отождествляться; свободная алгебра не
-    предполагается. *)
+(** Истинность цели во всех моделях Крипке, мирах и допустимых оценках.
+    Тип [goal Empty_set] исключает только внешние связанные имена:
+    свободные [LVar] и [EVar] ещё возможны и интерпретируются оценкой.
+    В отличие от [closed_goal] из [PureFormulas], здесь не требуется
+    синтаксическая замкнутость [goal_wf 0 0]. Константы и пара могут
+    отождествляться; свободная алгебра не предполагается. *)
 Definition valid_closed (g : goal Empty_set) : Prop :=
   forall (M : kripke_model) w (rho : valuation M Empty_set),
     valuation_in M w rho -> forces_goal M w rho g.
-
-Section EigenUpdates.
-  Context (M : kripke_model).
-
-  (** Обновление меняет только значение указанной eigen-переменной. *)
-  Definition update_eigen {B} (rho : valuation M B) z a : valuation M B :=
-    {| logical_value := logical_value M rho;
-       eigen_value := fun x => if variable_eq_dec x z then a
-                               else eigen_value M rho x;
-       bound_value := bound_value M rho |}.
-
-  (** Обновлённая eigen-переменная получает выбранное значение. *)
-  Lemma update_eigen_at : forall B (rho : valuation M B) z a,
-      eigen_value M (update_eigen rho z a) z = a.
-  Proof.
-    intros; simpl; destruct (variable_eq_dec z z); congruence.
-  Qed.
-
-  (** В будущем мире обновлённая оценка допустима, если новое значение
-      принадлежит его домену. *)
-  Lemma update_eigen_admissible : forall B w v (rho : valuation M B) z a,
-      future M w v -> valuation_in M w rho -> domain M v a ->
-      valuation_in M v (update_eigen rho z a).
-  Proof.
-    intros B w v rho z a F V D.
-    destruct (valuation_in_future M B w v rho F V) as [L [E T]].
-    repeat split; simpl; auto.
-    intro x; destruct (variable_eq_dec x z); auto.
-  Qed.
-
-  (** Обновление eigen-переменной уровня выше k не меняет значение терма,
-      ограниченного уровнем k. *)
-  Lemma scoped_eigen_update : forall B (rho : valuation M B) t k z a,
-      scoped_term k t -> k < snd z ->
-      eval_runtime M (update_eigen rho z a) t = eval_runtime M rho t.
-  Proof.
-    intros B rho t; induction t as [x|x|x|c|p IH q IH'];
-      intros k z a S K; simpl in *; try reflexivity.
-    - change ((if variable_eq_dec x z then a else eigen_value M rho x) =
-        eigen_value M rho x).
-      destruct (variable_eq_dec x z); [subst; simpl in S; lia|reflexivity].
-    - destruct S.
-      change (pair M (eval_runtime M (update_eigen rho z a) p)
-        (eval_runtime M (update_eigen rho z a) q) =
-        pair M (eval_runtime M rho p) (eval_runtime M rho q)).
-      now rewrite (IH k z a), (IH' k z a).
-  Qed.
-End EigenUpdates.
 
 Section Properties.
   Context (M : kripke_model).

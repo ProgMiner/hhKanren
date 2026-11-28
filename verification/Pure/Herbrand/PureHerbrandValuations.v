@@ -69,17 +69,6 @@ Proof.
     now rewrite (IH (conj A C)), (IH' (conj B D)).
 Qed.
 
-(** Вложение свободной алгебры в синтаксические runtime-термы инъективно:
-    разные конструкторы и разные eigen-переменные не отождествляются. *)
-Lemma herbrand_runtime_injective : forall a b,
-    herbrand_runtime a = herbrand_runtime b -> a = b.
-Proof.
-  induction a as [c|x|a IH b IH']; intros t E;
-    destruct t; simpl in E; try discriminate; inversion E; subst;
-    try reflexivity.
-  f_equal; eauto.
-Qed.
-
 (** Вычисление вложенного терма возвращает его при тождественной оценке
     eigen-переменных; значения логических и связанных переменных не используются. *)
 Lemma herbrand_eval_runtime : forall B (rho : valuation herbrand_model B) t,
@@ -116,26 +105,6 @@ Proof.
       Con (instantiate (fun x => herbrand_runtime (e x)) a)
         (instantiate (fun x => herbrand_runtime (e x)) b)).
     now rewrite (IH e rho E V A), (IH' e rho E V B0).
-Qed.
-
-(** Вложение терма Эрбрана не содержит логических имён. *)
-Lemma herbrand_runtime_no_logical : forall t,
-    herbrand_no_logical (herbrand_runtime t).
-Proof. induction t; simpl; auto. Qed.
-
-(** Каждый runtime-терм без логических имён представим термом Эрбрана.
-    Выбор представителя конструктивен и не требует разрешимости равенства. *)
-Lemma herbrand_no_logical_representable : forall t : runtime_term,
-    herbrand_no_logical t -> exists h, herbrand_runtime h = t.
-Proof.
-  induction t as [x|x|x|c|a IH b IH']; simpl; intros H.
-  - contradiction.
-  - exists (HParam x); reflexivity.
-  - destruct x.
-  - exists (HConst c); reflexivity.
-  - destruct H as [A B]. destruct (IH A) as [ha Ha].
-    destruct (IH' B) as [hb Hb].
-    exists (HPair ha hb); simpl; now rewrite Ha, Hb.
 Qed.
 
 (** Допустимый свидетель после подстановки представим элементом области

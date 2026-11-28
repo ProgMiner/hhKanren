@@ -2,7 +2,6 @@ From Stdlib Require Import List Lia.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack
-  HM.Constraints.HMConstraintsBinding
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
 (** Реальная λ-клауза сохраняет зависимое окружение своих параметров,
@@ -68,7 +67,7 @@ Proof.
   pose proof (hm_ranked_and_view_valid h2 r n level ctx (option (option B))
     (extend_environment w2 (extend_environment w1 env)) _ Body2) as Both.
   simpl in Both. destruct Both as (h3 & re & rf & H3 & Rank & Eq & Forall).
-  pose proof (hm_ranked_eq_view_valid h3 re n level ctx (option (option B))
+  pose proof (ranked_eq_view_valid h3 re n level ctx (option (option B))
     (extend_environment w2 (extend_environment w1 env)) _ Eq) as EqView.
   simpl in EqView.
   pose proof (hm_ranked_forall_view_valid h3 rf n level ctx (option (option B))

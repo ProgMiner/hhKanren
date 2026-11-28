@@ -265,14 +265,14 @@ Proof.
     + eapply (context_wf_mono D n (S n) l (S l)); [lia|lia|exact H1].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H2].
-      * unfold runtime_wf, ids_below. simpl.
+      * unfold runtime_wf, proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + eapply (proj1 formulas_wf_mono _ g1 n (S n) l (S l));
         [lia|lia|exact H3].
     + eapply (context_wf_mono d n (S n) l (S l)); [lia|lia|exact H4].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H5].
-      * unfold runtime_wf, ids_below. simpl.
+      * unfold runtime_wf, proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + apply full_env_lift_wf. intros b.
       eapply (formula_term_wf_mono _ _ n (S n) l (S l));

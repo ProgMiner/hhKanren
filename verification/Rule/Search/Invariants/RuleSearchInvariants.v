@@ -155,7 +155,7 @@ Proof.
     + lia.
     + lia.
     + exact (W x).
-  - unfold PureFormulas.runtime_wf, ids_below. simpl.
+  - unfold PureFormulas.runtime_wf, proof_term, ids_below. simpl.
     split; [intros i [<-|[]]; lia|simpl; lia].
   - eapply PureFormulas.runtime_wf_mono with
       (n := next_id s) (m := S (next_id s))
@@ -163,7 +163,7 @@ Proof.
     + lia.
     + lia.
     + exact (W x).
-  - unfold PureFormulas.runtime_wf, ids_below. simpl.
+  - unfold PureFormulas.runtime_wf, proof_term, ids_below. simpl.
     split; [intros i [<-|[]]; lia|simpl; lia].
 Qed.
 

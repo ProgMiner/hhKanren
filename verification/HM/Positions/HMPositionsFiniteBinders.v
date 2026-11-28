@@ -49,19 +49,12 @@ Proof.
 Qed.
 
 (** Максимум конечного списка натуральных идентификаторов. *)
-Definition hm_finite_id_max (ids : list nat) : nat :=
-  fold_right Nat.max 0 ids.
+Definition hm_finite_id_max := finite_nat_max.
 
 (** Каждый элемент конечного списка не превосходит вычисленного максимума. *)
 Lemma hm_finite_id_max_member : forall ids i,
     In i ids -> i <= hm_finite_id_max ids.
-Proof.
-  induction ids as [|x xs IH]; intros i Member; simpl in Member.
-  - contradiction.
-  - unfold hm_finite_id_max in *. simpl in *.
-    destruct Member as [<-|Member]; [apply Nat.le_max_l|].
-    specialize (IH i Member). lia.
-Qed.
+Proof. exact finite_nat_max_member. Qed.
 
 (** У конечного списка runtime-термов имеется общая строгая граница
     всех логических и eigen-идентификаторов. *)

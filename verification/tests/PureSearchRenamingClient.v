@@ -1,21 +1,26 @@
+Require Import Unification.UnificationRenaming.
+Require Substitution.SubstitutionWalk Substitution.SubstitutionNormal
+  Substitution.SubstitutionLower.
+
 Require Import tests.PureSearchFactorizationExamples.
 
 (** Переименование поиска не зависит от итоговой теоремы полноты. *)
 Require Import Pure.Search.PureSearchRenaming.
 
-Check search_rename_var.
+Check Renaming.search_rename_var.
+Check PureRenaming.search_rename_goal.
 Fail Check uniform_search_lifting.
 Fail Check herbrand_model.
 
 Require Import Pure.Search.PureSearchFactorization.
 
-Print Assumptions search_rename_var_old.
-Print Assumptions search_rename_term_injective.
-Print Assumptions search_clash_rename.
+Print Assumptions Renaming.search_rename_var_old.
+Print Assumptions Renaming.search_rename_term_injective.
+Print Assumptions Unification.search_clash_rename.
 Print Assumptions search_initial_leaf_rel.
-Print Assumptions search_walk_rename.
-Print Assumptions search_normal_rename.
-Print Assumptions search_lower_rename_mutual.
+Print Assumptions SubstitutionWalk.search_walk_rename.
+Print Assumptions SubstitutionNormal.search_normal_rename.
+Print Assumptions SubstitutionLower.search_lower_rename_mutual.
 Print Assumptions search_unify_rename.
 Print Assumptions search_unify_pair_rename.
 Print Assumptions search_exists_step.

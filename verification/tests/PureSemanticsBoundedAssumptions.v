@@ -1,4 +1,4 @@
-Require Import Pure.PureSemanticsBounded.
+Require Import Kripke Pure.PureSemanticsBounded.
 
 (** Проверка конструктивности переноса истинности по ограниченной оценке. *)
 Print Assumptions bounded_term_free_agrees.

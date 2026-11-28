@@ -16,12 +16,14 @@ Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module SI := RulePreparationSymbolicInterface.
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 
 (** * Парная индукция по настоящему HM-выводу *)
 
@@ -59,7 +61,7 @@ Section PairedTyping.
     (Linear : hm_layout_stack_linear frames)
     (ExprBound : ids_below (fst slot) (instantiate env v5))
     (RhoExpr : instance rho (instantiate env v5) = value)
-    (Prepare : SC.symbolic_prepare old old_level alpha env
+    (Prepare : RulePreparationSymbolic.symbolic_prepare old old_level alpha env
       (@hm_cover_let_query B) 1 (@hm_cover_let_premise B)
       (@hm_cover_let_binding B) = Some (vs, a', d', matching))
     (Matcher : forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot))
@@ -115,16 +117,8 @@ Section PairedTyping.
     intros h. induction h as [h IH] using lt_wf_ind.
     intros r n l keys prefix active F typ Prefix Included Level MuFresh
       SourceWF DerivedWF Ground D.
-    assert (LawAt : HMLexicalStack.hm_lexical_law_at names key value
-      (marked_env law) (marked_body law)).
-    { destruct law as [C body lawenv].
-      destruct body; cbn [HMConstraintsExtraction.hm_lexical_law_at
-        marked_env marked_body] in Law; try contradiction.
-      change (hm_ground_expression value /\ forall w,
-        hm_lexical_law_instance names key value w
-          (extend_environment w lawenv) body). exact Law. }
     pose proof (hm_cover_prefix_source_lexical names keys prefix actual law key
-      value Prefix Stack Fresh LawAt) as FullStack.
+      value Prefix Stack Fresh Law) as FullStack.
     assert (Focus : exists hb d, h = S hb /\ In d hm_typing_clauses /\
       ranked_uniform_back hb r n l
         (prefix ++ law :: actual ++
@@ -268,7 +262,7 @@ Section PairedTyping.
           eapply hm_cover_paired_and_step; [exact Body2| |].
           - intros he rank LessEq Equal.
             exists he, rank. split; [lia|].
-            eapply hm_ranked_eq_replay; exact Equal.
+            eapply ranked_eq_replay; exact Equal.
           - intros hf rank LessForall ForallProof.
             pose proof (hm_ranked_forall_view_valid hf rank n l
               (prefix ++ law :: actual ++
@@ -297,7 +291,7 @@ Section PairedTyping.
             assert (RootStack : hm_lexical_stack_incl (key :: names)
               (law :: actual)).
             { pose proof (hm_cover_prefix_source_lexical names [] [] actual law
-                key value (hm_cover_prefix_empty _) Stack Fresh LawAt) as Root.
+                key value (hm_cover_prefix_empty _) Stack Fresh Law) as Root.
               exact Root. }
             assert (PrefixNew : hm_cover_lexical_prefix (key :: names)
               ((n, S l) :: keys) (local :: prefix)).

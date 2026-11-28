@@ -175,7 +175,7 @@ Proof.
       * intros [x|]; simpl.
         -- exact (runtime_wf_mono (e x) n (S n) l (S l)
              (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H3 x)).
-        -- unfold runtime_wf, ids_below. simpl.
+        -- unfold runtime_wf, proof_term, ids_below. simpl.
            split; [intros i [<-|[]]; lia|lia].
       * simpl in *.
         exact ((proj1 formulas_wf_mono) _ g n (S n) l (S l)

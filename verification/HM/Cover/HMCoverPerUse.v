@@ -11,6 +11,7 @@ Require Import Terms Pure.PureFormulas Unification.Unification
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
+Require Import Substitution.SubstitutionCanonical.
 
 (** * Кодированная модель конкретного layout *)
 
@@ -243,7 +244,7 @@ Theorem hm_cover_per_use_encoded_model :
       guided_absorbs model alpha /\ equations_model model (hm_layout_work out) /\
       (forall x, ~ In x (old_slot :: hm_layout_slots out) -> model x = rho x) /\
       model old_slot = hm_cover_encode base xs result /\
-      ((forall c, In c (hm_cover_term_constants result) -> c < base) ->
+      ((forall c, In c (term_constants result) -> c < base) ->
         hm_cover_decode base xs (model old_slot) = result).
 Proof.
   intros source h r n level rho alpha names frames actual value result old_slot

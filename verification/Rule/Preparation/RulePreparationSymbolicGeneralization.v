@@ -2,8 +2,7 @@ From Stdlib Require Import List Sorting.Permutation.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Rule.RuleFormulas
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
-  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge.
+  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive.
 
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
@@ -217,10 +216,10 @@ Theorem symbolic_derived_derive_ctx :
   RD.derive_ctx mid S env q a d vs sigma ctx.
 Proof.
   intros B mid S env q a d vs sigma ctx.
-  unfold symbolic_derived, RD.derive_ctx, RD.derive.
+  unfold symbolic_derived, RD.derive_ctx, RD.derive, store_lookup_instance.
   rewrite !symbolic_context_support_normal.
   rewrite !(proj1 symbolic_support_normal),
     !(proj2 symbolic_support_normal).
-  rewrite (proj2 RuleReductionSyntacticBridge.bridge_norm_sigma_subst).
+  rewrite (proj2 RD.bridge_norm_sigma_subst).
   reflexivity.
 Qed.

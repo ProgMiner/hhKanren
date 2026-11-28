@@ -8,10 +8,11 @@ Require Import Terms Store Substitution.Substitution
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Reduction.Demand.RuleReductionDemandAnnotations
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Demand.RuleReductionDemandResidual
   Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut
   Rule.Reduction.Lexical.RuleReductionLexicalInduction.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
@@ -20,7 +21,14 @@ Module SI := RulePreparationSymbolicInterface.
 Module Sound := RuleSearchBridge.
 Module LI := RuleReductionLexicalInduction.
 
-(** Общий выбор проигрышного ребёнка из произвольного проигрышного AND-узла
+(** * Лексическое происхождение и границы
+
+    Здесь ограничивается происхождение синтаксиса. Эти границы не дают
+    общего сертификата выдачи ответа. *)
+
+(** ** Примечание о выборе ветви конъюнкции
+
+    Общий выбор проигрышного ребёнка из произвольного проигрышного AND-узла
     влечёт слабый закон исключённого третьего. Поэтому такой выбор нельзя
     незаметно использовать как конструктивный принцип построения плохой
     цепи. Это утверждение не доказывает неразрешимости конкретных узлов. *)
@@ -33,7 +41,7 @@ Proof.
   intros [Pproof NotP]. exact (NotP Pproof).
 Qed.
 
-(** * Глобальная граница синтаксического происхождения
+(** ** Глобальная граница синтаксического происхождения
 
     Граница относится к числу вложенных конструкций в одной достижимой
     формуле. Она не ограничивает длину контекста, размер термов,
@@ -128,7 +136,7 @@ Proof.
     + exact IHReach.
 Qed.
 
-(** * Лексикографический ранг цепочки происхождения
+(** ** Лексикографический ранг цепочки происхождения
 
     Этот ранг применим только к переходам к подформуле и к конкретной
     символической производной. Выбор программного замыкания при обратной

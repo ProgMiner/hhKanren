@@ -314,6 +314,23 @@ Proof.
   exact (proj1 unify_scoped_mutual work s _ H0).
 Qed.
 
+(** Успешная унификация термов с ограниченными идентификаторами сохраняет
+    корректность состояния и не уменьшает счётчик. Используются сохранение
+    нормализуемости и соблюдение областей видимости в хранилище. *)
+Lemma unification_state_wf : forall a b s out,
+    search_state_wf s -> ids_below (next_id s) a -> ids_below (next_id s) b ->
+    unify [(a, b)] s (Some out) ->
+    search_state_wf out /\ next_id s <= next_id out.
+Proof.
+  intros a b s out [F [N S]] A B U.
+  assert (E : equations_below (next_id s) [(a,b)]).
+  { constructor; [simpl; auto|constructor]. }
+  destruct (unify_preserves_store_normalization _ _ _ U F E N)
+    as [F' [L [N' _]]]. split; [|assumption].
+  split; [assumption|]. split; [assumption|].
+  eapply unify_preserves_scoped_store; eauto.
+Qed.
+
 (** Успешный поиск сохраняет ограничения уровней и нормализацию хранилища,
     поэтому нормальная форма допустимого на уровне терма допустима на нём же. *)
 Corollary unify_preserves_scoped_normalization : forall work s out,

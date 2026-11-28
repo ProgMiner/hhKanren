@@ -1,3 +1,4 @@
+Require Import Rule.RuleInstantiationSemantics.
 From Stdlib Require Import List Arith Lia Bool.
 Import ListNotations.
 Require Import Terms Store Kripke Substitution.Substitution
@@ -24,43 +25,7 @@ Module RS := RuleSearch.
 Section Semantics.
   Context (M : kripke_model).
 
-  (** Оценка, изменённая подстановкой [σX]: свободные логические значения
-      заменяются значениями образов, eigen- и связанные значения
-      сохраняются. Это семантический двойник [sigma_subst_goal]. *)
-  Definition sigma_valuation {B} (rho : valuation M B)
-      (sigma : variable -> runtime_term) : valuation M B :=
-    {| logical_value := fun x => eval_runtime M rho (sigma x);
-       eigen_value := eigen_value M rho;
-       bound_value := bound_value M rho |}.
-
-  (** Согласие оценок на свободных компонентах переносит реализацию
-      хранилища: [realizes] зависит только от логических значений и
-      [eval_runtime]. *)
-  Lemma realizes_agree : forall B C (rho : valuation M B)
-      (sigma : valuation M C) s,
-    (forall x, logical_value M sigma x = logical_value M rho x) ->
-    (forall x, eigen_value M sigma x = eigen_value M rho x) ->
-    SubstitutionSemantics.realizes M rho s ->
-    SubstitutionSemantics.realizes M sigma s.
-  Proof.
-    intros B C rho sigma s L E R y t Lu.
-    rewrite (eval_runtime_logical_agrees M C B sigma rho t L E).
-    rewrite (L y).
-    exact (R y t Lu).
-  Qed.
-
-  (** Расширение оценки новым связанным значением не меняет реализацию
-      хранилища. *)
-  Lemma realizes_extend : forall B (rho : valuation M B) s x,
-    SubstitutionSemantics.realizes M rho s ->
-    SubstitutionSemantics.realizes M (extend M x rho) s.
-  Proof.
-    intros B rho s x R.
-    apply (realizes_agree B (option B) rho (extend M x rho) s).
-    - intros y; reflexivity.
-    - intros y; reflexivity.
-    - exact R.
-  Qed.
+  Local Notation sigma_valuation := (substituted_valuation M).
 
   (** Свободные компоненты [binders_valuation] не меняются. *)
   Lemma binders_valuation_logical : forall B n (f : nat -> individual M)
@@ -89,7 +54,7 @@ Section Semantics.
     SubstitutionSemantics.realizes M (RT.binders_valuation M n f rho) s.
   Proof.
     intros B n f rho s R.
-    apply (realizes_agree B (RT.RF.binders n B)
+    apply (realizes_agree M B (RT.RF.binders n B)
       rho (RT.binders_valuation M n f rho) s).
     - apply binders_valuation_logical.
     - apply binders_valuation_eigen.
@@ -105,7 +70,7 @@ Section Semantics.
   Proof.
     intros s S B t. induction t as [x|x|b|c|a IHa b IHb];
       intros rho R; cbn [RP.norm_term]; try reflexivity.
-    - rewrite RI.eval_lift_runtime. unfold RP.norm_var.
+    - rewrite eval_lift_runtime. unfold RP.norm_var.
       exact (eq_sym (normal_realizes M B rho s (LVar x)
         (normal_form s S (LVar x)) (normal_form_correct s S (LVar x)) R)).
     - cbn [eval]. rewrite (IHa rho R), (IHb rho R). reflexivity.
@@ -155,15 +120,15 @@ Section Semantics.
     - intros B a IHa s S w rho R.
       cbn [RP.norm_goal RT.rule_forces_goal]. split.
       + intros [x [Dx G]]. exists x; split; [exact Dx|].
-        exact (proj1 (IHa s S w (extend M x rho) (realizes_extend B rho s x R)) G).
+        exact (proj1 (IHa s S w (extend M x rho) (realizes_extend M B rho s x R)) G).
       + intros [x [Dx G]]. exists x; split; [exact Dx|].
-        exact (proj2 (IHa s S w (extend M x rho) (realizes_extend B rho s x R)) G).
+        exact (proj2 (IHa s S w (extend M x rho) (realizes_extend M B rho s x R)) G).
     - intros B a IHa s S w rho R.
       cbn [RP.norm_goal RT.rule_forces_goal]. split;
         intros H v x F D.
-      + exact (proj1 (IHa s S v (extend M x rho) (realizes_extend B rho s x R))
+      + exact (proj1 (IHa s S v (extend M x rho) (realizes_extend M B rho s x R))
           (H v x F D)).
-      + exact (proj2 (IHa s S v (extend M x rho) (realizes_extend B rho s x R))
+      + exact (proj2 (IHa s S v (extend M x rho) (realizes_extend M B rho s x R))
           (H v x F D)).
     - intros B d IHd a IHa s S w rho R.
       cbn [RP.norm_goal RP.norm_clause RT.rule_forces_goal
@@ -206,9 +171,9 @@ Section Semantics.
     - intros B d IHd s S w rho R.
       cbn [RP.norm_clause RT.rule_forces_clause]. split;
         intros H v x F D.
-      + exact (proj1 (IHd s S v (extend M x rho) (realizes_extend B rho s x R))
+      + exact (proj1 (IHd s S v (extend M x rho) (realizes_extend M B rho s x R))
           (H v x F D)).
-      + exact (proj2 (IHd s S v (extend M x rho) (realizes_extend B rho s x R))
+      + exact (proj2 (IHd s S v (extend M x rho) (realizes_extend M B rho s x R))
           (H v x F D)).
     - intros B d IHd e IHe s S w rho R.
       cbn [RP.norm_clause RT.rule_forces_clause]. split;
@@ -225,30 +190,6 @@ Section Semantics.
       и не трогает связанные имена; её семантический двойник —
       [sigma_valuation]. *)
 
-  (** Значение подставленного терма равно значению исходного терма при
-      оценке, изменённой подстановкой. *)
-  Lemma solution_term_eval : forall B (t : term B)
-      (sigma : variable -> runtime_term) (rho : valuation M B),
-    eval M rho (solution_term sigma t) =
-    eval M (sigma_valuation rho sigma) t.
-  Proof.
-    intros B t; induction t as [x|x|b|c|a IHa b IHb];
-      intros sigma rho; cbn [solution_term eval sigma_valuation].
-    - apply eval_lift_runtime.
-    - reflexivity.
-    - reflexivity.
-    - reflexivity.
-    - rewrite IHa, IHb. reflexivity.
-  Qed.
-
-  (** Расширение оценки новым связанным значением коммутирует с
-      [sigma_valuation] (подстановка не меняет связанных имён). *)
-  Lemma sigma_valuation_extend : forall B (rho : valuation M B)
-      (sigma : variable -> runtime_term) x,
-    sigma_valuation (extend M x rho) sigma =
-    extend M x (sigma_valuation rho sigma).
-  Proof. reflexivity. Qed.
-
   (** [binders_valuation] коммутирует с [sigma_valuation]. *)
   Lemma sigma_valuation_binders : forall B n (f : nat -> individual M)
       (rho : valuation M B) (sigma : variable -> runtime_term),
@@ -258,7 +199,7 @@ Section Semantics.
     intros B n; induction n as [|n IHn]; intros f rho sigma.
     - reflexivity.
     - cbn [RT.binders_valuation]. rewrite IHn.
-      symmetry. apply sigma_valuation_extend.
+      symmetry. apply substituted_valuation_extend.
   Qed.
 
   (** Подстановка [σX] сохраняет истинность цели с точностью до перехода к
@@ -278,10 +219,10 @@ Section Semantics.
     apply RF.formula_mutual_ind.
     - intros B p u sigma w rho.
       cbn [RD.sigma_subst_goal RT.rule_forces_goal].
-      now rewrite (solution_term_eval B u sigma rho).
+      now rewrite (solution_term_eval M B u sigma rho).
     - intros B a b sigma w rho.
       cbn [RD.sigma_subst_goal RT.rule_forces_goal].
-      now rewrite !(solution_term_eval B _ sigma rho).
+      now rewrite !(solution_term_eval M B _ sigma rho).
     - intros B sigma w rho. cbn [RD.sigma_subst_goal RT.rule_forces_goal]. tauto.
     - intros B sigma w rho. cbn [RD.sigma_subst_goal RT.rule_forces_goal]. tauto.
     - intros B a IHa b IHb sigma w rho.
@@ -344,10 +285,10 @@ Section Semantics.
               (proj2 (IHa sigma u (RT.binders_valuation M n f rho)) A))).
     - intros B p u sigma w rho.
       cbn [RD.sigma_subst_clause RT.rule_forces_clause].
-      now rewrite (solution_term_eval B u sigma rho).
+      now rewrite (solution_term_eval M B u sigma rho).
     - intros B g IHg n t sigma w rho.
       cbn [RD.sigma_subst_clause RT.rule_forces_clause].
-      rewrite (solution_term_eval B t sigma rho). split; intros H v F G.
+      rewrite (solution_term_eval M B t sigma rho). split; intros H v F G.
       + exact (H v F (proj2 (IHg sigma v rho) G)).
       + exact (H v F (proj1 (IHg sigma v rho) G)).
     - intros B c IHc sigma w rho.
@@ -395,20 +336,20 @@ Section Semantics.
       элементов списка: [i]-й слой получает значение [nth i ts dflt]. *)
   Lemma telescope_valuation_binders : forall B n (ts : list runtime_term)
       (dflt : runtime_term) (rho : valuation M B),
-    RI.telescope_valuation M dflt ts n rho =
+    RuleInstantiationSemantics.telescope_valuation M dflt ts n rho =
     RT.binders_valuation M n (fun i => eval_runtime M rho (nth i ts dflt)) rho.
   Proof.
     intros B n; induction n as [|n IHn]; intros ts dflt rho.
     - reflexivity.
     - destruct ts as [|t0 ts'].
-      + cbn [RI.telescope_valuation RT.binders_valuation hd tl].
+      + cbn [RuleInstantiationSemantics.telescope_valuation RT.binders_valuation hd tl].
         rewrite (IHn [] dflt rho). apply extend_eq.
         * reflexivity.
         * apply (binders_valuation_ext B n
             (fun i => eval_runtime M rho (nth i [] dflt))
             (fun i => eval_runtime M rho (nth (S i) [] dflt)) rho).
           intros i. destruct i; reflexivity.
-      + cbn [RI.telescope_valuation RT.binders_valuation hd tl].
+      + cbn [RuleInstantiationSemantics.telescope_valuation RT.binders_valuation hd tl].
         rewrite (IHn ts' dflt rho). apply extend_eq.
         * reflexivity.
         * apply (binders_valuation_ext B n
@@ -424,21 +365,21 @@ Section Semantics.
       (ts : list runtime_term) w (rho : valuation M B),
     (forces_goal M w rho
        (RT.translate_goal (RI.open_telescope_goal dflt ts n a)) <->
-     forces_goal M w (RI.telescope_valuation M dflt ts n rho)
+     forces_goal M w (RuleInstantiationSemantics.telescope_valuation M dflt ts n rho)
        (RT.translate_goal a)).
   Proof.
     intros B n a dflt ts w rho. split; intro H.
     - apply (proj2 (proj1 (RT.translate_semantics M)
-        (RF.binders n B) a w (RI.telescope_valuation M dflt ts n rho))).
-      apply (proj1 (RI.open_telescope_goal_semantics M B dflt ts n a rho w)).
+        (RF.binders n B) a w (RuleInstantiationSemantics.telescope_valuation M dflt ts n rho))).
+      apply (proj1 (RuleInstantiationSemantics.open_telescope_goal_semantics M B dflt ts n a rho w)).
       apply (proj1 (proj1 (RT.translate_semantics M) B
         (RI.open_telescope_goal dflt ts n a) w rho)).
       exact H.
     - apply (proj2 (proj1 (RT.translate_semantics M) B
         (RI.open_telescope_goal dflt ts n a) w rho)).
-      apply (proj2 (RI.open_telescope_goal_semantics M B dflt ts n a rho w)).
+      apply (proj2 (RuleInstantiationSemantics.open_telescope_goal_semantics M B dflt ts n a rho w)).
       apply (proj1 (proj1 (RT.translate_semantics M)
-        (RF.binders n B) a w (RI.telescope_valuation M dflt ts n rho))).
+        (RF.binders n B) a w (RuleInstantiationSemantics.telescope_valuation M dflt ts n rho))).
       exact H.
   Qed.
 
@@ -448,21 +389,21 @@ Section Semantics.
       (ts : list runtime_term) w (rho : valuation M B),
     (forces_clause M w rho
        (RT.translate_clause (RI.open_telescope_clause dflt ts n d)) <->
-     forces_clause M w (RI.telescope_valuation M dflt ts n rho)
+     forces_clause M w (RuleInstantiationSemantics.telescope_valuation M dflt ts n rho)
        (RT.translate_clause d)).
   Proof.
     intros B n d dflt ts w rho. split; intro H.
     - apply (proj2 (proj2 (RT.translate_semantics M)
-        (RF.binders n B) d w (RI.telescope_valuation M dflt ts n rho))).
-      apply (proj1 (RI.open_telescope_clause_semantics M B dflt ts n d rho w)).
+        (RF.binders n B) d w (RuleInstantiationSemantics.telescope_valuation M dflt ts n rho))).
+      apply (proj1 (RuleInstantiationSemantics.open_telescope_clause_semantics M B dflt ts n d rho w)).
       apply (proj1 (proj2 (RT.translate_semantics M) B
         (RI.open_telescope_clause dflt ts n d) w rho)).
       exact H.
     - apply (proj2 (proj2 (RT.translate_semantics M) B
         (RI.open_telescope_clause dflt ts n d) w rho)).
-      apply (proj2 (RI.open_telescope_clause_semantics M B dflt ts n d rho w)).
+      apply (proj2 (RuleInstantiationSemantics.open_telescope_clause_semantics M B dflt ts n d rho w)).
       apply (proj1 (proj2 (RT.translate_semantics M)
-        (RF.binders n B) d w (RI.telescope_valuation M dflt ts n rho))).
+        (RF.binders n B) d w (RuleInstantiationSemantics.telescope_valuation M dflt ts n rho))).
       exact H.
   Qed.
 
@@ -492,7 +433,7 @@ Section Semantics.
     rewrite (RT.law_semantics M B n (RT.translate_goal a)
       (RT.translate_clause d) w rho) in Law.
     assert (Ha : forces_goal M w
-      (RI.telescope_valuation M dflt ts n rho) (RT.translate_goal a)).
+      (RuleInstantiationSemantics.telescope_valuation M dflt ts n rho) (RT.translate_goal a)).
     { apply (proj1 (open_telescope_translate_goal B n a dflt ts w rho)).
       exact Prem. }
     assert (Hdom : forall i, i < n ->

@@ -1,5 +1,5 @@
 (** Проверка предположений производственного модуля. *)
-Require Import Rule.Reduction.RuleReductionChosenPure.
+Require Import tests.RuleReductionChosenPure.
 
 Print Assumptions selected_pure_rule_step.
 Print Assumptions chosen_target_initial_compatible.

@@ -5,205 +5,33 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram
 Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform
   Pure.Uniform.PureUniformStructural.
 
-(** * Сохранение старого фокуса при добавлении свежих связываний
+(** * Перенос рангового вывода и сохранение старого фокуса
 
-    Этот слой выделяет из реального рангового вывода выбранную клаузу.
-    Перестроение всего RHS-вывода и обработка рекурсивных тел старых
-    законов [let] требуют дополнительной взаимной индукции и здесь не
-    предполагаются доказанными. В следующем модуле
-    [HMLexicalStack.v] перенос типизации доказывается
-    для ground-выражений при условиях на лексический стек и свежесть
-    ключей поздних связываний с сохранением высоты и ранга вывода. *)
+    При добавлении корректного позднего контекста любой ранговый вывод
+    сохраняет цель, окружение, высоту и ранг. Если ключи поздних связываний
+    свежи для сохранённого стека, фокус на старом имени в расширенном контексте
+    по-прежнему выбирает старую клаузу. Обратный перенос типизации
+    ground-выражений требует устранения использований поздних клауз;
+    он доказывается при условиях на стек в [HMLexicalStack.v]. *)
 
-(** Конечные ground-коды выражений программы HM не содержат термовых
-    переменных. Однако индекс переменной выражения может быть любым
-    натуральным числом: ground здесь не означает замкнутости выражения
-    относительно лексических связываний или его типизируемости. *)
-Inductive hm_ground_expression : runtime_term -> Prop :=
-| hm_ground_int : hm_ground_expression hint
-| hm_ground_bool : hm_ground_expression hbool
-| hm_ground_var : forall i, hm_ground_expression (hvar (hm_index i))
-| hm_ground_lam : forall body,
-    hm_ground_expression body -> hm_ground_expression (hlam body)
-| hm_ground_app : forall f x,
-    hm_ground_expression f -> hm_ground_expression x ->
-    hm_ground_expression (happ f x)
-| hm_ground_pair : forall x y,
-    hm_ground_expression x -> hm_ground_expression y ->
-    hm_ground_expression (hpair x y)
-| hm_ground_let : forall value body,
-    hm_ground_expression value -> hm_ground_expression body ->
-    hm_ground_expression (hlet value body).
+(** Совместимые имена наблюдателей из рангового исчисления. *)
+Notation hm_ranked_atomic_focus := ranked_atom_view_valid (only parsing).
+Notation hm_ranked_exists_view := ranked_exists_view (only parsing).
+Notation hm_ranked_exists_view_valid := ranked_exists_view_valid (only parsing).
+Notation hm_ranked_back_forall_view := ranked_back_forall_view (only parsing).
+Notation hm_ranked_back_forall_view_valid := ranked_back_forall_view_valid (only parsing).
+Notation hm_ranked_back_rule_view := ranked_back_rule_view (only parsing).
+Notation hm_ranked_back_rule_view_valid := ranked_back_rule_view_valid (only parsing).
+Notation hm_ranked_and_view := ranked_tagged_and_view (only parsing).
+Notation hm_ranked_and_view_valid := ranked_tagged_and_view_valid (only parsing).
+Notation hm_ranked_forall_view := ranked_wide_forall_view (only parsing).
+Notation hm_ranked_forall_view_valid := ranked_wide_forall_view_valid (only parsing).
 
-(** Произвольное одновременное решение, без ограничения уровней и образов,
-    не изменяет код фиксированного выражения HM. *)
-Lemma hm_ground_expression_instance : forall e,
-    hm_ground_expression e -> forall rho, instance rho e = e.
-Proof.
-  intros e H. induction H; intros rho; simpl; try reflexivity.
-  - unfold hvar. simpl. now rewrite hm_index_instance.
-  - unfold hlam. simpl. now rewrite IHhm_ground_expression.
-  - unfold happ. simpl.
-    now rewrite IHhm_ground_expression1, IHhm_ground_expression2.
-  - unfold hpair. simpl.
-    now rewrite IHhm_ground_expression1, IHhm_ground_expression2.
-  - unfold hlet. simpl.
-    now rewrite IHhm_ground_expression1, IHhm_ground_expression2.
-Qed.
-
-(** Если ground-выражение имеет форму переменной, его аргумент обязательно
-    является закодированным натуральным индексом де Брэйна. *)
-Lemma hm_ground_variable_index : forall i,
-    hm_ground_expression (hvar i) -> exists k, i = hm_index k.
-Proof.
-  intros i Ground. inversion Ground; subst; try discriminate.
-  eexists. reflexivity.
-Qed.
-
-(** Ground-применение содержит два ground-подвыражения. *)
-Lemma hm_ground_application_parts : forall f x,
-    hm_ground_expression (happ f x) ->
-    hm_ground_expression f /\ hm_ground_expression x.
-Proof.
-  intros f x Ground. inversion Ground; subst; try discriminate. auto.
-Qed.
-
-(** Ground-пара содержит два ground-подвыражения. *)
-Lemma hm_ground_pair_parts : forall x y,
-    hm_ground_expression (hpair x y) ->
-    hm_ground_expression x /\ hm_ground_expression y.
-Proof.
-  intros x y Ground. inversion Ground; subst; try discriminate. auto.
-Qed.
-
-(** Атомарный ранговый вывод содержит выбранное замыкание и обратный
-    вывод с той же мерой [rank]; высота атома на единицу больше высоты
-    обратной цепочки. Зависимое сопоставление не требует равенства типов
-    окружений или аксиом об их функциях. *)
-Lemma hm_ranked_atomic_focus :
-    forall h rank n l ctx B (env : environment B) (g : marked_goal B),
-    ranked_uniform h rank n l ctx B env g ->
-    match g in marked_goal C return environment C -> Prop with
-    | MGAtom p t => fun e =>
-        exists hb c, h = S hb /\ In c ctx /\
-          ranked_uniform_back hb rank n l ctx (marked_binders c)
-            (marked_env c) (marked_body c) p (instantiate e t)
-    | _ => fun _ => True
-    end env.
-Proof.
-  intros h rank n l ctx B env g D. destruct D; simpl; eauto.
-Qed.
-
-(** Наблюдатель существования сохраняет зависимый тип окружения и точный
-    свидетель специализации. *)
-Definition hm_ranked_exists_view h r n l ctx B (env : environment B)
-    (g : marked_goal B) : Prop :=
-  (match g in marked_goal C return environment C -> Prop with
-  | MGExists body => fun e =>
-      exists hb w, h = S hb /\ proof_term n l w /\
-        ranked_uniform hb r n l ctx _ (extend_environment w e) body
-  | _ => fun _ => True
-  end) env.
-
-(** Наблюдатель существования извлекается из конструктора вывода без
-    зависимого уничтожения равенств и без аксиом о типах. *)
-Lemma hm_ranked_exists_view_valid : forall h r n l ctx B env g,
-    ranked_uniform h r n l ctx B env g ->
-    hm_ranked_exists_view h r n l ctx B env g.
-Proof. intros h r n l ctx B env g D. destruct D; simpl; eauto. Qed.
-
-(** Наблюдатель обратного всеобщего квантора сохраняет свидетель,
-    исходный контекст, точные высоту и ранг. *)
-Definition hm_ranked_back_forall_view h r n l ctx B (env : environment B)
-    (c : marked_clause B) p t : Prop :=
-  (match c in marked_clause C return environment C -> Prop with
-  | MDForall body => fun e =>
-      exists hb w, h = S hb /\ proof_term n l w /\
-        ranked_uniform_back hb r n l ctx _ (extend_environment w e) body p t
-  | _ => fun _ => True
-  end) env.
-
-(** Наблюдатель обратного квантора извлекается из настоящего рангового
-    вывода независимо от формы и значений свидетеля. *)
-Lemma hm_ranked_back_forall_view_valid : forall h r n l ctx B env c p t,
-    ranked_uniform_back h r n l ctx B env c p t ->
-    hm_ranked_back_forall_view h r n l ctx B env c p t.
-Proof. intros h r n l ctx B env c p t D. destruct D; simpl; eauto. Qed.
-
-(** Наблюдатель обратного применения правила содержит равенство раскрытой
-    головы и непосредственный прямой вывод его тела. *)
-Definition hm_ranked_back_rule_view h r n l ctx B (env : environment B)
-    (c : marked_clause B) p t : Prop :=
-  (match c in marked_clause C return environment C -> Prop with
-  | MDImplies body q head => fun e =>
-      p = q /\ instantiate e head = t /\
-      exists hb, h = S hb /\ ranked_uniform hb r n l ctx _ e body
-  | _ => fun _ => True
-  end) env.
-
-(** Обратный вывод правила раскрывается без потери зависимого окружения. *)
-Lemma hm_ranked_back_rule_view_valid : forall h r n l ctx B env c p t,
-    ranked_uniform_back h r n l ctx B env c p t ->
-    hm_ranked_back_rule_view h r n l ctx B env c p t.
-Proof. intros h r n l ctx B env c p t D. destruct D; simpl; eauto. Qed.
-
-(** Наблюдатель произвольной помеченной конъюнкции выделяет обе ветви с
-    общей меньшей высотой и точной формулой ранга. *)
-Definition hm_ranked_and_view h r n l ctx B (env : environment B)
-    (g : marked_goal B) : Prop :=
-  (match g in marked_goal C return environment C -> Prop with
-  | MGAnd tag a b => fun e =>
-      exists hb ra rb, h = S hb /\ r = conjunction_rank tag ra rb /\
-        ranked_uniform hb ra n l ctx _ e a /\
-        ranked_uniform hb rb n l ctx _ e b
-  | _ => fun _ => True
-  end) env.
-
-(** Наблюдатель конъюнкции работает как для служебной метки, так и для
-    пометки [rule], не ослабляя получаемую оценку ранга. *)
-Lemma hm_ranked_and_view_valid : forall h r n l ctx B env g,
-    ranked_uniform h r n l ctx B env g ->
-    hm_ranked_and_view h r n l ctx B env g.
-Proof.
-  intros h r n l ctx B env g D. destruct D; simpl; try exact I.
-  exists h, r, s. auto.
-Qed.
-
-(** Наблюдатель равенства извлекает равенство раскрытых термов, не
-    зависящее от программного контекста. *)
-Definition hm_ranked_eq_view {B} (env : environment B) (g : marked_goal B)
-    : Prop :=
-  (match g in marked_goal C return environment C -> Prop with
-  | MGEq a b => fun e => instantiate e a = instantiate e b
-  | _ => fun _ => True
-  end) env.
-
-(** Наблюдатель равенства корректен для настоящего рангового вывода. *)
-Lemma hm_ranked_eq_view_valid : forall h r n l ctx B env g,
-    ranked_uniform h r n l ctx B env g -> hm_ranked_eq_view env g.
-Proof. intros h r n l ctx B env g D. destruct D; simpl; auto. Qed.
-
-(** Ранг корня равенства всегда равен нулю. *)
-Definition hm_ranked_eq_rank {B} (r : nat) (g : marked_goal B) : Prop :=
-  match g with MGEq _ _ => r = 0 | _ => True end.
-
-(** Нулевой ранг извлекается без зависимого уничтожения равенств. *)
-Lemma hm_ranked_eq_rank_valid : forall h r n l ctx B env g,
-    ranked_uniform h r n l ctx B env g -> hm_ranked_eq_rank r g.
-Proof. intros h r n l ctx B env g D. destruct D; simpl; auto. Qed.
-
-(** Равенство переносится в любой контекст с теми же высотой и рангом.
-    Для невозможного ненулевого ранга используется инверсия корня вывода. *)
-Lemma hm_ranked_eq_replay :
-    forall h r n l source target B (env : environment B) a b,
-    ranked_uniform h r n l source B env (MGEq a b) ->
-    ranked_uniform h r n l target B env (MGEq a b).
-Proof.
-  intros h r n l source target B env a b D.
-  pose proof (hm_ranked_eq_view_valid h r n l source B env (MGEq a b) D) as E.
-  pose proof (hm_ranked_eq_rank_valid h r n l source B env (MGEq a b) D) as R.
-  simpl in E, R. subst r. now apply RU_eq.
-Qed.
+Notation hm_ranked_eq_view := ranked_eq_view (only parsing).
+Notation hm_ranked_eq_view_valid := ranked_eq_view_valid (only parsing).
+Notation hm_ranked_eq_rank := ranked_eq_rank (only parsing).
+Notation hm_ranked_eq_rank_valid := ranked_eq_rank_valid (only parsing).
+Notation hm_ranked_eq_replay := ranked_eq_replay (only parsing).
 
 (** Индукционный шаг конъюнкции: обе непосредственные ветви переносятся
     отдельно, после чего исходная метка и точный ранг восстанавливаются. *)
@@ -241,30 +69,6 @@ Proof.
     as View.
   simpl in View. destruct View as [hb [w [H [W Body]]]].
   subst h. eapply RU_exists; [exact W|]. eapply IH; eauto; lia.
-Qed.
-
-(** Наблюдатель [forall] сохраняет все три условия корректности и точный
-    новый eigen-параметр вместе с меньшей высотой подвывода. *)
-Definition hm_ranked_forall_view h r n l ctx B (env : environment B)
-    (g : marked_goal B) : Prop :=
-  (match g in marked_goal C return environment C -> Prop with
-  | MGForall body => fun e =>
-      context_wf n l (erase_context ctx) /\ environment_wf n l e /\
-      goal_wf n l (GForall (erase_goal body)) /\
-      exists hb, h = S hb /\
-        ranked_uniform hb r (S n) (S l) ctx _
-          (extend_environment (EVar (n, S l)) e) body
-  | _ => fun _ => True
-  end) env.
-
-(** Наблюдатель извлекается непосредственно из рангового правила [forall]. *)
-Lemma hm_ranked_forall_view_valid : forall h r n l ctx B env g,
-    ranked_uniform h r n l ctx B env g ->
-    hm_ranked_forall_view h r n l ctx B env g.
-Proof.
-  intros h r n l ctx B env g D. destruct D; simpl; try exact I.
-  simpl in H1. split; [exact H|]. split; [exact H0|].
-  split; [exact H1|]. now exists h.
 Qed.
 
 (** Индукционный шаг [forall] оставляет eigen-параметр неизменным;
@@ -438,6 +242,25 @@ Fixpoint hm_ranked_guarded_spine
       hm_ranked_guarded_spine P (extend_environment w e) body
   | _ => fun _ => False
   end) env.
+
+(** Фокусировка универсального телескопа извлекает его конкретное тело
+    на строго меньшей высоте. Условие [P] видит открытую голову и
+    сохраняется без равенства зависимых окружений. *)
+Lemma hm_guarded_spine_body_observe :
+    forall h r n level ctx B (env : environment B) c p target,
+    ranked_uniform_back h r n level ctx B env c p target ->
+    forall P, hm_ranked_guarded_spine P env c ->
+    exists k C (e : environment C) (g : marked_goal C) (head : term C),
+      k < h /\ P C e g p head /\ instantiate e head = target /\
+      ranked_uniform k r n level ctx C e g.
+Proof.
+  intros h r n level ctx B env c p target Back.
+  induction Back; intros P Shape; simpl in Shape; try contradiction.
+  - do 5 eexists. repeat split; eauto; lia.
+  - destruct (IHBack P (Shape witness)) as
+      (k & C & e0 & g0 & head0 & Less & Policy & Head & Body).
+    exists k, C, e0, g0, head0. repeat split; auto; lia.
+Qed.
 
 (** Взаимный шаг для сфокусированной нефактной клаузы передаёт
     индукционной гипотезе фактическое равенство головы с целью, а также

@@ -4,10 +4,10 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformTransport Pure.Uniform.PureUniformStructural
   Pure.Search.PureSearchLifting
-  Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleFormulas Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Demand.RuleReductionDemandAnnotations
   Rule.Reduction.Lexical.RuleReductionLexicalDependencyGraph
   tests.RuleContextProgress.
@@ -17,13 +17,14 @@ Module PF := PureFormulas.
 Module RT := RuleTranslation.
 Module SG := RulePreparationSymbolicGeneralization.
 Module SI := RulePreparationSymbolicInterface.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 Module CP := RuleContextProgress.
 Module DG := RuleReductionLexicalDependencyGraph.
 Module RD := RulePreparationDerive.
 
 
 Require Import Rule.Reduction.Lexical.RuleReductionLexicalInduction.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 (** * Проверка support guard сильным локальным контрактом
 
@@ -56,7 +57,7 @@ Proof.
   eapply U_atom.
   - simpl. right. left. reflexivity.
   - simpl. eapply UB_forall with (witness := LVar (0, 0)).
-    + unfold proof_term, runtime_wf, ids_below. simpl.
+    + unfold runtime_wf, proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; auto|auto].
     + apply UB_fact. reflexivity.
 Qed.
@@ -225,7 +226,7 @@ Proof.
   - eapply U_atom.
     + simpl. right. left. reflexivity.
     + simpl. eapply UB_forall with (witness := LVar (0, 0)).
-      * unfold proof_term, runtime_wf, ids_below. simpl.
+      * unfold runtime_wf, proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; auto|auto].
       * apply UB_fact. reflexivity.
   - apply U_implies. eapply U_atom.

@@ -1,5 +1,6 @@
 From Stdlib Require Import List Lia.
 Import ListNotations.
+Require Import Substitution.SubstitutionProjection.
 Require Import Terms Kripke Streams Pure.PureFormulas Pure.PureSemantics
   Pure.Search.PureSearchInvariants Unification.Unification.
 Require Export Pure.Search.PureSearchSoundness.
@@ -17,13 +18,13 @@ Require Import Substitution.SubstitutionSemantics
 Section RelationalSemantics.
   Context (M : kripke_model).
 
-  Local Notation update_eigen_at := (PureSemanticsCore.update_eigen_at M).
-  Local Notation environment_valuation := (PureSemanticsContext.environment_valuation M).
+  Local Notation update_eigen_at := (Kripke.update_eigen_at M).
+  Local Notation environment_valuation := (Kripke.environment_valuation M).
   Local Notation closure_valuation := (PureSemanticsContext.closure_valuation M).
   Local Notation forces_closure := (PureSemanticsContext.forces_closure M).
   Local Notation forces_context := (PureSemanticsContext.forces_context M).
   Local Notation environment_valuation_agrees :=
-    (PureSemanticsContext.environment_valuation_agrees M).
+    (Kripke.environment_valuation_agrees M).
   Local Notation forces_context_future := (PureSemanticsContext.forces_context_future M).
   Local Notation formula_support_agrees := (PureSemanticsSupport.formula_support_agrees M).
   Local Notation formula_free_agrees_components :=

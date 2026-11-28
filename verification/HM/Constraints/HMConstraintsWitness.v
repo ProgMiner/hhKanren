@@ -199,26 +199,6 @@ Proof.
     apply in_flat_map. exists b. auto.
 Qed.
 
-(** Верхняя оценка уровней произвольного конечного FOHH-терма. *)
-Fixpoint hm_fact_term_level (t : runtime_term) : nat :=
-  match t with
-  | LVar x | EVar x => snd x
-  | BVar x => match x with end
-  | Cst _ => 0
-  | Con a b => Nat.max (hm_fact_term_level a) (hm_fact_term_level b)
-  end.
-
-(** Каждый конечный терм допустим на вычисленном для него уровне. *)
-Lemma hm_fact_term_level_scoped : forall t,
-    scoped_term (hm_fact_term_level t) t.
-Proof.
-  induction t as [x|x|x|c|a IHa b IHb]; simpl; try lia; try exact I.
-  - destruct x.
-  - split.
-    + eapply scoped_term_mono; [apply Nat.le_max_l|exact IHa].
-    + eapply scoped_term_mono; [apply Nat.le_max_r|exact IHb].
-Qed.
-
 (** Для каждого конкретного свидетеля выделяется новый ID, а уровень
     выбирается достаточно большим именно для этого свидетеля. *)
 Fixpoint hm_fact_allocate (start : nat) (ws : list runtime_term) :
@@ -226,7 +206,7 @@ Fixpoint hm_fact_allocate (start : nat) (ws : list runtime_term) :
   match ws with
   | [] => []
   | w :: tail =>
-      ((start, hm_fact_term_level w), w) :: hm_fact_allocate (S start) tail
+      ((start, term_level w), w) :: hm_fact_allocate (S start) tail
   end.
 
 (** Выделенные ID не меньше начальной границы. *)
@@ -249,7 +229,7 @@ Proof.
   - intro Member. apply in_map_iff in Member.
     destruct Member as [[x w] [E Member]]. simpl in E. subst x.
     pose proof (hm_fact_allocate_above ws (S start)
-      (start, hm_fact_term_level a) w Member). simpl in H. lia.
+      (start, term_level a) w Member). simpl in H. lia.
   - apply IH.
 Qed.
 
@@ -272,7 +252,7 @@ Lemma hm_fact_allocate_scoped : forall ws start,
       (hm_fact_allocate start ws).
 Proof.
   induction ws as [|a ws IH]; intros start; simpl; constructor; auto.
-  apply hm_fact_term_level_scoped.
+  apply term_level_scoped.
 Qed.
 
 (** Проекция назначенных значений возвращает исходную конечную трассу. *)

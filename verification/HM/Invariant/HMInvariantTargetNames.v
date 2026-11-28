@@ -4,12 +4,13 @@ Require Import Terms Store Pure.PureFormulas Pure.Uniform.PureUniformStructural
   Substitution.Substitution
   HM.Program.HMProgram HM.Lexical.HMLexical HM.Lexical.HMLexicalTelescope
   HM.Lexical.HMLexicalStack
-  HM.Positions.HMPositionsIndexed HM.Positions.HMPositionsFamily
+  HM.Positions.HMPositionsFamily
   HM.Positions.HMPositionsSaved HM.Positions.HMPositionsRawContext
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization.
+Require Import HM.Lexical.HMLexicalSuppliedFrames.
 
 Module RF := RuleFormulas.
 Module SI := RulePreparationSymbolicInterface.

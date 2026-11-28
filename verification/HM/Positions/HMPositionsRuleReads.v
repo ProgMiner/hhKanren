@@ -1,7 +1,7 @@
 From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram
-  HM.Positions.HMPositionsIndexed HM.Positions.HMPositionsFamily
+  HM.Positions.HMPositionsFamily
   HM.Positions.HMPositionsFresh HM.Positions.HMPositionsRawContext
   HM.Lexical.HMLexicalStack HM.Lexical.HMLexicalTelescope
   HM.Positions.HMPositionsRulePayload HM.Positions.HMPositionsRulePhase
@@ -9,6 +9,7 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.RuleFormulas.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 
@@ -152,21 +153,6 @@ Proof.
     apply hm_binding_fact_is_binder_tree.
 Qed.
 
-(** Свойство чтения выполняется для каждой достижимой позиции. *)
-Theorem hm_complete_reachable_reads :
-    forall e t old level alpha rho p,
-    hm_indexed_family e t old level alpha rho p ->
-    hm_complete_reads_position p.
-Proof.
-  intros e t old level alpha rho p Reach.
-  assert (Control : forall p,
-    hm_indexed_family e t old level alpha rho p -> hm_family_position_control p).
-  { intros. eapply hm_family_reachable_position_control; eauto. }
-  unfold hm_indexed_family in Reach. induction Reach.
-  - split; [apply hm_complete_reads_program|exact I].
-  - eapply hm_complete_reads_step; eauto.
-Qed.
-
 (** Буквальный запрос читает выражение [v5], среду [v3] и слот [v0]. *)
 Lemma hm_complete_literal_read :
     forall B (env : environment
@@ -194,11 +180,11 @@ Definition hm_complete_read_boundary (p : guided_indexed_position)
 Theorem hm_complete_reachable_rule_read_boundary :
     forall root p,
     ~ hm_complete_position_is_rule root ->
-    (forall parent, hm_indexed_reachable root parent ->
+    (forall parent, guided_indexed_reachable root parent ->
       hm_complete_phase_position parent /\
       hm_raw_position_wf parent /\ hm_family_input_canonical parent /\
       hm_complete_reads_position parent) ->
-    hm_indexed_reachable root p ->
+    guided_indexed_reachable root p ->
     hm_complete_position_is_rule p ->
     exists slot expr ns,
       hm_complete_read_position p = Some (expr, ns, LVar slot) /\
@@ -241,11 +227,11 @@ Theorem hm_complete_reachable_literal_environment_boundary :
         (option (option (option (option (option (option base)))))))
       old level alpha rho,
     ~ hm_complete_position_is_rule root ->
-    (forall parent, hm_indexed_reachable root parent ->
+    (forall parent, guided_indexed_reachable root parent ->
       hm_complete_phase_position parent /\
       hm_raw_position_wf parent /\ hm_family_input_canonical parent /\
       hm_complete_reads_position parent) ->
-    hm_indexed_reachable root
+    guided_indexed_reachable root
       (Guided_indexed_goal _ ctx env old level alpha rho
         (hm_complete_literal_rule base)) ->
     exists slot,

@@ -116,9 +116,9 @@ Inductive step : search_tree -> label -> configuration -> Prop :=
     step (Leaf d env level (GAtom p t) s) Tick
       (Running (Select d d level p t' s))
 (** Выбор перебирает список; обратный вывод раскрывает конъюнкцию или
-    всеобщность программной формулы и сопоставляет голову с целью. Несовпадающий
-    предикат или конечная неудача унификации останавливают ветвь; успешный
-    факт выдаёт ответ, успешное правило запускает его тело. *)
+    всеобщность программной формулы и унифицирует голову с целью.
+    Несовпадающий предикат или конечная неудача унификации останавливают
+    ветвь; успешный факт выдаёт ответ, успешное правило запускает его тело. *)
 | Step_select_nil : forall d level p t s,
     step (Select d [] level p t s) Tick Stop
 | Step_select_cons : forall B d clause (env : environment B) rest level p t s,

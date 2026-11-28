@@ -364,19 +364,18 @@ Proof.
     + specialize (Bound x Member). lia.
 Qed.
 
-(** Для любой совместной системы сортированных уравнений и любых конечных
-    сортированных захваченных значений строится относительное
-    принципиальное решение непосредственно из пустого хранилища.
-    Другим моделям не навязывается сортировка вне захваченных портов. *)
-Theorem hm_relative_empty_store_principal :
-  forall work ports fixed,
+(** Относительная принципиальность может включать заранее заданную
+    числовую границу, в частности ID результата, не закрепляя его
+    значение как захваченное. *)
+Lemma hm_decl_relative_empty_above :
+  forall work ports fixed base,
   Forall (fun ab =>
     hm_type_code (fun _ => False) (fst ab) /\
     hm_type_code (fun _ => False) (snd ab)) work ->
   scoped_instance fixed -> equations_model fixed work ->
   (forall x, In x ports -> hm_type_code (fun _ => False) (fixed x)) ->
   exists bound pi,
-    scoped_instance pi /\ equations_model pi work /\
+    base <= bound /\ scoped_instance pi /\ equations_model pi work /\
     (forall x, In x ports -> fst x < bound /\ pi x = fixed x) /\
     (forall x, fst x < bound -> hm_type_code (fun _ => False) (pi x)) /\
     (forall model, scoped_instance model -> equations_model model work ->
@@ -385,89 +384,24 @@ Theorem hm_relative_empty_store_principal :
         forall x, fst x < bound ->
           model x = Terms.instance epsilon (pi x)).
 Proof.
-  intros work ports fixed Work Scoped Model FixedSorted.
-  destruct (hm_relative_ports_bound ports) as [base Below].
-  destruct (hm_decl_empty_store_sorted_principal work base Work
-    ltac:(exists fixed; auto))
-    as [bound [out [sigma [Above [_ [SigmaScoped [SigmaModel
-      [SigmaSorted Principal]]]]]]]].
+  intros work ports fixed base Work Scoped Model PortSorted.
+  destruct (hm_relative_ports_bound ports) as [portBound PortBound].
+  destruct (hm_decl_empty_store_sorted_principal work (Nat.max base portBound)
+    Work ltac:(exists fixed; auto))
+    as [bound [out [sigma [Above [_ [S [M [Sorted Principal]]]]]]]].
   assert (Old : forall x, In x ports -> fst x < bound).
-  { intros x X. specialize (Below x X). lia. }
+  { intros x X. specialize (PortBound x X). lia. }
   assert (Factor : forall model, scoped_instance model ->
     equations_model model work -> exists delta, scoped_instance delta /\
       forall x, fst x < bound ->
         model x = Terms.instance delta (sigma x)).
-  { intros model S M. destruct (Principal model S M) as [d [D [_ F]]].
+  { intros model MS MM. destruct (Principal model MS MM) as [d [D [_ F]]].
     exists d. auto. }
   destruct (hm_relative_equations_principal work ports sigma fixed bound
-    SigmaScoped SigmaModel SigmaSorted Old Scoped Model FixedSorted Factor)
-    as [pi [PiScoped [PiModel [PiSorted [PiFixed Relative]]]]].
-  exists bound, pi. split; [exact PiScoped|]. split; [exact PiModel|].
+    S M Sorted Old Scoped Model PortSorted Factor)
+    as [pi [PS [PM [PT [PF Relative]]]]].
+  exists bound, pi. split; [lia|]. split; [exact PS|]. split; [exact PM|].
   split.
-  - intros x X. split; [now apply Old|now apply PiFixed].
+  - intros x X. split; [now apply Old|now apply PF].
   - split; assumption.
-Qed.
-
-(** Действительный ранговый вывод даёт совместную модель [W] и поэтому
-    относительное принципиальное решение, фиксирующее старые захваченные
-    порты исходной оценки. Модель и свежие свидетели извлекаются из вывода,
-    а не постулируются как декларативное свидетельство. *)
-Theorem hm_relative_ranked_layout_principal :
-  forall source h r proof_bound level rho names frames local e target start out
-    ports,
-  scoped_instance rho ->
-  hm_observed_stack rho names frames local ->
-  hm_lexical_stack names local ->
-  hm_layout_stack_linear frames ->
-  Forall hm_decl_layout_frame_sorted frames ->
-  hm_ground_expression e ->
-  ids_below start target ->
-  (forall x, In x (hm_observed_frames_support frames) -> fst x < start) ->
-  ranked_uniform h r proof_bound level
-    (local ++ marked_solution_context source
-      (marked_translate_context hm_context))
-    Empty_set closed_environment
-    (MGAtom hm_typeof
-      (args3 e (hm_names names) (Terms.instance rho target))) ->
-  hm_layout_expr frames e target start level out ->
-  hm_type_code (fun _ => False) target ->
-  (forall x, In x ports -> fst x < start) ->
-  (forall x, In x ports -> hm_type_code (fun _ => False) (rho x)) ->
-  exists bound pi,
-    scoped_instance pi /\ equations_model pi (hm_layout_work out) /\
-    (forall x, In x ports -> fst x < bound /\ pi x = rho x) /\
-    (forall x, fst x < bound -> hm_type_code (fun _ => False) (pi x)) /\
-    (forall model, scoped_instance model ->
-      equations_model model (hm_layout_work out) ->
-      (forall x, In x ports -> model x = rho x) ->
-      exists epsilon, scoped_instance epsilon /\
-        forall x, fst x < bound ->
-          model x = Terms.instance epsilon (pi x)).
-Proof.
-  intros source h r proof_bound level rho names frames local e target start out
-    ports Scoped Stack Lexical Linear Frames Ground TargetBound FrameBound
-    Derivation Layout TargetSorted Old Sorted.
-  destruct (hm_observed_canonical_layout_model source h r proof_bound level rho
-    names frames local e target start out Scoped Stack Lexical Linear Ground
-    TargetBound FrameBound Derivation Layout)
-    as [table [_ [_ [ExtendedScoped [Same [_ Model]]]]]].
-  assert (Agree : forall x, In x ports ->
-    hm_constraint_extend table rho x = rho x).
-  { intros x X. apply Same, Old, X. }
-  assert (Work : Forall (fun ab =>
-    hm_type_code (fun _ => False) (fst ab) /\
-    hm_type_code (fun _ => False) (snd ab)) (hm_layout_work out)).
-  { eapply hm_decl_layout_sorted; eauto. }
-  destruct (hm_relative_empty_store_principal (hm_layout_work out) ports
-    (hm_constraint_extend table rho) Work ExtendedScoped Model
-    ltac:(intros x X; rewrite (Agree x X); now apply Sorted))
-    as [bound [pi [S [P [Ports [Types Relative]]]]]].
-  exists bound, pi. split; [exact S|]. split; [exact P|].
-  split.
-  - intros x X. destruct (Ports x X) as [B E].
-    split; [exact B|]. now rewrite E, Agree.
-  - split; [exact Types|].
-    intros model MScoped MModel Matches.
-    apply Relative; auto. intros x X. rewrite Agree by exact X.
-    now apply Matches.
 Qed.

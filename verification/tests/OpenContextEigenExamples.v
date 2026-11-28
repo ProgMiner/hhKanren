@@ -1,12 +1,15 @@
 From Stdlib Require Import List.
 From Stdlib Require Arith.Cantor.
 Import ListNotations.
-Require Import Terms Pure.Herbrand.PureHerbrandOpenCompleteness
-  Rule.RuleTranslation Rule.Search.RuleSearchBridge
+Require Import Pure.PureSemanticsSolution.
+Require Import Terms
+  Rule.RuleTranslation Rule.RuleTranslationContext
   HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeTyping
-  HM.Declarative.HMDeclarativeEncoding HM.Declarative.Open.HMDeclarativeOpenEigen
-  HM.Declarative.Open.HMDeclarativeOpenContextKripke.
+  HM.Declarative.HMDeclarativeEncoding HM.Declarative.HMDeclarativeTypeCodec
+  HM.Declarative.HMDeclarativeKripke.
+Require Import
+  tests.HMDeclarativeCanonicalContext.
 
 (** Типовой жёсткий лист и ключ окружения имеют одинаковое runtime-имя. *)
 Local Definition collision_rigid := TVar (Cantor.to_nat (1, 0)).
@@ -33,10 +36,10 @@ Example hm_open_context_key_type_collision :
   let local := hm_open_context_canonical collision_gamma keys in
   let rho := fun x : variable => @LVar Empty_set x in
   let typ := tpair (Terms.EVar (0, 0)) (LVar (0, 0)) in
-  open_solution_valid (RuleSearchBridge.translate_context (local ++ hm_context))
+  open_solution_valid (RuleTranslationContext.translate_context (local ++ hm_context))
     closed_environment (RuleTranslation.translate_goal
       (typeof (encode_expr collision_expr) (hm_names keys) typ)) rho /\
-  (open_solution_valid (RuleSearchBridge.translate_context (local ++ hm_context))
+  (open_solution_valid (RuleTranslationContext.translate_context (local ++ hm_context))
     closed_environment (RuleTranslation.translate_goal
       (typeof (encode_expr collision_expr) (hm_names keys) typ)) rho ->
    hm_has_type collision_gamma collision_expr
@@ -90,7 +93,7 @@ Example hm_open_context_collision_not_generalized :
   let rho := fun x : variable => @LVar Empty_set x in
   let e := ELet (HMDeclarativeSyntax.EVar 0) (HMDeclarativeSyntax.EVar 0) in
   ~ open_solution_valid
-      (RuleSearchBridge.translate_context (local ++ hm_context))
+      (RuleTranslationContext.translate_context (local ++ hm_context))
       closed_environment (RuleTranslation.translate_goal
         (typeof (encode_expr e) (hm_names keys) tint)) rho.
 Proof.

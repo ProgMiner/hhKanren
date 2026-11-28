@@ -1,46 +1,27 @@
-From Stdlib Require Import List Arith Lia.
+From Stdlib Require Import List.
 Import ListNotations.
-Require Import Terms Store Streams Pure.PureFormulas Pure.PureSolution
-  Pure.Uniform.PureUniform Pure.Uniform.PureUniformObservations
-  Pure.Uniform.PureUniformTransport Pure.Uniform.PureUniformStructural
-  Pure.Uniform.PureUniformLemmaReuse
-  Substitution.Substitution Substitution.SubstitutionNormal
-  Unification.Unification Unification.UnificationSoundness
-  Unification.UnificationCompleteness Unification.UnificationTermination.
-Require Rule.RuleFormulas Rule.RuleTranslation
-  Rule.Preparation.RulePreparationDerive
-  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge
-  Rule.Derived.RuleDerivedEnvironment Rule.Derived.RuleDerivedTelescope
-  Rule.Derived.RuleDerivedActualWitnesses
-  Rule.RuleInstantiation Rule.Preparation.RulePreparation
-  Rule.Search.RuleSearch Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
-  Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Scheduling.RuleSearchScheduling
-  Rule.Search.Freshness.RuleSearchFreshness Rule.Search.Freshness.RuleSearchFreshnessConnection
-  Rule.Search.Freshness.RuleSearchFreshnessSupport
-  Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant
-  Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
-  Rule.Search.RuleSearchSoundness
-  Rule.Search.RuleSearchBridge
+Require Import Terms Store Pure.PureFormulas Pure.PureSolution
+  Pure.Uniform.PureUniform Substitution.SubstitutionNormal.
+Require Rule.RuleFormulas Rule.RuleTranslation Rule.RuleTranslationContext
+  Rule.RuleInstantiation Rule.MatchingSyntax.RuleMatchingSyntax
+  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Preparation.RulePreparationSymbolicInterface
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge
+  Rule.Derived.RuleDerivedEnvironment Rule.Derived.RuleDerivedTelescope.
+Require Import Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
 Module RD := RulePreparationDerive.
 Module Bridge := RuleReductionSyntacticBridge.
-Module Sound := RuleSearchBridge.
+Module Sound := RuleTranslationContext.
 Module SG := RulePreparationSymbolicGeneralization.
 Module PF := PureFormulas.
 Module RP := RulePreparation.
 Module RI := RuleInstantiation.
 Module DE := RuleDerivedEnvironment.
 Module DT := RuleDerivedTelescope.
-Module SC := RuleSearchCompleteness.
-Module SI := RulePreparationSymbolicInterface.
-Module RS := RuleSearch.
-Module RSI := RuleSearchInvariants.
-Module Sched := RuleSearchScheduling.
 
 (** * Инстанцирование символической секвенции
 
@@ -185,7 +166,7 @@ Proof.
   intros. unfold RP.close_goal.
   apply (proj1 symbolic_solution_binders_formulas).
   intros b. unfold solution_environment.
-  symmetry. apply RuleReductionSyntacticMatching.solution_term_runtime.
+  symmetry. apply Terms.solution_term_runtime.
 Qed.
 
 (** Если все имена телескопа неподвижны для [rho], то открытие до и после
@@ -227,11 +208,11 @@ Theorem symbolic_prepare_after_solution :
   forall B old level (initial alpha : variable -> runtime_term)
     (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B)),
-    (forall x, In x (SC.symbolic_fresh old level n) -> alpha x = LVar x) ->
-    SC.symbolic_prepare old level initial (solution_environment alpha env)
+    (forall x, In x (Terms.symbolic_fresh old level n) -> alpha x = LVar x) ->
+    RulePreparationSymbolic.symbolic_prepare old level initial (solution_environment alpha env)
       (RD.sigma_subst_goal alpha q) n (RD.sigma_subst_goal alpha a)
       (RD.sigma_subst_clause alpha d) =
-    match SC.symbolic_prepare old level
+    match RulePreparationSymbolic.symbolic_prepare old level
       (fun x => instance initial (alpha x)) env q n a d with
     | Some (vs, a', d', matching) =>
         Some (vs, RD.sigma_subst_goal alpha a',
@@ -240,14 +221,14 @@ Theorem symbolic_prepare_after_solution :
     end.
 Proof.
   intros B old level initial alpha env q n a d Fix.
-  set (vs := SC.symbolic_fresh old level n) in *.
+  set (vs := Terms.symbolic_fresh old level n) in *.
   set (ts := map (fun x => @LVar Empty_set x) vs).
   assert (Fixed : forall t, In t ts -> instance alpha t = t).
   { intros t InT. unfold ts in InT.
     apply in_map_iff in InT as [x [<- InX]]. simpl. now rewrite Fix. }
   pose proof (proj1 symbolic_open_telescope_solution n B a ts alpha Fixed) as A.
   pose proof (proj2 symbolic_open_telescope_solution n B d ts alpha Fixed) as D.
-  unfold SC.symbolic_prepare. fold vs. fold ts.
+  unfold RulePreparationSymbolic.symbolic_prepare. fold vs. fold ts.
   rewrite A, D, !symbolic_close_solution_goal.
   rewrite !(proj1 Bridge.bridge_sigma_subst_comp).
   destruct (RuleMatchingSyntax.match_goal_full closed_environment
@@ -258,18 +239,9 @@ Proof.
       (RP.close_goal env q)) StoreImpl.empty); reflexivity.
 Qed.
 
-(** Тождественная оценка свободных имён. *)
-Definition symbolic_identity (x : variable) : runtime_term := LVar x.
-
-(** Тождественная оценка соблюдает уровни. *)
-Lemma symbolic_identity_scoped : scoped_instance symbolic_identity.
-Proof. intros x. unfold symbolic_identity. simpl. lia. Qed.
-
 (** Пустое хранилище конструктивно нормализуется. *)
 Lemma symbolic_empty_normal : store_normalizes StoreImpl.empty.
-Proof.
-  intros x t Lookup. rewrite StoreImpl.lookup_empty in Lookup. discriminate.
-Qed.
+Proof. exact empty_store_normalizes. Defined.
 
 (** Каноническая нормальная подстановка пустого хранилища поточечно
     тождественна. Это следует из единственности наблюдения нормальной формы
@@ -287,52 +259,10 @@ Proof.
   simpl in E. rewrite instance_identity in E. symmetry. exact E.
 Qed.
 
-(** * Поточечные оценки и продолжение после выбора
+(** ** Инстанцирование продолжения после выбора
 
     Лексические имена и среды зависимых замыканий остаются неизменными.
     Оценки считаются равными поточечно: равенство функций не требуется. *)
-
-(** Поточечно равные оценки одинаково действуют на синтаксический терм. *)
-Lemma symbolic_solution_term_pointwise :
-  forall B (t : term B) rho sigma,
-    (forall x, rho x = sigma x) ->
-    solution_term rho t = solution_term sigma t.
-Proof.
-  intros B t. induction t; intros rho sigma Eq; simpl; try reflexivity.
-  - now rewrite Eq.
-  - now rewrite (IHt1 rho sigma Eq), (IHt2 rho sigma Eq).
-Qed.
-
-(** Поточечное равенство сохраняется при обходе всех частей вложенного
-    [GRule], включая телескоп и тела программных формул. *)
-Lemma symbolic_solution_rule_pointwise :
-  (forall B (g : RF.goal B) rho sigma,
-    (forall x, rho x = sigma x) ->
-    RD.sigma_subst_goal rho g = RD.sigma_subst_goal sigma g) /\
-  (forall B (d : RF.clause B) rho sigma,
-    (forall x, rho x = sigma x) ->
-    RD.sigma_subst_clause rho d = RD.sigma_subst_clause sigma d).
-Proof.
-  apply RF.formula_mutual_ind; intros; simpl;
-    try reflexivity;
-    try solve [f_equal; eauto using symbolic_solution_term_pointwise].
-Qed.
-
-(** [symbolic_prepare] зависит от начальной оценки только через её
-    поточечное действие. Результат matcher сравнивается буквально. *)
-Lemma symbolic_prepare_initial_pointwise :
-  forall B old level rho sigma (env : environment B) q n
-    (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B)),
-    (forall x, rho x = sigma x) ->
-    SC.symbolic_prepare old level rho env q n a d =
-      SC.symbolic_prepare old level sigma env q n a d.
-Proof.
-  intros B old level rho sigma env q n a d Eq.
-  unfold SC.symbolic_prepare.
-  rewrite (proj1 symbolic_solution_rule_pointwise _ _ rho sigma Eq).
-  rewrite (proj1 symbolic_solution_rule_pointwise _ _ rho sigma Eq).
-  reflexivity.
-Qed.
 
 (** После инстанцирования секвенции по [alpha] её вложенная подготовка с
     тождественной начальной оценкой даёт тот же matcher, что подготовка
@@ -342,11 +272,11 @@ Qed.
 Theorem symbolic_prepare_instantiated_identity :
   forall B old level alpha (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B)),
-    (forall x, In x (SC.symbolic_fresh old level n) -> alpha x = LVar x) ->
-    SC.symbolic_prepare old level symbolic_identity
+    (forall x, In x (Terms.symbolic_fresh old level n) -> alpha x = LVar x) ->
+    RulePreparationSymbolic.symbolic_prepare old level symbolic_identity
       (solution_environment alpha env) (RD.sigma_subst_goal alpha q) n
       (RD.sigma_subst_goal alpha a) (RD.sigma_subst_clause alpha d) =
-    match SC.symbolic_prepare old level alpha env q n a d with
+    match RulePreparationSymbolic.symbolic_prepare old level alpha env q n a d with
     | Some (vs, a', d', matching) =>
         Some (vs, RD.sigma_subst_goal alpha a',
           RD.sigma_subst_clause alpha d', matching)
@@ -433,14 +363,14 @@ Lemma symbolic_continuation_nested_prepare :
     old level (nested_q : RF.goal B) n
     (nested_a : RF.goal (RF.binders n B))
     (nested_d : RF.clause (RF.binders n B)) nested_k,
-    (forall x, In x (SC.symbolic_fresh old level n) -> alpha x = LVar x) ->
+    (forall x, In x (Terms.symbolic_fresh old level n) -> alpha x = LVar x) ->
     let v := symbolic_continuation_after alpha matching ctx env q a d vs
       (RF.GRule nested_q n nested_a nested_d nested_k) in
-    SC.symbolic_prepare old level symbolic_identity (view_proof_env B v)
+    RulePreparationSymbolic.symbolic_prepare old level symbolic_identity (view_proof_env B v)
       (RD.sigma_subst_goal alpha nested_q) n
       (RD.sigma_subst_goal alpha nested_a)
       (RD.sigma_subst_clause alpha nested_d) =
-    match SC.symbolic_prepare old level (view_initial B v) (view_source_env B v)
+    match RulePreparationSymbolic.symbolic_prepare old level (view_initial B v) (view_source_env B v)
       nested_q n nested_a nested_d with
     | Some (fresh, opened_a, opened_d, m) =>
         Some (fresh, RD.sigma_subst_goal alpha opened_a,
@@ -466,7 +396,7 @@ Definition symbolic_prepare_evaluated {B} (old level : nat)
     (initial : variable -> runtime_term) (evaluated : environment B)
     (q : RF.goal B) n (a : RF.goal (RF.binders n B))
     (d : RF.clause (RF.binders n B)) :=
-  let vs := SC.symbolic_fresh old level n in
+  let vs := Terms.symbolic_fresh old level n in
   let ts := map (fun x => LVar x) vs in
   let a' := RI.open_telescope_goal (Cst 0) ts n a in
   let d' := RI.open_telescope_clause (Cst 0) ts n d in
@@ -486,9 +416,9 @@ Lemma symbolic_prepare_evaluated_source :
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B)),
     symbolic_prepare_evaluated old level initial
       (solution_environment initial env) q n a d =
-    SC.symbolic_prepare old level initial env q n a d.
+    RulePreparationSymbolic.symbolic_prepare old level initial env q n a d.
 Proof.
-  intros. unfold symbolic_prepare_evaluated, SC.symbolic_prepare.
+  intros. unfold symbolic_prepare_evaluated, RulePreparationSymbolic.symbolic_prepare.
   now rewrite !symbolic_close_solution_goal.
 Qed.
 
@@ -541,5 +471,5 @@ Lemma symbolic_prepare_evaluated_actual :
       Some (vs, a', d', matching).
 Proof.
   intros. rewrite symbolic_prepare_evaluated_source.
-  eapply SC.symbolic_prepare_prepare; exact H.
+  eapply RulePreparationSymbolic.symbolic_prepare_prepare; exact H.
 Qed.

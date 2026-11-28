@@ -14,8 +14,9 @@ Module PI := PureSearchInvariants.
 
 (** * Ответ поиска и чистый равномерный вывод
 
-    Здесь собраны свойства унификации, повышения границы и корректности
-    нормальной подстановки ответа, используемые синтаксическим маршрутом.
+    Этот модуль — боковая опора синтаксического маршрута Rule, а не этап
+    доказательства полноты чистого поиска. Здесь собраны свойства унификации,
+    повышения границы и корректности нормальной подстановки ответа.
     Локальные обёртки и частные случаи прежнего маршрута сохранены среди
     проверочных материалов. Условное сведение ответов Rule-поиска дано в
     [Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction], а
@@ -223,25 +224,7 @@ Lemma formula_term_wf_lift : forall B n level (u : runtime_term),
   runtime_wf n level u ->
   formula_term_wf n level (lift_runtime (B := B) u).
 Proof.
-  intros B n level u; induction u as [x|x|z|c|a IHa b IHb]; simpl;
-    intros [Ids Sc].
-  - (* логическая переменная *)
-    split.
-    + exact (Ids (fst x) (or_introl eq_refl)).
-    + exact Sc.
-  - (* eigen-переменная *)
-    split.
-    + exact (Ids (fst x) (or_introl eq_refl)).
-    + exact Sc.
-  - destruct z.
-  - (* константа *)
-    exact I.
-  - (* пара *)
-    apply ids_below_pair in Ids as [IA IB].
-    destruct Sc as [SA SB].
-    split.
-    + exact (IHa (conj IA SA)).
-    + exact (IHb (conj IB SB)).
+  intros B n level u. exact (proj2 (formula_term_wf_lift_runtime B n level u)).
 Qed.
 
 (** Корректность терма с типизированными связанными переменными сохраняется при

@@ -1,7 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Pure.PureSolution HM.Program.HMProgram
-  Pure.Herbrand.PureHerbrandOpenCompleteness
   HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack
   HM.Constraints.HMConstraintsExtraction HM.Constraints.HMConstraintsLayout
   HM.Constraints.HMConstraintsCanonical
@@ -116,7 +115,7 @@ Proof.
   exists key. split; [exact Name|].
   eapply RU_atom with (c := c).
   - apply in_or_app. now left.
-  - rewrite PureUniformStructural.instantiate_runtime.
+  - rewrite Terms.instantiate_runtime.
     now apply hm_reconstruction_mono_back.
 Qed.
 

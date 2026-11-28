@@ -223,7 +223,8 @@ Lemma hm_let_synthetic_derive :
     hm_let_synthetic_query hm_open_premise hm_open_conclusion [(2, 1)]
     hm_let_synthetic_match [] = hm_let_synthetic_scheme.
 Proof.
-  unfold RD.derive_ctx, RD.derive, RD.context_free_support, hm_prepared_state.
+  unfold RD.derive_ctx, RD.derive, store_lookup_instance,
+    RD.context_free_support, hm_prepared_state.
   cbn [flat_map store RD.goal_free_norm RD.clause_free_norm RD.term_free_norm].
   unfold hm_let_synthetic_query, hm_open_premise, hm_open_conclusion,
     hm_let_synthetic_match, hm_let_synthetic_scheme, hm_let_synthetic_type,

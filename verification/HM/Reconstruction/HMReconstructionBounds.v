@@ -1,22 +1,23 @@
 From Stdlib Require Import List Arith.
 Require Import Terms Pure.PureFormulas Pure.PureSolution
-  Pure.Herbrand.PureHerbrandOpenCompleteness
   HM.Program.HMProgram HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
-Require Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearchBridge
+Require Rule.RuleFormulas Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicInterface.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
-Module RB := RuleSearchBridge.
+Module RB := RuleTranslationContext.
 Module SI := RulePreparationSymbolicInterface.
 
 (** * Корректность и факторизация для обратной реконструкции
 
-    Здесь не предполагается существование реконструированного вывода.
-    Полная корректность сырого контекста является явной предпосылкой.
-    Связанные переменные раскрываются через окружение, факторизация
-    касается логических переменных ниже заданной границы, а сохранённый
+    Здесь готовятся границы корректности и леммы переноса, а не сам
+    ранговый вывод. Корректность сырого контекста и, в леммах переноса,
+    факторизация предъявляются явно. Граница факторизации указывает,
+    на каких исходных логических именах сравниваются подстановки;
+    граница корректности покрывает также имена в их образах.
+    Связанные переменные раскрываются через окружение, а сохранённый
     список eigen-имён передаётся как аргумент запроса, не как опора. *)
 
 (** Одна прямоугольная граница обеспечивает корректность всего помеченного

@@ -3,15 +3,18 @@ Import ListNotations.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram
   HM.Lexical.HMLexical HM.Lexical.HMLexicalStack HM.Constraints.HMConstraintsExtraction
   HM.Constraints.HMConstraintsWitness.
-Require Import Unification.Unification.
+Require Import Unification.UnificationEquations.
 Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
 (** * Структурное расположение слотов фактной схемы
 
     Этот слой строит единственный результат для фиксированных исходной
-    схемы, окружения, границы и уровня, не рассматривая чистые выводы и
-    конкретные свидетели. Он не утверждает пока существования полного
-    layout выражения или его главности. *)
+    схемы, окружения, границы и уровня. Раскладка (layout) назначает
+    символические слоты; она не выбирает термы, которыми фактический
+    вывод открывает кванторы. Для выражения раскладка дополнительно
+    записывает уравнения, а модель — отдельная подстановка, которая
+    должна их удовлетворять. Однозначность раскладки схемы сама по себе
+    не даёт ни раскладки всего выражения, ни модели, ни главности. *)
 
 (** Линейная схема состоит из конечного телескопа [forall] и одного
     атома [binding]. Конъюнкция здесь не принимается: разные её ветви
@@ -54,6 +57,34 @@ Fixpoint hm_layout_fact {B} (c : marked_clause B) :
       end
   | _ => fun _ _ _ _ => None
   end.
+
+(** Число внешних кванторов фактной схемы не зависит от окружения. *)
+Fixpoint hm_layout_fact_depth {B} (c : marked_clause B) : nat :=
+  match c with
+  | MDForall body => S (hm_layout_fact_depth body)
+  | _ => 0
+  end.
+
+(** Успешное раскрытие выделяет ровно по слоту на внешний квантор,
+    включая вакуумные кванторы. *)
+Lemma hm_layout_fact_length :
+    forall B (c : marked_clause B) env key start level stop slots typ,
+    hm_layout_fact c env key start level = Some (stop, slots, typ) ->
+    length slots = hm_layout_fact_depth c.
+Proof.
+  intros B c. induction c; intros env key start level stop slots typ Run;
+    cbn [hm_layout_fact hm_layout_fact_depth] in Run |- *; try discriminate.
+  - destruct (Nat.eq_dec n hm_binding); [|discriminate].
+    destruct (instantiate env t) as [x|x|x|k|a b]; try discriminate.
+    destruct a as [z|k|z|tag|u v]; try discriminate.
+    destruct (variable_eq_dec k key); [|discriminate].
+    inversion Run. reflexivity.
+  - destruct (hm_layout_fact c (extend_environment (LVar (start, level)) env)
+      key (S start) level) as [[[next tail] result]|] eqn:Inner;
+      try discriminate.
+    inversion Run; subst. simpl. f_equal.
+    exact (IHc _ _ _ _ _ _ _ Inner).
+Qed.
 
 (** Линейная форма является частным случаем ранее использованной фактной
     грамматики, но не наоборот. *)

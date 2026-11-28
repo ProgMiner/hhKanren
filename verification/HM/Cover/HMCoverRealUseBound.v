@@ -13,12 +13,14 @@ Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module SI := RulePreparationSymbolicInterface.
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 
 (** * Реальное использование на исходной границе *)
 
@@ -61,7 +63,7 @@ Theorem hm_cover_real_use_at_source_bound :
     hm_layout_stack_linear frames ->
     ids_below (fst slot) (instantiate env v5) ->
     instance rho (instantiate env v5) = value ->
-    SC.symbolic_prepare old old_level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old old_level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->

@@ -5,13 +5,13 @@ Require Import Terms Store Streams Substitution.Substitution
   Pure.Uniform.PureUniformObservations Pure.Search.PureSearchLifting
   Pure.Search.PureSearchPreparation
   Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearch
-  Rule.Search.RuleSearchBridge
+  Rule.RuleTranslationContext
   Rule.Reduction.Certificate.RuleReductionCertificateFinite.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
 Module RS := RuleSearch.
-Module Sound := RuleSearchBridge.
+Module Sound := RuleTranslationContext.
 Module Cert := RuleReductionCertificateFinite.
 
 (** * Начальные случаи извлечения

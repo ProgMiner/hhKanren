@@ -1,8 +1,8 @@
 From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniform
-  Rule.Preparation.RulePreparationSymbolicInterface
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations.
+  Rule.Reduction.Demand.RuleReductionDemandAnnotations
+  tests.RuleSymbolicInterfaceExamples.
 
 (** * Смена выбранной ветви при замене закона
 

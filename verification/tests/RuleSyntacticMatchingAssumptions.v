@@ -10,7 +10,7 @@ Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticMatching.
 Require Import tests.RuleSyntacticMatchingExamples.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
-Print Assumptions lift_runtime_id.
+Print Assumptions lift_runtime_runtime.
 Print Assumptions solution_term_runtime.
 Print Assumptions tree_goal_norm.
 Print Assumptions tree_goal_solution.

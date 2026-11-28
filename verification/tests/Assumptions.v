@@ -3,7 +3,7 @@ Require Import Terms Substitution.SubstitutionLower
   Unification.UnificationCompleteness
   Unification.UnificationTermination
   Matching.Matching Matching.MatchingSoundness
-  Matching.MatchingCompleteness.
+  Matching.MatchingCompleteness tests.MatchingSpecializations.
 
 Print Assumptions match_term_sound.
 Print Assumptions match_term_model_sound.

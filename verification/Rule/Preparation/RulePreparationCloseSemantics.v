@@ -1,3 +1,4 @@
+Require Import Rule.RuleInstantiationSemantics.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Kripke
@@ -97,28 +98,6 @@ Ltac supp_side L :=
 
 Section CloseSemantics.
   Context (M : kripke_model).
-
-  (** ** Переоценки логических имён
-
-      [reassign_logical] заменяет значение одного логического имени;
-      [reassign_many] — значения всех имён списка (поэлементно, через
-      разрешимое вхождение). Связанные и eigen-компоненты не трогаются. *)
-
-  Definition reassign_logical {B} (rho : valuation M B) (x : variable)
-      (a : individual M) : valuation M B :=
-    {| logical_value := fun y =>
-         if variable_eq_dec y x then a else logical_value M rho y;
-       eigen_value := eigen_value M rho;
-       bound_value := bound_value M rho |}.
-
-  Fixpoint reassign_many {B} (rho : valuation M B)
-      (assign : variable -> individual M) (qs : list variable)
-      : valuation M B :=
-    match qs with
-    | [] => rho
-    | x :: qs' =>
-        reassign_logical (reassign_many rho assign qs') x (assign x)
-    end.
 
   (** ** Оценка термов по списку имён
 
@@ -573,10 +552,10 @@ Section CloseSemantics.
 
   Lemma sigma_valuation_reassign_id : forall B x (rho : valuation M B)
       a y,
-    logical_value M (RulePreparationForwardSound.sigma_valuation M
-        (reassign_logical rho x a)
+    logical_value M (substituted_valuation M
+        (reassign_logical M rho x a)
         (fun z => if variable_eq_dec z x then LVar x else LVar z)) y =
-    logical_value M (reassign_logical rho x a) y.
+    logical_value M (reassign_logical M rho x a) y.
   Proof.
     intros B x rho a y. cbn.
     destruct (variable_eq_dec y x) as [E|E].
@@ -589,11 +568,11 @@ Section CloseSemantics.
   Qed.
 
   Lemma open_agree_id_close : forall B x (rho : valuation M B) a,
-    RI.open_agree M (fun o : option B => o) (LVar x)
-      (Kripke.extend M a (reassign_logical rho x a))
-      (reassign_logical rho x a).
+    Kripke.open_agree M (fun o : option B => o) (LVar x)
+      (Kripke.extend M a (reassign_logical M rho x a))
+      (reassign_logical M rho x a).
   Proof.
-    intros B x rho a. unfold RI.open_agree; simpl. split; [|split].
+    intros B x rho a. unfold Kripke.open_agree; simpl. split; [|split].
     - intro y. reflexivity.
     - intro y. reflexivity.
     - intro b0. destruct b0 as [b1|].
@@ -616,7 +595,7 @@ Section CloseSemantics.
   Lemma close_body_rule_forces : forall B x (d : RF.clause B) w
       (rho : valuation M B),
     (forall v a, future M w v -> domain M v a ->
-       RT.rule_forces_clause M v (reassign_logical rho x a) d) ->
+       RT.rule_forces_clause M v (reassign_logical M rho x a) d) ->
     forall v a, future M w v -> domain M v a ->
       RT.rule_forces_clause M v (Kripke.extend M a rho) (RD.close_body x d).
   Proof.
@@ -624,20 +603,20 @@ Section CloseSemantics.
     (* Инвариантность: перенос значения логической переменной [x] на [a]. *)
     rewrite (proj2 (rule_forces_supp_agrees) (option B)
       (RD.close_body x d) v (Kripke.extend M a rho)
-      (Kripke.extend M a (reassign_logical rho x a)));
+      (Kripke.extend M a (reassign_logical M rho x a)));
       [|intros y I | intro y | intro b].
     - (* семантика [rename_open] с [det := id] и [t := LVar x] *)
-      rewrite <- (proj2 (RI.rename_open_semantics M) (option B)
+      rewrite <- (proj2 (RuleInstantiationSemantics.rename_open_semantics M) (option B)
         (RD.close_body x d) B (fun o : option B => o) (LVar x) _ _
         (open_agree_id_close B x rho a) v).
       rewrite (close_body_subst_fusion B x (LVar x) d).
       rewrite (proj2 (RulePreparationForwardSound.sigma_subst_rule_forces M) B d
         (fun y => if variable_eq_dec y x then LVar x else LVar y) v
-        (reassign_logical rho x a)).
+        (reassign_logical M rho x a)).
       rewrite (proj2 (rule_forces_supp_agrees) B d v
-        (RulePreparationForwardSound.sigma_valuation M (reassign_logical rho x a)
+        (substituted_valuation M (reassign_logical M rho x a)
           (fun y => if variable_eq_dec y x then LVar x else LVar y))
-        (reassign_logical rho x a));
+        (reassign_logical M rho x a));
         [|intros y I; exact (sigma_valuation_reassign_id B x rho a y)
         | intro y; reflexivity | intro b; reflexivity].
       exact (Hyp v a Fv Da).
@@ -649,91 +628,12 @@ Section CloseSemantics.
     - destruct b as [b0|]; reflexivity.
   Qed.
 
-  (** ** Мост для [close_many]
-
-      Индукция по списку замыкаемых имён. Гипотеза универсальна по
-      базовой оценке: на шаге свёртки тело уже есть [close_many qs d] при
-      переоценённой базе. *)
-
-  (** Коммутация переоценки внешнего имени с шагом свёртки: при
-      [x ∉ qs] переоценка базы на [x] и последующая свёртка [qs]
-      совпадают поточечно со свёрткой списка [x :: qs] с согласованным
-      семейством значений. Без непересечения неверно. *)
-
-  Lemma reassign_many_eigen : forall B (rho : valuation M B)
-      (assign : variable -> individual M) (qs : list variable) y,
-    eigen_value M (reassign_many rho assign qs) y = eigen_value M rho y.
-  Proof.
-    intros B rho assign qs; induction qs as [|q qs IH]; intro y.
-    - reflexivity.
-    - simpl. exact (IH y).
-  Qed.
-
-  Lemma reassign_many_bound : forall B (rho : valuation M B)
-      (assign : variable -> individual M) (qs : list variable) b,
-    bound_value M (reassign_many rho assign qs) b = bound_value M rho b.
-  Proof.
-    intros B rho assign qs; induction qs as [|q qs IH]; intro b.
-    - reflexivity.
-    - simpl. exact (IH b).
-  Qed.
-
-  Lemma reassign_many_base_reassign : forall B (x : variable) a
-      (qs : list variable) (rho : valuation M B)
-      (assign : variable -> individual M),
-    (forall y, y <> x ->
-       logical_value M rho y = logical_value M (reassign_logical rho x a) y) ->
-    forall y, y <> x ->
-      logical_value M (reassign_many rho assign qs) y =
-      logical_value M (reassign_many (reassign_logical rho x a) assign qs) y.
-  Proof.
-    intros B x a qs. induction qs as [|q qs IH]; intros rho assign Ag y Ny.
-    - exact (Ag y Ny).
-    - simpl. destruct (variable_eq_dec y q) as [E|E].
-      + subst y. reflexivity.
-      + exact (IH rho assign Ag y Ny).
-  Qed.
-
-  Lemma reassign_many_commute : forall B (x : variable) (qs : list variable)
-      (rho : valuation M B) (assign : variable -> individual M) a,
-    ~ In x qs ->
-    forall y,
-      logical_value M (reassign_many (reassign_logical rho x a) assign qs) y =
-      logical_value M (reassign_many rho
-        (fun y0 => if variable_eq_dec y0 x then a else assign y0) (x :: qs)) y.
-  Proof.
-    intros B x qs. induction qs as [|q qs IH]; intros rho assign a Nd y.
-    - simpl. destruct (variable_eq_dec y x) as [E|E].
-      + subst y. destruct (variable_eq_dec x x) as [E2|NE2].
-        * reflexivity.
-        * exfalso. exact (NE2 eq_refl).
-      + reflexivity.
-    - simpl.
-      assert (Nd' : x <> q /\ ~ In x qs) by
-        (split; intro C; apply Nd; [left; exact (eq_sym C) | right; exact C]).
-      destruct Nd' as [NdQ Nd0].
-      destruct (variable_eq_dec y q) as [Eq|NEq].
-      + subst y. destruct (variable_eq_dec q x) as [Ex|NEx].
-        * subst q. exfalso. exact (NdQ eq_refl).
-        * destruct (variable_eq_dec q q) as [Eqq|NEqq].
-          -- reflexivity.
-          -- exfalso. exact (NEqq eq_refl).
-      + destruct (variable_eq_dec y x) as [Ex|NEx0].
-        * subst y. pose proof (IH rho assign a Nd0 x) as IHx. cbn in IHx.
-          destruct (variable_eq_dec x x) as [Exx|NExx].
-          -- exact IHx.
-          -- exfalso. exact (NExx eq_refl).
-        * pose proof (IH rho assign a Nd0 y) as IHy. cbn in IHy.
-          destruct (variable_eq_dec y x) as [Ex|NEx].
-          -- exfalso. exact (NEx0 Ex).
-          -- exact IHy.
-  Qed.
-
-  (** ** Мост для [close_many]
+  (** ** Истинность после закрытия списка имён
 
       Индукция по списку замыкаемых имён; [NoDup] необходим для
       разложения переоценок. Гипотеза универсальна по базовой оценке и по
-      будущим мирам. *)
+      будущим мирам: оставшееся тело рассматривается уже при переоценённой
+      базе. *)
 
   Lemma close_many_rule_forces : forall B (qs : list variable)
       (d : RF.clause B) w (rho : valuation M B),
@@ -742,7 +642,7 @@ Section CloseSemantics.
     (forall (rho' : valuation M B) v assign,
        future M w v ->
        (forall x, In x qs -> domain M v (assign x)) ->
-       RT.rule_forces_clause M v (reassign_many rho' assign qs) d) ->
+       RT.rule_forces_clause M v (reassign_many M rho' assign qs) d) ->
     RT.rule_forces_clause M w rho (RD.close_many qs d).
   Proof.
     intros B qs d. induction qs as [|x qs IH]; intros w rho Nd FreshD Hyp.
@@ -757,22 +657,22 @@ Section CloseSemantics.
       simpl.
       apply (close_body_rule_forces B x (RD.close_many qs d) w rho).
       intros v a Fv Da.
-      apply (IH v (reassign_logical rho x a) Nd0 FreshD0).
+      apply (IH v (reassign_logical M rho x a) Nd0 FreshD0).
       intros rho2 v2 assign2 Fv2 D2.
       rewrite (proj2 (rule_forces_supp_agrees) B d v2
-        (reassign_many rho2 assign2 qs)
-        (reassign_many (reassign_logical rho2 x a) assign2 qs));
+        (reassign_many M rho2 assign2 qs)
+        (reassign_many M (reassign_logical M rho2 x a) assign2 qs));
         [|intros y I'; destruct (variable_eq_dec y x) as [E|E]
-        | intro y; rewrite !reassign_many_eigen; reflexivity
-        | intro b; rewrite !reassign_many_bound; reflexivity].
+         | intro y; rewrite !(reassign_many_eigen M); reflexivity
+         | intro b; rewrite !(reassign_many_bound M); reflexivity].
       * rewrite (proj2 (rule_forces_supp_agrees) B d v2
-          (reassign_many (reassign_logical rho2 x a) assign2 qs)
-          (reassign_many rho2
+          (reassign_many M (reassign_logical M rho2 x a) assign2 qs)
+          (reassign_many M rho2
             (fun y0 => if variable_eq_dec y0 x then a else assign2 y0)
             (x :: qs)));
-          [|intros y I'; exact (reassign_many_commute B x qs rho2 assign2 a Nx y)
-          | intro y; rewrite !reassign_many_eigen; reflexivity
-          | intro b; rewrite !reassign_many_bound; reflexivity].
+          [|intros y I'; exact (reassign_many_commute M B x qs rho2 assign2 a Nx y)
+           | intro y; rewrite !(reassign_many_eigen M); reflexivity
+           | intro b; rewrite !(reassign_many_bound M); reflexivity].
         exact (Hyp rho2 v2
           (fun y0 => if variable_eq_dec y0 x then a else assign2 y0)
           (future_trans M w v v2 Fv Fv2)
@@ -809,7 +709,7 @@ Section CloseSemantics.
                 end
             end)).
       * subst y. exfalso. exact (FreshD x (or_introl eq_refl) I').
-      * exact (reassign_many_base_reassign B x a qs rho2 assign2
+      * exact (reassign_many_base_reassign M B x a qs rho2 assign2
           (fun y0 NE =>
              match variable_eq_dec y0 x as s0
                return (logical_value M rho2 y0 =
@@ -844,7 +744,7 @@ Theorem close_many_bridge_pure : forall (M : kripke_model) B
   (forall (rho' : valuation M B) v assign,
      future M w v ->
      (forall x, In x qs -> domain M v (assign x)) ->
-     forces_clause M v (reassign_many M rho' assign qs)
+      forces_clause M v (reassign_many M rho' assign qs)
        (RT.translate_clause d)) ->
   forces_clause M w rho (RT.translate_clause (RD.close_many qs d)).
 Proof.
@@ -857,13 +757,7 @@ Proof.
           (Hyp rho' v assign Fv Doms)))).
 Qed.
 
-(** ** Отчёт об основаниях
-
-    Доказано полностью ([Qed]), без аксиом, функциональной
-    экстенсиональности, [Eqdep] и равенства доказательств; доказанная
-    [RulePreparationDerive.close_body_open] не используется (вместо неё — доказанный
-    [RulePreparationDerive.close_subst_fusion] с [det := id] и семантика
-    [rename_open]). Истинность закрытой программной формулы следует из
-    предъявленной гипотезы об истинности тела: мост редукционный, гипотеза квантифицируется по всем
-    будущим мирам и элементам их областей; корректность области переоценок
-    ([domain_future]) используется явно. Общая soundness не заявляется. *)
+(** Тем самым для истинности закрытой программной формулы достаточно
+    истинности её тела при указанных переоценках во всех будущих мирах.
+    Перенос принадлежности области использует [domain_future]. Этот мост
+    не говорит о корректности исполнения поиска. *)

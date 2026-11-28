@@ -1,6 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms Unification.Unification
+Require Import Terms Unification.UnificationEquations
   HM.Constraints.HMConstraintsExtraction HM.Constraints.HMConstraintsWitness.
 
 (** * Композиция конечных назначений для независимых ветвей

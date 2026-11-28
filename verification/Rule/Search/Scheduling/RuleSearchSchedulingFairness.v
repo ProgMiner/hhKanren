@@ -190,7 +190,7 @@ Proof.
   intros B s S S' env q a d vs sigma ctx.
   unfold RulePreparationDerive.derive_ctx.
   rewrite (context_free_support_witness_independent (store s) S S' ctx).
-  unfold RulePreparationDerive.derive.
+  unfold RulePreparationDerive.derive, store_lookup_instance.
   rewrite (proj1 normalized_support_witness_independent B q
     (store s) S S' env).
   rewrite (proj1 normalized_support_witness_independent B a
@@ -221,10 +221,12 @@ Qed.
 
 (** * Справедливость планировщика поиска с [GRule]
 
-    Здесь доказывается только планирование конечных наблюдений. Утверждения
-    не устанавливают существование или корректность производной формулы
-    [RulePreparationDerive.derive_ctx]: для произведений явно предъявляется готовность
-    всех фактически возникающих продолжений. *)
+    Здесь доказывается только перенос конечных наблюдений в составной
+    поток. В применении к полноте индукция даёт наблюдение ответа
+    продолжения, а планировщик переносит его в исходное исполнение.
+    Справедливость не строит ответ продолжения и не доказывает свойств
+    [RulePreparationDerive.derive_ctx]; для произведений предъявляется
+    готовность всех фактически возникающих продолжений. *)
 
 (** Функциональность шага — явное структурное условие синхронизации двух
     независимо заданных исполнений одного поддерева. Она не предполагает

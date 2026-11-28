@@ -95,45 +95,6 @@ Proof.
     [exact U | apply lifting_context_rel_refl | exact E].
 Qed.
 
-(** Инстанцирование runtime-терма не зависит от окружения: связанных имён в
-    нём нет, поэтому раскрытие ничего не меняет. *)
-Lemma instantiate_runtime : forall (env : environment Empty_set)
-    (t : runtime_term),
-    instantiate env t = t.
-Proof.
-  intros env t. induction t as [x|x|x|c|a IHa b IHb]; simpl;
-    try reflexivity.
-  - destruct x.
-  - now rewrite IHa, IHb.
-Qed.
-
-(** Вложение runtime-терма в формулу с произвольным типом имён не меняет
-    самих термов: при [B = Empty_set] операция [lift_runtime] — тождество. *)
-Lemma lift_runtime_runtime : forall (t : runtime_term),
-    @lift_runtime Empty_set t = t.
-Proof.
-  intros t. induction t as [x|x|x|c|a IHa b IHb]; simpl;
-    try reflexivity.
-  - destruct x.
-  - now rewrite IHa, IHb.
-Qed.
-
-(** Вложение корректного runtime-терма даёт корректный терм формулы.
-    Ограничения на идентификаторы и уровни переносятся по структуре терма. *)
-Lemma lift_runtime_formula_wf : forall n l B (t : runtime_term),
-    ids_below n t -> scoped_term l t ->
-    formula_term_wf n l (@lift_runtime B t).
-Proof.
-  intros n l B t. induction t as [x|x|x|c|a IHa b IHb];
-    intros I S; simpl in *.
-  - split; [apply I; simpl; auto|exact S].
-  - split; [apply I; simpl; auto|exact S].
-  - destruct x.
-  - trivial.
-  - apply ids_below_pair in I as [IA IB]. destruct S as [SA SB].
-    split; [apply IHa|apply IHb]; auto.
-Qed.
-
 (** Раскрытие корректного терма в корректном окружении не превосходит
     уровень [l]: в раскрытии именно корректного терма в корректном
     окружении нет переменных выше этого уровня. *)

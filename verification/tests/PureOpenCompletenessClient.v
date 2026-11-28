@@ -1,9 +1,11 @@
 From Stdlib Require Import List.
+Require Import Pure.PureSemanticsSolution.
 Require Import Terms Streams Substitution.SubstitutionNormal
-  Pure.PureFormulas Pure.Search.PureSearchInvariants Pure.Search.PureSearchOpenCompleteness.
+  Pure.PureFormulas Pure.Search.PureSearchInvariants
+  Pure.Search.PureSearchCompleteness.
 
 (** Безусловный контракт доступен без исследовательских альтернатив. *)
-Check (@open_semantic_search_completeness : forall B d
+Check (@pure_search_completeness : forall B d
   (e : environment B) level (g : goal B) s rho tr,
   leaf_wf d e level g s -> store_model rho (store s) ->
   scoped_instance rho -> open_solution_valid d e g rho ->
@@ -13,6 +15,7 @@ Check (@open_semantic_search_completeness : forall B d
 
 Fail Check open_semantic_generalization_property_false.
 Fail Check open_exists_equal_no_uniform.
-Print Assumptions open_semantic_search_completeness.
+Fail Check pure_closed_search_completeness.
+Fail Check pure_raised_search_completeness.
+Print Assumptions pure_search_completeness.
 Print Assumptions open_semantic_uniform_bridge.
-Print Assumptions open_raised_semantic_search_complete.

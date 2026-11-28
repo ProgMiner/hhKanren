@@ -2,6 +2,7 @@ From Stdlib Require Import List.
 Require Import Unification.UnificationCompleteness
   Unification.UnificationTermination.
 Require Import Substitution.SubstitutionNormal Substitution.SubstitutionLower.
+Require Import tests.SubstitutionWalkSelfLoop.
 
 (* The former implementation libraries must not exist in a clean build. *)
 Fail Require Import Unification.UnificationMeasure.

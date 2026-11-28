@@ -7,13 +7,13 @@ Require Import Terms Store Substitution.Substitution
   HM.Constraints.HMConstraintsCanonical HM.Constraints.HMConstraintsObservation
   HM.Constraints.HMConstraintsInduction
   HM.Constraints.HMConstraintsLocalPrincipal
-  HM.Positions.HMPositionsIndexed HM.Positions.HMPositionsFamily
+  HM.Positions.HMPositionsFamily
   HM.Positions.HMPositionsSaved HM.Positions.HMPositionsRawContext
   HM.Reconstruction.HMReconstructionLinearFrameOrigin
   HM.Reconstruction.HMReconstructionConditionalPrincipalInput
   HM.Reconstruction.HMReconstructionRootResult
   HM.Lexical.HMLexicalGroundReflection
-  Pure.Uniform.PureUniformStructural Pure.Herbrand.PureHerbrandOpenCompleteness
+  Pure.Uniform.PureUniformStructural
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
@@ -24,7 +24,7 @@ Module SI := RulePreparationSymbolicInterface.
 Module RF := RuleFormulas.
 
 Require Import HM.Reconstruction.HMReconstructionConditionalPrincipalInputCombined.
-Require Import HM.Cover.HMCoverPrincipalBridge.
+Require Import Substitution.SubstitutionCanonical.
 
 (** * Принципиальное решение для достижимой позиции
 
@@ -39,10 +39,12 @@ Require Import HM.Cover.HMCoverPrincipalBridge.
     границей; она не является отдельной теоремой о главном типе HM.
     Границы свежих имён выбираются с учётом выражения, типа и поддержки
     наблюдаемых кадров, после чего чистый вывод реконструируется при [pi].
-    В первом построении общий стек задан явно, а для минимального
-    семейства он извлекается из достижимости позиции. Явная форма нужна
-    и при работе с открытым аргументом среды, после его жёсткого
-    заполнения в доказательстве. *)
+    Здесь общий стек предъявляется явно. В
+    [HMGuidedInputNamesInvariant.hm_complete_reachable_principal_bounds]
+    он извлекается из инвариантов позиции; направляющий инвариант
+    минимального семейства при чтении имён во входе сформулирован там
+    как [hm_complete_minimal_family_guided_indexed_invariant].
+    Протокол для чтения только в целевой оценке строится отдельно. *)
 
 (** Для общего сырого стека строится принципиальный [pi] системы [W+]
     и восстанавливается исходный запрос при [pi]. Ground-свойство образа
@@ -180,105 +182,4 @@ Proof.
       StartBound & Rank & Target).
   exists pi, delta, start, out, hpi, rpi, bpi.
   repeat split; auto.
-Qed.
-
-(** Из сырой корректности, линейного происхождения и чтения в [alpha]
-    извлекаются общие кадры и их список ключей. Лемма не предполагает
-    достижимости отдельно: эти свойства поставляет инвариант позиции.
-    Ground-форма образа выражения выводится из данного чистого вывода
-    запроса, а не предполагается для исходного runtime-терма. *)
-Theorem hm_complete_reachable_principal_bounds :
-    forall B ctx (env : environment B) old level alpha rho
-      (expr ns typ : term B) n
-      (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
-      k bound hq rq rk,
-    let position :=
-      (Guided_indexed_goal B ctx env old level alpha rho
-        (RF.GRule (RF.GAtom hm_typeof (args3 expr ns typ)) n a d k)) in
-    hm_raw_position_wf position ->
-    symbolic_canonical_shape old alpha ->
-    hm_application_position_linear_origin position ->
-    hm_saved_origin position ->
-    scoped_instance rho -> guided_absorbs rho alpha ->
-    ranked_uniform hq rq bound level
-      (marked_solution_context rho (marked_translate_context ctx)) B
-      (solution_environment rho env)
-      (marked_solution_goal rho
-        (marked_translate_goal (RF.GAtom hm_typeof (args3 expr ns typ)))) ->
-    exists names locals frames pi delta start out hpi rpi bpi,
-      ctx = locals ++ hm_context /\
-      hm_application_linear_origin names locals /\
-      hm_layout_stack_linear frames /\
-      (forall theta,
-        hm_constraint_stack theta names frames
-          (marked_solution_context theta (marked_translate_context locals)) /\
-        hm_observed_stack theta names frames
-          (marked_solution_context theta (marked_translate_context locals)) /\
-        hm_lexical_stack names
-          (marked_solution_context theta (marked_translate_context locals))) /\
-      instance alpha (instantiate env ns) = hm_names names /\
-      hm_ground_expression (instance rho (instantiate env expr)) /\
-      old + n <= start /\
-      ids_below start (instantiate env expr) /\
-      ids_below start (instantiate env typ) /\
-      (forall x, In x (hm_observed_frames_support frames) -> fst x < start) /\
-      scoped_instance pi /\ scoped_instance delta /\
-      guided_absorbs pi alpha /\
-      SI.symbolic_factor (old + n) rho pi delta /\
-      hm_layout_expr frames (instance rho (instantiate env expr))
-        (instantiate env typ) start level out /\
-      instance pi (instantiate env expr) = instance rho (instantiate env expr) /\
-      equations_model pi (hm_layout_work out) /\
-      (forall model, scoped_instance model -> guided_absorbs model alpha ->
-        equations_model model
-          ((instantiate env expr, instance rho (instantiate env expr)) ::
-            hm_layout_work out) ->
-        exists residual, scoped_instance residual /\
-          SI.symbolic_factor (old + n) model pi residual) /\
-      old + n <= bpi /\ start <= bpi /\ rpi < S (Nat.max rq rk) /\
-      ranked_uniform hpi rpi bpi level
-        (marked_solution_context pi (marked_translate_context ctx)) B
-        (solution_environment pi env)
-        (marked_solution_goal pi
-          (marked_translate_goal (RF.GAtom hm_typeof (args3 expr ns typ)))).
-Proof.
-  intros B ctx env old level alpha rho expr ns typ n a d k bound hq rq rk.
-  cbn zeta. intros Raw Canon LinearOrigin SavedOrigin Scoped Abs Source.
-  destruct (hm_application_origin_common_frames _ LinearOrigin)
-    as (names & locals & frames & Context & Origin & Linear & Stacks).
-  cbn [hm_family_position_context] in Context.
-  destruct SavedOrigin as (savedNames & savedLocals & SavedContext &
-    SavedOrigin & pending & Focus).
-  cbn [hm_saved_goal hm_saved_target hm_family_position_context] in
-    Focus, SavedContext.
-  destruct Focus as (key & b & savedTyp & Pending & Shape & Key & Query & Cont).
-  destruct (proj1 Query eq_refl) as (value & result & SavedHead).
-  assert (Locals : locals = savedLocals).
-  { apply app_inv_tail with (l := hm_context). congruence. }
-  subst savedLocals.
-  assert (NamesEqual : names = savedNames).
-  { eapply hm_application_fact_stack_names_unique.
-    - apply hm_application_raw_solution_fact_stack with (theta := rho).
-      apply hm_family_origin_is_raw, hm_application_linear_origin_origin.
-      exact Origin.
-    - apply hm_application_raw_solution_fact_stack with (theta := rho).
-      now apply hm_family_origin_is_raw. }
-  subst savedNames.
-  assert (Names : instance alpha (instantiate env ns) = hm_names names).
-  { cbn [args3 instantiate instance] in SavedHead. now inversion SavedHead. }
-  cbn [hm_raw_position_wf RF.goal_wf] in Raw.
-  destruct Raw as (RawContext & RawEnv & RawGoal & _).
-  assert (Ground : hm_ground_expression (instance rho (instantiate env expr))).
-  { eapply hm_application_source_expression_ground; eauto.
-    exact (proj2 (proj2 (Stacks rho))). }
-  destruct (hm_complete_common_stack_principal_bounds B env ctx
-    locals expr ns typ old n level alpha rho names frames bound hq rq rk
-    RawContext RawEnv RawGoal Canon Scoped Abs Context Linear
-    (fun theta => proj1 (Stacks theta))
-    (fun theta => proj1 (proj2 (Stacks theta)))
-    (fun theta => proj2 (proj2 (Stacks theta))) Names Ground Source)
-    as (pi & delta & start & out & hpi & rpi & bpi & Rest).
-  exists names, locals, frames, pi, delta, start, out, hpi, rpi, bpi.
-  split; [exact Context|]. split; [exact Origin|]. split; [exact Linear|].
-  split; [exact Stacks|]. split; [exact Names|]. split; [exact Ground|exact Rest].
 Qed.

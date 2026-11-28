@@ -3,17 +3,18 @@ Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformObservations
-  Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleFormulas Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
 Module RT := RuleTranslation.
 Module SG := RulePreparationSymbolicGeneralization.
 Module SI := RulePreparationSymbolicInterface.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 
 (** * Символические уровни и лексическая область производной
 

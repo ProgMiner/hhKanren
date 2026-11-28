@@ -9,7 +9,9 @@ Require Import Terms.
     подстановки. Вместо этого на конечной поддержке выбранные листья
     временно представляются константами; обратимость ниже требует, чтобы
     исходные константы терма не попадали в выделенный интервал. Это
-    техническое кодирование, а не изменение синтаксиса HM-выражений. *)
+    синтаксический код термов для покрытия отдельного обращения: таблица
+    листьев и условие свежести констант нужны, чтобы вернуть исходные имена.
+    Синтаксис HM-выражений при этом не меняется. *)
 
 (** Логическое и eigen-имя рассматриваются как разные листья даже при
     совпадении их числовых компонент. *)
@@ -76,7 +78,7 @@ Fixpoint hm_cover_decode (base : nat) (xs : list hm_cover_leaf)
   | Con a b => Con (hm_cover_decode base xs a) (hm_cover_decode base xs b)
   end.
 
-(** Конечные поддержки имён и констант учитывают обе ветви любого [Con]. *)
+(** Список кодируемых листьев учитывает обе ветви любого [Con]. *)
 Fixpoint hm_cover_term_leaves (t : runtime_term) : list hm_cover_leaf :=
   match t with
   | LVar x => [hm_cover_logical x]
@@ -84,14 +86,6 @@ Fixpoint hm_cover_term_leaves (t : runtime_term) : list hm_cover_leaf :=
   | BVar x => match x with end
   | Cst _ => []
   | Con a b => hm_cover_term_leaves a ++ hm_cover_term_leaves b
-  end.
-
-(** Константы терма, для которых необходимо обеспечить свежий диапазон. *)
-Fixpoint hm_cover_term_constants (t : runtime_term) : list nat :=
-  match t with
-  | Cst c => [c]
-  | Con a b => hm_cover_term_constants a ++ hm_cover_term_constants b
-  | _ => []
   end.
 
 (** Найденное положение действительно указывает на искомый лист. *)
@@ -131,7 +125,7 @@ Qed.
     допустимы: используется первое найденное положение. *)
 Theorem hm_cover_decode_encode :
     forall t base xs,
-    (forall c, In c (hm_cover_term_constants t) ->
+    (forall c, In c (term_constants t) ->
       c < base \/ base + length xs <= c) ->
     hm_cover_decode base xs (hm_cover_encode base xs t) = t.
 Proof.
@@ -167,9 +161,9 @@ Qed.
     экстенсиональности. *)
 Corollary hm_cover_encode_injective :
     forall a b base xs,
-    (forall c, In c (hm_cover_term_constants a) ->
+    (forall c, In c (term_constants a) ->
       c < base \/ base + length xs <= c) ->
-    (forall c, In c (hm_cover_term_constants b) ->
+    (forall c, In c (term_constants b) ->
       c < base \/ base + length xs <= c) ->
     hm_cover_encode base xs a = hm_cover_encode base xs b -> a = b.
 Proof.
@@ -227,25 +221,6 @@ Proof.
       apply in_or_app. now left.
     + apply IHb. intros x Used Young. apply Covers; [|exact Young].
       apply in_or_app. now right.
-Qed.
-
-(** Любое конечное семейство термов имеет общую строгую границу констант;
-    можно включить сюда только действительно прочитанные образы окружения. *)
-Lemma hm_cover_constants_finite_bound :
-    forall ts : list runtime_term, exists base,
-      forall t c, In t ts -> In c (hm_cover_term_constants t) -> c < base.
-Proof.
-  intros ts.
-  assert (Bound : forall cs : list nat, exists n,
-    forall c, In c cs -> c < n).
-  { induction cs as [|c cs [n IH]].
-    - exists 0. intros x [].
-    - exists (S (Nat.max c n)). intros x [Equal|Used].
-      + subst. lia.
-      + specialize (IH x Used). lia. }
-  destruct (Bound (flat_map hm_cover_term_constants ts)) as [base Fresh].
-  exists base. intros t c Used InTerm. apply Fresh.
-  apply in_flat_map. exists t. auto.
 Qed.
 
 (** Кодирование коммутирует с одновременной логической подстановкой,
@@ -360,7 +335,7 @@ Qed.
     объявляется глобально допустимой подстановкой. *)
 Lemma hm_cover_decode_principal_output :
     forall base xs value (pi residual : variable -> runtime_term) slot,
-    (forall c, In c (hm_cover_term_constants value) ->
+    (forall c, In c (term_constants value) ->
       c < base \/ base + length xs <= c) ->
     hm_cover_encode base xs value = instance residual (pi slot) ->
     hm_cover_decode base xs (instance residual (pi slot)) = value.

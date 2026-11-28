@@ -2,9 +2,9 @@ From Stdlib Require Import List Arith Lia Wellfounded.
 Import ListNotations.
 Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniform Pure.Uniform.PureUniformTransport Rule.RuleFormulas
-  Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleTranslation Rule.RuleTranslationContext
   Substitution.SubstitutionNormal
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Demand.RuleReductionDemandAnnotations.
 
 Module RF := RuleFormulas.
@@ -17,7 +17,9 @@ Module SI := RulePreparationSymbolicInterface.
 
     Подстановка фиксирована: при другом ответе запроса фрагмент может быть
     другим. Сохраняются не все имена контекста, а только принадлежность
-    поддержке тех имён, которые встречаются в образе запроса. *)
+    поддержке тех имён, которые встречаются в образе запроса. Эта боковая
+    ветвь сокращает данные для уже выбранного ответа; она не строит
+    общий сертификат поиска или семейство для индексированной полноты. *)
 
 (** Из контекста можно выбрать не более одного свидетеля на каждое имя
     заданного конечного списка. Никакая разрешимость равенства замыканий
@@ -328,14 +330,14 @@ Theorem dependency_guard_preserves_two_proofs :
   RF.goal_wf old level (RF.GRule q n a d k) ->
   demand_uniform bound level
     (dependency_tagged_image
-      (fun c => solution_closure theta (RuleSearchBridge.translate_closure c))
+      (fun c => solution_closure theta (RuleTranslationContext.translate_closure c))
       tagged) B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) 0 ->
   demand_uniform bound level
     ((false, solution_closure target law) ::
       dependency_tagged_image
         (fun c => solution_closure target
-          (RuleSearchBridge.translate_closure c)) tagged)
+          (RuleTranslationContext.translate_closure c)) tagged)
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) 0 ->
   exists guard,
@@ -346,12 +348,12 @@ Theorem dependency_guard_preserves_two_proofs :
     RulePreparationDerive.derive_ctx mid Smid env q a' d' vs matching
       (dependency_unmarked tagged ++ guard) /\
     uniform bound level
-      (solution_context theta (RuleSearchBridge.translate_context
+      (solution_context theta (RuleTranslationContext.translate_context
         (dependency_unmarked tagged ++ guard)))
       B (solution_environment theta env)
       (solution_goal theta (RuleTranslation.translate_goal q)) /\
     uniform bound level
-      (solution_context target (law :: RuleSearchBridge.translate_context
+      (solution_context target (law :: RuleTranslationContext.translate_context
         (dependency_unmarked tagged ++ guard)))
       B (solution_environment target env)
       (solution_goal target (RuleTranslation.translate_goal k)).
@@ -385,18 +387,18 @@ Proof.
       (dependency_unmarked tagged ++ guard)).
   { rewrite <- !SG.symbolic_derived_derive_ctx. exact Der. }
   exists guard. repeat split; try assumption.
-  - unfold solution_context, RuleSearchBridge.translate_context.
+  - unfold solution_context, RuleTranslationContext.translate_context.
     rewrite map_map.
     change (uniform bound level
       ([] ++ map (fun c => solution_closure
         (normal_substitution (store mid) Smid)
-        (RuleSearchBridge.translate_closure c))
+        (RuleTranslationContext.translate_closure c))
         (dependency_unmarked tagged ++ guard)) B
       (solution_environment (normal_substitution (store mid) Smid) env)
       (solution_goal (normal_substitution (store mid) Smid)
         (RuleTranslation.translate_goal q))).
     eapply dependency_tagged_image_restrict; eauto.
-  - unfold solution_context, RuleSearchBridge.translate_context.
+  - unfold solution_context, RuleTranslationContext.translate_context.
     cbn [map].
     rewrite map_map.
     change (uniform bound level
@@ -406,7 +408,7 @@ Proof.
              (RuleTranslation.translate_goal a) (RuleTranslation.translate_clause d);
            PF.closure_env := env |}] ++
        map (fun c => solution_closure target
-         (RuleSearchBridge.translate_closure c))
+         (RuleTranslationContext.translate_closure c))
          (dependency_unmarked tagged ++ guard)) B
       (solution_environment target env)
       (solution_goal target (RuleTranslation.translate_goal k))).
@@ -632,14 +634,14 @@ Theorem dependency_strict_preserves_two_proofs :
     In x (SG.symbolic_context_support theta (dependency_unmarked tagged))) ->
   demand_uniform bound level
     (dependency_tagged_image
-      (fun c => solution_closure theta (RuleSearchBridge.translate_closure c))
+      (fun c => solution_closure theta (RuleTranslationContext.translate_closure c))
       tagged) B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) 0 ->
   demand_uniform bound level
     ((false, solution_closure target law) ::
       dependency_tagged_image
         (fun c => solution_closure target
-          (RuleSearchBridge.translate_closure c)) tagged)
+          (RuleTranslationContext.translate_closure c)) tagged)
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) 0 ->
   length (dependency_unmarked tagged) < length ctx /\
@@ -648,11 +650,11 @@ Theorem dependency_strict_preserves_two_proofs :
   RulePreparationDerive.derive_ctx mid Smid env q a' d' vs matching
     (dependency_unmarked tagged) /\
   uniform bound level
-    (solution_context theta (RuleSearchBridge.translate_context
+    (solution_context theta (RuleTranslationContext.translate_context
       (dependency_unmarked tagged))) B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) /\
   uniform bound level
-    (solution_context target (law :: RuleSearchBridge.translate_context
+    (solution_context target (law :: RuleTranslationContext.translate_context
       (dependency_unmarked tagged))) B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)).
 Proof.
@@ -683,19 +685,19 @@ Proof.
       apply in_flat_map in H as [c [Member H]].
       apply in_flat_map. exists c. split; auto. }
   repeat split; try assumption; [now apply dependency_unmarked_strict| |].
-  - unfold solution_context, RuleSearchBridge.translate_context.
+  - unfold solution_context, RuleTranslationContext.translate_context.
     rewrite map_map.
     rewrite <- (app_nil_r (dependency_unmarked tagged)).
     change (uniform bound level
       ([] ++ map (fun c => solution_closure
         (normal_substitution (store mid) Smid)
-        (RuleSearchBridge.translate_closure c))
+        (RuleTranslationContext.translate_closure c))
         (dependency_unmarked tagged ++ [])) B
       (solution_environment (normal_substitution (store mid) Smid) env)
       (solution_goal (normal_substitution (store mid) Smid)
         (RuleTranslation.translate_goal q))).
     eapply dependency_tagged_image_restrict; eauto. intros c H. inversion H.
-  - unfold solution_context, RuleSearchBridge.translate_context.
+  - unfold solution_context, RuleTranslationContext.translate_context.
     cbn [map]. rewrite map_map.
     rewrite <- (app_nil_r (dependency_unmarked tagged)).
     change (uniform bound level
@@ -705,7 +707,7 @@ Proof.
              (RuleTranslation.translate_goal a) (RuleTranslation.translate_clause d);
            PF.closure_env := env |}] ++
        map (fun c => solution_closure target
-         (RuleSearchBridge.translate_closure c))
+         (RuleTranslationContext.translate_closure c))
          (dependency_unmarked tagged ++ [])) B
       (solution_environment target env)
       (solution_goal target (RuleTranslation.translate_goal k))).
@@ -1169,18 +1171,18 @@ Theorem dependency_extract_and_guard :
   PF.environment_wf old level env ->
   RF.goal_wf old level (RF.GRule q n a d k) ->
   uniform bound level
-    (solution_context theta (RuleSearchBridge.translate_context ctx))
+    (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) ->
   uniform bound level
-    (solution_context target (law :: RuleSearchBridge.translate_context ctx))
+    (solution_context target (law :: RuleTranslationContext.translate_context ctx))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) ->
   exists uq uk tagged guard,
     dependency_origin_uniform bound level
       (dependency_origin_image
         (fun c => solution_closure theta
-          (RuleSearchBridge.translate_closure c))
+          (RuleTranslationContext.translate_closure c))
         (dependency_number_from 0 ctx))
       B (solution_environment theta env)
       (solution_goal theta (RuleTranslation.translate_goal q)) uq /\
@@ -1188,7 +1190,7 @@ Theorem dependency_extract_and_guard :
       ((None, solution_closure target law) ::
         dependency_origin_image
           (fun c => solution_closure target
-            (RuleSearchBridge.translate_closure c))
+            (RuleTranslationContext.translate_closure c))
           (dependency_number_from 0 ctx))
       B (solution_environment target env)
       (solution_goal target (RuleTranslation.translate_goal k)) uk /\
@@ -1202,11 +1204,11 @@ Theorem dependency_extract_and_guard :
     RulePreparationDerive.derive_ctx mid Smid env q a' d' vs matching
       (dependency_unmarked tagged ++ guard) /\
     uniform bound level
-      (solution_context theta (RuleSearchBridge.translate_context
+      (solution_context theta (RuleTranslationContext.translate_context
         (dependency_unmarked tagged ++ guard))) B (solution_environment theta env)
       (solution_goal theta (RuleTranslation.translate_goal q)) /\
     uniform bound level
-      (solution_context target (law :: RuleSearchBridge.translate_context
+      (solution_context target (law :: RuleTranslationContext.translate_context
         (dependency_unmarked tagged ++ guard))) B (solution_environment target env)
       (solution_goal target (RuleTranslation.translate_goal k)).
 Proof.
@@ -1214,9 +1216,9 @@ Proof.
     ctx old level bound target. cbn zeta.
   intros Inv Rule Reach W Env Goal Query Law.
   set (fq := fun c => solution_closure (normal_substitution (store mid) Smid)
-    (RuleSearchBridge.translate_closure c)).
+    (RuleTranslationContext.translate_closure c)).
   set (fk := fun c => solution_closure target
-    (RuleSearchBridge.translate_closure c)).
+    (RuleTranslationContext.translate_closure c)).
   set (purelaw := solution_closure target
     {| PF.closure_binders := B;
        PF.closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
@@ -1226,13 +1228,13 @@ Proof.
     (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RuleTranslation.translate_goal q))).
-  { unfold fq, solution_context, RuleSearchBridge.translate_context in *.
+  { unfold fq, solution_context, RuleTranslationContext.translate_context in *.
     now rewrite map_map in Query. }
   assert (K : uniform bound level (purelaw :: map fk ctx) B
     (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k))).
   { unfold purelaw, fk, solution_context,
-      RuleSearchBridge.translate_context in *.
+      RuleTranslationContext.translate_context in *.
     cbn [map] in Law. now rewrite map_map in Law. }
   destruct (dependency_extract_common_exact ctx fq fk B bound level
     (solution_environment (normal_substitution (store mid) Smid) env)
@@ -1401,14 +1403,14 @@ Theorem dependency_delete_one_unused :
   ~ In i uq -> ~ In i uk ->
   dependency_origin_uniform bound level
     (dependency_origin_image
-      (fun c => solution_closure theta (RuleSearchBridge.translate_closure c))
+      (fun c => solution_closure theta (RuleTranslationContext.translate_closure c))
       (dependency_number_from 0 ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) uq ->
   dependency_origin_uniform bound level
     ((None, solution_closure target law) ::
       dependency_origin_image
-        (fun c => solution_closure target (RuleSearchBridge.translate_closure c))
+        (fun c => solution_closure target (RuleTranslationContext.translate_closure c))
         (dependency_number_from 0 ctx))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) uk ->
@@ -1422,11 +1424,11 @@ Theorem dependency_delete_one_unused :
   RulePreparationDerive.derive_ctx mid Smid env q a' d' vs matching ctx =
     RulePreparationDerive.derive_ctx mid Smid env q a' d' vs matching reduced /\
   uniform bound level
-    (solution_context theta (RuleSearchBridge.translate_context reduced))
+    (solution_context theta (RuleTranslationContext.translate_context reduced))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) /\
   uniform bound level
-    (solution_context target (law :: RuleSearchBridge.translate_context reduced))
+    (solution_context target (law :: RuleTranslationContext.translate_context reduced))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)).
 Proof.
@@ -1443,7 +1445,7 @@ Proof.
   assert (DQ : demand_uniform bound level
     (dependency_tagged_image
       (fun c => solution_closure (normal_substitution (store mid) Smid)
-        (RuleSearchBridge.translate_closure c)) tagged)
+        (RuleTranslationContext.translate_closure c)) tagged)
     B (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RuleTranslation.translate_goal q)) 0).
@@ -1455,7 +1457,7 @@ Proof.
            (RuleTranslation.translate_clause d); PF.closure_env := env |}) ::
       dependency_tagged_image
         (fun c => solution_closure target
-          (RuleSearchBridge.translate_closure c)) tagged)
+          (RuleTranslationContext.translate_closure c)) tagged)
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) 0).
   { unfold tagged. eapply dependency_single_unused_law; eauto. }
@@ -1484,12 +1486,12 @@ Definition dependency_pair_minimal {B}
   (forall c, In c reduced -> In c ctx) ->
   uniform bound level
     (solution_context (normal_substitution (store mid) Smid)
-      (RuleSearchBridge.translate_context reduced)) B
+      (RuleTranslationContext.translate_context reduced)) B
     (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RuleTranslation.translate_goal q)) ->
   uniform bound level
-    (solution_context target (law :: RuleSearchBridge.translate_context reduced))
+    (solution_context target (law :: RuleTranslationContext.translate_context reduced))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) ->
   RulePreparationDerive.derive_ctx mid Smid env q a' d' vs matching ctx =
@@ -1521,14 +1523,14 @@ Theorem dependency_minimal_unused_support :
   nth_error ctx i = Some c -> ~ In i uq -> ~ In i uk ->
   dependency_origin_uniform bound level
     (dependency_origin_image
-      (fun c => solution_closure theta (RuleSearchBridge.translate_closure c))
+      (fun c => solution_closure theta (RuleTranslationContext.translate_closure c))
       (dependency_number_from 0 ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) uq ->
   dependency_origin_uniform bound level
     ((None, solution_closure target law) ::
       dependency_origin_image
-        (fun c => solution_closure target (RuleSearchBridge.translate_closure c))
+        (fun c => solution_closure target (RuleTranslationContext.translate_closure c))
         (dependency_number_from 0 ctx))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) uk ->
@@ -1568,12 +1570,12 @@ Definition dependency_compression_step {B}
     RulePreparationDerive.derive_ctx mid Smid env q a' d' vs matching reduced /\
   uniform bound level
     (solution_context (normal_substitution (store mid) Smid)
-      (RuleSearchBridge.translate_context reduced)) B
+      (RuleTranslationContext.translate_context reduced)) B
     (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RuleTranslation.translate_goal q)) /\
   uniform bound level
-    (solution_context target (law :: RuleSearchBridge.translate_context reduced))
+    (solution_context target (law :: RuleTranslationContext.translate_context reduced))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)).
 
@@ -1603,9 +1605,14 @@ Qed.
     и в точности тот же список использованных позиций. *)
 
 (** Локальные гипотезы сохраняются; исходная позиция управляется маской. *)
+Definition dependency_position_kept {A} (keep : nat -> bool)
+    (item : option nat * A) : bool :=
+  match fst item with None => true | Some i => keep i end.
+
+(** Специализация позиционной маски для чистых замыканий. *)
 Definition dependency_origin_kept (keep : nat -> bool)
     (item : option nat * PF.closure) : bool :=
-  match fst item with None => true | Some i => keep i end.
+  dependency_position_kept keep item.
 
 (** Стирание отфильтрованного контекста является его подконтекстом. *)
 Lemma dependency_origin_filter_wf : forall n l keep origins,
@@ -1648,16 +1655,12 @@ Proof.
     now apply H.
   - eapply DOU_atom with (origin := origin) (c := c).
     + apply filter_In. split; [exact i|].
-      unfold dependency_origin_kept. destruct origin as [idx|]; simpl; auto.
+       unfold dependency_origin_kept, dependency_position_kept.
+       destruct origin as [idx|]; simpl; auto.
       apply H0, in_or_app. left. simpl. auto.
     + apply H. intros idx Member. apply H0, in_or_app. now right.
 Qed.
 
-
-(** Позиционная маска применяется к нумерованному исходному контексту. *)
-Definition dependency_position_kept {A} (keep : nat -> bool)
-    (item : option nat * A) : bool :=
-  match fst item with None => true | Some i => keep i end.
 
 (** Результат одного прохода по исходным вхождениям, с сохранением порядка. *)
 Definition dependency_mask_context (keep : nat -> bool) (ctx : RF.context) :=
@@ -1742,14 +1745,14 @@ Theorem dependency_mask_fixed_proofs :
   RF.goal_wf old level (RF.GRule q n a d k) ->
   dependency_origin_uniform bound level
     (dependency_origin_image
-      (fun c => solution_closure theta (RuleSearchBridge.translate_closure c))
+      (fun c => solution_closure theta (RuleTranslationContext.translate_closure c))
       (dependency_number_from 0 ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) uq ->
   dependency_origin_uniform bound level
     ((None, solution_closure target law) ::
       dependency_origin_image
-        (fun c => solution_closure target (RuleSearchBridge.translate_closure c))
+        (fun c => solution_closure target (RuleTranslationContext.translate_closure c))
         (dependency_number_from 0 ctx))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) uk ->
@@ -1759,14 +1762,14 @@ Theorem dependency_mask_fixed_proofs :
     In x (SG.symbolic_context_support theta reduced)) ->
   dependency_origin_uniform bound level
     (dependency_origin_image
-      (fun c => solution_closure theta (RuleSearchBridge.translate_closure c))
+      (fun c => solution_closure theta (RuleTranslationContext.translate_closure c))
       (filter (dependency_position_kept keep) (dependency_number_from 0 ctx)))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) uq /\
   dependency_origin_uniform bound level
     ((None, solution_closure target law) ::
       dependency_origin_image
-        (fun c => solution_closure target (RuleSearchBridge.translate_closure c))
+        (fun c => solution_closure target (RuleTranslationContext.translate_closure c))
         (filter (dependency_position_kept keep) (dependency_number_from 0 ctx)))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) uk /\
@@ -1774,11 +1777,11 @@ Theorem dependency_mask_fixed_proofs :
   RulePreparationDerive.derive_ctx mid Smid env q a' d' vs matching ctx =
     RulePreparationDerive.derive_ctx mid Smid env q a' d' vs matching reduced /\
   uniform bound level
-    (solution_context theta (RuleSearchBridge.translate_context reduced))
+    (solution_context theta (RuleTranslationContext.translate_context reduced))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) /\
   uniform bound level
-    (solution_context target (law :: RuleSearchBridge.translate_context reduced))
+    (solution_context target (law :: RuleTranslationContext.translate_context reduced))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)).
 Proof.
@@ -1790,7 +1793,7 @@ Proof.
   rewrite dependency_filter_origin_image in FQ.
   pose proof (proj1 dependency_origin_filter_mutual _ _ _ _ _ _ _ OK keep
     ltac:(intros i InK; apply Used; now right)) as FK.
-  cbn [filter dependency_origin_kept] in FK.
+  cbn [filter dependency_origin_kept dependency_position_kept] in FK.
   rewrite dependency_filter_origin_image in FK.
   assert (Subset : forall c, In c (dependency_mask_context keep ctx) -> In c ctx)
     by (intros c Member; eapply dependency_mask_context_included; exact Member).
@@ -1815,11 +1818,11 @@ Proof.
   - pose proof (proj1 dependency_origin_forget_mutual _ _ _ _ _ _ _ FQ) as Q.
     rewrite dependency_origin_image_erase in Q.
     unfold dependency_mask_context, solution_context,
-      RuleSearchBridge.translate_context. rewrite map_map. exact Q.
+      RuleTranslationContext.translate_context. rewrite map_map. exact Q.
   - pose proof (proj1 dependency_origin_forget_mutual _ _ _ _ _ _ _ FK) as K.
     simpl in K. rewrite dependency_origin_image_erase in K.
     unfold dependency_mask_context, solution_context,
-      RuleSearchBridge.translate_context. cbn [map]. rewrite map_map. exact K.
+      RuleTranslationContext.translate_context. cbn [map]. rewrite map_map. exact K.
 Qed.
 
 
@@ -1943,27 +1946,27 @@ Corollary dependency_relevant_pass_fixed_proofs :
   RF.goal_wf old level (RF.GRule q n a d k) ->
   dependency_origin_uniform bound level
     (dependency_origin_image
-      (fun c => solution_closure theta (RuleSearchBridge.translate_closure c))
+      (fun c => solution_closure theta (RuleTranslationContext.translate_closure c))
       (dependency_number_from 0 ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) uq ->
   dependency_origin_uniform bound level
     ((None, solution_closure target law) ::
       dependency_origin_image
-        (fun c => solution_closure target (RuleSearchBridge.translate_closure c))
+        (fun c => solution_closure target (RuleTranslationContext.translate_closure c))
         (dependency_number_from 0 ctx))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) uk ->
   dependency_origin_uniform bound level
     (dependency_origin_image
-      (fun c => solution_closure theta (RuleSearchBridge.translate_closure c))
+      (fun c => solution_closure theta (RuleTranslationContext.translate_closure c))
       (filter (dependency_position_kept keep) (dependency_number_from 0 ctx)))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) uq /\
   dependency_origin_uniform bound level
     ((None, solution_closure target law) ::
       dependency_origin_image
-        (fun c => solution_closure target (RuleSearchBridge.translate_closure c))
+        (fun c => solution_closure target (RuleTranslationContext.translate_closure c))
         (filter (dependency_position_kept keep) (dependency_number_from 0 ctx)))
     B (solution_environment target env)
     (solution_goal target (RuleTranslation.translate_goal k)) uk /\
@@ -1998,12 +2001,13 @@ Qed.
 
 Require Import Streams Substitution.Substitution
   Pure.Uniform.PureUniformObservations Pure.Search.PureSearchLifting
-  Rule.Search.RuleSearchSoundness Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Search.Invariants.RuleSearchInvariantsStore
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariants
   Rule.Search.Scheduling.RuleSearchScheduling
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
   Rule.Reduction.Certificate.RuleReductionCertificateFinite.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module DGRS := RuleSearch.
 Module DGRP := RulePreparation.
@@ -2038,7 +2042,7 @@ Theorem dependency_certificate_forward_bridge :
   matching_well_formed (DGRS.RLeaf ctx env level (RF.GRule q n a d k) s) ->
   store_model rho (store s) -> scoped_instance rho ->
   bounded_uniform (Datatypes.S h) (next_id s) level
-    (solution_context rho (RuleSearchBridge.translate_context ctx)) B
+    (solution_context rho (RuleTranslationContext.translate_context ctx)) B
     (solution_environment rho env)
     (solution_goal rho (RuleTranslation.translate_goal (RF.GRule q n a d k))) ->
   DGRP.prepare level s S env q n a d = Some (vs, a', d', sigma, prepared) ->
@@ -2064,25 +2068,25 @@ Theorem dependency_certificate_forward_bridge :
   DGRS.leaf_wf (dc :: ctx) env level k mid /\
   matching_well_formed (DGRS.RLeaf (dc :: ctx) env level k mid) /\
   uniform proof_bound level
-    (solution_context residual (RuleSearchBridge.translate_context (dc :: ctx)))
+    (solution_context residual (RuleTranslationContext.translate_context (dc :: ctx)))
     B (solution_environment residual env)
     (solution_goal residual (RuleTranslation.translate_goal k)) /\
   demand_uniform proof_bound level
-    ((true, solution_closure residual (RuleSearchBridge.translate_closure dc)) ::
+    ((true, solution_closure residual (RuleTranslationContext.translate_closure dc)) ::
       map (fun c => (false, c))
-        (solution_context residual (RuleSearchBridge.translate_context ctx)))
+        (solution_context residual (RuleTranslationContext.translate_context ctx)))
     B (solution_environment residual env)
     (solution_goal residual (RuleTranslation.translate_goal k)) count /\
   dependency_origin_uniform proof_bound level
     (dependency_origin_image
-      (fun c => solution_closure theta (RuleSearchBridge.translate_closure c))
+      (fun c => solution_closure theta (RuleTranslationContext.translate_closure c))
       (dependency_number_from 0 ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) uq /\
   dependency_origin_uniform proof_bound level
     ((None, solution_closure rho law) ::
       dependency_origin_image
-        (fun c => solution_closure rho (RuleSearchBridge.translate_closure c))
+        (fun c => solution_closure rho (RuleTranslationContext.translate_closure c))
         (dependency_number_from 0 ctx))
     B (solution_environment rho env)
     (solution_goal rho (RuleTranslation.translate_goal k)) uk /\
@@ -2094,11 +2098,11 @@ Theorem dependency_certificate_forward_bridge :
   RulePreparationDerive.derive_ctx mid Smid env q a' d' vs sigma ctx =
     RulePreparationDerive.derive_ctx mid Smid env q a' d' vs sigma reduced /\
   uniform proof_bound level
-    (solution_context theta (RuleSearchBridge.translate_context reduced))
+    (solution_context theta (RuleTranslationContext.translate_context reduced))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) /\
   uniform proof_bound level
-    (solution_context rho (law :: RuleSearchBridge.translate_context reduced))
+    (solution_context rho (law :: RuleTranslationContext.translate_context reduced))
     B (solution_environment rho env)
     (solution_goal rho (RuleTranslation.translate_goal k)) /\
   uniform proof_bound level
@@ -2107,7 +2111,7 @@ Theorem dependency_certificate_forward_bridge :
           PF.closure_clause := RuleTranslation.translate_clause
             (RulePreparationDerive.derive_ctx mid Smid env q a' d' vs sigma ctx);
           PF.closure_env := env |} ::
-       solution_context theta (RuleSearchBridge.translate_context reduced)))
+       solution_context theta (RuleTranslationContext.translate_context reduced)))
     B (solution_environment residual (solution_environment theta env))
     (solution_goal residual (solution_goal theta (RuleTranslation.translate_goal k))).
 Proof.
@@ -2179,7 +2183,7 @@ Proof.
           PF.closure_clause := RuleTranslation.law n
             (RuleTranslation.translate_goal a) (RuleTranslation.translate_clause d);
           PF.closure_env := env |} ::
-       RuleSearchBridge.translate_context ctx)) B
+       RuleTranslationContext.translate_context ctx)) B
     (solution_environment rho env)
     (solution_goal rho (RuleTranslation.translate_goal k))).
   { eapply (proj1 lifting_uniform_bound_mutual); [exact Law|].
@@ -2189,10 +2193,10 @@ Proof.
   assert (ExtInitial : lookup_extends (store s) (store mid)).
   { rewrite <- PreparedStore. exact ExtPrepared. }
   assert (InitialScoped : scoped_instance (normal_substitution (store s) S)).
-  { apply RuleSearchSoundness.normal_substitution_scoped.
+  { apply SubstitutionNormal.normal_substitution_scoped.
     exact (proj2 (proj2 (proj1 W))). }
   assert (MidScoped : scoped_instance (normal_substitution (store mid) Smid)).
-  { apply RuleSearchSoundness.normal_substitution_scoped.
+  { apply SubstitutionNormal.normal_substitution_scoped.
     exact (proj2 (proj2 MidW)). }
   pose proof (canonical_query_compatible (next_id s) s mid S Smid ExtInitial)
     as InitialFactor.
@@ -2213,27 +2217,27 @@ Proof.
   { apply (proj2 (proj1 RuleTranslation.translate_wf _ k _ _)).
     destruct W as [State [CW [EW [QW [AW [DW KW]]]]]]. exact KW. }
   assert (ActualUniform : uniform proof_bound level
-    (solution_context residual (RuleSearchBridge.translate_context (dc :: ctx)))
+    (solution_context residual (RuleTranslationContext.translate_context (dc :: ctx)))
     B (solution_environment residual env)
     (solution_goal residual (RuleTranslation.translate_goal k))).
-  { unfold dc. cbn [RuleSearchBridge.translate_context
-      RuleSearchBridge.translate_closure].
+  { unfold dc. cbn [RuleTranslationContext.translate_context
+      RuleTranslationContext.translate_closure].
     rewrite <- (SG.symbolic_derived_derive_ctx _ mid Smid env q a' d' vs sigma ctx).
     eapply symbolic_continuation_absorb_store with
       (old := next_id s) (st := store mid) (S := Smid).
-    - apply RuleSearchBridge.translate_context_wf. exact (proj1 (proj2 W)).
+    - apply RuleTranslationContext.translate_context_wf. exact (proj1 (proj2 W)).
     - exact (proj1 (proj2 (proj2 W))).
     - exact KWF.
     - exact ResidualModel.
     - exact DerivedUniform. }
   change (uniform proof_bound level
-    (solution_closure residual (RuleSearchBridge.translate_closure dc) ::
-      solution_context residual (RuleSearchBridge.translate_context ctx))
+    (solution_closure residual (RuleTranslationContext.translate_closure dc) ::
+      solution_context residual (RuleTranslationContext.translate_context ctx))
     B (solution_environment residual env)
     (solution_goal residual (RuleTranslation.translate_goal k))) in ActualUniform.
   destruct (derived_context_has_demand proof_bound level
-    (solution_closure residual (RuleSearchBridge.translate_closure dc))
-    (solution_context residual (RuleSearchBridge.translate_context ctx))
+    (solution_closure residual (RuleTranslationContext.translate_closure dc))
+    (solution_context residual (RuleTranslationContext.translate_context ctx))
     B (solution_environment residual env)
     (solution_goal residual (RuleTranslation.translate_goal k)) ActualUniform)
     as [count Annotation].

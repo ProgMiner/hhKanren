@@ -6,17 +6,22 @@ Require Import Terms Store Substitution.Substitution Matching.Matching.
 
     Полнота здесь относится к этому однонаправленному сопоставителю, а не
     к унификации или поиску в целом. Её синтаксическая форма утверждает:
-    если цель есть буквальный образ образца относительно подстановки, фиксирующей жёсткие
-    переменные, а хранилище согласовано с образами на выделенных переменных,
-    то сопоставление успешно, и результат сохраняет точное синтаксическое
-    согласие связей. Идемпотентность не требуется. Модельный вариант
-    полноты (та же подстановка моделирует результат) выводится из
+    если цель есть буквальный образ образца относительно подстановки,
+    фиксирующей жёсткие переменные, а хранилище согласовано с её образами
+    на выделенных переменных, то сопоставление успешно и результат
+    сохраняет точное синтаксическое согласие связей. Идемпотентность
+    не требуется. Модельный вариант полноты (та же подстановка
+    моделирует результат) выводится из
     синтаксической формы с помощью доменного ограничения и сохранения
     хранилища: идемпотентность как раз превращает синтаксическое согласие
     связей в модель. Это реляционный аналог полноты [matchingF_complete]
-    референса. Наконец, конечный отказ здесь — синтаксический вердикт
-    одностороннего сопоставителя, а не опровержение унификации: приводится
-    явный контрпример, где отказ сопоставления сосуществует с моделью пары. *)
+    референса.
+
+    Существования унификатора недостаточно для успеха. При пустых
+    [bindable] и хранилище сопоставление [LVar (0, 0)] с [Cst 1] отказывает:
+    имя образца жёсткое. Но подстановка [fun _ => Cst 1] уравнивает термы
+    и моделирует пустое хранилище. Этот пример проверяется леммой
+    [match_term_none_not_refutation] в [tests/MatchingSpecializations.v]. *)
 
 (** ** Условия полноты успеха *)
 
@@ -135,44 +140,4 @@ Proof.
     apply M; exact LS.
   - assert (Y : In y bindable) by (eapply match_term_domain; eauto).
     rewrite (AGRo y Y u Lu). symmetry. exact (ID y).
-Qed.
-
-(** Частный случай полноты для пустого хранилища: никакой согласованности
-    связывать не нужно, поскольку пустое хранилище видимых связей не имеет.
-    Как и в [matchingF_complete] референса, сопоставление здесь стартует
-    с пустой средой; точное утверждение задаётся его предпосылками ниже. *)
-Corollary match_term_model_complete_empty : forall bindable a b rho,
-    rigid_fix rho bindable ->
-    idempotent rho ->
-    b = instance rho a ->
-    exists out, match_term bindable a b StoreImpl.empty = Some out /\
-      store_model rho out.
-Proof.
-  intros bindable a b rho FR ID E.
-  apply match_term_model_complete; auto.
-  - intros x t L; rewrite StoreImpl.lookup_empty in L; discriminate L.
-  - intros x X c L; rewrite StoreImpl.lookup_empty in L; discriminate L.
-Qed.
-
-(** ** Отказ — не опровержение унификации *)
-
-(** Конечный отказ сопоставления совместим с существованием модели: жёсткая
-    переменная образца [LVar (0,0)] не совпадает с константой синтаксически,
-    поэтому односторонний сопоставитель отказывает, хотя подстановка
-    [(0,0) ↦ Cst 1] унифицирует ту же пару и моделирует её. Отказ здесь —
-    синтаксический вердикт matching, а не семантическое опровержение. *)
-Lemma match_term_none_not_refutation :
-  exists bindable a b s,
-    match_term bindable a b s = None /\
-    exists rho, store_model rho s /\ instance rho a = instance rho b.
-Proof.
-  exists ([] : list variable), (LVar (0, 0)), (Cst 1), StoreImpl.empty.
-  split.
-  - cbn [match_term].
-    destruct (runtime_term_eq_dec (LVar (0, 0)) (Cst 1)) as [E|E].
-    + discriminate E.
-    + reflexivity.
-  - exists (fun _ => Cst 1); split.
-    + intros x t L; rewrite StoreImpl.lookup_empty in L; discriminate L.
-    + reflexivity.
 Qed.

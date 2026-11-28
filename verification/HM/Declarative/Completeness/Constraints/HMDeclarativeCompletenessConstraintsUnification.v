@@ -5,7 +5,7 @@ Require Import Terms Unification.Unification HM.Program.HMProgram
   HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeSubstitution
   HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecode
   HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeReindex
+  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsPrincipal.
 
 (** * Принципиальные решения конечных уравнений HM

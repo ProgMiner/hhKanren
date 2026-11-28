@@ -1,7 +1,7 @@
 Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal
   Pure.Search.PureSearch Rule.RuleFormulas Rule.RuleTranslation
-  Rule.Search.RuleSearch Rule.Search.RuleSearchBridge Rule.Derived.RuleDerivedUniform.
+  Rule.Search.RuleSearch Rule.RuleTranslationContext Rule.Derived.RuleDerivedUniform.
 
 (** Прямое применение полного покрытия без дополнительной гипотезы о
     равномерности производной клаузы. *)
@@ -16,7 +16,7 @@ Check (RuleDerivedUniform.rule_execution_uniform_answer_coverage_complete :
   in_stream (RuleSearch.RAnswer out) rule_trace ->
   PureSearch.executes
     (PureSearch.Running
-      (PureSearch.Leaf (RuleSearchBridge.translate_context ctx) env level
+      (PureSearch.Leaf (RuleTranslationContext.translate_context ctx) env level
         (RuleTranslation.translate_goal g) s)) pure_trace ->
   exists pure_out,
     in_stream (PureSearch.Answer pure_out) pure_trace /\

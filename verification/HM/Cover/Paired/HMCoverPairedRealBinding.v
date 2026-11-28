@@ -12,12 +12,14 @@ Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module SI := RulePreparationSymbolicInterface.
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 
 (** * Действительный фокус в парном стеке *)
 
@@ -60,7 +62,7 @@ Theorem hm_cover_paired_real_binding :
     hm_layout_stack_linear frames ->
     ids_below (fst slot) (instantiate env v5) ->
     instance rho (instantiate env v5) = value ->
-    SC.symbolic_prepare old old_level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old old_level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
@@ -117,14 +119,7 @@ Proof.
     Key Slot ContextWF FactorBound FactorRho FactorGamma Principal.
   cbn zeta. intros IH D.
   assert (LawAt : HMLexicalStack.hm_lexical_law_at names key value
-    (marked_env law) (marked_body law)).
-  { destruct law as [C body lawenv].
-    destruct body; cbn [HMConstraintsExtraction.hm_lexical_law_at
-      marked_env marked_body] in Law; try contradiction.
-    change (hm_ground_expression value /\ forall w,
-      hm_lexical_law_instance names key value w
-        (extend_environment w lawenv) body).
-    exact Law. }
+    (marked_env law) (marked_body law)) by exact Law.
   assert (LexLaw : hm_lexical_law names key (marked_env law) (marked_body law)).
   { eapply HMConstraintsExtraction.hm_lexical_law_at_lexical. exact Law. }
   assert (Keyed : hm_environment_keyed_tree key (marked_env law)

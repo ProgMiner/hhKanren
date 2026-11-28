@@ -8,16 +8,15 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Reconstruction.HMReconstructionCost
   HM.Positions.HMPositionsRawContext
   Pure.Uniform.PureUniformTransport
-  Pure.Herbrand.PureHerbrandOpenCompleteness
   Unification.Unification
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   Rule.Derived.RuleDerivedGeneralization.
-Require Rule.RuleFormulas Rule.Search.RuleSearchBridge
+Require Rule.RuleFormulas Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicInterface.
 
 Module SI := RulePreparationSymbolicInterface.
 Module RF := RuleFormulas.
-Module RB := RuleSearchBridge.
+Module RB := RuleTranslationContext.
 
 (** * Позиционная факторизация исходного контекста
 
@@ -637,13 +636,8 @@ Proof.
     eapply hm_root_factor_law_at; eauto.
 Qed.
 
-(** Поточечное совпадение замыканий симметрично; полное окружение
-    сравнивается по аргументам, без равенства функций. *)
-Lemma hm_root_closure_pointwise_sym :
-    forall a b, marked_closure_pointwise a b -> marked_closure_pointwise b a.
-Proof.
-  intros a b R. destruct R. constructor. intros x. symmetry. apply H.
-Qed.
+(** Совместимое имя симметрии замыканий. *)
+Notation hm_root_closure_pointwise_sym := marked_closure_pointwise_sym (only parsing).
 
 (** Нулевая сырая граница закрытой программы делает факторизацию
     тривиальной; это сравнение включает полные пустые окружения. *)
@@ -668,15 +662,9 @@ Lemma hm_root_positions_context :
     forall a b, Forall2 marked_closure_pointwise a b ->
     marked_context_pointwise a b.
 Proof.
-  intros a b Related. induction Related as [|a b aa bb Head Tail IH].
-  - split; intros c Member; contradiction.
-  - destruct IH as [Forward Back]. split; intros c [Equal|Member].
-    + subst c. exists b. split; [now left|exact Head].
-    + destruct (Forward c Member) as (d & InD & Relation).
-      exists d. split; [now right|exact Relation].
-    + subst c. exists a. split; [now left|exact Head].
-    + destruct (Back c Member) as (d & InD & Relation).
-      exists d. split; [now right|exact Relation].
+  intros a b Related. induction Related.
+  - apply marked_context_pointwise_refl.
+  - now apply marked_context_pointwise_cons.
 Qed.
 
 (** Из сырого контекста и целевого стека извлекается исходный стек

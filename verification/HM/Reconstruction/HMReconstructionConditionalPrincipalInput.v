@@ -11,6 +11,7 @@ Require Import Terms HM.Program.HMProgram HM.Lexical.HMLexical
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.Preparation.RulePreparationSymbolicInterface.
+Require Import Substitution.SubstitutionCanonical.
 
 Module SI := RulePreparationSymbolicInterface.
 
@@ -98,16 +99,7 @@ Lemma hm_application_absorbs_same_below :
     guided_absorbs rho alpha ->
     same_below bound model rho ->
     guided_absorbs model alpha.
-Proof.
-  intros bound alpha rho model [_ [Images [Fresh Idem]]] Abs Same x.
-  unfold guided_absorbs in Abs |- *.
-  destruct (lt_dec (fst x) bound) as [Old|New].
-  - rewrite (instance_same_below bound model rho (alpha x)).
-    + rewrite (Same x Old). apply Abs.
-    + now apply Images.
-    + exact Same.
-  - rewrite Fresh by lia. reflexivity.
-Qed.
+Proof. exact symbolic_canonical_absorbs_same_below. Qed.
 
 (** Новая модель остаётся моделью исходного хранилища, когда все его
     фактические связи находятся ниже границы выделения layout. *)
@@ -165,7 +157,7 @@ Proof.
     as (table & Slots & TableScoped & ModelScoped & Same & Observed & Model).
   exists table, (hm_constraint_extend table rho).
   repeat split; auto.
-  eapply hm_application_absorbs_same_below; [exact Canon|exact Abs|].
+  eapply symbolic_canonical_absorbs_same_below; [exact Canon|exact Abs|].
   intros x Below. apply Same. lia.
 Qed.
 

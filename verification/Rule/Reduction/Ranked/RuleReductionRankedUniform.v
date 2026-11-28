@@ -3,9 +3,9 @@ Import ListNotations.
 Require Import Terms Pure.PureSolution Pure.Uniform.PureUniformTransport.
 Require Import Pure.Uniform.PureUniformCut.
 Require Rule.RuleFormulas Rule.RuleGuard Rule.RuleTranslation
-  Rule.Search.RuleSearchBridge.
+  Rule.RuleTranslationContext.
 Require Import Store Streams Substitution.Substitution Substitution.SubstitutionNormal
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 Require Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariants
   Rule.Search.Scheduling.RuleSearchScheduling Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge.
 Require Pure.Search.PureSearch Pure.Search.PureSearchInvariants
@@ -13,7 +13,7 @@ Require Pure.Search.PureSearch Pure.Search.PureSearchInvariants
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
   Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
 
-Require Export Rule.Reduction.Ranked.RuleReductionRankedSyntax.
+Require Export Rule.Reduction.Ranked.RuleReductionRankedTranslation.
 
 (** * Ранговый равномерный вывод для перевода Rule
 
@@ -23,213 +23,8 @@ Require Export Rule.Reduction.Ranked.RuleReductionRankedSyntax.
     выбранных при обратной цепочке. Переносы ниже сохраняют ранг выбранного
     вывода при указанных условиях на границы, окружения и подстановки.
 
-    Локальный ранговый контракт в конце файла — гипотеза, а не следствие
-    одного чистого вывода или прежнего символического инварианта. Его
-    широкий вариант в [RuleSearchCompletenessWideLifting] допускает
-    независимые границы и вместе с допустимостью matching используется
-    в условной семантической полноте. Для каждой scoped-модели [rho],
-    при которой истинна соответствующая семантическая секвенция, и при
-    остальных предпосылках теоремы получается представляющий её ответ;
-    не утверждается один общий ответ для всех [rho] или полнота без
-    условий для всех правил. *)
-
-(** Переименование связанных имён сохраняет все метки, включая метки
-    внутри программных формул и под произвольным числом кванторов. *)
-Fixpoint marked_rename_goal {B C} (f : B -> C) (g : marked_goal B)
-    : marked_goal C :=
-  (match g in marked_goal X return (X -> C) -> marked_goal C with
-  | MGAtom p t => fun f => MGAtom p (RuleGuard.guard_rename_term f t)
-  | MGEq a b => fun f => MGEq (RuleGuard.guard_rename_term f a)
-      (RuleGuard.guard_rename_term f b)
-  | MGTrue => fun _ => MGTrue
-  | MGFalse => fun _ => MGFalse
-  | MGAnd tag a b => fun f =>
-      MGAnd tag (marked_rename_goal f a) (marked_rename_goal f b)
-  | MGOr a b => fun f => MGOr (marked_rename_goal f a) (marked_rename_goal f b)
-  | MGExists a => fun f => MGExists
-      (marked_rename_goal (RuleGuard.guard_lift f) a)
-  | MGForall a => fun f => MGForall
-      (marked_rename_goal (RuleGuard.guard_lift f) a)
-  | MGImplies d a => fun f =>
-      MGImplies (marked_rename_clause f d) (marked_rename_goal f a)
-  end) f
-with marked_rename_clause {B C} (f : B -> C) (d : marked_clause B)
-    : marked_clause C :=
-  (match d in marked_clause X return (X -> C) -> marked_clause C with
-  | MDAtom p t => fun f => MDAtom p (RuleGuard.guard_rename_term f t)
-  | MDImplies g p t => fun f =>
-      MDImplies (marked_rename_goal f g) p (RuleGuard.guard_rename_term f t)
-  | MDForall a => fun f => MDForall
-      (marked_rename_clause (RuleGuard.guard_lift f) a)
-  | MDAnd a b => fun f =>
-      MDAnd (marked_rename_clause f a) (marked_rename_clause f b)
-  end) f.
-
-(** Переименование коммутирует со стиранием для обеих категорий. *)
-Lemma erase_marked_rename :
-  (forall B (g : marked_goal B) C (f : B -> C),
-    erase_goal (marked_rename_goal f g) =
-      RuleGuard.guard_rename_goal f (erase_goal g)) /\
-  (forall B (d : marked_clause B) C (f : B -> C),
-    erase_clause (marked_rename_clause f d) =
-      RuleGuard.guard_rename_clause f (erase_clause d)).
-Proof.
-  apply marked_formula_ind; intros; simpl;
-    repeat match goal with
-    | H : forall C (f : _ -> C), _ = _ |- _ => rewrite H
-    end; reflexivity.
-Qed.
-
-(** Охрана добавляет условие к каждой голове; её служебная конъюнкция
-    не является переводом [GRule] и поэтому не помечается. *)
-Fixpoint marked_guard {B} (a : marked_goal B) (d : marked_clause B)
-    : marked_clause B :=
-  (match d in marked_clause X return marked_goal X -> marked_clause X with
-  | MDAtom p t => fun a => MDImplies a p t
-  | MDImplies b p t => fun a => MDImplies (MGAnd false a b) p t
-  | MDForall body => fun a => MDForall (marked_guard
-      (marked_rename_goal Some a) body)
-  | MDAnd x y => fun a => MDAnd (marked_guard a x) (marked_guard a y)
-  end) a.
-
-(** Стирание охраны даёт в точности обычную охрану. *)
-Lemma erase_marked_guard : forall B (d : marked_clause B) a,
-  erase_clause (marked_guard a d) =
-  RuleGuard.pure_guard (erase_goal a) (erase_clause d).
-Proof.
-  intros B d. induction d; intros a0; simpl;
-    try reflexivity.
-  - rewrite IHd, (proj1 erase_marked_rename). reflexivity.
-  - now rewrite IHd1, IHd2.
-Qed.
-
-(** Замыкание телескопа всеобщих кванторов без изменения меток. *)
-Fixpoint marked_guard_close {B} (n : nat) :
-    marked_clause (RuleFormulas.binders n B) -> marked_clause B :=
-  match n with
-  | O => fun d => d
-  | S n' => fun d => marked_guard_close n' (MDForall d)
-  end.
-
-(** Охрана и телескоп образуют помеченный закон rule. *)
-Definition marked_law {B} n
-    (a : marked_goal (RuleFormulas.binders n B))
-    (d : marked_clause (RuleFormulas.binders n B)) : marked_clause B :=
-  marked_guard_close n (marked_guard a d).
-
-(** Стирание телескопа совпадает с телескопом исходного перевода. *)
-Lemma erase_marked_guard_close : forall B n
-    (d : marked_clause (RuleFormulas.binders n B)),
-  erase_clause (marked_guard_close n d) =
-  RuleTranslation.guard_close n (erase_clause d).
-Proof.
-  intros B n. induction n as [|n IH]; intros d; simpl; auto.
-Qed.
-
-(** Стирание помеченного закона совпадает с исходным законом. *)
-Lemma erase_marked_law : forall B n
-    (a : marked_goal (RuleFormulas.binders n B))
-    (d : marked_clause (RuleFormulas.binders n B)),
-  erase_clause (marked_law n a d) =
-  RuleTranslation.law n (erase_goal a) (erase_clause d).
-Proof.
-  intros. unfold marked_law, RuleTranslation.law.
-  now rewrite erase_marked_guard_close, erase_marked_guard.
-Qed.
-
-(** Композиционный перевод полного языка rule: ровно внешняя конъюнкция
-    каждого [GRule] получает метку; запрос, закон и продолжение переводятся
-    рекурсивно, включая вложенные rule в телах программных формул. *)
-Fixpoint marked_translate_goal {B} (g : RuleFormulas.goal B) : marked_goal B :=
-  match g with
-  | RuleFormulas.GAtom p t => MGAtom p t
-  | RuleFormulas.GEq a b => MGEq a b
-  | RuleFormulas.GTrue => MGTrue
-  | RuleFormulas.GFalse => MGFalse
-  | RuleFormulas.GAnd a b =>
-      MGAnd false (marked_translate_goal a) (marked_translate_goal b)
-  | RuleFormulas.GOr a b =>
-      MGOr (marked_translate_goal a) (marked_translate_goal b)
-  | RuleFormulas.GExists a => MGExists (marked_translate_goal a)
-  | RuleFormulas.GForall a => MGForall (marked_translate_goal a)
-  | RuleFormulas.GImplies d a =>
-      MGImplies (marked_translate_clause d) (marked_translate_goal a)
-  | RuleFormulas.GRule q n a d k =>
-      MGAnd true (marked_translate_goal q)
-        (MGImplies (marked_law n (marked_translate_goal a)
-          (marked_translate_clause d)) (marked_translate_goal k))
-  end
-with marked_translate_clause {B} (d : RuleFormulas.clause B)
-    : marked_clause B :=
-  match d with
-  | RuleFormulas.DAtom p t => MDAtom p t
-  | RuleFormulas.DImplies g p t => MDImplies (marked_translate_goal g) p t
-  | RuleFormulas.DForall d => MDForall (marked_translate_clause d)
-  | RuleFormulas.DAnd a b =>
-      MDAnd (marked_translate_clause a) (marked_translate_clause b)
-  end.
-
-(** Стирание композиционного перевода буквально совпадает с [translate_goal]
-    и [translate_clause] для полного расширенного синтаксиса. *)
-Theorem erase_marked_translate :
-  (forall B (g : RuleFormulas.goal B),
-    erase_goal (marked_translate_goal g) = RuleTranslation.translate_goal g) /\
-  (forall B (d : RuleFormulas.clause B),
-    erase_clause (marked_translate_clause d) = RuleTranslation.translate_clause d).
-Proof.
-  apply RuleFormulas.formula_mutual_ind; intros;
-    cbn [marked_translate_goal marked_translate_clause erase_goal erase_clause
-      RuleTranslation.translate_goal RuleTranslation.translate_clause];
-    try rewrite erase_marked_law; congruence.
-Qed.
-
-(** Перевод замыкания сохраняет лексическое окружение и все метки в теле. *)
-Definition marked_translate_closure (c : RuleFormulas.closure) :
-    marked_closure :=
-  {| marked_binders := RuleFormulas.closure_binders c;
-     marked_body := marked_translate_clause (RuleFormulas.closure_clause c);
-     marked_env := RuleFormulas.closure_env c |}.
-
-(** Перевод программы сохраняет порядок и кратность её замыканий. *)
-Definition marked_translate_context (d : RuleFormulas.context) :
-    marked_context := map marked_translate_closure d.
-
-(** Стирание переведённого замыкания даёт обычный перевод замыкания. *)
-Lemma erase_marked_translate_closure : forall c,
-  erase_closure (marked_translate_closure c) =
-  RuleSearchBridge.translate_closure c.
-Proof.
-  intros [B d e]. unfold erase_closure, marked_translate_closure,
-    RuleSearchBridge.translate_closure. simpl.
-  rewrite (proj2 erase_marked_translate B d). reflexivity.
-Qed.
-
-(** То же совпадение сохраняется для произвольного программного контекста. *)
-Lemma erase_marked_translate_context : forall d,
-  erase_context (marked_translate_context d) =
-  RuleSearchBridge.translate_context d.
-Proof.
-  intros d. unfold erase_context, marked_translate_context,
-    RuleSearchBridge.translate_context. rewrite map_map.
-  apply map_ext. apply erase_marked_translate_closure.
-Qed.
-
-(** Соответствующие замыкания содержат буквально одну и ту же помеченную
-    формулу, а их окружения совпадают поточечно. *)
-Inductive marked_closure_pointwise : marked_closure -> marked_closure -> Prop :=
-| marked_closure_pointwise_intro : forall B (c : marked_clause B)
-    (e e' : environment B),
-    (forall x, e x = e' x) ->
-    marked_closure_pointwise
-      {| marked_binders := B; marked_body := c; marked_env := e |}
-      {| marked_binders := B; marked_body := c; marked_env := e' |}.
-
-(** Каждый элемент каждого контекста представлен в другом замыканием с теми
-    же внутренними метками. Отношение использует принадлежность [In], а не
-    биекцию позиций, поэтому порядок и кратность не сравниваются. *)
-Definition marked_context_pointwise (d d' : marked_context) : Prop :=
-  (forall c, In c d -> exists c', In c' d' /\ marked_closure_pointwise c c') /\
-  (forall c', In c' d' -> exists c, In c d /\ marked_closure_pointwise c c').
+    Граница вывода может увеличиваться независимо от ранга и высоты.
+    Переносы не предполагают локальный контракт полноты поиска. *)
 
 (** Стирание соответствующих замыканий даёт обычное поточечное соответствие. *)
 Lemma erase_marked_closure_pointwise : forall c c',
@@ -365,45 +160,6 @@ Proof.
     unfold marked_solution_closure; simpl.
     rewrite (proj2 marked_solution_formulas_same_below B p n l rho q Clause S).
     constructor. eapply solution_environment_same_below; eauto.
-Qed.
-
-(** Замена решения на совпадающее ниже границы сохраняет высоту и ранг
-    прямого вывода; корректность требуется только исходным данным. *)
-Theorem ranked_solution_same_below : forall h r B (g : marked_goal B) d
-    (e : environment B) n l rho q,
-  context_wf n l (erase_context d) -> environment_wf n l e ->
-  goal_wf n l (erase_goal g) -> same_below n rho q ->
-  ranked_uniform h r n l (marked_solution_context rho d) B
-    (solution_environment rho e) (marked_solution_goal rho g) ->
-  ranked_uniform h r n l (marked_solution_context q d) B
-    (solution_environment q e) (marked_solution_goal q g).
-Proof.
-  intros h r B g d e n l rho q D E G S U.
-  rewrite <- (proj1 marked_solution_formulas_same_below B g n l rho q G S).
-  eapply (proj1 ranked_uniform_pointwise_mutual); [exact U| |].
-  - eapply marked_solution_context_same_below; eauto.
-  - eapply solution_environment_same_below; eauto.
-Qed.
-
-(** Для обратного вывода дополнительно ограничивается исходный терм цели;
-    его образы, как и образы решений, не обязаны быть ограничены. *)
-Theorem ranked_back_solution_same_below : forall h r B
-    (c : marked_clause B) d (e : environment B) n l p target rho q,
-  context_wf n l (erase_context d) -> environment_wf n l e ->
-  clause_wf n l (erase_clause c) -> ids_below n target -> same_below n rho q ->
-  ranked_uniform_back h r n l (marked_solution_context rho d) B
-    (solution_environment rho e) (marked_solution_clause rho c) p
-    (instance rho target) ->
-  ranked_uniform_back h r n l (marked_solution_context q d) B
-    (solution_environment q e) (marked_solution_clause q c) p
-    (instance q target).
-Proof.
-  intros h r B c d e n l p target rho q D E C T S U.
-  rewrite <- (proj2 marked_solution_formulas_same_below B c n l rho q C S).
-  rewrite <- (instance_same_below n rho q target T S).
-  eapply (proj2 ranked_uniform_pointwise_mutual); [exact U| |].
-  - eapply marked_solution_context_same_below; eauto.
-  - eapply solution_environment_same_below; eauto.
 Qed.
 
 (** Переименование свободных eigen-имён сохраняет логические переменные
@@ -680,109 +436,6 @@ Proof.
     split; [eapply ids_below_mono; eauto|exact Scoped].
 Qed.
 
-(** Фактический ответ левой части конъюнкции переносит помеченный вывод
-    правой части на остаточное решение и новую границу без изменения высоты
-    или ранга. Ограничены лишь исходные данные листа, а не все образы [rho]. *)
-Theorem ranked_rule_conjunction_transport :
-  forall h rank B (a b : RuleFormulas.goal B)
-    (ctx : RuleFormulas.context) (env : environment B) level s rho lt mid,
-  RuleSearch.leaf_wf ctx env level (RuleFormulas.GAnd a b) s ->
-  ranked_uniform h rank (next_id s) level
-    (marked_solution_context rho (marked_translate_context ctx)) B
-    (solution_environment rho env) (marked_solution_goal rho
-      (marked_translate_goal b)) ->
-  RuleSearch.executes
-    (RuleSearch.RRunning (RuleSearch.RLeaf ctx env level a s)) lt ->
-  in_stream (RuleSearch.RAnswer mid) lt ->
-  represents_below (next_id s) rho mid ->
-  exists q, RuleSearch.leaf_wf ctx env level b mid /\
-    store_model q (store mid) /\ scoped_instance q /\
-    ranked_uniform h rank (next_id mid) level
-      (marked_solution_context q (marked_translate_context ctx)) B
-      (solution_environment q env) (marked_solution_goal q
-        (marked_translate_goal b)) /\
-    forall out, represents_below (next_id mid) q out ->
-      represents_below (next_id s) rho out.
-Proof.
-  intros h rank B a b ctx env level s rho lt mid W U Ex In Rep.
-  assert (WA : RuleSearch.leaf_wf ctx env level a s).
-  { unfold RuleSearch.leaf_wf in *; simpl in *; tauto. }
-  destruct (proj1 (RuleReductionSyntacticStreamBridge.executes_answer_reaches
-    (RuleSearch.RLeaf ctx env level a s) mid lt Ex) In)
-    as [u [next [Reach Step]]].
-  pose proof (RuleSearchScheduling.tree_structural_reaches _ _ _
-    (RuleSearchInvariants.leaf_structural_initial _ _ _ _ _ _ WA) Reach)
-    as Structural.
-  destruct (RuleSearchInvariants.structural_step u (RuleSearch.RAnswer mid) next
-    (next_id s) Structural Step) as [_ [SW Bound]].
-  destruct (represents_below_residual _ _ _ (proj1 (proj2 SW)) Rep)
-    as [q [SC [Model Same]]].
-  destruct W as [_ [CW [EW [AW BW]]]].
-  assert (PW : context_wf (next_id s) level
-    (erase_context (marked_translate_context ctx))).
-  { rewrite erase_marked_translate_context.
-    now apply RuleSearchBridge.translate_context_wf. }
-  assert (PB : goal_wf (next_id s) level
-    (erase_goal (marked_translate_goal b))).
-  { rewrite (proj1 erase_marked_translate).
-    apply (proj2 (proj1 RuleTranslation.translate_wf _ b _ _)). exact BW. }
-  exists q. split.
-  - unfold RuleSearch.leaf_wf. split; [exact SW|]. split.
-    + eapply RuleSearchInvariants.context_wf_mono;
-        [exact Bound|apply le_n|exact CW].
-    + split.
-      * intros x. eapply runtime_wf_mono; [exact Bound|apply le_n|apply EW].
-      * eapply (proj1 RuleFormulas.formulas_wf_mono);
-          [exact Bound|apply le_n|exact BW].
-  - split; [exact Model|]. split; [exact SC|]. split.
-    + eapply (proj1 ranked_bound_mutual); [|exact Bound].
-      eapply ranked_solution_same_below; eauto.
-    + intros out R. eapply represents_below_same_trans; eauto.
-Qed.
-
-(** Унификация головы помеченного правила переносит вывод его тела к
-    остаточной модели, сохраняя высоту и ранг. Условие ограниченности
-    относится к исходной секвенции; образы целевого решения не ограничены. *)
-Theorem ranked_backchain_rule_unifier : forall h rank B d
-    (env : environment B) level (body : marked_goal B) p head target s rho,
-  PureSearchInvariants.backchain_wf (erase_context d) env level
-    (DImplies (erase_goal body) p head) target s ->
-  store_model rho (store s) -> scoped_instance rho ->
-  instance rho (instantiate env head) = instance rho target ->
-  ranked_uniform h rank (next_id s) level (marked_solution_context rho d) B
-    (solution_environment rho env) (marked_solution_goal rho body) ->
-  exists mid q,
-    Unification.unify [(instantiate env head, target)] s (Some mid) /\
-    PureSearchInvariants.leaf_wf (erase_context d) env level
-      (erase_goal body) mid /\
-    store_model q (store mid) /\ scoped_instance q /\
-    ranked_uniform h rank (next_id mid) level (marked_solution_context q d) B
-      (solution_environment q env) (marked_solution_goal q body) /\
-    forall out, represents_below (next_id mid) q out ->
-      represents_below (next_id s) rho out.
-Proof.
-  intros h rank B d env level body p head target s rho W M SC Eq U.
-  destruct W as [SW [D [E [[Body Head] Target]]]].
-  destruct (instantiate_wf head env (next_id s) level (instantiate env head)
-    Head E eq_refl) as [HB _].
-  destruct (PureSearchPreparation.equation_has_representing_unifier
-    _ _ _ _ SW HB (proj1 Target) M SC Eq) as [mid [Unify Rep]].
-  destruct (PureSearchInvariants.unification_state_wf
-    _ _ _ _ SW HB (proj1 Target) Unify) as [MW Bound].
-  destruct (represents_below_residual _ _ _ (proj1 (proj2 MW)) Rep)
-    as [q [QS [QM Same]]].
-  exists mid, q. split; [exact Unify|]. split.
-  - unfold PureSearchInvariants.leaf_wf. split; [exact MW|]. split.
-    + eapply context_wf_mono; [exact Bound|apply le_n|exact D].
-    + split.
-      * intros x. eapply runtime_wf_mono; [exact Bound|apply le_n|apply E].
-      * eapply (proj1 formulas_wf_mono); [exact Bound|apply le_n|exact Body].
-  - split; [exact QM|]. split; [exact QS|]. split.
-    + eapply (proj1 ranked_bound_mutual); [|exact Bound].
-      eapply ranked_solution_same_below; eauto.
-    + intros out R. eapply represents_below_same_trans; eauto.
-Qed.
-
 (** Поточечно равные решения одинаково действуют на терм без равенства
     функций и без условий ограниченности образов. *)
 Lemma marked_solution_term_pointwise : forall B (t : term B) rho q,
@@ -929,14 +582,6 @@ Proof.
     + destruct (R c I) as [c' [I' Rel]]. exists c'; split; [now right|exact Rel].
   - intro x. unfold solution_environment.
     now apply marked_instance_absorb_store.
-Qed.
-
-(** Всякий помеченный контекст поточечно соответствует самому себе:
-    в частности, одинаковые стёртые замыкания не смешивают метки. *)
-Lemma marked_context_pointwise_refl : forall d, marked_context_pointwise d d.
-Proof.
-  intros d. split; intros c I; exists c; split; [exact I| |exact I|].
-  all: destruct c as [B body env]; constructor; reflexivity.
 Qed.
 
 (** Допустимая ограниченная подстановка переносит оба помеченных вывода,
@@ -1121,87 +766,6 @@ Proof.
     + intro x. unfold solution_environment.
       eapply RuleReductionSyntacticUniformReduction.instance_scoped_agree; eauto.
 Qed.
-
-(** Кандидат локального рангового контракта сформулирован только через
-    символическую подготовку, две факторизации и помеченные чистые выводы.
-    Граница и ранг вывода запроса при [query_solution] независимы от рангов
-    двух исходных ветвей при [target] и от выходной границы [m].
-    Никакой ответ, исполнение или сертификат поиска не предполагаются.
-
-    Выходной ранг не превосходит максимум рангов двух исходных ветвей;
-    благодаря отмеченному корню это меньше ранга родительского вывода.
-    Высота выходного вывода не оценивается.
-
-    Это условное исследовательское свойство, а не доказанная продуктивность
-    и не утверждение о следовании из прежнего инварианта. Для последующего
-    широкого lifting используется отдельный вариант с независимой границей
-    исходных ветвей, а не неявное уменьшение этой границы. *)
-Definition ranked_symbolic_local {B} (q : RuleFormulas.goal B) n
-    (a : RuleFormulas.goal (RuleFormulas.binders n B))
-    (d : RuleFormulas.clause (RuleFormulas.binders n B))
-    (k : RuleFormulas.goal B) (ctx : RuleFormulas.context)
-    (env : environment B) old level : Prop :=
-  RuleFormulas.context_wf old level ctx -> environment_wf old level env ->
-  RuleFormulas.goal_wf old level (RuleFormulas.GRule q n a d k) ->
-  forall initial vs a' d' matching,
-  scoped_instance initial ->
-  symbolic_prepare old level initial env q n a d =
-    Some (vs, a', d', matching) ->
-  forall b_theta m h_theta r_theta hq hk rq rk target query_solution residual,
-  old + n <= m ->
-  scoped_instance target -> scoped_instance query_solution ->
-  scoped_instance residual ->
-  RulePreparationSymbolicInterface.symbolic_factor old query_solution initial query_solution ->
-  RulePreparationSymbolicInterface.symbolic_factor (old + n) target query_solution residual ->
-  (forall x, instance residual (query_solution x) = residual x) ->
-  ranked_uniform h_theta r_theta b_theta level
-    (marked_solution_context query_solution (marked_translate_context ctx)) B
-    (solution_environment query_solution env)
-    (marked_solution_goal query_solution (marked_translate_goal q)) ->
-  ranked_uniform hq rq old level
-    (marked_solution_context target (marked_translate_context ctx)) B
-    (solution_environment target env)
-    (marked_solution_goal target (marked_translate_goal q)) ->
-  let law := {| marked_binders := B;
-    marked_body := marked_law n (marked_translate_goal a)
-      (marked_translate_clause d);
-    marked_env := env |} in
-  ranked_uniform hk rk old level
-    (marked_solution_context target (law :: marked_translate_context ctx)) B
-    (solution_environment target env)
-    (marked_solution_goal target (marked_translate_goal k)) ->
-  let derived := {| marked_binders := B;
-    marked_body := marked_translate_clause
-      (RulePreparationSymbolicGeneralization.symbolic_derived query_solution
-        (fun x => StoreImpl.lookup x matching) env q a' d' vs ctx);
-    marked_env := env |} in
-  exists h rank, rank <= Nat.max rq rk /\
-    ranked_uniform h rank m level
-      (marked_solution_context residual
-        (derived :: marked_solution_context query_solution
-          (marked_translate_context ctx))) B
-      (solution_environment residual (solution_environment query_solution env))
-      (marked_solution_goal residual
-        (marked_solution_goal query_solution (marked_translate_goal k))).
-
-(** Символическое замыкание проверяет локальный кандидат на каждой достижимой
-    конструкции и каждом контексте достижимых программных формул. Само
-    определение не утверждает, что это свойство выполнено. *)
-Definition ranked_symbolic_invariant {B} (root : RuleFormulas.goal B)
-    (program : RuleFormulas.context) : Prop :=
-  forall C (q : RuleFormulas.goal C) n
-    (a : RuleFormulas.goal (RuleFormulas.binders n C))
-    (d : RuleFormulas.clause (RuleFormulas.binders n C)) k ctx
-    (env : environment C) old level,
-  symbolic_reachable root program
-    (Symbolic_goal C (RuleFormulas.GRule q n a d k)) ->
-  (forall c, In c ctx ->
-    symbolic_reachable root program
-      (Symbolic_clause (RuleFormulas.closure_binders c)
-        (RuleFormulas.closure_clause c))) ->
-  RuleFormulas.context_wf old level ctx -> environment_wf old level env ->
-  RuleFormulas.goal_wf old level (RuleFormulas.GRule q n a d k) ->
-  ranked_symbolic_local q n a d k ctx env old level.
 
 (** Подстановка переносит посылку существования вместе с конкретным
     допустимым свидетелем, сохраняя высоту и ранг посылки. *)

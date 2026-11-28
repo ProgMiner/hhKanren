@@ -3,11 +3,15 @@ Import ListNotations.
 Require Import Terms Pure.PureFormulas Pure.PureSolution Store
   Substitution.SubstitutionNormal
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU.
+Require Import Substitution.SubstitutionCanonical.
 
 (** * Свежая ячейка существования до выбора ответа
 
     Здесь [alpha] — входная каноническая подстановка, а не целевая оценка
-    и не ответ запроса. Утверждения не зависят от выполняемости запроса. *)
+    и не ответ запроса. Свежесть относится к моменту выделения слота:
+    она сохраняется при одном лишь расширении окружения, ещё до решения
+    запроса. Свежесть после фактического ответа — другой результат,
+    [hm_actual_query_frame_and_context_fresh]. *)
 
 (** Граница выделения запрещает идентификатор новой ячейки в любых старых
     образах и фиксирует все пары с этим идентификатором на всех уровнях. *)

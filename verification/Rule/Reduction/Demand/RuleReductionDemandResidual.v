@@ -12,7 +12,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.Reduction.Certificate.RuleReductionCertificateForward.
 Require Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch
-  Rule.Search.RuleSearchBridge Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.RuleTranslationContext Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Certificate.RuleReductionCertificateFinite Rule.Derived.RuleDerivedWitnesses
   Rule.Derived.RuleDerivedTelescope
   Rule.Derived.RuleDerivedMatchingBridge
@@ -37,17 +37,12 @@ Require Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation
     Этот конечный аргумент не устанавливает конечность поиска сертификата. *)
 
 (** Максимум конечного списка, включая пустой список. *)
-Definition residual_max (xs : list nat) : nat :=
-  fold_right Nat.max 0 xs.
+Definition residual_max := finite_nat_max.
 
 (** Каждый элемент ограничен максимумом списка. *)
 Lemma residual_member_max : forall xs x,
   In x xs -> x <= residual_max xs.
-Proof.
-  induction xs as [|a xs IH]; intros x H; simpl in *; [contradiction|].
-  destruct H as [<-|H]; [apply Nat.le_max_l|].
-  eapply Nat.le_trans; [apply IH; exact H|apply Nat.le_max_r].
-Qed.
+Proof. exact finite_nat_max_member. Qed.
 
 (** Вне конечного списка используется закрытая константа; внутри список
     сохраняет точные образы первоначальной подстановки. *)
@@ -282,41 +277,19 @@ Qed.
     выше данного уровня. Он покрывает значения даже бесконечного окружения,
     если это окружение корректно на данных границе и уровне. *)
 Definition residual_rectangle (n l : nat) : list variable :=
-  flat_map (fun i => map (fun j => (i, j)) (seq 0 (S l))) (seq 0 n).
+  variable_rectangle n l.
 
 (** Принадлежность прямоугольнику следует из двух числовых ограничений. *)
 Lemma residual_rectangle_member : forall n l x,
   fst x < n -> snd x <= l -> In x (residual_rectangle n l).
-Proof.
-  intros n l [i j] I J. cbn in I, J. unfold residual_rectangle.
-  apply in_flat_map. exists i. split.
-  - apply in_seq. lia.
-  - apply in_map_iff. exists j. split; [reflexivity|].
-    apply in_seq. lia.
-Qed.
+Proof. exact variable_rectangle_member. Qed.
 
 (** Каждое логическое имя допустимого runtime-терма лежит в конечном
     прямоугольнике; eigen-переменные при этом не подставляются. *)
 Lemma residual_runtime_support_rectangle : forall t n l x,
   proof_term n l t -> In x (term_logical_support t) ->
   In x (residual_rectangle n l).
-Proof.
-  intros t. induction t as [v|v|b|c|a IHa b IHb];
-    intros n l x [Ids Scope] Member; simpl in *.
-  - destruct Member as [<-|[]]. apply residual_rectangle_member.
-    + apply Ids. now left.
-    + exact Scope.
-  - contradiction.
-  - destruct b.
-  - contradiction.
-  - apply in_app_or in Member as [Member|Member].
-    + eapply IHa; [|exact Member]. split.
-      * apply ids_below_pair in Ids. exact (proj1 Ids).
-      * exact (proj1 Scope).
-    + eapply IHb; [|exact Member]. split.
-      * apply ids_below_pair in Ids. exact (proj2 Ids).
-      * exact (proj2 Scope).
-Qed.
+Proof. exact runtime_support_rectangle. Qed.
 
 (** Поддержка исходной цели и программных формул объединяется с конечным
     прямоугольником окружений. Контекст конечен по определению. *)
@@ -803,16 +776,16 @@ Theorem residual_forward_wf_reannotate :
     (d : RuleFormulas.clause (RuleFormulas.binders n B))
     (k : RuleFormulas.goal B) s rho h (S : store_normalizes (store s))
     vs a' d' sigma prepared mid,
-  RuleSearchCompleteness.symbolic_invariant root program ->
-  RuleSearchCompleteness.symbolic_reachable root program
-    (RuleSearchCompleteness.Symbolic_goal B (RuleFormulas.GRule q n a d k)) ->
-  RuleSearchCompleteness.symbolic_context_reachable root program ctx ->
+  RuleSearchCompletenessSymbolic.symbolic_invariant root program ->
+  RuleSearchCompletenessSymbolic.symbolic_reachable root program
+    (RuleSearchCompletenessSymbolic.Symbolic_goal B (RuleFormulas.GRule q n a d k)) ->
+  RuleSearchCompletenessSymbolic.symbolic_context_reachable root program ctx ->
   RuleSearch.leaf_wf ctx env level (RuleFormulas.GRule q n a d k) s ->
   RuleSearchCompletenessMatchingEligibility.matching_well_formed
     (RuleSearch.RLeaf ctx env level (RuleFormulas.GRule q n a d k) s) ->
   store_model rho (store s) -> scoped_instance rho ->
   bounded_uniform (Datatypes.S h) (next_id s) level
-    (solution_context rho (RuleSearchBridge.translate_context ctx)) B
+    (solution_context rho (RuleTranslationContext.translate_context ctx)) B
     (solution_environment rho env)
     (solution_goal rho (RuleTranslation.translate_goal
       (RuleFormulas.GRule q n a d k))) ->
@@ -827,9 +800,9 @@ Theorem residual_forward_wf_reannotate :
         RulePreparationDerive.derive_ctx mid Smid env q a' d' vs sigma ctx;
       RuleFormulas.closure_env := env |} in
     let c := solution_closure residual
-      (RuleSearchBridge.translate_closure dc) in
+      (RuleTranslationContext.translate_closure dc) in
     let base := solution_context residual
-      (RuleSearchBridge.translate_context ctx) in
+      (RuleTranslationContext.translate_context ctx) in
     scoped_instance residual /\ store_model residual (store mid) /\
     same_below (next_id s) rho residual /\
     context_wf bound level (c :: base) /\
@@ -859,22 +832,22 @@ Proof.
   change (RuleSearch.leaf_wf (dc :: ctx) env level k mid) in Leaf.
   destruct Leaf as [State [Context [Environment Goal]]].
   assert (PC : context_wf (next_id mid) level
-    (RuleSearchBridge.translate_closure dc ::
-      RuleSearchBridge.translate_context ctx)).
+    (RuleTranslationContext.translate_closure dc ::
+      RuleTranslationContext.translate_context ctx)).
   { change (context_wf (next_id mid) level
-      (RuleSearchBridge.translate_context (dc :: ctx))).
-    apply RuleSearchBridge.translate_context_wf. exact Context. }
+      (RuleTranslationContext.translate_context (dc :: ctx))).
+    apply RuleTranslationContext.translate_context_wf. exact Context. }
   assert (PG : goal_wf (next_id mid) level (RuleTranslation.translate_goal k)).
   { apply (proj2 (proj1 RuleTranslation.translate_wf _ k _ _)). exact Goal. }
   change (bounded_uniform height proof_bound level
     (solution_context residual
-      (RuleSearchBridge.translate_closure dc ::
-        RuleSearchBridge.translate_context ctx)) B
+      (RuleTranslationContext.translate_closure dc ::
+        RuleTranslationContext.translate_context ctx)) B
     (solution_environment residual env)
     (solution_goal residual (RuleTranslation.translate_goal k))) in Pure.
   pose proof (residual_continuation_wf_reannotate (next_id mid) level
-    proof_bound height (RuleSearchBridge.translate_closure dc)
-    (RuleSearchBridge.translate_context ctx) B env
+    proof_bound height (RuleTranslationContext.translate_closure dc)
+    (RuleTranslationContext.translate_context ctx) B env
     (RuleTranslation.translate_goal k) residual RScoped PC Environment PG Pure)
     as Result.
   cbn zeta in Result.
@@ -936,7 +909,7 @@ Proof.
         RuleReductionSyntacticMatchTransport.solution_goal_compose_both).
       apply (proj1 RuleDerivedTelescope.solution_formulas_pointwise).
       intros x.
-      now apply RuleSearchCompleteness.model_absorbs_normal_substitution.
+      now apply SubstitutionNormal.model_absorbs_normal_substitution.
   - transitivity (solution_clause rho
       (solution_clause (normal_substitution (store mid) Smid)
         (RuleTranslation.translate_clause d))).
@@ -952,7 +925,7 @@ Proof.
         RuleReductionSyntacticMatchTransport.solution_goal_compose_both).
       apply (proj2 RuleDerivedTelescope.solution_formulas_pointwise).
       intros x.
-      now apply RuleSearchCompleteness.model_absorbs_normal_substitution.
+      now apply SubstitutionNormal.model_absorbs_normal_substitution.
 Qed.
 
 (** На связанных именах, действительно встречающихся в открытой посылке
@@ -989,7 +962,7 @@ Proof.
   destruct GW as [QW [AW [DW KW]]].
   destruct (RuleReductionSyntacticTrace.emits_reaches _ _ Emits)
     as [u [next [Reach Step]]].
-  assert (Absent : RuleSearchFreshness.store_absent vs (store mid)).
+  assert (Absent : Store.store_absent vs (store mid)).
   { exact (RuleSearchFreshnessConnection.query_answer_store_absent
       B level s Sin env ctx q n a d k vs a' d' sigma prepared u mid next
       Prep (proj1 SW) QW EW CW Reach Step). }
@@ -1041,7 +1014,7 @@ Proof.
   - rewrite instance_compose.
     apply RuleDerivedActualWitnesses.instance_logical_support_agree.
     intros x _.
-    now apply RuleSearchCompleteness.model_absorbs_normal_substitution.
+    now apply SubstitutionNormal.model_absorbs_normal_substitution.
 Qed.
 
 (** Телескопы с одинаковыми внутренними свидетелями согласованы на
@@ -1173,16 +1146,16 @@ Theorem residual_forward_wf_preserve_demand :
     (d : RuleFormulas.clause (RuleFormulas.binders n B))
     (k : RuleFormulas.goal B) s rho h (S : store_normalizes (store s))
     vs a' d' sigma prepared mid,
-  RuleSearchCompleteness.symbolic_invariant root program ->
-  RuleSearchCompleteness.symbolic_reachable root program
-    (RuleSearchCompleteness.Symbolic_goal B (RuleFormulas.GRule q n a d k)) ->
-  RuleSearchCompleteness.symbolic_context_reachable root program ctx ->
+  RuleSearchCompletenessSymbolic.symbolic_invariant root program ->
+  RuleSearchCompletenessSymbolic.symbolic_reachable root program
+    (RuleSearchCompletenessSymbolic.Symbolic_goal B (RuleFormulas.GRule q n a d k)) ->
+  RuleSearchCompletenessSymbolic.symbolic_context_reachable root program ctx ->
   RuleSearch.leaf_wf ctx env level (RuleFormulas.GRule q n a d k) s ->
   RuleSearchCompletenessMatchingEligibility.matching_well_formed
     (RuleSearch.RLeaf ctx env level (RuleFormulas.GRule q n a d k) s) ->
   store_model rho (store s) -> scoped_instance rho ->
   bounded_uniform (Datatypes.S h) (next_id s) level
-    (solution_context rho (RuleSearchBridge.translate_context ctx)) B
+    (solution_context rho (RuleTranslationContext.translate_context ctx)) B
     (solution_environment rho env)
     (solution_goal rho (RuleTranslation.translate_goal
       (RuleFormulas.GRule q n a d k))) ->
@@ -1197,9 +1170,9 @@ Theorem residual_forward_wf_preserve_demand :
         RulePreparationDerive.derive_ctx mid Smid env q a' d' vs sigma ctx;
       RuleFormulas.closure_env := env |} in
     let c := solution_closure residual
-      (RuleSearchBridge.translate_closure dc) in
+      (RuleTranslationContext.translate_closure dc) in
     let base := solution_context residual
-      (RuleSearchBridge.translate_context ctx) in
+      (RuleTranslationContext.translate_context ctx) in
     scoped_instance residual /\ store_model residual (store mid) /\
     same_below (next_id s) rho residual /\ old <= bound /\
     demand_uniform old level ((true, c) :: innermost_unmarked base) B
@@ -1232,22 +1205,22 @@ Proof.
   change (RuleSearch.leaf_wf (dc :: ctx) env level k mid) in Leaf.
   destruct Leaf as [State [Context [Environment Goal]]].
   assert (PC : context_wf (next_id mid) level
-    (RuleSearchBridge.translate_closure dc ::
-      RuleSearchBridge.translate_context ctx)).
+    (RuleTranslationContext.translate_closure dc ::
+      RuleTranslationContext.translate_context ctx)).
   { change (context_wf (next_id mid) level
-      (RuleSearchBridge.translate_context (dc :: ctx))).
-    apply RuleSearchBridge.translate_context_wf. exact Context. }
+      (RuleTranslationContext.translate_context (dc :: ctx))).
+    apply RuleTranslationContext.translate_context_wf. exact Context. }
   assert (PG : goal_wf (next_id mid) level (RuleTranslation.translate_goal k)).
   { apply (proj2 (proj1 RuleTranslation.translate_wf _ k _ _)). exact Goal. }
   change (demand_uniform old level
-    ((true, solution_closure residual (RuleSearchBridge.translate_closure dc)) ::
+    ((true, solution_closure residual (RuleTranslationContext.translate_closure dc)) ::
       innermost_unmarked
-        (solution_context residual (RuleSearchBridge.translate_context ctx))) B
+        (solution_context residual (RuleTranslationContext.translate_context ctx))) B
     (solution_environment residual env)
     (solution_goal residual (RuleTranslation.translate_goal k)) count) in Annotated.
   pose proof (residual_continuation_wf_preserve_demand (next_id mid) level old
-    count (RuleSearchBridge.translate_closure dc)
-    (RuleSearchBridge.translate_context ctx) B env
+    count (RuleTranslationContext.translate_closure dc)
+    (RuleTranslationContext.translate_context ctx) B env
     (RuleTranslation.translate_goal k) residual RScoped PC Environment PG Annotated)
     as Result.
   cbn zeta in Result.
@@ -1285,8 +1258,8 @@ Theorem residual_actual_supported_context :
   RuleDerivedGeneralization.supported_context_rel
     (solution_context parallel
       (solution_context (normal_substitution (store mid) Smid)
-        (RuleSearchBridge.translate_context ctx)))
-    (solution_context rho (RuleSearchBridge.translate_context ctx)).
+        (RuleTranslationContext.translate_context ctx)))
+    (solution_context rho (RuleTranslationContext.translate_context ctx)).
 Proof.
   intros B ctx env level q n a d k s Sin vs a' d' sigma prepared mid Smid
     rho ws WF Prep Emits Model. cbn zeta.
@@ -1327,7 +1300,7 @@ Proof.
         RuleReductionSyntacticMatchTransport.solution_goal_compose_both).
       apply (proj2 RuleDerivedTelescope.solution_formulas_pointwise).
       intros x.
-      now apply RuleSearchCompleteness.model_absorbs_normal_substitution. }
+      now apply SubstitutionNormal.model_absorbs_normal_substitution. }
   assert (Env : forall c, In c ctx ->
     forall b, In b (clause_binder_support
       (RuleTranslation.translate_clause (RuleFormulas.closure_clause c))) ->
@@ -1345,13 +1318,13 @@ Proof.
     - rewrite instance_compose.
       apply RuleDerivedActualWitnesses.instance_logical_support_agree.
       intros x _.
-      now apply RuleSearchCompleteness.model_absorbs_normal_substitution. }
+      now apply SubstitutionNormal.model_absorbs_normal_substitution. }
   assert (Pair : forall c, In c ctx ->
     RuleDerivedGeneralization.supported_closure_rel
       (solution_closure parallel
         (solution_closure (normal_substitution (store mid) Smid)
-          (RuleSearchBridge.translate_closure c)))
-      (solution_closure rho (RuleSearchBridge.translate_closure c))).
+          (RuleTranslationContext.translate_closure c)))
+      (solution_closure rho (RuleTranslationContext.translate_closure c))).
   { intros c Ic. pose proof (Clause c Ic) as CE.
     pose proof (Env c Ic) as EE.
     destruct c as [X cl ec]. simpl in *.
@@ -1362,24 +1335,24 @@ Proof.
     unfold solution_environment. apply EE. exact Ib. }
   split.
   - intros c I.
-    unfold solution_context, RuleSearchBridge.translate_context in I.
+    unfold solution_context, RuleTranslationContext.translate_context in I.
     apply in_map_iff in I. destruct I as [c1 [<- I]].
     apply in_map_iff in I. destruct I as [c2 [<- I]].
     apply in_map_iff in I. destruct I as [rc [<- I]].
-    exists (solution_closure rho (RuleSearchBridge.translate_closure rc)).
+    exists (solution_closure rho (RuleTranslationContext.translate_closure rc)).
     split.
-    + unfold solution_context, RuleSearchBridge.translate_context.
+    + unfold solution_context, RuleTranslationContext.translate_context.
       apply in_map. apply in_map. exact I.
     + apply Pair. exact I.
   - intros c I.
-    unfold solution_context, RuleSearchBridge.translate_context in I.
+    unfold solution_context, RuleTranslationContext.translate_context in I.
     apply in_map_iff in I. destruct I as [c1 [<- I]].
     apply in_map_iff in I. destruct I as [rc [<- I]].
     exists (solution_closure parallel
       (solution_closure (normal_substitution (store mid) Smid)
-        (RuleSearchBridge.translate_closure rc))).
+        (RuleTranslationContext.translate_closure rc))).
     split.
-    + unfold solution_context, RuleSearchBridge.translate_context.
+    + unfold solution_context, RuleTranslationContext.translate_context.
       apply in_map. apply in_map. apply in_map. exact I.
     + apply Pair. exact I.
 Qed.
@@ -1575,7 +1548,7 @@ Proof.
       + apply (proj2 (proj2 RuleTranslation.translate_wf _ _ _ _)).
         exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 WF)))))).
       + exact MatchBelow.
-    - apply (proj2 PureSearchCompleteness.solution_formula_identity). }
+    - apply (proj2 PureSolution.solution_formula_identity). }
   rewrite MatchD.
   rewrite <- Opened.
   rewrite (proj2 (residual_actual_parallel_law_formulas B ctx env level q n
@@ -1823,7 +1796,7 @@ Theorem residual_actual_query_under_law_at :
   let law := {| closure_binders := B;
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |} in
-  let base := solution_context rho (RuleSearchBridge.translate_context ctx) in
+  let base := solution_context rho (RuleTranslationContext.translate_context ctx) in
   let D := prefix ++ solution_closure rho law :: base in
   RuleSearch.prepare_wf ctx env level q n a d k s ->
   RulePreparation.prepare level s Sin env q n a d =
@@ -1837,7 +1810,7 @@ Theorem residual_actual_query_under_law_at :
     proof_term bound lev (rho x)) ->
   Forall (proof_term bound lev) ws ->
   bounded_uniform h base_bound level
-    (solution_context theta (RuleSearchBridge.translate_context ctx))
+    (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) ->
   context_wf bound lev D ->
@@ -1855,34 +1828,34 @@ Proof.
   set (law := {| closure_binders := B;
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |}).
-  set (base := solution_context rho (RuleSearchBridge.translate_context ctx)).
+  set (base := solution_context rho (RuleTranslationContext.translate_context ctx)).
   set (D := prefix ++ solution_closure rho law :: base).
   destruct (quantitative_actual_mid_sequent_wf B ctx env level q n a d k s
     mid Smid base_bound WF MidW Bs Bm) as [CW [EW GW]].
   change (context_wf base_bound level
-    (solution_context theta (RuleSearchBridge.translate_context ctx))) in CW.
+    (solution_context theta (RuleTranslationContext.translate_context ctx))) in CW.
   change (environment_wf base_bound level (solution_environment theta env)) in EW.
   change (goal_wf base_bound level
     (solution_goal theta (RuleTranslation.translate_goal q))) in GW.
   pose proof (residual_parallel_bounded_uniform_at h base_bound level bound lev
-    (solution_context theta (RuleSearchBridge.translate_context ctx)) B
+    (solution_context theta (RuleTranslationContext.translate_context ctx)) B
     (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q))
     rho xs ws Bound Level CW EW GW Query Image WW) as Source.
   pose proof (residual_parallel_sequent_wf_at base_bound level bound lev
-    (solution_context theta (RuleSearchBridge.translate_context ctx)) B
+    (solution_context theta (RuleTranslationContext.translate_context ctx)) B
     (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q))
     rho xs ws Bound Level CW EW GW Image WW) as [SourceCW [SourceEW SourceGW]].
   change (bounded_uniform h bound lev
     (solution_context parallel
-      (solution_context theta (RuleSearchBridge.translate_context ctx)))
+      (solution_context theta (RuleTranslationContext.translate_context ctx)))
     B (solution_environment parallel (solution_environment theta env))
     (solution_goal parallel (solution_goal theta (RuleTranslation.translate_goal q))))
     in Source.
   assert (Rel : RuleDerivedGeneralization.supported_context_rel
     (solution_context parallel
-      (solution_context theta (RuleSearchBridge.translate_context ctx))) base).
+      (solution_context theta (RuleTranslationContext.translate_context ctx))) base).
   { unfold parallel, xs, theta, base.
     eapply residual_actual_supported_context; eauto. }
   assert (BaseW : context_wf bound lev base).
@@ -2006,7 +1979,7 @@ Theorem residual_actual_closed_query_under_law_at :
   let law := {| closure_binders := B;
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |} in
-  let base := solution_context rho (RuleSearchBridge.translate_context ctx) in
+  let base := solution_context rho (RuleTranslationContext.translate_context ctx) in
   let D := prefix ++ solution_closure rho law :: base in
   RuleSearch.prepare_wf ctx env level q n a d k s ->
   RulePreparation.prepare level s Sin env q n a d =
@@ -2020,7 +1993,7 @@ Theorem residual_actual_closed_query_under_law_at :
     proof_term bound lev (rho x)) ->
   Forall (proof_term bound lev) ws ->
   bounded_uniform h base_bound level
-    (solution_context theta (RuleSearchBridge.translate_context ctx))
+    (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) ->
   context_wf bound lev D ->
@@ -2040,7 +2013,7 @@ Proof.
     mid Smid base_bound WF MidW Bs Bm) as [CW [EW GW]].
   destruct (residual_parallel_sequent_wf_at base_bound level bound lev
     (solution_context (normal_substitution (store mid) Smid)
-      (RuleSearchBridge.translate_context ctx)) B
+      (RuleTranslationContext.translate_context ctx)) B
     (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RuleTranslation.translate_goal q))
@@ -2096,7 +2069,7 @@ Theorem residual_actual_query_and_values_at :
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |} in
   let D := prefix ++ solution_closure rho law ::
-    solution_context rho (RuleSearchBridge.translate_context ctx) in
+    solution_context rho (RuleTranslationContext.translate_context ctx) in
   RuleSearch.prepare_wf ctx env level q n a d k s ->
   RulePreparation.prepare level s Sin env q n a d =
     Some (vs, a', d', sigma, prepared) ->
@@ -2109,7 +2082,7 @@ Theorem residual_actual_query_and_values_at :
     proof_term bound lev (rho x)) ->
   Forall (proof_term bound lev) ws ->
   bounded_uniform h base_bound level
-    (solution_context theta (RuleSearchBridge.translate_context ctx))
+    (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) ->
   context_wf bound lev D ->
@@ -2155,7 +2128,7 @@ Theorem residual_actual_matched_law_wf_at :
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |} in
   let D := prefix ++ solution_closure rho law ::
-    solution_context rho (RuleSearchBridge.translate_context ctx) in
+    solution_context rho (RuleTranslationContext.translate_context ctx) in
   RuleSearch.prepare_wf ctx env level q n a d k s ->
   RulePreparation.prepare level s Sin env q n a d =
     Some (vs, a', d', sigma, prepared) ->
@@ -2199,11 +2172,11 @@ Proof.
       + apply (proj2 (proj1 RuleTranslation.translate_wf _ _ _ _)).
         exact (proj1 (proj2 (proj2 (proj2 (proj2 WF))))).
       + exact MatchBelow.
-    - apply (proj1 PureSearchCompleteness.solution_formula_identity). }
+    - apply (proj1 PureSolution.solution_formula_identity). }
   destruct (quantitative_actual_mid_sequent_wf B ctx env level q n a d k s
     mid Smid base_bound WF MidW Bs Bm) as [CW [EW GW]].
   destruct (residual_parallel_sequent_wf_at base_bound level bound lev
-    (solution_context theta (RuleSearchBridge.translate_context ctx)) B
+    (solution_context theta (RuleTranslationContext.translate_context ctx)) B
     (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q))
     rho xs ws Bound Level CW EW GW Image WW) as [_ [ParallelEnv _]].
@@ -2266,7 +2239,7 @@ Theorem residual_actual_query_to_solved_law_at :
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |} in
   let D := prefix ++ solution_closure rho law ::
-    solution_context rho (RuleSearchBridge.translate_context ctx) in
+    solution_context rho (RuleTranslationContext.translate_context ctx) in
   RuleSearch.prepare_wf ctx env level q n a d k s ->
   RulePreparation.prepare level s Sin env q n a d =
     Some (vs, a', d', sigma, prepared) ->
@@ -2279,7 +2252,7 @@ Theorem residual_actual_query_to_solved_law_at :
     proof_term bound lev (rho x)) ->
   Forall (proof_term bound lev) ws ->
   bounded_uniform h base_bound level
-    (solution_context theta (RuleSearchBridge.translate_context ctx))
+    (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) ->
   context_wf bound lev D ->
@@ -2301,7 +2274,7 @@ Proof.
   set (law := {| closure_binders := B;
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |}).
-  set (base := solution_context rho (RuleSearchBridge.translate_context ctx)).
+  set (base := solution_context rho (RuleTranslationContext.translate_context ctx)).
   set (D := prefix ++ solution_closure rho law :: base).
   set (src := RuleDerivedTelescope.law_binders_environment n values
     (solution_environment parallel (solution_environment theta
@@ -2329,7 +2302,7 @@ Proof.
       + apply (proj2 (proj1 RuleTranslation.translate_wf _ _ _ _)).
         exact (proj1 (proj2 (proj2 (proj2 (proj2 WF))))).
       + exact MatchBelow.
-    - apply (proj1 PureSearchCompleteness.solution_formula_identity). }
+    - apply (proj1 PureSolution.solution_formula_identity). }
   assert (EnvEq : forall b, src b = mid_env b).
   { intro b. unfold src, mid_env.
     apply RuleDerivedTelescope.law_binders_environment_base_agree.
@@ -2419,7 +2392,7 @@ Theorem residual_actual_atomic_step_at :
   let law := {| closure_binders := B;
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |} in
-  let base := solution_context rho (RuleSearchBridge.translate_context ctx) in
+  let base := solution_context rho (RuleTranslationContext.translate_context ctx) in
   let derived := RulePreparationDerive.derive_ctx mid Smid env q a' d'
     vs sigma ctx in
   let D := prefix ++ solution_closure rho law :: base in
@@ -2434,7 +2407,7 @@ Theorem residual_actual_atomic_step_at :
   (forall x, In x (residual_rectangle base_bound level) ->
     proof_term bound lev (rho x)) ->
   bounded_uniform hq base_bound level
-    (solution_context theta (RuleSearchBridge.translate_context ctx))
+    (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q)) ->
   context_wf bound lev D ->
@@ -2451,7 +2424,7 @@ Proof.
   set (law := {| closure_binders := B;
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |}) in *.
-  set (base := solution_context rho (RuleSearchBridge.translate_context ctx))
+  set (base := solution_context rho (RuleTranslationContext.translate_context ctx))
     in *.
   set (D := prefix ++ solution_closure rho law :: base) in *.
   assert (LawW : closure_wf bound lev (solution_closure rho law)).
@@ -2549,7 +2522,7 @@ Theorem residual_actual_atomic_realizer_wf :
       (RulePreparationDerive.derive_ctx mid Smid env q a' d' vs sigma ctx))) ->
   bounded_uniform hq base_bound level
     (solution_context (normal_substitution (store mid) Smid)
-      (RuleSearchBridge.translate_context ctx))
+      (RuleTranslationContext.translate_context ctx))
     B (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RuleTranslation.translate_goal q)) ->
@@ -2562,7 +2535,7 @@ Theorem residual_actual_atomic_realizer_wf :
       (RuleTranslation.translate_clause d); closure_env := env |} in
   quantitative_atomic_realizer_wf (solution_closure rho derived)
     (solution_closure rho law ::
-      solution_context rho (RuleSearchBridge.translate_context ctx))
+      solution_context rho (RuleTranslationContext.translate_context ctx))
     bound lev (hq + 2 + n).
 Proof.
   intros B ctx env level q n a d k s Sin vs a' d' sigma prepared mid Smid
@@ -2618,20 +2591,20 @@ Theorem residual_actual_atomic_realizer_exists :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   bounded_uniform hq base_bound level
     (solution_context (normal_substitution (store mid) Smid)
-      (RuleSearchBridge.translate_context ctx))
+      (RuleTranslationContext.translate_context ctx))
     B (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RuleTranslation.translate_goal q)) ->
   exists bound,
     base_bound <= bound /\
     context_wf bound level
-      (solution_context rho (RuleSearchBridge.translate_context (dc :: ctx))) /\
+      (solution_context rho (RuleTranslationContext.translate_context (dc :: ctx))) /\
     quantitative_atomic_realizer_wf
-      (solution_closure rho (RuleSearchBridge.translate_closure dc))
+      (solution_closure rho (RuleTranslationContext.translate_closure dc))
       (solution_closure rho {| closure_binders := B;
         closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
           (RuleTranslation.translate_clause d); closure_env := env |} ::
-        solution_context rho (RuleSearchBridge.translate_context ctx))
+        solution_context rho (RuleTranslationContext.translate_context ctx))
       bound level (hq + 2 + n).
 Proof.
   intros B ctx env level q n a d k s Sin vs a' d' sigma prepared mid Smid
@@ -2644,12 +2617,12 @@ Proof.
   change (RuleSearch.leaf_wf (dc :: ctx) env level k mid) in Leaf.
   destruct Leaf as [State [CW [EW GW]]].
   assert (PC : context_wf (next_id mid) level
-    (RuleSearchBridge.translate_context (dc :: ctx))).
-  { now apply RuleSearchBridge.translate_context_wf. }
+    (RuleTranslationContext.translate_context (dc :: ctx))).
+  { now apply RuleTranslationContext.translate_context_wf. }
   assert (PG : goal_wf (next_id mid) level (RuleTranslation.translate_goal k)).
   { apply (proj2 (proj1 RuleTranslation.translate_wf _ k _ _)). exact GW. }
   pose proof (residual_scoped_sequent_wf_same_level (next_id mid) level
-    base_bound (RuleSearchBridge.translate_context (dc :: ctx)) B env
+    base_bound (RuleTranslationContext.translate_context (dc :: ctx)) B env
     (RuleTranslation.translate_goal k) rho Scoped PC EW PG) as W.
   cbn zeta in W.
   set (first := Nat.max (Nat.max (next_id mid) base_bound)
@@ -2659,20 +2632,20 @@ Proof.
   destruct (residual_rectangle_images_bounded base_bound level first level
     rho Scoped (le_n level)) as [bound [Bound Image]].
   assert (FinalCW : context_wf bound level
-    (solution_context rho (RuleSearchBridge.translate_context (dc :: ctx)))).
+    (solution_context rho (RuleTranslationContext.translate_context (dc :: ctx)))).
   { eapply (context_wf_mono _ first bound level level);
       [exact Bound|lia|exact SolvedCW]. }
   assert (DerivedW : clause_wf bound level (solution_clause rho
     (RuleTranslation.translate_clause
       (RulePreparationDerive.derive_ctx mid Smid env q a' d' vs sigma ctx)))).
   { change (context_wf bound level
-      (solution_closure rho (RuleSearchBridge.translate_closure dc) ::
-        solution_context rho (RuleSearchBridge.translate_context ctx))) in FinalCW.
+      (solution_closure rho (RuleTranslationContext.translate_closure dc) ::
+        solution_context rho (RuleTranslationContext.translate_context ctx))) in FinalCW.
     inversion FinalCW as [|c tail Head Tail]; subst.
     change (closure_wf bound level (solution_closure rho
-      (RuleSearchBridge.translate_closure dc))) in Head.
+      (RuleTranslationContext.translate_closure dc))) in Head.
     exact (proj2 Head). }
   exists bound. split; [lia|]. split; [exact FinalCW|].
-  unfold dc. cbn [RuleSearchBridge.translate_closure solution_closure].
+  unfold dc. cbn [RuleTranslationContext.translate_closure solution_closure].
   eapply residual_actual_atomic_realizer_wf; eauto; lia.
 Qed.

@@ -397,27 +397,6 @@ Proof.
       intros; eauto using in_or_app.
 Qed.
 
-(** Все свободные индексы выражения находятся в конечном префиксе;
-    у лямбды и тела [let] глубина увеличивается на единицу. *)
-Fixpoint hm_decl_expr_scoped (depth : nat) (e : hm_expr) : Prop :=
-  match e with
-  | EVar x => x < depth
-  | EInt | EBool => True
-  | ELam body => hm_decl_expr_scoped (S depth) body
-  | EApp f a | EPair f a =>
-      hm_decl_expr_scoped depth f /\ hm_decl_expr_scoped depth a
-  | ELet rhs body =>
-      hm_decl_expr_scoped depth rhs /\ hm_decl_expr_scoped (S depth) body
-  end.
-
-(** Любой типизируемый индекс относится к окружению его связываний. *)
-Lemma hm_decl_typing_scoped : forall g e t,
-  hm_has_type g e t -> hm_decl_expr_scoped (length g) e.
-Proof.
-  intros g e t D. induction D; simpl in *; auto.
-  apply nth_error_Some. congruence.
-Qed.
-
 (** Добавленные в хвост кадры не меняют индексы существующих переменных.
     Перенос разрешает новые свободные типовые имена в хвосте и вложенные
     [let], переименовывая связанные типовые переменные по необходимости. *)

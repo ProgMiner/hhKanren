@@ -2,11 +2,12 @@ From Stdlib Require Import List.
 Require Import Terms Store HM.Program.HMProgram HM.Cover.HMCover
   HM.Cover.HMCoverCaptured HM.Cover.HMCoverRebound
   HM.Lexical.HMLexicalReplay Rule.Reduction.Ranked.RuleReductionRankedUniform
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 Require Rule.Preparation.RulePreparationSymbolicGeneralization.
+Require Rule.Preparation.RulePreparationSymbolic.
 
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 
 (** * Граница действительной производной *)
 
@@ -20,7 +21,7 @@ Module SC := RuleSearchCompleteness.
 Lemma hm_cover_actual_derived_fact_only :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu slot ctx beta,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
@@ -42,7 +43,7 @@ Qed.
 Theorem hm_cover_actual_derived_rebound :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu slot old_ctx beta h r b n current mctx p target,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->

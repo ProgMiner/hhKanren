@@ -6,6 +6,7 @@ Require Import Terms HM.Cover.HMCoverEncoding
   Unification.Unification
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
+Require Import Substitution.SubstitutionCanonical.
 
 (** * Конечное расширение старой модели *)
 
@@ -26,16 +27,7 @@ Lemma hm_cover_absorbs_same_below :
     guided_absorbs rho alpha ->
     same_below bound model rho ->
     guided_absorbs model alpha.
-Proof.
-  intros bound alpha rho model [_ [Images [Fresh Idem]]] Abs Same x.
-  unfold guided_absorbs in Abs |- *.
-  destruct (lt_dec (fst x) bound) as [Old|New].
-  - rewrite (instance_same_below bound model rho (alpha x)).
-    + rewrite (Same x Old). apply Abs.
-    + now apply Images.
-    + exact Same.
-  - rewrite Fresh by lia. reflexivity.
-Qed.
+Proof. exact symbolic_canonical_absorbs_same_below. Qed.
 
 (** Кодированная таблица определяет глобально допустимую модель, которая
     сохраняет все старые ID на всех уровнях и поглощает канонический
@@ -80,7 +72,7 @@ Proof.
   split.
   - now apply hm_constraint_extend_scoped.
   - split; [exact Same|]. split.
-    + eapply hm_cover_absorbs_same_below; eauto.
+    + eapply symbolic_canonical_absorbs_same_below; eauto.
     + split.
       * intros x Outside. apply hm_constraint_extend_outside.
         now rewrite Keys.
@@ -184,15 +176,13 @@ Theorem hm_cover_encoded_lift_equations :
     equations_model old work.
 Proof.
   intros work rename late old base xs Model Agree Eigen.
+  apply equations_model_instance in Model.
   unfold equations_model in *.
   apply Forall_forall. intros [a b] Member.
   assert (Late : instance late (instance rename a) =
     instance late (instance rename b)).
-  { apply Forall_forall with
-      (x := (instance rename a, instance rename b)) in Model.
-    - exact Model.
-    - unfold hm_cover_layout_rename_work.
-      apply in_map_iff. exists (a, b). auto. }
+  { apply Forall_forall with (x := (a, b)) in Model; [|exact Member].
+    simpl in Model. now rewrite !instance_compose. }
   assert (A : instance old a =
     hm_cover_encode base xs (instance late (instance rename a))).
   { apply hm_cover_encoded_lift_eval.
@@ -405,7 +395,7 @@ Proof.
   - contradiction.
   - destruct y.
   - contradiction.
-  - apply in_app_or in Used. unfold runtime_wf in WF.
+  - apply in_app_or in Used. unfold runtime_wf, proof_term in WF.
     cbn [instance] in WF. destruct WF as [IDs Scope].
     apply ids_below_pair in IDs. simpl in Scope.
     destruct IDs as [IDsA IDsB]. destruct Scope as [ScopeA ScopeB].

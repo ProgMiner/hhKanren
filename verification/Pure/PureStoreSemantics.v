@@ -1,5 +1,6 @@
 From Stdlib Require Import List Lia.
 Import ListNotations.
+Require Import Substitution.SubstitutionProjection.
 Require Import Terms Kripke Substitution.SubstitutionSemantics Substitution.SubstitutionNormal
   Pure.PureFormulas Pure.PureSemantics.
 
@@ -11,12 +12,12 @@ Section StoreContextSemantics.
   Context (M : kripke_model).
   Local Notation realizes := (SubstitutionSemantics.realizes M).
   Local Notation normal_realizes := (SubstitutionSemantics.normal_realizes M).
-  Local Notation update_eigen := (PureSemanticsCore.update_eigen M).
-  Local Notation update_eigen_at := (PureSemanticsCore.update_eigen_at M).
+  Local Notation update_eigen := (Kripke.update_eigen M).
+  Local Notation update_eigen_at := (Kripke.update_eigen_at M).
   Local Notation update_eigen_admissible :=
-    (PureSemanticsCore.update_eigen_admissible M).
-  Local Notation scoped_eigen_update := (PureSemanticsCore.scoped_eigen_update M).
-  Local Notation environment_valuation := (PureSemanticsContext.environment_valuation M).
+    (Kripke.update_eigen_admissible M).
+  Local Notation scoped_eigen_update := (Kripke.scoped_eigen_update M).
+  Local Notation environment_valuation := (Kripke.environment_valuation M).
   Local Notation closure_valuation := (PureSemanticsContext.closure_valuation M).
   Local Notation forces_closure := (PureSemanticsContext.forces_closure M).
   Local Notation forces_context := (PureSemanticsContext.forces_context M).
@@ -24,7 +25,7 @@ Section StoreContextSemantics.
   Local Notation formula_free_agrees_components :=
     (PureSemanticsSupport.formula_free_agrees_components M).
   Local Notation term_support_agrees := (PureSemanticsSupport.term_support_agrees M).
-  Local Notation erase_bounds := (PureSemanticsContext.erase_bounds M).
+  Local Notation erase_bounds := (runtime_valuation M).
   Local Notation forces_context_components :=
     (PureSemanticsContext.forces_context_components M).
 

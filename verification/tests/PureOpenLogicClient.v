@@ -1,13 +1,14 @@
 Require Import Terms Kripke Pure.PureFormulas Pure.PureSemantics
-  Pure.Uniform.PureUniform Pure.Herbrand.PureHerbrandOpenCompleteness.
+  Pure.Uniform.PureUniform Pure.Herbrand.PureHerbrandCompleteness.
 
 (** Открытая логическая полнота доступна без импорта модуля поиска. *)
-Check (open_sequent_logical_completeness : forall B d (e : environment B)
+Check (pure_logical_completeness : forall B d (e : environment B)
     (g : goal B) n level,
     context_wf n level d -> environment_wf n level e -> goal_wf n level g ->
     sequent_valid d e g -> uniform n level d B e g).
 
-Print Assumptions open_sequent_logical_completeness.
+Fail Check pure_closed_logical_completeness.
+Print Assumptions pure_logical_completeness.
 Print Assumptions open_ground_sequent_reflection.
 Print Assumptions open_rectangle_solution_context_wf.
 Print Assumptions open_encode_forcing.

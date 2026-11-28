@@ -7,7 +7,7 @@ Require Import Terms Store Streams Substitution.Substitution
   Pure.Search.PureSearchPreparation Pure.Search.PureSearchLifting
   Rule.RuleFormulas Rule.RuleInstantiation
   Rule.RuleTranslation Rule.Preparation.RulePreparation
-  Rule.Search.RuleSearch Rule.Search.RuleSearchBridge
+  Rule.Search.RuleSearch Rule.RuleTranslationContext
   Rule.Search.Scheduling.RuleSearchSchedulingFairness
   Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Scheduling.RuleSearchScheduling
   Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
@@ -26,7 +26,7 @@ Module RI := RuleInstantiation.
 Module RT := RuleTranslation.
 Module RP := RulePreparation.
 Module RS := RuleSearch.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 Module MS := RuleMatchingSyntax.
 Module SG := RulePreparationSymbolicGeneralization.
 Module SI := RulePreparationSymbolicInterface.

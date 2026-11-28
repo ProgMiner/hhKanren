@@ -13,17 +13,10 @@ Require Export Pure.PureSemanticsSupport.
 Section ContextSemantics.
   Context (M : kripke_model).
 
-  (** Оценка окружения сохраняет свободные компоненты исходной оценки. *)
-  Definition environment_valuation {B} (rho : valuation M Empty_set)
-      (env : environment B) : valuation M B :=
-    {| logical_value := logical_value M rho;
-       eigen_value := eigen_value M rho;
-       bound_value := fun x => eval_runtime M rho (env x) |}.
-
   (** Оценка замыкания вычисляет связанные имена в его окружении. *)
   Definition closure_valuation (rho : valuation M Empty_set) (c : closure)
       : valuation M (closure_binders c) :=
-    environment_valuation rho (closure_env c).
+    environment_valuation M rho (closure_env c).
 
   (** Замыкание истинно, когда истинна его программная формула при оценке,
       вычисленной из сохранённого окружения. *)
@@ -33,14 +26,6 @@ Section ContextSemantics.
   (** Контекст истинен, когда истинно каждое его замыкание. *)
   Definition forces_context w (rho : valuation M Empty_set) (d : context) :=
     Forall (forces_closure w rho) d.
-
-  (** Вычисленная оценка согласована с окружением. *)
-  Lemma environment_valuation_agrees : forall B rho (env : environment B),
-      environment_agrees M (environment_valuation rho env) env.
-  Proof.
-    intros B rho env x; simpl; symmetry.
-    apply eval_runtime_logical_agrees; reflexivity.
-  Qed.
 
   (** Оценка замыкания согласована с его окружением. *)
   Lemma closure_valuation_agrees : forall rho c,
@@ -59,19 +44,6 @@ Section ContextSemantics.
   Qed.
 End ContextSemantics.
 
-(** Логические имена используемых значений окружения входят в список
-    наблюдаемых переменных. *)
-Definition environment_support_in {B} (env : environment B)
-    (used : list B) observed :=
-  forall b, In b used -> support_in (term_logical_support (env b)) observed.
-
-(** Наблюдаемы логические переменные программных формул и используемых
-    значений окружений контекста. *)
-Definition context_support_in (d : context) observed :=
-  Forall (fun c => support_in (clause_logical_support (closure_clause c))
-    observed /\ environment_support_in (closure_env c)
-      (clause_binder_support (closure_clause c)) observed) d.
-
 Section ContextProperties.
   Context (M : kripke_model).
   Local Notation environment_valuation := (environment_valuation M).
@@ -83,12 +55,6 @@ Section ContextProperties.
   Local Notation formula_free_agrees_refl := (formula_free_agrees_refl M).
   Local Notation term_support_agrees := (term_support_agrees M).
   Local Notation formula_support_agrees := (formula_support_agrees M).
-
-  (** Стирание связанных компонент сохраняет свободную часть оценки. *)
-  Definition erase_bounds {B} (rho : valuation M B) : valuation M Empty_set :=
-    {| logical_value := logical_value M rho;
-       eigen_value := eigen_value M rho;
-       bound_value := fun x : Empty_set => match x with end |}.
 
   (** Расширение окружения эквивалентно расширению оценки для цели. *)
   Lemma environment_cons_goal : forall B w rho (env : environment B) t

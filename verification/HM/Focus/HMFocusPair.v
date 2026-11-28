@@ -1,7 +1,7 @@
 From Stdlib Require Import Lia.
 Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
   HM.Program.HMProgram HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay
-  HM.Lexical.HMLexicalStack HM.Constraints.HMConstraintsBinding
+  HM.Lexical.HMLexicalStack
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
 (** Наблюдение фактической пары сохраняет двух свидетелей, обе высоты
@@ -44,7 +44,7 @@ Proof.
   pose proof (hm_ranked_and_view_valid h2 r n level ctx (option (option B))
     (extend_environment w2 (extend_environment w1 env)) _ Body2) as Outer.
   simpl in Outer. destruct Outer as (h3 & re & rp & H3 & Rank3 & Eq & Both).
-  pose proof (hm_ranked_eq_view_valid h3 re n level ctx (option (option B))
+  pose proof (ranked_eq_view_valid h3 re n level ctx (option (option B))
     (extend_environment w2 (extend_environment w1 env)) _ Eq) as EqView.
   simpl in EqView.
   pose proof (hm_ranked_and_view_valid h3 rp n level ctx (option (option B))

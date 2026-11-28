@@ -53,91 +53,6 @@ Module RS := RuleSearch.
     в [Rule.Preparation.RulePreparationMatchingSemantics]; здесь доказывается только синтаксическая
     часть — свежесть [vs] и сохранение [dom σ ⊆ vs]. *)
 
-(** ** Базовые определения отсутствия
-
-    [store_absent vs st] — «ни одно имя из [vs] не встречается в видимых
-    связях [st]»: ни как ключ, ни внутри образа. [rt_absent vs t] — то же
-    для терма. [vs_below vs n] — «все идентификаторы [vs] строго меньше
-    [n]», то есть [vs] выделены до границы [n]. *)
-
-Definition store_absent (vs : list variable) (st : StoreImpl.t) : Prop :=
-  (forall v, In v vs -> StoreImpl.lookup v st = None) /\
-  (forall x t, StoreImpl.lookup x st = Some t ->
-     forall v, In v vs -> ~ occurs v t).
-
-(** Ни одна отслеживаемая логическая переменная не встречается в
-    runtime-терме. Это условие не запрещает eigen-переменные с теми же
-    числовыми компонентами. *)
-Definition rt_absent (vs : list variable) (t : runtime_term) : Prop :=
-  forall v, In v vs -> ~ occurs v t.
-
-(** Идентификаторы всех отслеживаемых имён строго ниже границы счётчика. *)
-Definition vs_below (vs : list variable) (n : nat) : Prop :=
-  forall v, In v vs -> fst v < n.
-
-(** Пустое хранилище не содержит ни одного имени. *)
-Lemma store_absent_empty : forall vs, store_absent vs StoreImpl.empty.
-Proof.
-  intros vs; split.
-  - intros v _; apply StoreImpl.lookup_empty.
-  - intros x t L; rewrite StoreImpl.lookup_empty in L; discriminate L.
-Qed.
-
-(** Отсутствие в паре распадается на компоненты. *)
-Lemma rt_absent_con : forall vs a b,
-    rt_absent vs (Con a b) -> rt_absent vs a /\ rt_absent vs b.
-Proof.
-  intros vs a b H; split; intros v I O.
-  - apply (H v I); now apply Occurs_left.
-  - apply (H v I); now apply Occurs_right.
-Qed.
-
-(** Отсутствие отслеживаемых имён в [LVar x] влечёт [x ∉ vs]. *)
-Lemma rt_absent_var_inv : forall vs x,
-    rt_absent vs (LVar x) -> ~ In x vs.
-Proof.
-  intros vs x H I; apply (H x I); constructor.
-Qed.
-
-(** Отсутствие сохраняется при переходе к подсписку отслеживаемых имён. *)
-Lemma rt_absent_mono : forall vs ws t,
-    (forall v, In v ws -> In v vs) -> rt_absent vs t -> rt_absent ws t.
-Proof.
-  intros vs ws t S A v I; apply (A v (S v I)).
-Qed.
-
-(** [vs_below] монотонен по границе. *)
-Lemma vs_below_mono : forall vs n m,
-    n <= m -> vs_below vs n -> vs_below vs m.
-Proof. intros vs n m L H v I; apply H in I; lia. Qed.
-
-(** ** Добавление связи сохраняет отсутствие
-
-    Если [x ∉ vs] и образ [u] не содержит [vs], то [set x u st] снова не
-    содержит [vs]. Свежесть ключа [x] в [st] НЕ требуется: [set] лишь
-    добавляет запись в голову списка, поэтому для [v ∈ vs] поиск
-    проходит дальше, а единственная новая видимая запись — [(x, u)].
-    Это важно для унификации: голова [LVar x] после [walk] свободна, но
-    пользоваться свободой ключа в инварианте отсутствия не нужно. *)
-
-Lemma store_absent_set : forall vs st x u,
-    store_absent vs st ->
-    ~ In x vs ->
-    rt_absent vs u ->
-    store_absent vs (StoreImpl.set x u st).
-Proof.
-  intros vs st x u [Keys Imgs] Xnotin Unot; split.
-  - intros v I. destruct (variable_eq_dec v x) as [E|E].
-    + subst v; exfalso; exact (Xnotin I).
-    + rewrite StoreImpl.lookup_set_neq by exact E. apply Keys; exact I.
-  - intros y t L v I.
-    destruct (variable_eq_dec y x) as [E|E].
-    + subst y; rewrite StoreImpl.lookup_set_eq in L; injection L as E2; subst t.
-      exact (Unot v I).
-    + rewrite StoreImpl.lookup_set_neq in L by exact E.
-      exact (Imgs y t L v I).
-Qed.
-
 (** ** Разыменование сохраняет отсутствие
 
     [walk] раскрывает только голову: свободная переменная остаётся собой
@@ -538,35 +453,25 @@ Definition closure_fresh (vs : list variable) (c : RF.closure) : Prop :=
 Definition ctx_fresh (vs : list variable) (ctx : RF.context) : Prop :=
   Forall (closure_fresh vs) ctx.
 
-(** Для runtime-термов принадлежность списку логических переменных
-    равносильна вхождению. *)
+(** Совместимое имя спецификации вхождения для runtime-термов из [Terms]. *)
 Lemma runtime_support_occurs : forall (t : runtime_term) (x : variable),
     In x (term_logical_support t) <-> occurs x t.
-Proof.
-  intros t; induction t as [y|y|z|c|a IHa b IHb]; intros x; simpl.
-  - split; intro H.
-    + destruct H as [E|[]]. subst y. constructor.
-    + inversion H. subst. left. reflexivity.
-  - split; intro H; inversion H.
-  - destruct z.
-  - split; intro H; inversion H.
-  - rewrite in_app_iff. split.
-    + intros [H|H].
-      * apply Occurs_left. apply IHa. exact H.
-      * apply Occurs_right. apply IHb. exact H.
-    + intros H; inversion H as [|? ? Ha|? ? Hb]; subst.
-      * left. apply IHa. exact Ha.
-      * right. apply IHb. exact Hb.
-Qed.
+Proof. exact Terms.runtime_support_occurs. Qed.
 
-(** [rt_absent] эквивалентно отсутствию в списке логических переменных. *)
-Lemma rt_absent_support : forall vs t,
-    rt_absent vs t <-> forall v, In v vs -> ~ In v (term_logical_support t).
+(** Для runtime-термов индуктивная и списочная проверки свежести
+    пропозиционально эквивалентны. *)
+Lemma rt_absent_term_fresh : forall vs t,
+    rt_absent vs t <-> term_fresh vs t.
 Proof.
   intros vs t; split; intros H v I J.
   - apply (H v I). apply runtime_support_occurs; exact J.
   - apply (H v I). apply runtime_support_occurs; exact J.
 Qed.
+
+(** Та же эквивалентность с явно выписанной списочной проверкой. *)
+Lemma rt_absent_support : forall vs t,
+    rt_absent vs t <-> forall v, In v vs -> ~ In v (term_logical_support t).
+Proof. exact rt_absent_term_fresh. Qed.
 
 (** Список логических переменных [lift_runtime] совпадает со списком
     исходного терма. *)
@@ -864,23 +769,6 @@ Qed.
 Section Frame.
   Context (M : kripke_model).
 
-  Lemma eval_runtime_occurs_agree' : forall B C (rho : valuation M B)
-      (sigma : valuation M C) t,
-      (forall x, occurs x t -> logical_value M rho x = logical_value M sigma x) ->
-      (forall x, eigen_value M rho x = eigen_value M sigma x) ->
-      eval_runtime M rho t = eval_runtime M sigma t.
-  Proof.
-    intros B C rho sigma t; induction t as [x|x|z|c|a IHa b IHb];
-      intros L E; unfold eval_runtime; simpl.
-    - apply L; constructor.
-    - apply E.
-    - destruct z.
-    - reflexivity.
-    - f_equal.
-      + apply IHa; [intros y O; apply L|exact E]; now apply Occurs_left.
-      + apply IHb; [intros y O; apply L|exact E]; now apply Occurs_right.
-  Qed.
-
   Lemma realizes_reassign_absent : forall s vs
       (rho rho' : valuation M Empty_set),
       store_absent vs s ->
@@ -891,7 +779,7 @@ Section Frame.
   Proof.
     intros s vs rho rho' [Keys Imgs] L E R x t Lu.
     assert (Hag : eval_runtime M rho' t = eval_runtime M rho t).
-    { apply eval_runtime_occurs_agree'.
+    { apply (eval_runtime_occurs_agree M).
       - intros y O. apply L. intro I. exact (Imgs x t Lu y I O).
       - exact E. }
     rewrite Hag.

@@ -3,7 +3,7 @@ From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformTransport Pure.Search.PureSearchLifting
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 (** * Общезначимость замены не ограничивает высоту
 
@@ -70,4 +70,3 @@ Proof.
   intros H. apply rank_target_not_height_two.
   exact (H 1 rank_source_height).
 Qed.
-

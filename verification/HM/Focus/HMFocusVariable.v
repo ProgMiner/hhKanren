@@ -3,16 +3,19 @@ Import ListNotations.
 Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
   HM.Program.HMProgram HM.Lexical.HMLexical HM.Lexical.HMLexicalStack
   HM.Lexical.HMLexicalReplay
-  HM.Constraints.HMConstraintsBinding
   HM.Constraints.HMConstraintsInduction
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
-(** Фактическая клауза переменной раскрывает оба дочерних атома с одним
-    и тем же свидетелем поиска. Высота и оба ранга берутся из исходного
-    вывода; синтаксис индекса, списка имён и типа не ограничивается.
-    Фокусирование разбирает уже данный ранговый вывод программной формулы,
-    а не запускает поиск. Свидетель связывает поиск имени с обращением к
-    факту; список имён является аргументом программы, не её опорой. *)
+(** Фокусирование для переменной, применения, пары, λ и [let] разбирает
+    уже данный ранговый вывод программной клаузы: извлекает свидетелей,
+    подвыводы и нужные соотношения их высот и рангов. Это не поиск и не
+    построение раскладки; наблюдения затем связывают её слоты с
+    фактическими подвыводами при построении модели ограничений. *)
+
+(** У клаузы переменной оба дочерних атома имеют один свидетель:
+    найденное имя передаётся в [binding]. У них общая высота [k < h],
+    а их ранги составляют исходный ранг по [conjunction_rank false].
+    Синтаксис индекса, списка имён и типа не ограничивается. *)
 Lemma hm_ranked_variable_focus_observe :
     forall h r n level ctx source index names typ,
     ranked_uniform_back h r n level ctx Empty_set
@@ -88,8 +91,9 @@ Ltac hm_focus_refute_head shape spine Back source :=
 
 (** Фокус настоящего вывода переменной в лексическом стеке однозначно
     выбирает её статическую клаузу при заданной лексической корректности.
-    Ветви поиска и связывания сохраняют
-    общий свидетель, точные ранги и высоту исходной конъюнкции. *)
+    Ветви поиска и связывания имеют общий свидетель и общую высоту
+    строго меньше высоты входного вывода; ранг входа в точности
+    выражается через их ранги. Равенство высот входа и ветвей не нужно. *)
 Theorem hm_ranked_variable_typing_observe :
     forall h r n level source names old index typ,
     hm_lexical_stack names old ->

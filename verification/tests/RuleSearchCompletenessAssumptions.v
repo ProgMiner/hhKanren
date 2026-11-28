@@ -22,10 +22,12 @@ Require Import Terms Store Streams Substitution.Substitution
   Rule.Preparation.RulePreparationSymbolicGeneralization.
 Require Rule.Search.RuleSearchSoundness Rule.Search.Invariants.RuleSearchInvariantsStore.
 
-Require Import Rule.Search.Completeness.RuleSearchCompleteness
-  Rule.Search.Completeness.RuleSearchCompletenessWide
+Require Import Rule.Search.Completeness.RuleSearchCompletenessSymbolic
+  tests.RuleSearchCompletenessWide
+  tests.RuleSearchSymbolicAuxiliary
   tests.RuleCounterexampleFinal
   tests.RuleCounterexampleSemantic.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Print Assumptions symbolic_fresh_allocate.
 Print Assumptions symbolic_prepare_prepare.

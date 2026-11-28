@@ -5,16 +5,16 @@ Require Import Terms Store Streams Substitution.Substitution
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform
   Pure.Search.PureSearchLifting
   Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearch
-  Rule.Search.RuleSearchBridge Rule.Search.Invariants.RuleSearchInvariants
-  Rule.Search.Scheduling.RuleSearchScheduling Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.RuleTranslationContext Rule.Search.Invariants.RuleSearchInvariants
+  Rule.Search.Scheduling.RuleSearchScheduling Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   tests.RuleCounterexampleSearch
   tests.RuleCounterexampleInvariant.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
 Module RT := RuleTranslation.
-Module RSound := RuleSearchBridge.
-Module SC := RuleSearchCompleteness.
+Module RSound := RuleTranslationContext.
+Module SC := RuleSearchCompletenessSymbolic.
 Module CE := RuleCounterexampleSearch.
 Module CI := RuleCounterexampleInvariant.
 

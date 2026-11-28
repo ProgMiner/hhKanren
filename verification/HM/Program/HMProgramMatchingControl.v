@@ -1,12 +1,12 @@
 From Stdlib Require Import List Arith.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNormal
-  HM.Program.HMProgram HM.Program.HMProgramMatching
-  HM.Positions.HMPositionsIndexed.
+  HM.Program.HMProgram HM.Program.HMProgramMatching.
 Require Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariants
   Rule.Search.Completeness.RuleSearchCompletenessMatchingEligibility.
+Require Import HM.Lexical.HMLexicalSuppliedFrames.
 
 Module RF := RuleFormulas.
 Module RI := RuleInstantiation.
@@ -141,7 +141,7 @@ Theorem hm_matching_derive_fact :
     hm_matching_fact_clause d ->
     hm_matching_fact_clause (RD.derive_ctx s S env q a d vs sigma ctx).
 Proof.
-  intros. unfold RD.derive_ctx, RD.derive.
+  intros. unfold RD.derive_ctx, RD.derive, store_lookup_instance.
   apply hm_matching_fact_close_many.
   apply hm_matching_fact_normal.
   now apply hm_matching_fact_substitution.

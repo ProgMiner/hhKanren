@@ -18,15 +18,6 @@ Definition herbrand_predicate (p : nat) (t : herbrand_term)
   uniform (hw_bound w) (hw_level w) (hw_context w) Empty_set
     closed_environment (GAtom p (herbrand_runtime t)).
 
-(** Вложение терма Эрбрана не содержит связанных переменных и не меняется
-    при раскрытии пустого окружения. *)
-Lemma herbrand_runtime_instantiate : forall t e,
-    instantiate e (herbrand_runtime t) = herbrand_runtime t.
-Proof.
-  induction t; intros e; simpl; try reflexivity.
-  now rewrite IHt1, IHt2.
-Qed.
-
 (** Аргумент атома, выводимого из корректного контекста мира, принадлежит
     области, хотя определение предиката применяется к любому терму. *)
 Lemma herbrand_predicate_domain : forall p t w,

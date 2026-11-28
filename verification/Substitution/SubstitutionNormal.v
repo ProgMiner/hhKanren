@@ -1,6 +1,6 @@
 From Stdlib Require Import List Arith Lia Bool Wellfounded.
 Import ListNotations.
-Require Import Terms.
+Require Import Terms Renaming.
 Require Export Substitution.SubstitutionWalk.
 
 (** * Полная нормализация
@@ -22,6 +22,26 @@ Inductive normal (s : StoreImpl.t) : runtime_term -> runtime_term -> Prop :=
 | Normal_pair : forall t a b a' b',
     walk s t (Con a b) -> normal s a a' -> normal s b b' ->
     normal s t (Con a' b').
+
+(** Нормализация переименованного терма следует из нормализации исходного;
+    индукция отдельно обходит обе компоненты пары. *)
+Lemma search_normal_rename : forall st a b,
+    normal st a b -> forall f st', search_store_rel f st st' ->
+    normal st' (search_rename_term f a) (search_rename_term f b).
+Proof.
+  intros st a b N; induction N; intros f st' R; simpl.
+  - apply Normal_variable.
+    pose proof (search_walk_rename _ _ _ H f st' R) as W.
+    exact W.
+  - apply Normal_eigen.
+    pose proof (search_walk_rename _ _ _ H f st' R) as W.
+    exact W.
+  - apply Normal_constant.
+    pose proof (search_walk_rename _ _ _ H f st' R) as W.
+    exact W.
+  - eapply Normal_pair; [|apply IHN1|apply IHN2]; try exact R.
+    exact (search_walk_rename _ _ _ H f st' R).
+Qed.
 
 (** Пара уже является головой для [walk], поэтому её нормализация не может
     превратиться в переменную или константу. Остаётся нормализовать обе
@@ -174,6 +194,88 @@ Qed.
     Этого достаточно для всех переменных: свободная уже имеет нормальную форму. *)
 Definition store_normalizes s :=
   forall x t, StoreImpl.lookup x s = Some t -> normalizes s (LVar x).
+
+(** В пустом хранилище нет связей, требующих нормализации. *)
+Lemma empty_store_normalizes : store_normalizes StoreImpl.empty.
+Proof.
+  intros x t Lookup. rewrite StoreImpl.lookup_empty in Lookup. discriminate.
+Qed.
+
+(** Состояние поиска имеет свежий счётчик и нормализуемое хранилище,
+    допустимое по уровням своих ключей. Условие общее для обоих поисков. *)
+Definition search_state_wf (s : state) : Prop :=
+  fresh_state s /\ store_normalizes (store s) /\ scoped_store (store s).
+
+(** Увеличение одного только счётчика сохраняет корректность состояния. *)
+Lemma search_raise_state_wf : forall s m,
+    next_id s <= m -> search_state_wf s ->
+    search_state_wf {| store := store s; next_id := m |}.
+Proof.
+  intros s m NM [Fresh [Norm Scope]]. split; [|now split].
+  intros x t L. destruct (Fresh x t L) as [X T]. split; [simpl; lia|].
+  eapply ids_below_mono; eauto.
+Qed.
+
+(** Увеличение счётчика без изменения хранилища сохраняет корректность
+    состояния: прежние идентификаторы остаются ниже новой границы. *)
+Lemma state_wf_allocate : forall s,
+    search_state_wf s ->
+    search_state_wf {| store := store s; next_id := S (next_id s) |}.
+Proof.
+  intros s [F [N S]]; split; [|split; assumption].
+  intros x t L; destruct (F x t L) as [X T]; split; [simpl; lia|].
+  eapply (ids_below_mono (next_id s)); [simpl; lia|exact T].
+Qed.
+
+(** Счётчики связаны тем же сдвигом; свежесть проверяется по каждому
+    состоянию отдельно, поскольку состояния ветвей могут отличаться. *)
+Definition search_state_rel n m (s s' : state) :=
+  n <= next_id s /\ next_id s' = rename_shift n m (next_id s) /\
+  search_state_wf s /\ search_state_wf s' /\
+  search_store_rel (search_rename_var n m) (store s) (store s').
+
+(** Полная связь состояний влечёт связь, нужную для переноса вычислений. *)
+Lemma search_state_rel_raw : forall n m s s',
+    search_state_rel n m s s' -> search_raw_state_rel n m s s'.
+Proof. intros n m s s' [A [B [_ [_ C]]]]; split; [exact A|]. auto. Qed.
+
+(** Исходное состояние связано с самим собой при поднятом счётчике. *)
+Lemma search_raise_state_rel : forall s m,
+    next_id s <= m -> search_state_wf s ->
+    search_state_rel (next_id s) m s
+      {| store := store s; next_id := m |}.
+Proof.
+  intros s m NM W. unfold search_state_rel; simpl. split; [lia|]. split.
+  - unfold rename_shift. rewrite Nat.ltb_irrefl. lia.
+  - split; [exact W|]. split; [now apply search_raise_state_wf|].
+    apply search_old_store; [exact NM|exact (proj1 W)].
+Qed.
+
+(** Выделение без изменения хранилища сдвигает оба счётчика согласованно. *)
+Lemma search_allocate_state_rel : forall n m s s',
+    n <= m -> search_state_rel n m s s' ->
+    search_state_rel n m
+      {| store := store s; next_id := S (next_id s) |}
+      {| store := store s'; next_id := S (next_id s') |}.
+Proof.
+  intros n m s s' NM [N [E [W [W' Stores]]]].
+  unfold search_state_rel; simpl. split; [lia|]. split.
+  - rewrite E. unfold rename_shift.
+    assert (A : (next_id s <? n) = false) by (apply Nat.ltb_ge; lia).
+    assert (B : (S (next_id s) <? n) = false) by (apply Nat.ltb_ge; lia).
+    rewrite A, B. lia.
+  - split; [now apply state_wf_allocate|].
+    split; [now apply state_wf_allocate|exact Stores].
+Qed.
+
+(** Текущий счётчик выделения переименовывается в целевой, на любом уровне. *)
+Lemma search_rename_counter : forall n m s s' level,
+    n <= m -> search_state_rel n m s s' ->
+    search_rename_var n m (next_id s, level) = (next_id s', level).
+Proof.
+  intros n m s s' level NM [N [E _]].
+  unfold search_rename_var; simpl. now rewrite E.
+Qed.
 
 (** Условие на хранилище проверяет только переменные с записью, но этого
     достаточно и для произвольной переменной: если поиск не нашёл связи,
@@ -344,6 +446,15 @@ Proof.
   simpl in P |- *; destruct P; split; eauto.
 Qed.
 
+(** Нормальная подстановка сохраняет ограничения уровней хранилища. *)
+Lemma normal_substitution_scoped : forall s (N : store_normalizes s),
+  scoped_store s -> scoped_instance (normal_substitution s N).
+Proof.
+  intros s N Sc x.
+  eapply normal_preserves_scope;
+    [apply normal_substitution_correct|exact Sc|simpl; lia].
+Qed.
+
 (** В нормализующемся хранилище с корректными уровнями каждая переменная
     имеет нормальную форму, допустимую на её уровне: нормализация сохраняет
     ограничение уровней. *)
@@ -352,10 +463,9 @@ Corollary scoped_store_normal_forms : forall s,
     forall x, exists u, normal s (LVar x) u /\ scoped_term (snd x) u.
 Proof.
   intros s S N x.
-  destruct (store_normalizes_variable s N x) as [u U].
-  exists u; split; [exact U|].
-  eapply normal_preserves_scope; [exact U|exact S|].
-  simpl; lia.
+  exists (normal_substitution s N x); split.
+  - apply normal_substitution_correct.
+  - exact (normal_substitution_scoped s N S x).
 Qed.
 
 (** Нормализуемость хранилища даёт конечный [walk] любого терма, даже не
@@ -464,6 +574,18 @@ Proof.
   exact (normal_substitution_correct s S).
 Qed.
 
+(** Модель нормализованного store поглощает его каноническую подстановку
+    на каждой переменной. Это поточечное равенство, не равенство функций. *)
+Lemma model_absorbs_normal_substitution :
+  forall st (S : store_normalizes st) rho,
+  store_model rho st ->
+  forall x, instance rho (normal_substitution st S x) = rho x.
+Proof.
+  intros st S rho Model x. symmetry.
+  exact (normal_instance st (LVar x) (normal_substitution st S x) rho
+    (normal_substitution_correct st S x) Model).
+Qed.
+
 (** Применение нормализующей подстановки не зависит от свидетельства
     нормализуемости: оба результата являются нормальными формами терма. *)
 Lemma normal_substitution_instance_independent : forall s S S' t,
@@ -566,4 +688,52 @@ Proof.
   intros n m rho q out Bound Same [r [SC [M R]]].
   exists r; repeat split; try assumption.
   intros x u X U. rewrite (Same x X). apply R; [lia|exact U].
+Qed.
+
+(** Представление на большей наблюдаемой границе сохраняется на меньшей;
+    само решение и остаток не меняются. *)
+Lemma represents_below_mono : forall n m rho out,
+    n <= m -> represents_below m rho out -> represents_below n rho out.
+Proof.
+  intros n m rho out Bound R.
+  eapply represents_below_same_trans; [exact Bound| |exact R].
+  intros x X; reflexivity.
+Qed.
+
+(** Если целевое состояние представляет нормальную подстановку исходного
+    хранилища, то оно представляет и каждую допустимую модель этого
+    хранилища на той же границе. Единый остаток получается композицией
+    исходного остатка с моделью. *)
+Lemma answer_coverage_below : forall (rule_out pure_out : state)
+    (S : store_normalizes (store rule_out)) (bound : nat),
+  scoped_store (store rule_out) ->
+  represents_below bound (normal_substitution (store rule_out) S) pure_out ->
+  forall rho, scoped_instance rho -> store_model rho (store rule_out) ->
+    represents_below bound rho pure_out.
+Proof.
+  intros rule_out pure_out S Bound Scoped Rep rho SC M.
+  destruct Rep as [P [PSC [PM RepP]]].
+  (** Единый остаток для всех переменных: композиция модели с [P]. *)
+  exists (fun x => instance rho (P x)).
+  split.
+  - (** Композиция допустимых подстановок допустима. *)
+    exact (scoped_instance_compose rho P SC PSC).
+  - split.
+    + (** Композиция моделирует целевое хранилище: применение [rho]
+        к обеим частям уравнения модели [P] даёт уравнение для композиции. *)
+      intros x t L.
+      change (instance rho (P x) =
+        instance (fun y => instance rho (P y)) t).
+      rewrite <- (instance_compose rho P t).
+      now rewrite (PM x t L).
+    + (** Каноническая нормальная форма исходного хранилища сохраняет образ
+        в [rho]; сама форма раскрывается через [P] по предположению
+        о представлении. *)
+      intros x u X N.
+      transitivity (instance rho (normal_substitution (store rule_out) S x)).
+      * exact (normal_instance (store rule_out) (LVar x)
+          (normal_substitution (store rule_out) S x) rho
+          (normal_substitution_correct (store rule_out) S x) M).
+      * rewrite (RepP x u X N).
+        exact (instance_compose rho P u).
 Qed.

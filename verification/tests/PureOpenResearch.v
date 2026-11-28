@@ -1,5 +1,7 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
+Require Import Substitution.SubstitutionProjection.
+Require Import Pure.PureSemanticsSolution.
 Require Import Terms Kripke Streams Substitution.Substitution
   Substitution.SubstitutionNormal
   Pure.PureFormulas Pure.PureSemantics
@@ -8,7 +10,7 @@ Require Import Terms Kripke Streams Substitution.Substitution
   Pure.Herbrand.PureHerbrandReflection Pure.Search.PureSearchFairness Pure.Search.PureSearchCompleteness
   Pure.Search.PureSearchRenaming.
 
-Require Import Pure.Search.PureSearchOpenCompleteness.
+Require Import tests.PureSearchRaisedCompleteness.
 
 (** * Альтернативные подходы и ограничения открытой полноты *)
 
@@ -867,7 +869,7 @@ Proof.
   destruct (structural_execution_exists _ _
     (@leaf_structural_initial B d e level g (open_raise_state s n) W'))
     as [raised_tr RaisedEx].
-  destruct (open_raised_semantic_search_complete B d e level g s rho raised_tr
+  destruct (pure_raised_search_completeness B d e level g s rho raised_tr
     W M SC V RaisedEx) as [raised [I R]].
   destruct (Sim B d e level g s n tr raised_tr W N Ex RaisedEx raised I)
     as [out [Out Refines]].

@@ -2,14 +2,15 @@ From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Pure.PureFormulas Pure.Uniform.PureUniform Rule.RuleFormulas
-  Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module SG := RulePreparationSymbolicGeneralization.
 Module RT := RuleTranslation.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 
 (** * Расширение контекста меняет конкретную производную
 
@@ -139,7 +140,7 @@ Proof.
   eapply U_atom.
   - simpl. left. reflexivity.
   - simpl. eapply UB_forall with (witness := LVar (0, 0)).
-    + unfold proof_term, runtime_wf, ids_below. simpl.
+    + unfold runtime_wf, proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; auto|auto].
     + apply UB_fact. reflexivity.
 Qed.
@@ -166,7 +167,7 @@ Proof.
   eapply U_atom with (c := progress_before_closure); [now left|].
   unfold progress_before_closure. simpl.
   eapply UB_forall with (witness := Cst 0).
-  - unfold proof_term, runtime_wf, ids_below. simpl.
+  - unfold runtime_wf, proof_term, ids_below. simpl.
     split; [intros i []|exact I].
   - apply UB_fact. reflexivity.
 Qed.
@@ -217,4 +218,3 @@ Proof.
   - apply progress_back_head in Back. simpl in Back. intuition discriminate.
   - apply progress_back_head in Back. simpl in Back. intuition discriminate.
 Qed.
-

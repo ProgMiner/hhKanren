@@ -283,7 +283,7 @@ Proof.
   eapply hm_cover_paired_and_step; [exact Body2| |].
   - intros hb rank Less3 Equal.
     exists hb, rank. split; [lia|].
-    eapply hm_ranked_eq_replay; exact Equal.
+    eapply ranked_eq_replay; exact Equal.
   - intros hb rank Less3 Both.
     eapply hm_cover_paired_and_step; [exact Both| |].
     + intros hc rank' Less4 Branch.

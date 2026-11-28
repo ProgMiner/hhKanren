@@ -1,17 +1,19 @@
 From Stdlib Require Import List PeanoNat.
 Import ListNotations.
+Require Rule.RuleTranslationContext.
 Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniform Pure.Uniform.PureUniformObservations
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparationDerive
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
 Module RT := RuleTranslation.
 Module RD := RulePreparationDerive.
 Module SG := RulePreparationSymbolicGeneralization.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 
 (** * Замкнутый пример с локально вводимым законом
 

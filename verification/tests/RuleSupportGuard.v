@@ -1,14 +1,14 @@
 From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniform
-  Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleFormulas Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 Module RF := RuleFormulas.
 Module SG := RulePreparationSymbolicGeneralization.
 Module RT := RuleTranslation.
-Module RS := RuleSearchBridge.
+Module RS := RuleTranslationContext.
 
 (** * Недостижимость произвольного защитного факта
 

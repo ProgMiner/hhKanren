@@ -1,6 +1,6 @@
-From Stdlib Require Import List Lia.
+From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms.
+Require Import Terms Renaming.
 
 Require Export Store.
 
@@ -71,16 +71,57 @@ Definition fresh (level : nat) (s : state) : runtime_term * state :=
   (LVar (next_id s, level),
    {| store := store s; next_id := S (next_id s) |}).
 
+(** Для переноса конечных выводов алгоритма достаточно связи счётчиков и
+    видимых записей. Корректность состояний здесь намеренно не предполагается:
+    частичные вычисления можно рассматривать отдельно от инварианта
+    нормализуемости и области видимости. *)
+Definition search_raw_state_rel n m (s s' : state) : Prop :=
+  n <= next_id s /\ next_id s' = rename_shift n m (next_id s) /\
+  search_store_rel (search_rename_var n m) (store s) (store s').
+
+(** При обычном выделении сырая связь счётчиков сохраняется. *)
+Lemma search_raw_allocate : forall n m s s',
+    n <= m -> search_raw_state_rel n m s s' ->
+    search_raw_state_rel n m
+      {| store := store s; next_id := S (next_id s) |}
+      {| store := store s'; next_id := S (next_id s') |}.
+Proof.
+  intros n m s s' NM [N [E Stores]]. unfold search_raw_state_rel; simpl.
+  split; [lia|]. split; [|exact Stores]. rewrite E. unfold rename_shift.
+  assert (A : (next_id s <? n) = false) by (apply Nat.ltb_ge; lia).
+  assert (B : (S (next_id s) <? n) = false) by (apply Nat.ltb_ge; lia).
+  rewrite A, B. lia.
+Qed.
+
+(** Одновременная запись переименованного значения сохраняет сырую связь. *)
+Lemma search_raw_put : forall n m s s' x t,
+    n <= m -> search_raw_state_rel n m s s' ->
+    search_raw_state_rel n m (put x t s)
+      (put (search_rename_var n m x)
+        (search_rename_term (search_rename_var n m) t) s').
+Proof.
+  intros n m s s' x t NM [N [E Stores]].
+  unfold search_raw_state_rel; simpl. split; [exact N|]. split; [exact E|].
+  apply search_store_set_rel;
+    [intros a b H; exact (search_rename_var_injective n m a b NM H)|].
+  exact Stores.
+Qed.
+
+(** Сырая связь отображает свежее имя на соответствующее целевое имя. *)
+Lemma search_raw_counter : forall n m s s' level,
+    search_raw_state_rel n m s s' ->
+    search_rename_var n m (next_id s, level) = (next_id s', level).
+Proof.
+  intros n m s s' level [_ [E _]]. unfold search_rename_var; simpl.
+  now rewrite E.
+Qed.
+
 (** Посмотрим на связи как на систему уравнений. Модель удовлетворяет каждой
     видимой через [StoreImpl.lookup] связи; затенённые записи отдельно не проверяются. *)
 Definition store_model (rho : variable -> runtime_term)
     (s : StoreImpl.t) : Prop :=
   forall x t, StoreImpl.lookup x s = Some t -> rho x = instance rho t.
 
-(** Идентификаторы видимых ключей и переменных в их значениях строго меньше
-    границы. Это ограничение понадобится при выделении свежей переменной. *)
-Definition store_below n (s : StoreImpl.t) :=
-  forall x t, StoreImpl.lookup x s = Some t -> fst x < n /\ ids_below n t.
 (** Счётчик превышает идентификаторы всех видимых связей хранилища. *)
 Definition fresh_state s := store_below (next_id s) (store s).
 (** Модель ограниченного хранилища переносится на совпадающую ниже границы
@@ -127,37 +168,6 @@ Proof.
       simpl; rewrite Q; symmetry; apply A; assumption.
     + rewrite StoreImpl.lookup_set_neq in I by exact E.
       eapply store_model_transport; eauto.
-Qed.
-
-(** Граница ограничивает не только значения связей, но и их ключи. Поэтому
-    переменная с идентификатором на границе или выше ещё не связана: в противном
-    случае найденная запись противоречила бы [store_below]. *)
-Lemma lookup_above_bound : forall n s x,
-    store_below n s -> n <= fst x -> StoreImpl.lookup x s = None.
-Proof.
-  intros n s x B X; destruct (StoreImpl.lookup x s) as [u|] eqn:L; auto.
-  destruct (B _ _ L); lia.
-Qed.
-
-(** Расширение сохраняет все прежние видимые связи без изменения значений. *)
-Definition lookup_extends (s out : StoreImpl.t) : Prop :=
-  forall x t, StoreImpl.lookup x s = Some t -> StoreImpl.lookup x out = Some t.
-
-(** Сохранение связей транзитивно; достаточно последовательно применить его. *)
-Lemma lookup_extends_trans : forall s mid out,
-    lookup_extends s mid -> lookup_extends mid out -> lookup_extends s out.
-Proof. unfold lookup_extends; eauto. Qed.
-
-(** Добавление свободного ключа действительно является расширением. Условие
-    свободы существенно: иначе установка могла бы затенить старое значение.
-    Для остальных ключей поиск не меняется. *)
-Lemma lookup_extends_cons : forall x t s,
-    StoreImpl.lookup x s = None -> lookup_extends s (StoreImpl.set x t s).
-Proof.
-  intros x t s Fresh y u L.
-  destruct (variable_eq_dec y x) as [E | E].
-  - subst; congruence.
-  - now rewrite StoreImpl.lookup_set_neq.
 Qed.
 
 (** put расширяет хранилище при отсутствующем ключе; применяется предыдущая лемма. *)

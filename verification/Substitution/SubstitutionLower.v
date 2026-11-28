@@ -1,5 +1,5 @@
 From Stdlib Require Import List Arith Lia.
-Require Import Terms.
+Require Import Terms Renaming.
 Require Export Substitution.SubstitutionNormal.
 
 (** * Понижение уровня
@@ -980,4 +980,79 @@ Proof.
   - intro L. eapply lower_deterministic;
       [exact (proj2_sig (search_lower x t s H))|exact L].
   - intro E. rewrite <- E. exact (proj2_sig (search_lower x t s H)).
+Qed.
+
+(** Оба исхода [lower] сравниваются без построения равенства хранилищ. *)
+Definition search_lower_result_rel n m
+    (a b : option (runtime_term * state)) : Prop :=
+  match a, b with
+  | None, None => True
+  | Some (t, s), Some (u, s') =>
+      u = search_rename_term (search_rename_var n m) t /\
+      search_raw_state_rel n m s s'
+  | _, _ => False
+  end.
+
+(** Одновременный перенос понижения и обработки головы должен учитывать
+    последовательные выделения псевдонимов внутри пары. *)
+Lemma search_lower_rename_mutual : forall n m x,
+    n <= m ->
+    (forall t s r, lower x t s r -> forall s',
+      search_raw_state_rel n m s s' ->
+      exists r', lower (search_rename_var n m x)
+        (search_rename_term (search_rename_var n m) t) s' r' /\
+        search_lower_result_rel n m r r') /\
+    (forall t s r, lower_head x t s r -> forall s',
+      search_raw_state_rel n m s s' ->
+      exists r', lower_head (search_rename_var n m x)
+        (search_rename_term (search_rename_var n m) t) s' r' /\
+        search_lower_result_rel n m r r').
+Proof.
+  intros n m x NM. apply lower_mutind; intros.
+  - destruct (H s' H0) as [r' [L R]]. exists r'; split; [|exact R].
+    eapply Lower_walk; [|exact L].
+    eapply search_walk_rename; [exact w|exact (proj2 (proj2 H0))].
+  - exists None; split; [constructor|exact I].
+  - exists (Some (LVar (search_rename_var n m y), s')); split.
+    + apply Lower_variable.
+      * intro E; apply n0; exact (search_rename_var_injective n m y x NM E).
+      * exact l.
+    + simpl; auto.
+  - exists (Some (LVar (next_id s', snd x),
+      put (search_rename_var n m y) (LVar (next_id s', snd x))
+        {| store := store s'; next_id := S (next_id s') |})). split.
+    + simpl. replace (snd x) with (snd (search_rename_var n m x))
+        by reflexivity.
+      apply Lower_younger.
+      * intro E; apply n0; exact (search_rename_var_injective n m y x NM E).
+      * exact l.
+    + simpl. pose proof (search_raw_counter n m s s' (snd x) H) as C.
+      rewrite <- C. split; [reflexivity|].
+      change (search_raw_state_rel n m
+        (put y (LVar (next_id s, snd x))
+          {| store := store s; next_id := S (next_id s) |})
+        (put (search_rename_var n m y)
+          (search_rename_term (search_rename_var n m) (LVar (next_id s, snd x)))
+          {| store := store s'; next_id := S (next_id s') |})).
+      apply search_raw_put; [exact NM|]. now apply search_raw_allocate.
+  - exists (Some (EVar (search_rename_var n m y), s')); split;
+      [apply Lower_eigen; exact l|simpl; auto].
+  - exists None; split; [apply Lower_escape; exact l|exact I].
+  - exists (Some (Cst c, s')); split; [constructor|simpl; auto].
+  - destruct (H s' H0) as [[p|] [L R]]; [destruct p; contradiction|].
+    exists None; split; [eapply Lower_pair_left_failure; exact L|exact I].
+  - destruct (H s'0 H1) as [[p|] [L R]];
+      [destruct p as [v mid]|contradiction].
+    simpl in R. destruct R as [-> Mid].
+    destruct (H0 mid Mid) as [[p|] [R Rrel]]; [destruct p; contradiction|].
+    exists None; split; [eapply Lower_pair_right_failure; eauto|exact I].
+  - destruct (H s'0 H1) as [[p|] [L R]];
+      [destruct p as [v mid]|contradiction].
+    simpl in R. destruct R as [-> Mid].
+    destruct (H0 mid Mid) as [[p|] [R Rrel]];
+      [destruct p as [z out]|contradiction].
+    simpl in Rrel. destruct Rrel as [-> Out].
+    exists (Some (Con (search_rename_term (search_rename_var n m) a')
+      (search_rename_term (search_rename_var n m) b'), out)).
+    split; [eapply Lower_pair_success; eauto|simpl; auto].
 Qed.

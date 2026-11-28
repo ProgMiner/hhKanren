@@ -19,30 +19,36 @@ Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.Search.Freshness.RuleSearchFreshnessSupport
   Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant
   Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
-  Rule.Search.RuleSearchSoundness
-  Rule.Search.RuleSearchBridge
+  Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Preparation.RulePreparationSymbolicInterface
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
 Module RD := RulePreparationDerive.
 Module Bridge := RuleReductionSyntacticBridge.
-Module Sound := RuleSearchBridge.
+Module Sound := RuleTranslationContext.
 Module SG := RulePreparationSymbolicGeneralization.
 Module PF := PureFormulas.
 Module RP := RulePreparation.
 Module RI := RuleInstantiation.
 Module DE := RuleDerivedEnvironment.
 Module DT := RuleDerivedTelescope.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module SI := RulePreparationSymbolicInterface.
 Module RS := RuleSearch.
 Module RSI := RuleSearchInvariants.
 Module Sched := RuleSearchScheduling.
 
 Require Export Rule.Reduction.Symbolic.RuleReductionSymbolicMGUFrame.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
+
+(** * Какие имена обобщаются после пересчёта захвата?
+
+    Здесь отслеживается происхождение имён, а не равенство списков до и
+    после подстановки: несколько прежних имён могут иметь общий образ. *)
 
 (** Происхождение обобщаемого имени для *точной* схемы пересчитываемого
     захвата: [(Q \\ C) \\ (A \\ vs)]. Если образ запроса не содержит
@@ -146,7 +152,7 @@ Theorem symbolic_prepared_rule_supports_bounded_factor :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     SI.symbolic_factor (next_id (snd (RP.allocate_fresh level n s)))
       symbolic actual residual ->
@@ -241,7 +247,7 @@ Theorem symbolic_prepared_rule_generalization_bounded_origin :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     SI.symbolic_factor (next_id (snd (RP.allocate_fresh level n s)))
       symbolic actual residual ->
@@ -466,7 +472,7 @@ Theorem symbolic_prepared_actual_quantified_witnesses :
     RS.state_wf actual ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     scoped_instance rho ->
     let actual_alpha := normal_substitution (store actual) Sactual in
@@ -505,7 +511,7 @@ Proof.
   destruct W as [SW [CW [EW GW]]]. simpl in GW.
   destruct GW as [QW [WA [WD WK]]].
   assert (ActualScope : scoped_instance (normal_substitution (store actual) Sactual)).
-  { apply RuleSearchSoundness.normal_substitution_scoped.
+  { apply SubstitutionNormal.normal_substitution_scoped.
     exact (proj2 (proj2 AW)). }
   pose proof (symbolic_derived_quantified_levels B env q a' d' ctx vs matching
     (normal_substitution (store actual) Sactual) (next_id s) level
@@ -680,7 +686,7 @@ Lemma symbolic_prepared_matching_body_wf :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     RF.clause_wf (next_id (snd (RP.allocate_fresh level n s))) level
       (RD.sigma_subst_clause
@@ -729,7 +735,7 @@ Theorem symbolic_prepared_factored_body_agreement :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     SI.symbolic_factor (next_id (snd (RP.allocate_fresh level n s)))
       symbolic actual residual ->
@@ -765,7 +771,7 @@ Theorem symbolic_prepared_two_eigen_open_if_avoiding :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     SI.symbolic_factor (next_id (snd (RP.allocate_fresh level n s)))
       symbolic actual residual ->
@@ -2011,7 +2017,7 @@ Theorem symbolic_rule_actual_continuation_if_realizable :
     RuleSearchCompletenessMatchingEligibility.matching_well_formed (RS.RLeaf ctx env level (RF.GRule q n a d k) s) ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     RS.executes (RS.RRunning
       (RS.RLeaf ctx env level q (snd (RP.allocate_fresh level n s)))) qt ->
@@ -2135,7 +2141,7 @@ Theorem symbolic_rule_factored_answer_no_allocated_capture :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     RS.executes (RS.RRunning
       (RS.RLeaf ctx env level q (snd (RP.allocate_fresh level n s)))) qt ->
@@ -2144,8 +2150,8 @@ Theorem symbolic_rule_factored_answer_no_allocated_capture :
     SI.symbolic_factor (next_id (snd (RP.allocate_fresh level n s)))
       (normal_substitution (store actual) Sactual) symbolic residual ->
     forall t, ids_below (next_id (snd (RP.allocate_fresh level n s))) t ->
-      RuleSearchFreshness.rt_absent vs t ->
-      RuleSearchFreshness.rt_absent vs (instance symbolic t).
+      Terms.rt_absent vs t ->
+      Terms.rt_absent vs (instance symbolic t).
 Proof.
   intros B ctx env level q n a d k s Sin initial vs a' d' matching
     actual Sactual qt symbolic new residual W Canon Same Prep Exec AnswerIn

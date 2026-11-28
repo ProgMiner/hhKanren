@@ -10,15 +10,16 @@ Require Import Terms Pure.PureFormulas Unification.Unification
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeContext HM.Declarative.HMDeclarativeContextPoly
   HM.Declarative.HMDeclarativeTypeEncoding
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsContext
+  tests.HMDeclarativeRankedConstraints
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeReindex
+  tests.HMDeclarativeLiteralDecode
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Freshness.RuleSearchFreshness
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
-Require Import HM.Declarative.Completeness.HMDeclarativeCompletenessNormalization.
+Require Import tests.HMDeclarativeCompletenessNormalization.
 Require Rule.Preparation.RulePreparationSymbolicGeneralization.
+Require Import Substitution.SubstitutionCanonical.
 
 Module SG := RulePreparationSymbolicGeneralization.
 

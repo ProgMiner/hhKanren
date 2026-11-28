@@ -3,14 +3,16 @@ Import ListNotations.
 Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Search.Freshness.RuleSearchFreshness
   tests.RuleSymbolicInstantiation.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module SI := RulePreparationSymbolicInterface.
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module Sym := RuleSymbolicInstantiation.
 
 (** * Кандидат вывода с входной и выходной оценкой
@@ -82,7 +84,7 @@ Inductive io_uniform :
     (a : RF.goal (RF.binders count B)) (d : RF.clause (RF.binders count B))
     k initial vs a' d' matching mid answer new out,
     Sym.symbolic_plus_goal_wf old level ctx env (RF.GRule q count a d k) initial ->
-    SC.symbolic_prepare old level initial env q count a d =
+    RulePreparationSymbolic.symbolic_prepare old level initial env q count a d =
       Some (vs, a', d', matching) ->
     io_uniform (protected ++ vs) (old + count) level ctx B env q
       initial mid answer ->
@@ -156,10 +158,10 @@ Qed.
 Lemma io_output_canonical :
   (forall protected old level ctx B env g initial new out,
     io_uniform protected old level ctx B env g initial new out ->
-    RuleReductionSymbolicMGU.symbolic_canonical_shape new out) /\
+    SubstitutionCanonical.symbolic_canonical_shape new out) /\
   (forall protected old level ctx B env d p t initial new out,
     io_back protected old level ctx B env d p t initial new out ->
-    RuleReductionSymbolicMGU.symbolic_canonical_shape new out).
+    SubstitutionCanonical.symbolic_canonical_shape new out).
 Proof.
   apply io_mutual_ind; intros;
     unfold RuleReductionSymbolicMGUFrame.symbolic_strong_framed_mgu, RuleReductionSymbolicMGU.symbolic_framed_pair_mgu,
@@ -171,13 +173,13 @@ Qed.
     перенос такого вывода в фактический поиск ещё требует отдельной теоремы
     об эквивариантности matcher и продолжения, либо более сильного выбора MGU. *)
 Lemma io_empty_frame_mgu_alias :
-  RuleReductionSymbolicMGUFrame.symbolic_strong_framed_mgu 1 2 RulePreparationSymbolicInstantiation.symbolic_identity (Cst 0) (Cst 0)
+  RuleReductionSymbolicMGUFrame.symbolic_strong_framed_mgu 1 2 SubstitutionCanonical.symbolic_identity (Cst 0) (Cst 0)
     [] Sym.symbolic_cross_boundary /\
   Sym.symbolic_cross_boundary (0, 0) = LVar (1, 0).
 Proof.
   split.
   - unfold RuleReductionSymbolicMGUFrame.symbolic_strong_framed_mgu, RuleReductionSymbolicMGU.symbolic_framed_pair_mgu,
-      RuleReductionSymbolicMGUFrame.symbolic_frame_extension, RuleSearchFreshness.rt_absent.
+      RuleReductionSymbolicMGUFrame.symbolic_frame_extension, Terms.rt_absent.
     split.
     + split; [apply Sym.symbolic_pair_mgu_fresh_alias|].
       intros v H. inversion H.

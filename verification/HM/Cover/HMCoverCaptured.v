@@ -5,14 +5,15 @@ Require Import Terms Store Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HML
   HM.Cover.HMCover HM.Cover.HMCoverResidual
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Preparation.RulePreparationDerive
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.RuleInstantiation Rule.Preparation.RulePreparationSymbolicInterface.
 Require Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport.
+Require Rule.Preparation.RulePreparationSymbolic.
 
 Module SG := RulePreparationSymbolicGeneralization.
 Module RD := RulePreparationDerive.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module RI := RuleInstantiation.
 Module SI := RulePreparationSymbolicInterface.
 
@@ -93,7 +94,7 @@ Qed.
 Lemma hm_cover_prepare_let_open_exact :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     vs = [(old, level)] /\
@@ -101,17 +102,17 @@ Lemma hm_cover_prepare_let_open_exact :
     d' = binding_fact v1 (LVar (old, level)).
 Proof.
   intros B env old level alpha vs a' d' matching Prepare.
-  unfold SC.symbolic_prepare in Prepare.
+  unfold RulePreparationSymbolic.symbolic_prepare in Prepare.
   match type of Prepare with
   | context [match ?run with Some _ => _ | None => _ end] =>
       destruct run eqn:Match
   end; try discriminate.
   inversion Prepare; subst.
-  cbn [SC.symbolic_fresh RI.open_telescope_goal RI.open_telescope_clause
+  cbn [Terms.symbolic_fresh RI.open_telescope_goal RI.open_telescope_clause
     RI.open_goal RI.open_clause RI.rename_open_goal RI.rename_open_clause
     RI.rename_open_term hm_cover_let_premise hm_cover_let_binding
     typeof binding_fact args3 v0 v1 v2 v3 v4 v5 v6].
-  unfold SC.symbolic_fresh. cbn [seq map lift_runtime].
+  unfold Terms.symbolic_fresh. cbn [seq map lift_runtime].
   unfold typeof, binding_fact, args3, v1, v3, v5.
   simpl. now rewrite Nat.add_0_r.
 Qed.
@@ -123,7 +124,7 @@ Qed.
 Theorem hm_cover_prepared_let_captured_empty :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu ground saved eigen,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     mu (old, level) = LVar (old, level) ->
@@ -173,7 +174,7 @@ Qed.
 Corollary hm_cover_prepared_let_fresh_captured_empty :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu ground saved eigen,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     guided_fresh_frame old 1 level mu ->
@@ -189,7 +190,7 @@ Proof.
     Prepare Fresh Factor Bound Names Expr Ground Key.
   eapply hm_cover_prepared_let_captured_empty; [exact Prepare| |exact Expr|
     exact Ground| |exact Key].
-  - apply (proj1 Fresh). unfold SC.symbolic_fresh. simpl.
+  - apply (proj1 Fresh). unfold Terms.symbolic_fresh. simpl.
     rewrite Nat.add_0_r. now left.
   - eapply hm_cover_factor_saved_names; eauto.
 Qed.
@@ -217,7 +218,7 @@ Qed.
 Theorem hm_cover_let_nonquantified_slot_context :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu ground saved eigen slot ctx x,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     guided_fresh_frame old 1 level mu ->
@@ -254,7 +255,7 @@ Qed.
 Lemma hm_cover_prepared_derived_binding_exact :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu slot ctx,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->

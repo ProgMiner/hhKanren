@@ -1,22 +1,19 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Export Terms.
+Require TermBinders.
 
 (** * Переименование имён и термов
 
     После введения уровней и границ в [Terms] требуется переносить имена в
-    расширенную сигнатуру. Переименование действует только на пространство
-    eigen-переменных: логические и связанные переменные остаются независимыми.
-    Сначала построим преобразования пар, затем продолжим их на термы. *)
-
-(** Равенство имён eigen-переменных сравнивает и идентификатор, и уровень. *)
-Definition rename_variable_eq_dec : forall x y : variable, {x = y} + {x <> y}.
-Proof. decide equality; apply Nat.eq_dec. Defined.
+    расширенную сигнатуру. Сначала рассмотрим переименование только
+    eigen-переменных, затем общий сдвиг обоих свободных пространств имён.
+    Связанные имена не меняются ни в одном случае. *)
 
 (** Обмен полных имён eigen-переменных может менять и идентификатор, и уровень. *)
 Definition rename_exchange_variable (a b x : variable) : variable :=
-  if rename_variable_eq_dec x a then b
-  else if rename_variable_eq_dec x b then a else x.
+  if variable_eq_dec x a then b
+  else if variable_eq_dec x b then a else x.
 
 (** Обмен полных имён является инволюцией, в том числе когда оба имени равны.
     Разбор сравнений доказывает это непосредственно и далее обеспечивает
@@ -25,11 +22,11 @@ Lemma rename_exchange_variable_involutive : forall a b x,
     rename_exchange_variable a b (rename_exchange_variable a b x) = x.
 Proof.
   intros a b x; unfold rename_exchange_variable.
-  destruct (rename_variable_eq_dec x a) as [E|E]; [subst x|].
-  - destruct (rename_variable_eq_dec b a) as [K|K]; [subst b|];
-      repeat destruct (rename_variable_eq_dec _ _); congruence.
-  - destruct (rename_variable_eq_dec x b) as [K|K]; [subst x|];
-      repeat destruct (rename_variable_eq_dec _ _); congruence.
+  destruct (variable_eq_dec x a) as [E|E]; [subst x|].
+  - destruct (variable_eq_dec b a) as [K|K]; [subst b|];
+      repeat destruct (variable_eq_dec _ _); congruence.
+  - destruct (variable_eq_dec x b) as [K|K]; [subst x|];
+      repeat destruct (variable_eq_dec _ _); congruence.
 Qed.
 
 (** Свежую пару можно отобразить в целевую свежую пару, сохранив все образы
@@ -51,13 +48,13 @@ Proof.
     apply (f_equal (rename_exchange_variable (f (n, S k)) (m, S l))) in E.
     now rewrite !rename_exchange_variable_involutive in E.
   - intros x X. unfold rename_exchange_variable.
-    destruct (rename_variable_eq_dec (f x) (f (n, S k))) as [E|E].
+    destruct (variable_eq_dec (f x) (f (n, S k))) as [E|E].
     + apply Inj in E. subst x; simpl in X; lia.
-    + destruct (rename_variable_eq_dec (f x) (m, S l)) as [E'|E'];
+    + destruct (variable_eq_dec (f x) (m, S l)) as [E'|E'];
         [specialize (Bound x X); rewrite E' in Bound; simpl in Bound; lia
         |reflexivity].
   - unfold rename_exchange_variable.
-    destruct (rename_variable_eq_dec (f (n, S k)) (f (n, S k)));
+    destruct (variable_eq_dec (f (n, S k)) (f (n, S k)));
       congruence.
 Qed.
 
@@ -70,6 +67,16 @@ Lemma rename_shift_injective : forall n m i j,
     n <= m -> rename_shift n m i = rename_shift n m j -> i = j.
 Proof.
   intros n m i j N E. unfold rename_shift in E.
+  destruct (i <? n) eqn:I; destruct (j <? n) eqn:J;
+    apply Nat.ltb_lt in I || apply Nat.ltb_ge in I;
+    apply Nat.ltb_lt in J || apply Nat.ltb_ge in J; lia.
+Qed.
+
+(** Сдвиг строго монотонен по идентификатору, включая границу вставки. *)
+Lemma search_shift_lt : forall n m i j,
+    n <= m -> i < j -> rename_shift n m i < rename_shift n m j.
+Proof.
+  intros n m i j NM IJ. unfold rename_shift.
   destruct (i <? n) eqn:I; destruct (j <? n) eqn:J;
     apply Nat.ltb_lt in I || apply Nat.ltb_ge in I;
     apply Nat.ltb_lt in J || apply Nat.ltb_ge in J; lia.
@@ -265,4 +272,172 @@ Proof.
   - apply ids_below_pair in I as [A B0]. destruct S as [C D].
     rewrite (IH n m l k (conj A C)), (IH' n m l k (conj B0 D)).
     reflexivity.
+Qed.
+
+(** ** Переименование обоих свободных пространств имён
+
+    В отличие от [rename_full_term], этот вариант действует и на
+    логические, и на eigen-переменные. Сдвиг [search_rename_var] вставляет
+    промежуток лишь по идентификаторам, оставляя уровни неизменными. *)
+
+(** Переименование полного имени сохраняет уровень. *)
+Definition search_rename_var (n m : nat) (x : variable) : variable :=
+  (rename_shift n m (fst x), snd x).
+
+(** Сдвиг инъективен при увеличении границы. *)
+Lemma search_rename_var_injective : forall n m x y,
+    n <= m -> search_rename_var n m x = search_rename_var n m y -> x = y.
+Proof.
+  intros n m [i k] [j l] N E. unfold search_rename_var in E; simpl in E.
+  injection E as A B. f_equal; [eapply rename_shift_injective; eauto|exact B].
+Qed.
+
+(** Любое старое имя неподвижно независимо от его уровня. *)
+Lemma search_rename_var_old : forall n m x,
+    fst x < n -> search_rename_var n m x = x.
+Proof.
+  intros n m [i l] I. unfold search_rename_var, rename_shift; simpl in *.
+  assert (E : (i <? n) = true) by (apply Nat.ltb_lt; exact I).
+  now rewrite E.
+Qed.
+
+(** Новый идентификатор в любой ветви переходит в соответствующий новый. *)
+Lemma search_rename_var_fresh : forall n m r l,
+    n <= m -> search_rename_var n m (n + r, l) = (m + r, l).
+Proof.
+  intros n m r l N. unfold search_rename_var, rename_shift; simpl.
+  assert (E : (n + r <? n) = false) by (apply Nat.ltb_ge; lia).
+  rewrite E. f_equal; lia.
+Qed.
+
+(** Переименование одинаково обрабатывает оба свободных пространства имён. *)
+Fixpoint search_rename_term {B} (f : variable -> variable) (t : term B)
+    : term B :=
+  match t with
+  | LVar x => LVar (f x)
+  | EVar x => EVar (f x)
+  | BVar x => BVar x
+  | Cst c => Cst c
+  | Con a b => Con (search_rename_term f a) (search_rename_term f b)
+  end.
+
+(** Инъективность имён сохраняет синтаксическое различие термов; связанные
+    имена не переименовываются и не требуют разрешимого равенства. *)
+Lemma search_rename_term_injective : forall B (a b : term B) f,
+    (forall x y, f x = f y -> x = y) ->
+    search_rename_term f a = search_rename_term f b -> a = b.
+Proof.
+  intros B a; induction a as [x|x|x|c|a IH b IH'];
+    intros t f F E; destruct t; simpl in E; try discriminate;
+    inversion E; subst; try reflexivity.
+  - f_equal; apply F; congruence.
+  - f_equal; apply F; congruence.
+  - f_equal; eauto.
+Qed.
+
+(** Переименование не превращает жёсткую голову в логическую переменную. *)
+Lemma search_rename_non_variable : forall t f,
+    non_variable t -> non_variable (search_rename_term f t).
+Proof. intros [x|x|x|c|a b] f H; simpl in *; auto; destruct x. Qed.
+
+(** При сохранении уровней область видимости терма не меняется. *)
+Lemma search_rename_scoped : forall t f l,
+    (forall x, snd (f x) = snd x) ->
+    (scoped_term l (search_rename_term f t) <-> scoped_term l t).
+Proof.
+  induction t as [x|x|x|c|a IH b IH']; intros f l F; simpl;
+    try (rewrite F; tauto); try tauto; try destruct x.
+  rewrite IH, IH' by exact F. tauto.
+Qed.
+
+(** Старый типизированный терм неподвижен, в том числе связанные имена. *)
+Lemma search_old_formula_term : forall B (t : term B) n m level,
+    TermBinders.formula_term_wf n level t ->
+    search_rename_term (search_rename_var n m) t = t.
+Proof.
+  intros B t; induction t; intros bound m level W; simpl in *; try reflexivity.
+  - rewrite search_rename_var_old by tauto. reflexivity.
+  - rewrite search_rename_var_old by tauto. reflexivity.
+  - destruct W as [A C].
+    now rewrite (IHt1 bound m level A), (IHt2 bound m level C).
+Qed.
+
+(** Старый runtime-терм неподвижен даже без ограничения уровней. *)
+Lemma search_old_runtime : forall t n m,
+    ids_below n t -> search_rename_term (search_rename_var n m) t = t.
+Proof.
+  induction t as [x|x|x|c|a IH b IH']; intros n m W; simpl in *;
+    try reflexivity; try destruct x.
+  - rewrite search_rename_var_old; [reflexivity|]. apply W; simpl; auto.
+  - rewrite search_rename_var_old; [reflexivity|]. apply W; simpl; auto.
+  - apply ids_below_pair in W as [A C]. now rewrite IH, IH' by assumption.
+Qed.
+
+(** Все идентификаторы ограниченного runtime-терма остаются ниже сдвинутой
+    границы, независимо от уровней и конструктора переменной. *)
+Lemma search_rename_ids : forall t n m bound,
+    n <= m -> ids_below bound t ->
+    ids_below (rename_shift n m bound)
+      (search_rename_term (search_rename_var n m) t).
+Proof.
+  induction t as [x|x|x|c|a IH b IH']; intros n m bound NM B; simpl in *.
+  - unfold ids_below in *. simpl in *. intros i [<-|[]].
+    unfold search_rename_var; simpl. apply search_shift_lt; [exact NM|].
+    apply B; auto.
+  - unfold ids_below in *. simpl in *. intros i [<-|[]].
+    unfold search_rename_var; simpl. apply search_shift_lt; [exact NM|].
+    apply B; auto.
+  - destruct x.
+  - unfold ids_below; simpl; intuition.
+  - apply ids_below_pair in B as [A B]. apply ids_below_pair; split; eauto.
+Qed.
+
+(** В runtime-терме идентификаторы всех eigen-переменных принадлежат старой
+    сигнатуре; логические переменные могут иметь произвольные идентификаторы
+    и уровни. *)
+Fixpoint search_eigens_below n (t : runtime_term) : Prop :=
+  match t with
+  | EVar x => fst x < n
+  | Con a b => search_eigens_below n a /\ search_eigens_below n b
+  | _ => True
+  end.
+
+(** На таком терме предподстановка логических переменных даёт тот же результат,
+    что переименование терма с последующей подстановкой; eigen-переменные при
+    этом остаются буквально теми же. *)
+Lemma search_instance_precompose : forall t n m q,
+    search_eigens_below n t ->
+    instance (fun x => q (search_rename_var n m x)) t =
+      instance q (search_rename_term (search_rename_var n m) t).
+Proof.
+  induction t as [x|x|x|c|a IH b IH']; intros n m q E; simpl in *;
+    try reflexivity; try destruct x.
+  - now rewrite search_rename_var_old by exact E.
+  - destruct E as [A B]. now rewrite (IH n m q A), (IH' n m q B).
+Qed.
+
+(** Граница всех идентификаторов ограничивает и идентификаторы
+    eigen-переменных. *)
+Lemma search_ids_imply_old_eigens : forall t n,
+    ids_below n t -> search_eigens_below n t.
+Proof.
+  induction t as [x|x|x|c|a IH b IH']; intros n B; simpl; try exact I.
+  - unfold ids_below in B; apply B; simpl; auto.
+  - apply ids_below_pair in B as [A B]. split; auto.
+Qed.
+
+(** Окружения сравниваются поточечно после переименования значений. *)
+Definition search_env_rel {B} (f : variable -> variable)
+    (e e' : environment B) : Prop :=
+  forall x, e' x = search_rename_term f (e x).
+
+(** Инстанцирование коммутирует с переименованием связанных окружений. *)
+Lemma search_instantiate_rel : forall B (t : term B) e e' f,
+    search_env_rel f e e' ->
+    instantiate e' (search_rename_term f t) =
+      search_rename_term f (instantiate e t).
+Proof.
+  intros B t; induction t; intros e e' f E; simpl; try reflexivity.
+  - apply E.
+  - now rewrite (IHt1 e e' f E), (IHt2 e e' f E).
 Qed.

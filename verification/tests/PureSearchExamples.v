@@ -2,7 +2,8 @@ From Stdlib Require Import List Lia.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Streams Pure.Search.PureSearchInvariants
   Pure.Search.PureSearchProgress
-  Substitution.SubstitutionLower Unification.Unification.
+  Substitution.SubstitutionLower Unification.Unification
+  Unification.UnificationSoundness.
 
 Definition empty_env : environment Empty_set := fun x => match x with end.
 

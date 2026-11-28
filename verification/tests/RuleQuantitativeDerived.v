@@ -7,8 +7,11 @@ Require Import Terms Store Substitution.Substitution
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut.
+
+Require Import tests.PureSearchUnboundedLifting.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
@@ -182,7 +185,7 @@ Proof.
       _ _ _ _ _ _ _ _ Back) as Obs.
     unfold quant_bad_prefix in Obs. simpl in Obs.
     destruct Obs as [Pred _]. discriminate Pred.
-  - pose proof (PureSearchLifting.uniform_back_rule_observation
+  - pose proof (PureSearchUnboundedLifting.uniform_back_rule_observation
       _ _ _ _ _ _ _ _ Back) as Obs.
     unfold quant_law, quant_query, quant_conclusion in Obs. simpl in Obs.
     destruct Obs as [_ [_ Query]].

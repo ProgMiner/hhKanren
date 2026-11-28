@@ -1,60 +1,98 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms Streams Substitution.SubstitutionNormal
-  Unification.Unification Unification.UnificationSoundness
-  Unification.UnificationCompleteness Unification.UnificationTermination
-  Pure.PureFormulas Pure.Search.PureSearchInvariants Pure.Search.PureSearchSoundness
-  Pure.Search.PureSearchProgress Pure.Search.PureSearchFairness
-  Pure.Uniform.PureUniform Pure.Herbrand.PureHerbrandCompleteness.
-Require Export Pure.Search.PureSearchLifting.
+Require Import Pure.PureSemanticsSolution.
+Require Import Terms Kripke Streams Substitution.Substitution
+  Substitution.SubstitutionNormal
+  Pure.PureFormulas Pure.PureSemantics
+  Pure.Search.PureSearchInvariants Pure.Search.PureSearchProgress
+  Pure.Search.PureSearchSoundness Pure.Uniform.PureUniform Pure.Search.PureSearchFairness
+  Pure.Search.PureSearchFactorization.
+Require Export Pure.Search.PureSearchLifting
+  Pure.Herbrand.PureHerbrandCompleteness.
 
-(** * Замкнутая семантическая полнота поиска
+(** * Открытая семантическая полнота поиска
 
-    Семантическая полнота равномерного вывода соединяется с lifting при
-    тождественном решении и пустом начальном хранилище. Утверждение относится
-    к замкнутой корректной цели и конкретной построенной трассе; оно не
-    утверждает конечного завершения всей трассы. *)
+    Для открытой секвенции сначала вычисляется входная граница [n],
+    достаточная для данных после применения решения [rho]. Отражение
+    Эрбрана в [PureHerbrandCompleteness] даёт через
+    [pure_logical_completeness] равномерный вывод преобразованной секвенции
+    на границе [n]. Затем [uniform_search_lifting] даёт ответ исполнения,
+    начатого с [next_id := n], а [search_raised_factorization] переносит
+    представление решения в заданное исходное исполнение. Поднимается
+    только счётчик входного состояния, а не счётчик уже полученного ответа. *)
 
-(** Тождественное решение не меняет терм, включая связанные имена. *)
-Lemma solution_term_identity : forall B (t : term B),
-    solution_term (fun x => LVar x) t = t.
-Proof. intros B t; induction t; simpl; congruence. Qed.
+(** Состояние с увеличенным счётчиком и буквально тем же хранилищем. *)
+Definition open_raise_state (s : state) (n : nat) : state :=
+  {| store := store s; next_id := n |}.
 
-(** Тождественное решение не меняет цели и программные формулы. *)
-Lemma solution_formula_identity :
-    (forall B (g : goal B), solution_goal (fun x => LVar x) g = g) /\
-    (forall B (c : clause B), solution_clause (fun x => LVar x) c = c).
+(** Увеличение счётчика сохраняет исходные данные листа и его корректность,
+    включая лексические окружения и хранилище. О совпадении поиска или
+    трасс здесь не утверждается. *)
+Lemma open_raise_leaf_wf : forall B d (e : environment B) level (g : goal B)
+    s n, next_id s <= n -> leaf_wf d e level g s ->
+    leaf_wf d e level g (open_raise_state s n).
 Proof.
-  apply formula_mutual_ind; simpl; intros;
-    rewrite ?solution_term_identity; congruence.
+  intros B d e level g s n Le [[Fresh [Norm Scoped]] [D [E G]]].
+  unfold leaf_wf, state_wf, open_raise_state; simpl.
+  split.
+  - split; [|now split]. unfold fresh_state, store_below in *; simpl in *.
+    intros x t H. destruct (Fresh x t H) as [X T]. split; [lia|].
+    eapply ids_below_mono; eauto.
+  - split.
+    + eapply context_wf_mono; eauto; lia.
+    + split.
+      * intros x. eapply runtime_wf_mono; eauto; try lia.
+      * eapply (proj1 formulas_wf_mono); eauto; lia.
 Qed.
 
-(** Общезначимая во всех моделях Крипке замкнутая корректная цель имеет
-    конечное вхождение ответа в построенной коиндуктивной трассе из пустых
-    контекста и хранилища. Корректность ответов доказывается отдельно. *)
-Theorem pure_closed_search_completeness : forall (g : goal Empty_set)
-    (Closed : closed_goal g), valid_closed g ->
-    exists out, in_stream (Answer out)
-      (leaf_trace [] closed_environment 0 g pure_initial_state
-        (closed_initial_leaf_wf g Closed)).
+(** Общий семантический мост для исходной открытой секвенции. Граница
+    вычисляется из конечного прямоугольника допустимых переменных; связывание
+    имён, общее решение и контекст не изменяются. *)
+Theorem open_semantic_uniform_bridge : forall B d (e : environment B)
+    level (g : goal B) s rho,
+    leaf_wf d e level g s -> scoped_instance rho ->
+    open_solution_valid d e g rho ->
+    uniform (open_rectangle_bound (next_id s) level rho) level
+      (solution_context rho d) B (solution_environment rho e)
+      (solution_goal rho g).
 Proof.
-  intros g Closed Valid.
-  pose proof (pure_logical_completeness g Closed Valid) as U.
-  assert (US : uniform 0 0
-      (solution_context (fun x => LVar x) []) Empty_set
-      (solution_environment (fun x => LVar x) closed_environment)
-      (solution_goal (fun x => LVar x) g)).
-  { rewrite (proj1 solution_formula_identity Empty_set g).
-    eapply (proj1 lifting_uniform_pointwise_mutual); [exact U| |intros []].
-    unfold lifting_context_rel, solution_context; simpl; firstorder. }
-  destruct (uniform_search_lifting Empty_set [] closed_environment 0 g
-    pure_initial_state (fun x => LVar x)
-    (leaf_trace [] closed_environment 0 g pure_initial_state
-      (closed_initial_leaf_wf g Closed))) as [out [Answer _]].
-  - exact (closed_initial_leaf_wf g Closed).
-  - intros x t H; rewrite StoreImpl.lookup_empty in H; discriminate.
-  - apply scoped_identity.
-  - exact US.
-  - apply leaf_trace_executes.
-  - now exists out.
+  intros B d e level g s rho [_ [D [E G]]] SC V.
+  apply pure_logical_completeness; try assumption.
+  - now apply open_rectangle_solution_context_wf.
+  - now apply open_rectangle_solution_environment_wf.
+  - now apply (proj1 open_rectangle_solution_formulas_wf).
+Qed.
+
+(** Для каждого решения [rho], удовлетворяющего посылкам теоремы, и
+    каждого исходного исполнения существует ответ [out] в его трассе.
+    По [represents_below] у этого ответа есть
+    единая допустимая остаточная подстановка, моделирующая его хранилище
+    и восстанавливающая [rho x] из каждой нормальной формы [LVar x] при
+    [fst x < next_id s], независимо от уровня [x]. Поднятое исполнение
+    даёт такое представление на границе [n], но итог относится к [next_id s],
+    не к [n] и не к [next_id out]. Этой границей ограничены наблюдаемые
+    ключи, а не идентификаторы в образах решения. *)
+Theorem pure_search_completeness : forall B d
+    (e : environment B) level (g : goal B) s rho tr,
+    leaf_wf d e level g s -> store_model rho (store s) ->
+    scoped_instance rho -> open_solution_valid d e g rho ->
+    executes (Running (Leaf d e level g s)) tr ->
+    exists out, in_stream (Answer out) tr /\
+      represents_below (next_id s) rho out.
+Proof.
+  intros B d e level g s rho tr W M SC V Ex.
+  set (n := open_rectangle_bound (next_id s) level rho).
+  assert (N : next_id s <= n).
+  { unfold n, open_rectangle_bound. apply Nat.le_max_l. }
+  assert (W' : leaf_wf d e level g (open_raise_state s n)).
+  { now apply open_raise_leaf_wf. }
+  assert (U : uniform n level (solution_context rho d) B
+      (solution_environment rho e) (solution_goal rho g)).
+  { unfold n. now apply open_semantic_uniform_bridge with (s := s). }
+  destruct (structural_execution_exists _ _
+    (@leaf_structural_initial B d e level g (open_raise_state s n) W'))
+    as [raised_tr RaisedEx].
+  destruct (uniform_search_lifting B d e level g (open_raise_state s n)
+    rho raised_tr W' M SC U RaisedEx) as [raised [In Rep]].
+  eapply search_raised_factorization; eassumption.
 Qed.

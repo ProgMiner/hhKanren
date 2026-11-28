@@ -2,10 +2,10 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniformStructural
-  Pure.Herbrand.PureHerbrandOpenCompleteness Unification.Unification
+  Unification.Unification
   HM.Program.HMProgram HM.Lexical.HMLexical HM.Lexical.HMLexicalStack
   HM.Lexical.HMLexicalReplay
-  HM.Positions.HMPositionsIndexed HM.Positions.HMPositionsFamily
+  HM.Positions.HMPositionsFamily
   HM.Positions.HMPositionsSaved HM.Positions.HMPositionsRawContext
   HM.Positions.HMPositionsRulePhase HM.Positions.HMPositionsRuleLiteral
   HM.Positions.HMPositionsRuleReads
@@ -22,27 +22,30 @@ Require Import Terms Store Substitution.Substitution
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
-Require Rule.RuleFormulas Rule.Search.RuleSearchBridge Rule.RuleTranslation
+Require Rule.RuleFormulas Rule.RuleTranslationContext Rule.RuleTranslation
   Rule.Search.Invariants.RuleSearchInvariants
-  Rule.Search.Completeness.RuleSearchCompleteness
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module SI := RulePreparationSymbolicInterface.
 Module SG := RulePreparationSymbolicGeneralization.
-Module RB := RuleSearchBridge.
+Module RB := RuleTranslationContext.
 Module RT := RuleTranslation.
-Module SC := RuleSearchCompleteness.
 
 (** * Направляющий выбор для сырого аргумента среды HM
 
-    Жёсткая специализация выполняется только в доказательстве. В
-    действительной трассе запрос и остаток используют прежние хранилища,
-    а производная строится из фактического ответа запроса. Семейство
-    объединяет достижимость и чтение списка ключей целевым решением.
-    На ребре запроса [rule] это свойство нужно только для предъявленного
-    направляющего решения, а не для произвольного выбора. *)
+    Семейство объединяет сырой символический путь и чтение списка
+    ключей целевой оценкой; вход [alpha] может ещё не раскрывать список.
+    Жёсткое заполнение среды — лишь вспомогательное свидетельство:
+    оно не меняет хранилище исполнения и не подменяет производную
+    из ответа запроса.
+    На ребре запроса правила один выбор [pi] и [delta] даёт выбранную
+    позицию и вывод запроса меньшего ранга. Этот же выбор покрывает
+    продолжение для всех позднейших [mu] и [gamma], удовлетворяющих
+    контракту, а не только для заранее известного ответа. *)
 
 (** Если сырые кадры корректны до выделения слота, все ключи их
     лексического списка также лежат до этого слота. *)
@@ -156,8 +159,8 @@ Theorem hm_open_env_literal_local :
     forall root B ctx (env : environment (hm_cover_let_binders B))
       old level alpha rho,
     ~ hm_complete_position_is_rule root ->
-    (forall p, hm_indexed_reachable root p -> hm_complete_position_shape p) ->
-    hm_indexed_reachable root (Guided_indexed_goal _ ctx env old level
+    (forall p, guided_indexed_reachable root p -> hm_complete_position_shape p) ->
+    guided_indexed_reachable root (Guided_indexed_goal _ ctx env old level
       alpha rho (hm_complete_literal_rule B)) ->
     hm_target_origin (Guided_indexed_goal _ ctx env old level
       alpha rho (hm_complete_literal_rule B)) ->
@@ -216,7 +219,7 @@ Proof.
   { intros x X Occ. apply occurs_id_in_term_ids in Occ.
     pose proof (proj1 (proj2 PreStrong) x X _ Occ). lia. }
   assert (StrongPrepare :
-    SC.symbolic_prepare old level strong env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level strong env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
       Some (vs, a', d', matching)).
   { rewrite <- (open_context_prepared_let_same_payload B env old level
@@ -327,7 +330,7 @@ Proof.
   assert (FreshMuNames : ~ In (old, level)
     (term_logical_support (instance mu ns))).
   { eapply open_context_frame_avoids_term; [exact MuFresh|exact NsOld|].
-    unfold SC.symbolic_fresh. simpl. rewrite Nat.add_0_r. now left. }
+    unfold Terms.symbolic_fresh. simpl. rewrite Nat.add_0_r. now left. }
   pose proof (open_context_prepared_let_ground_names_solved_derived B env
     old level alpha vs a' d' matching slot mu gamma delta ctx names
     Prepare Matcher FreshMuNames MuImage) as SameDerived.
@@ -405,7 +408,7 @@ Qed.
     каждой выбранной позиции. Сырой путь нужен для синтаксических
     инвариантов, но не утверждает выполнимость всех его рёбер. *)
 Definition hm_open_env_family (root p : guided_indexed_position) : Prop :=
-  hm_indexed_reachable root p /\ hm_target_origin p.
+  guided_indexed_reachable root p /\ hm_target_origin p.
 
 (** Для буквального правила локальный выбор даёт не только чтение,
     но и символическое индексированное ребро, продолжающее сырой путь.
@@ -414,7 +417,7 @@ Local Lemma hm_open_env_literal_protocol :
     forall root B ctx (env : environment (hm_cover_let_binders B))
       old level alpha rho,
     ~ hm_complete_position_is_rule root ->
-    (forall p, hm_indexed_reachable root p -> hm_complete_position_shape p) ->
+    (forall p, guided_indexed_reachable root p -> hm_complete_position_shape p) ->
     hm_open_env_family root (Guided_indexed_goal _ ctx env old level alpha rho
       (hm_complete_literal_rule B)) ->
     guided_indexed_local_rule_for (hm_open_env_family root)
@@ -436,7 +439,7 @@ Proof.
   split; [exact PiAbs|]. split; [exact Factor|]. split; [exact PiQuery|].
   split; [|exact Continue].
   split; [|exact ReadPi].
-  eapply hm_indexed_step; [exact Reach|].
+  eapply guided_indexed_reachable_step; [exact Reach|].
   change (hm_complete_literal_rule B) with
     (RF.GRule (@hm_cover_let_query B) 1 (@hm_cover_let_premise B)
       (@hm_cover_let_binding B) (@hm_cover_let_continuation B)).
@@ -460,9 +463,10 @@ Local Definition hm_open_env_guidance_at (root p : guided_indexed_position) :=
   | _ => True
   end.
 
-(** Сырой корень с корректной формой порождает полный протокол:
-    обычные рёбра сохраняют чтение, а для буквального правила используется
-    только выбор, предъявленный локальным контрактом. *)
+(** Полный протокол получается из сырой формы корня при отдельном
+    условии: корень сам не является позицией [rule]. Обычные рёбра
+    сохраняют чтение, а для буквального правила требуется лишь
+    принадлежность позиции, предъявленной локальным выбором. *)
 Theorem hm_open_env_family_protocol :
     forall root, ~ hm_complete_position_is_rule root ->
     hm_complete_position_shape root ->
@@ -472,7 +476,7 @@ Proof.
   pose proof (hm_complete_position_shape_path root Shape) as Path.
   constructor.
   - intros parent child [Reach Read] Step NotQuery. split.
-    + eapply hm_indexed_step; eauto.
+    + eapply guided_indexed_reachable_step; eauto.
     + eapply hm_target_origin_step; [exact Step| | |exact Read|exact NotQuery].
       * exact (hm_shape_raw _ (Path _ Reach)).
       * exact (hm_shape_fresh _ (Path _ Reach)).

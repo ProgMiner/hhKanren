@@ -2,7 +2,7 @@ From Stdlib Require Import List Lia Wf_nat.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalLookup HM.Lexical.HMLexicalReplay
-  HM.Lexical.HMLexicalStack HM.Constraints.HMConstraintsBinding
+  HM.Lexical.HMLexicalStack
   HM.Focus.HMFocusApplication HM.Focus.HMFocusPair HM.Focus.HMFocusLambda HM.Focus.HMFocusLet.
 Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform.
 Require Rule.Preparation.RulePreparationSymbolicInterface.
@@ -27,21 +27,9 @@ Proof.
   - destruct IHLookup as [j ->]. exists (S j). reflexivity.
 Qed.
 
-(** У атомарной клаузы обратная цепочка раскрывает именно её голову. *)
-Definition hm_ground_reflection_back_atom_view (h r n l : nat)
-    (ctx : marked_context) B (env : environment B)
-    (c : marked_clause B) p target : Prop :=
-  (match c in marked_clause C return environment C -> Prop with
-   | MDAtom q head => fun e => p = q /\ instantiate e head = target
-   | _ => fun _ => True
-   end) env.
-
-(** Наблюдение головы извлекается непосредственно из обратного вывода. *)
-Lemma hm_ground_reflection_back_atom_view_valid :
-    forall h r n l ctx B env c p target,
-    ranked_uniform_back h r n l ctx B env c p target ->
-    hm_ground_reflection_back_atom_view h r n l ctx B env c p target.
-Proof. intros h r n l ctx B env c p target D; destruct D; simpl; auto. Qed.
+(** Совместимые имена наблюдения атомарной обратной цепочки. *)
+Notation hm_ground_reflection_back_atom_view := ranked_back_atom_view (only parsing).
+Notation hm_ground_reflection_back_atom_view_valid := ranked_back_atom_view_valid (only parsing).
 
 (** Ранговый вывод поиска в структурно допустимом контексте отражает
     натуральность раскрытого индекса без ограничений на раскрытую среду. *)
@@ -176,7 +164,7 @@ Proof.
       fn ns (tarrow w result) Local Fn) as GFn.
     pose proof (H ha ltac:(lia) rb n l rho local Empty_set closed_environment
       arg ns w Local Arg) as GArg.
-    rewrite !PureUniformStructural.instantiate_runtime in GFn, GArg.
+    rewrite !Terms.instantiate_runtime in GFn, GArg.
     unfold args3 in Head. simpl in Head.
     injection Head as ExprEq NamesEq TypeEq.
     rewrite ExprEq. now apply hm_ground_app.
@@ -190,7 +178,7 @@ Proof.
       left ns w1 Local Left) as GLeft.
     pose proof (H h4 ltac:(lia) rb n l rho local Empty_set closed_environment
       right ns w2 Local Right) as GRight.
-    rewrite !PureUniformStructural.instantiate_runtime in GLeft, GRight.
+    rewrite !Terms.instantiate_runtime in GLeft, GRight.
     unfold args3 in Head. simpl in Head.
     injection Head as ExprEq NamesEq TypeEq.
     rewrite ExprEq. now apply hm_ground_pair.

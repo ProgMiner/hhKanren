@@ -1,9 +1,11 @@
 From Stdlib Require Import List.
 Import ListNotations.
+Require Import Substitution.SubstitutionProjection.
 Require Import Terms Kripke Store Substitution.SubstitutionSemantics Substitution.Substitution
   Pure.PureFormulas Pure.PureSemantics Pure.PureStoreSemantics
-  Pure.PureUnificationSemantics Pure.Search.PureSearchProjection Pure.Herbrand.PureHerbrandReflection
-  Pure.Herbrand.PureHerbrandCompleteness.
+  Pure.PureUnificationSemantics Pure.Search.PureSearchInvariants
+  Pure.Search.PureSearchProjection Pure.Herbrand.PureHerbrandReflection
+  tests.PureHerbrandClosedCompleteness.
 
 (** Nested quantifiers discard their own indices, but retain outer ones. *)
 Example nested_binder_support :
@@ -109,4 +111,4 @@ Print Assumptions executes_projected_answer_sound_with_input_store.
 
 (** Проверка отсутствия аксиом в отражении Эрбрана и логической полноте. *)
 Print Assumptions herbrand_reflection_availability.
-Print Assumptions pure_logical_completeness.
+Print Assumptions pure_closed_logical_completeness.

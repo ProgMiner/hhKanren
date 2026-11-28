@@ -1,22 +1,23 @@
 From Stdlib Require Import List Arith Lia.
 Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniformStructural
-  Pure.Herbrand.PureHerbrandOpenCompleteness
   HM.Program.HMProgram HM.Cover.HMCover HM.Cover.HMCoverCaptured
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU.
 Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparationDerive
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.RuleSearchBridge
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.RuleTranslationContext
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
 Module RT := RuleTranslation.
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
-Module RB := RuleSearchBridge.
+Module SC := RuleSearchCompletenessSymbolic.
+Module RB := RuleTranslationContext.
 
 (** * Конечная граница фактической производной *)
 
@@ -59,7 +60,7 @@ Qed.
 Theorem hm_cover_actual_derived_rectangle_wf :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu slot ctx m beta,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
@@ -111,7 +112,7 @@ Qed.
 Theorem hm_cover_common_source_derived_bound :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu slot ctx m beta rho raw initial,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
@@ -154,7 +155,7 @@ Qed.
 Theorem hm_cover_let_source_derived_bound :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu slot ctx m beta rho initial,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->

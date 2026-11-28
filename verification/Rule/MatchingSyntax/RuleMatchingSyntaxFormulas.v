@@ -1,3 +1,4 @@
+Require Rule.RuleInstantiation.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
@@ -51,34 +52,11 @@ with reveal_clause {B} (op : S.opening B) (d : RF.clause B) : RF.clause B :=
        RF.DAnd (reveal_clause o d) (reveal_clause o e)
    end) op.
 
-(** ** Подстановка σ в формулы без захвата связанных имён *)
-Fixpoint sigma_subst_goal {B} (sigma : variable -> runtime_term)
-  (g : RF.goal B) : RF.goal B :=
-  (match g in RF.goal B0 return RF.goal B0 with
-   | RF.GAtom p t => RF.GAtom p (solution_term sigma t)
-   | RF.GEq a b => RF.GEq (solution_term sigma a) (solution_term sigma b)
-   | RF.GTrue => RF.GTrue
-   | RF.GFalse => RF.GFalse
-   | RF.GAnd a b => RF.GAnd (sigma_subst_goal sigma a) (sigma_subst_goal sigma b)
-   | RF.GOr a b => RF.GOr (sigma_subst_goal sigma a) (sigma_subst_goal sigma b)
-   | RF.GExists a => RF.GExists (sigma_subst_goal sigma a)
-   | RF.GForall a => RF.GForall (sigma_subst_goal sigma a)
-   | RF.GImplies d a =>
-       RF.GImplies (sigma_subst_clause sigma d) (sigma_subst_goal sigma a)
-   | RF.GRule q n a d k =>
-       RF.GRule (sigma_subst_goal sigma q) n (sigma_subst_goal sigma a)
-         (sigma_subst_clause sigma d) (sigma_subst_goal sigma k)
-   end)
-
-with sigma_subst_clause {B} (sigma : variable -> runtime_term)
-  (d : RF.clause B) : RF.clause B :=
-  (match d in RF.clause B0 return RF.clause B0 with
-   | RF.DAtom p t => RF.DAtom p (solution_term sigma t)
-   | RF.DImplies g p t =>
-       RF.DImplies (sigma_subst_goal sigma g) p (solution_term sigma t)
-   | RF.DForall d => RF.DForall (sigma_subst_clause sigma d)
-   | RF.DAnd d e => RF.DAnd (sigma_subst_clause sigma d) (sigma_subst_clause sigma e)
-   end).
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation sigma_subst_goal :=
+  RuleInstantiation.sigma_subst_goal (only parsing).
+Notation sigma_subst_clause :=
+  RuleInstantiation.sigma_subst_clause (only parsing).
 
 (** Раскрытие не меняет поднятый runtime-терм (в нём нет связанных переменных). *)
 Lemma reveal_lift_runtime {B} (op : S.opening B) (r : runtime_term) :

@@ -12,13 +12,6 @@ Require Import Terms Rule.RuleFormulas Rule.RuleGuard HM.Program.HMProgram.
     Эти результаты не утверждают полноту поиска, существование главного ответа или
     семантическую независимость типизации от новых локальных предположений. *)
 
-(** Код натурального индекса точно использует конструкторы программы HM. *)
-Fixpoint hm_index (i : nat) : runtime_term :=
-  match i with
-  | 0 => hzero
-  | S j => hsucc (hm_index j)
-  end.
-
 (** Код списка жёстких имён в том же порядке, что окружение программы. *)
 Fixpoint hm_names (xs : list variable) : runtime_term :=
   match xs with

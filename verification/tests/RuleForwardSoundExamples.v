@@ -186,7 +186,8 @@ Lemma counter_derive :
     (RF.DAtom 5 (LVar (0,0))) [(0,0)] counter_match_store [] =
   RF.DAtom 5 (Cst 7).
 Proof.
-  unfold RD.derive_ctx, RD.derive, RD.context_free_support,
+  unfold RD.derive_ctx, RD.derive, store_lookup_instance,
+    RD.context_free_support,
     counter_state_answer, counter_match_store.
   cbn [flat_map store].
   cbn [RD.goal_free_norm RD.clause_free_norm RD.term_free_norm].

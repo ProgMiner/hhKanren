@@ -1,6 +1,7 @@
 From Stdlib Require Import List Arith Lia Bool.
 Import ListNotations.
-Require Import Terms Store Streams Substitution.Substitution
+Require Rule.RuleTranslationContext.
+Require Import Terms Renaming Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniform Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.RuleSearchBridge
@@ -147,25 +148,13 @@ Definition scoped_agree (n level : nat)
 
 (** Обмен двух имён; при равенстве их уровней он используется для замены
     eigen-переменной всеобщности и не затрагивает имена других уровней.
-    Само определение допускает и имена разных уровней. *)
-Definition eigen_swap (a b x : variable) : variable :=
-  if variable_eq_dec x a then b
-  else if variable_eq_dec x b then a else x.
+    Общая операция допускает и имена разных уровней. *)
+Notation eigen_swap := rename_exchange_variable (only parsing).
 
 (** Перестановка обратна самой себе, даже если оба имени совпадают. *)
 Lemma eigen_swap_involution : forall a b x,
   eigen_swap a b (eigen_swap a b x) = x.
-Proof.
-  intros a b x. unfold eigen_swap.
-  destruct (variable_eq_dec x a) as [Xa|Xa].
-  - subst x. destruct (variable_eq_dec b a) as [Ba|Ba].
-    + subst b. reflexivity.
-    + destruct (variable_eq_dec b b); congruence.
-  - destruct (variable_eq_dec x b) as [Xb|Xb].
-    + subst x. destruct (variable_eq_dec a a); congruence.
-    + destruct (variable_eq_dec x a); [contradiction|].
-      destruct (variable_eq_dec x b); congruence.
-Qed.
+Proof. exact rename_exchange_variable_involutive. Qed.
 
 (** При одинаковом уровне переставляемых имён уровень любого имени
     сохраняется, а имена другого уровня остаются неподвижными. *)
@@ -199,7 +188,7 @@ Lemma eigen_swap_runtime_wf :
   forall t n level a b,
   fst a < n -> fst b < n -> snd a = snd b ->
   PF.runtime_wf n level t ->
-  PF.runtime_wf n level (lifting_rename_term (eigen_swap a b) t).
+  PF.runtime_wf n level (rename_full_term (eigen_swap a b) t).
 Proof.
   intros t. induction t as [x|x|z|c|u IHu v IHv];
     intros n level a b A B Same [Ids Scope]; simpl in *.
@@ -225,7 +214,7 @@ Qed.
 Lemma eigen_swap_scoped_fixed :
   forall (t : runtime_term) level a b,
   snd a = snd b -> level < snd a -> scoped_term level t ->
-  lifting_rename_term (eigen_swap a b) t = t.
+  rename_full_term (eigen_swap a b) t = t.
 Proof.
   intros t. induction t as [x|x|z|c|u IHu v IHv];
     intros level a b Same Above Scope; simpl in *; try reflexivity.
@@ -441,7 +430,7 @@ Proof.
     destruct W as [WE WC]. unfold rename_full_closure. simpl.
     rewrite (proj2 swap_formulas_fixed B cl n level a b Same Above WC).
     constructor. intros x. unfold rename_full_env.
-    change (lifting_rename_term (eigen_swap a b) (env x) = env x).
+    change (rename_full_term (eigen_swap a b) (env x) = env x).
     apply eigen_swap_scoped_fixed with (level := level); try assumption.
     exact (proj2 (WE x)). }
   split.
@@ -674,7 +663,7 @@ Definition concrete_forward_uniform : Prop :=
   lookup_extends (store mid) (store out) ->
   next_id s <= bound -> next_id mid <= bound -> next_id out <= bound ->
   let rho := normal_substitution (store out) Sout in
-  let base := solution_context rho (RSound.translate_context ctx) in
+  let base := solution_context rho (RuleTranslationContext.translate_context ctx) in
   let ee := solution_environment rho env in
   let derived :=
     {| PF.closure_binders := B;
@@ -689,7 +678,7 @@ Definition concrete_forward_uniform : Prop :=
        PF.closure_env := env |} in
   uniform bound level
     (solution_context (normal_substitution (store mid) Smid)
-      (RSound.translate_context ctx))
+      (RuleTranslationContext.translate_context ctx))
     B (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RT.translate_goal q)) ->
@@ -948,7 +937,7 @@ Theorem concrete_rule_uniform :
   lookup_extends (store mid) (store out) ->
   next_id s <= bound -> next_id mid <= bound -> next_id out <= bound ->
   let rho := normal_substitution (store out) Sout in
-  let base := solution_context rho (RSound.translate_context ctx) in
+  let base := solution_context rho (RuleTranslationContext.translate_context ctx) in
   let ee := solution_environment rho env in
   let derived :=
     {| PF.closure_binders := B;
@@ -958,7 +947,7 @@ Theorem concrete_rule_uniform :
        PF.closure_env := env |} in
   uniform bound level
     (solution_context (normal_substitution (store mid) Smid)
-      (RSound.translate_context ctx))
+      (RuleTranslationContext.translate_context ctx))
     B (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RT.translate_goal q)) ->
@@ -986,7 +975,7 @@ Theorem bounded_true_uniform :
   exists bound, next_id s <= bound /\
     uniform bound level
       (solution_context (normal_substitution (store out) Sout)
-        (RSound.translate_context ctx))
+        (RuleTranslationContext.translate_context ctx))
       B (solution_environment (normal_substitution (store out) Sout) env)
       (solution_goal (normal_substitution (store out) Sout)
         (RT.translate_goal RF.GTrue)).
@@ -1008,7 +997,7 @@ Theorem rule_eq_success_uniform :
   forall bound, next_id s <= bound -> next_id out <= bound ->
   uniform bound level
     (solution_context (normal_substitution (store out) Sout)
-      (RSound.translate_context ctx))
+      (RuleTranslationContext.translate_context ctx))
     B (solution_environment (normal_substitution (store out) Sout) env)
     (solution_goal (normal_substitution (store out) Sout)
       (RT.translate_goal (RF.GEq a b))).
@@ -1028,7 +1017,7 @@ Theorem bounded_eq_uniform :
   exists bound, next_id s <= bound /\
     uniform bound level
       (solution_context (normal_substitution (store out) Sout)
-        (RSound.translate_context ctx))
+        (RuleTranslationContext.translate_context ctx))
       B (solution_environment (normal_substitution (store out) Sout) env)
       (solution_goal (normal_substitution (store out) Sout)
         (RT.translate_goal (RF.GEq a b))).
@@ -1229,7 +1218,7 @@ Lemma bounded_back_fact_uniform :
     (RS.RBackchain ctx env level (RF.DAtom predicate h) p target s) out ->
   uniform_back bound level
     (solution_context (normal_substitution (store out) Sout)
-      (RSound.translate_context ctx))
+      (RuleTranslationContext.translate_context ctx))
     B (solution_environment (normal_substitution (store out) Sout) env)
     (solution_clause (normal_substitution (store out) Sout)
       (RT.translate_clause (RF.DAtom predicate h))) p
@@ -1325,7 +1314,7 @@ Lemma bounded_back_uniform_mutual :
     exists bound, next_id s <= bound /\
       uniform bound level
         (solution_context (normal_substitution (store out) Sout)
-          (RSound.translate_context ctx))
+          (RuleTranslationContext.translate_context ctx))
         B (solution_environment (normal_substitution (store out) Sout) env)
         (solution_goal (normal_substitution (store out) Sout)
           (RT.translate_goal g))) ->
@@ -1338,7 +1327,7 @@ Lemma bounded_back_uniform_mutual :
   exists bound, next_id s <= bound /\
     uniform_back bound level
       (solution_context (normal_substitution (store out) Sout)
-        (RSound.translate_context ctx))
+        (RuleTranslationContext.translate_context ctx))
       B (solution_environment (normal_substitution (store out) Sout) env)
       (solution_clause (normal_substitution (store out) Sout)
         (RT.translate_clause cl)) p
@@ -1483,7 +1472,7 @@ Theorem rule_answer_chain_uniform :
     next_id s <= bound /\
     uniform bound level
       (solution_context (normal_substitution (store out) Sout)
-        (RSound.translate_context ctx))
+        (RuleTranslationContext.translate_context ctx))
       B (solution_environment (normal_substitution (store out) Sout) env)
       (solution_goal (normal_substitution (store out) Sout)
         (RT.translate_goal g)).
@@ -1514,8 +1503,8 @@ Proof.
       exists bound. split; [exact N|]. simpl.
       eapply U_atom with
         (c := solution_closure (normal_substitution (store out) Sout)
-          (RSound.translate_closure selected)).
-      * unfold solution_context, RSound.translate_context.
+          (RuleTranslationContext.translate_closure selected)).
+      * unfold solution_context, RuleTranslationContext.translate_context.
         apply in_map. apply in_map. exact InSelected.
       * destruct selected as [C cl ec]. simpl in U |- *.
         rewrite instantiate_solution_term. exact U.
@@ -1623,7 +1612,7 @@ Proof.
                 exact (proj2 (proj2 OutWF))|exact GW].
         -- assert (CD : PF.context_wf base level
              (solution_context (normal_substitution (store out) Sout)
-               (RSound.translate_context ctx))).
+               (RuleTranslationContext.translate_context ctx))).
            { unfold base. eapply canonical_context_wf; eauto. }
            assert (CE : PF.environment_wf base level
              (solution_environment (normal_substitution (store out) Sout) env)).
@@ -1649,7 +1638,7 @@ Proof.
                 [reflexivity|simpl; lia|exact CD].
            ++ intros [x|].
               ** change
-                (lifting_rename_term
+                (rename_full_term
                   (eigen_swap (next_id s, S level) (big, S level))
                   (solution_environment (normal_substitution (store out) Sout)
                     env x) =
@@ -1721,7 +1710,7 @@ Proof.
         -- eapply uniform_bound_raise; [exact Uq|]. unfold big. lia.
         -- eapply uniform_bound_raise; [exact Uq'|]. unfold big. lia.
         -- eapply uniform_bound_raise with (n := bk); [|unfold big; lia].
-           cbn [RSound.translate_context RSound.translate_closure
+           cbn [RuleTranslationContext.translate_context RuleTranslationContext.translate_closure
              solution_context] in Uk.
            exact Uk.
 Qed.
@@ -1740,7 +1729,7 @@ Corollary rule_answer_reaches_uniform :
     next_id s <= bound /\
     uniform bound level
       (solution_context (normal_substitution (store out) Sout)
-        (RSound.translate_context ctx))
+        (RuleTranslationContext.translate_context ctx))
       B (solution_environment (normal_substitution (store out) Sout) env)
       (solution_goal (normal_substitution (store out) Sout)
         (RT.translate_goal g)).
@@ -1785,7 +1774,7 @@ Theorem rule_chain_uniform_answer_coverage :
   answer_chain (RS.RLeaf ctx env level g s) out ->
   PureSearch.executes
     (PureSearch.Running
-      (PureSearch.Leaf (RSound.translate_context ctx) env level
+      (PureSearch.Leaf (RuleTranslationContext.translate_context ctx) env level
         (RT.translate_goal g) s)) pure_trace ->
   exists pure_out,
     in_stream (PureSearch.Answer pure_out) pure_trace /\
@@ -1819,7 +1808,7 @@ Theorem rule_execution_uniform_answer_coverage :
   in_stream (RS.RAnswer out) rule_trace ->
   PureSearch.executes
     (PureSearch.Running
-      (PureSearch.Leaf (RSound.translate_context ctx) env level
+      (PureSearch.Leaf (RuleTranslationContext.translate_context ctx) env level
         (RT.translate_goal g) s)) pure_trace ->
   exists pure_out,
     in_stream (PureSearch.Answer pure_out) pure_trace /\

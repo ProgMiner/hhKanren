@@ -164,7 +164,7 @@ Proof.
   pose proof (RuleSearchFreshness.prepare_vs_level B level s Sin env q n a d
     vs a' d' sigma prepared Prep v V) as VL.
   specialize (Below v V).
-  unfold proof_term, runtime_wf, ids_below. simpl.
+  unfold runtime_wf, proof_term, ids_below. simpl.
   split; [intros j [E|[]]; subst; lia|lia].
 Qed.
 
@@ -285,9 +285,9 @@ Proof.
       change (proof_term bound level
         (instance (normal_substitution (store out) Sout) (LVar x))).
       eapply final_normal_instance_proof_term; eauto.
-      unfold proof_term, runtime_wf, ids_below. simpl.
+      unfold runtime_wf, proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; exact Id|exact Lev].
-    + unfold proof_term, runtime_wf, ids_below. simpl.
+    + unfold runtime_wf, proof_term, ids_below. simpl.
       split; [intros i []|exact I].
 Qed.
 
@@ -564,10 +564,10 @@ Proof.
     intros e G rho Inst; simpl in Inst; try discriminate.
   - injection Inst as <-. simpl.
     rewrite instantiate_solution_term.
-    rewrite RuleReductionSyntacticMatching.solution_term_runtime. reflexivity.
+    rewrite Terms.solution_term_runtime. reflexivity.
   - injection Inst as <-. simpl.
     rewrite !instantiate_solution_term.
-    rewrite !RuleReductionSyntacticMatching.solution_term_runtime. reflexivity.
+    rewrite !Terms.solution_term_runtime. reflexivity.
   - injection Inst as <-. reflexivity.
   - injection Inst as <-. reflexivity.
   - destruct (RuleReductionSyntacticMatching.inst_pure e a) as [ga|] eqn:A;

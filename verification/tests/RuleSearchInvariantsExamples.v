@@ -4,11 +4,13 @@ Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Matching.Matching
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch.
+Require Rule.MatchingSyntax.RuleMatchingSyntaxFormulas.
 
 Module RF := RuleFormulas.
 Module RI := RuleInstantiation.
 Module RP := RulePreparation.
 Module RD := RulePreparationDerive.
+Module MF := RuleMatchingSyntaxFormulas.
 Module M := Matching.
 
 Require Import Rule.Search.Invariants.RuleSearchInvariantsSupport Rule.Search.Invariants.RuleSearchInvariants.
@@ -120,10 +122,10 @@ Lemma legacy_derive_value :
     (StoreImpl.set (0, 0) (LVar (100, 0)) StoreImpl.empty) [] =
   RF.DAtom 0 (LVar (100, 0)).
 Proof.
-  intros S. unfold RD.derive_ctx, RD.derive.
+  intros S. unfold RD.derive_ctx, RD.derive, store_lookup_instance.
   unfold RD.context_free_support, RD.list_minus, RD.close_many.
   cbn [RD.goal_free_norm RD.clause_free_norm RD.term_free_norm
-    RD.sigma_subst_clause RD.sigma_subst_goal
+     MF.sigma_subst_clause MF.sigma_subst_goal
     RP.norm_clause RP.norm_goal RP.norm_term
     Terms.solution_term Terms.lift_runtime Terms.term_logical_support].
   rewrite StoreImpl.lookup_set_eq.
@@ -164,9 +166,8 @@ Proof.
   pose proof (MW (0, 0) (LVar (100, 0))
     (StoreImpl.lookup_set_eq (0, 0) (LVar (100, 0)) StoreImpl.empty))
     as Wf.
-  unfold PureFormulas.runtime_wf, ids_below in Wf.
+  unfold PureFormulas.runtime_wf, proof_term, ids_below in Wf.
   destruct Wf as [B _].
   assert (100 < 1) as Bad by (apply B; simpl; auto).
   lia.
 Qed.
-

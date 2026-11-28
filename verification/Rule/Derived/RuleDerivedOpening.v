@@ -1,3 +1,4 @@
+Require Pure.PureBinding TermBinders Rule.RuleTranslationOpening.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
@@ -28,52 +29,31 @@ Require Export Rule.Derived.RuleDerivedWitnesses.
     требует представителей контекста в обоих направлениях и корректности
     обоих окружений. *)
 
-(** Открытие связанных имён чистой цели частичным отображением. Лист
-    [None] заменяется данным runtime-термом; под квантором отображение
-    поднимается существующей операцией [lift_pmap]. Взаимное определение
-    одновременно открывает цели и программные формулы. *)
-Fixpoint pure_open_goal {B C : Type} (pm : B -> option C) (w : runtime_term)
-    (g : goal B) : goal C :=
-  (match g in goal B0 return (B0 -> option C) -> goal C with
-  | GAtom p t => fun f => GAtom p (RuleInstantiation.rename_open_term f w t)
-  | GEq a b => fun f => GEq (RuleInstantiation.rename_open_term f w a)
-      (RuleInstantiation.rename_open_term f w b)
-  | GTrue => fun _ => GTrue
-  | GFalse => fun _ => GFalse
-  | GAnd a b => fun f => GAnd (pure_open_goal f w a) (pure_open_goal f w b)
-  | GOr a b => fun f => GOr (pure_open_goal f w a) (pure_open_goal f w b)
-  | GExists a => fun f => GExists
-      (pure_open_goal (RuleInstantiation.lift_pmap f) w a)
-  | GForall a => fun f => GForall
-      (pure_open_goal (RuleInstantiation.lift_pmap f) w a)
-  | GImplies d a => fun f =>
-      GImplies (pure_open_clause f w d) (pure_open_goal f w a)
-  end) pm
-with pure_open_clause {B C : Type} (pm : B -> option C) (w : runtime_term)
-    (d : clause B) : clause C :=
-  (match d in clause B0 return (B0 -> option C) -> clause C with
-  | DAtom p t => fun f => DAtom p (RuleInstantiation.rename_open_term f w t)
-  | DImplies g p t => fun f => DImplies (pure_open_goal f w g) p
-      (RuleInstantiation.rename_open_term f w t)
-  | DForall d => fun f => DForall
-      (pure_open_clause (RuleInstantiation.lift_pmap f) w d)
-  | DAnd a b => fun f => DAnd (pure_open_clause f w a) (pure_open_clause f w b)
-  end) pm.
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation pure_open_goal :=
+  PureBinding.pure_open_goal (only parsing).
+Notation pure_open_clause :=
+  PureBinding.pure_open_clause (only parsing).
+Notation pure_open_wf :=
+  PureBinding.pure_open_wf (only parsing).
+Notation pure_open_rename_formulas :=
+  PureBinding.pure_open_rename_formulas (only parsing).
+Notation pure_open_identity :=
+  PureBinding.pure_open_identity (only parsing).
+Notation pure_open_many :=
+  PureBinding.pure_open_many (only parsing).
 
-(** Открытие сохраняет корректность обеих категорий формул, если вставляемый
-    свидетель допустим. Взаимная индукция по формулам использует сохранение
-    корректности при открытии терма и не ограничивает форму формулы. *)
-Lemma pure_open_wf :
-  (forall B (g : goal B), forall (C : Type) (pm : B -> option C) w n l,
-    proof_term n l w -> goal_wf n l g -> goal_wf n l (pure_open_goal pm w g)) /\
-  (forall B (d : clause B), forall (C : Type) (pm : B -> option C) w n l,
-    proof_term n l w -> clause_wf n l d ->
-    clause_wf n l (pure_open_clause pm w d)).
-Proof.
-  apply formula_mutual_ind; intros; simpl in *; try tauto;
-    try solve [eapply RuleInstantiation.rename_open_term_wf; eauto];
-    try solve [intuition eauto using RuleInstantiation.rename_open_term_wf].
-Qed.
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation pure_open_rename_term :=
+  TermBinders.pure_open_rename_term (only parsing).
+
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation pure_open_guard_close :=
+  RuleTranslationOpening.pure_open_guard_close (only parsing).
+Notation pure_open_law :=
+  RuleTranslationOpening.pure_open_law (only parsing).
+Notation pure_open_translate :=
+  RuleTranslationOpening.pure_open_translate (only parsing).
 
 (** Замыкание и результат открытия его формулы согласованы поточечно:
     каждое старое имя читается из нового окружения либо заменяется [w].
@@ -309,14 +289,14 @@ Proof.
     + eapply (context_wf_mono D n (S n) l (S l)); [lia|lia|exact H2].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H3].
-      * unfold runtime_wf, ids_below. simpl.
+      * unfold runtime_wf, proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + eapply (proj1 formulas_wf_mono _ g1 n (S n) l (S l));
         [lia|lia|exact H4].
     + eapply (context_wf_mono d n (S n) l (S l)); [lia|lia|exact H5].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H6].
-      * unfold runtime_wf, ids_below. simpl.
+      * unfold runtime_wf, proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + intros [x|]; simpl; [rewrite H8; destruct (pm x)|]; reflexivity.
   - (* U_implies *) destruct g0; simpl in H0; try discriminate.
@@ -435,174 +415,6 @@ Proof.
     + intros [x|]; simpl; [rewrite H8; destruct (pm x)|]; reflexivity.
 Qed.
 
-
-(** Открытие проходит через все кванторы телескопа закона с поднятием
-    отображения на соответствующую глубину. Индукция по длине телескопа
-    использует равенство поднятых отображений на следующем слое. *)
-Lemma pure_open_guard_close :
-  forall n (B C : Type) (pm : B -> option C) w
-    (d : clause (RF.binders n B)),
-    pure_open_clause pm w (RT.guard_close n d) =
-    RT.guard_close n
-      (pure_open_clause (RuleInstantiation.binders_pmap n pm) w d).
-Proof.
-  intros n. induction n as [|n IH]; intros B C pm w d.
-  - reflexivity.
-  - cbn [RT.guard_close].
-    rewrite IH.
-    cbn [pure_open_clause].
-    rewrite RuleInstantiation.binders_pmap_succ.
-    reflexivity.
-Qed.
-
-
-(** Открытие терма коммутирует с согласованными переименованиями имён.
-    Согласование задано поточечно и не требует равенства функций. Индукция
-    по терму разбирает образ связанной переменной и составной терм. *)
-Lemma pure_open_rename_term :
-  forall (B C D E : Type) (f : B -> C) (k : D -> E)
-    (g : C -> option E) (h : B -> option D) w (t : term B),
-    (forall b, g (f b) = option_map k (h b)) ->
-    RuleInstantiation.rename_open_term g w (RuleGuard.guard_rename_term f t) =
-    RuleGuard.guard_rename_term k (RuleInstantiation.rename_open_term h w t).
-Proof.
-  intros B C D E f k g h w t A.
-  induction t as [x|x|b|c|t IHt u IHu]; simpl; try reflexivity.
-  - rewrite A. destruct (h b); simpl; [reflexivity|].
-    symmetry. apply RuleReductionSyntacticBridge.bridge_guard_rename_lift.
-  - now rewrite IHt, IHu.
-Qed.
-
-(** Естественность открытия относительно переименования связанных имён
-    взаимно для целей и программных формул; под кванторами согласование
-    поднимается поточечно. Взаимная индукция сводит атомарные случаи к
-    предыдущей лемме, а кванторы — к разбору поднятого отображения. *)
-Lemma pure_open_rename_formulas :
-  (forall B (a : goal B), forall (C D E : Type) (f : B -> C) (k : D -> E)
-    (g : C -> option E) (h : B -> option D) w,
-    (forall b, g (f b) = option_map k (h b)) ->
-    pure_open_goal g w (RuleGuard.guard_rename_goal f a) =
-    RuleGuard.guard_rename_goal k (pure_open_goal h w a)) /\
-  (forall B (d : clause B), forall (C D E : Type) (f : B -> C) (k : D -> E)
-    (g : C -> option E) (h : B -> option D) w,
-    (forall b, g (f b) = option_map k (h b)) ->
-    pure_open_clause g w (RuleGuard.guard_rename_clause f d) =
-    RuleGuard.guard_rename_clause k (pure_open_clause h w d)).
-Proof.
-  apply formula_mutual_ind; intros; simpl.
-  - f_equal. now apply pure_open_rename_term.
-  - f_equal; now apply pure_open_rename_term.
-  - reflexivity.
-  - reflexivity.
-  - f_equal; auto.
-  - f_equal; auto.
-  - f_equal. apply H. intros [b|]; simpl; [rewrite H0; destruct (h b)|];
-      reflexivity.
-  - f_equal. apply H. intros [b|]; simpl; [rewrite H0; destruct (h b)|];
-      reflexivity.
-  - f_equal; auto.
-  - f_equal. now apply pure_open_rename_term.
-  - f_equal; [now apply H|now apply pure_open_rename_term].
-  - f_equal. apply H. intros [b|]; simpl; [rewrite H0; destruct (h b)|];
-      reflexivity.
-  - f_equal; auto.
-Qed.
-
-(** Открытие закона коммутирует с его построением: отображение имён
-    поднимается через все кванторы телескопа. Формулировка охватывает
-    произвольные чистые посылку и заключение. Случай охраны под внутренним
-    квантором использует естественность переименования относительно открытия.
-    После раскрытия закона отдельно доказывается коммутирование открытия
-    с охраной по индукции по программной формуле. *)
-Lemma pure_open_law :
-  forall n (B C : Type) (pm : B -> option C) w
-    (a : goal (RF.binders n B)) (d : clause (RF.binders n B)),
-    pure_open_clause pm w (RT.law n a d) =
-    RT.law n
-      (pure_open_goal (RuleInstantiation.binders_pmap n pm) w a)
-      (pure_open_clause (RuleInstantiation.binders_pmap n pm) w d).
-Proof.
-  intros n B C pm w a d. unfold RT.law.
-  rewrite pure_open_guard_close.
-  assert (Guard : forall X (cl : clause X) Y (f : X -> option Y) w0 a0,
-    pure_open_clause f w0 (RuleGuard.pure_guard a0 cl) =
-    RuleGuard.pure_guard (pure_open_goal f w0 a0) (pure_open_clause f w0 cl)).
-  { intros X cl. induction cl as
-      [X p t|X g p t|X body IH|X left0 IHd right0 IHe];
-      intros Y f w0 a0; simpl.
-    - reflexivity.
-    - reflexivity.
-    - rewrite IH. f_equal. f_equal.
-      apply (proj1 pure_open_rename_formulas).
-      intros b. simpl. destruct (f b); reflexivity.
-    - now rewrite IHd, IHe.
-  }
-  now rewrite Guard.
-Qed.
-
-
-(** Перевод и типизированное открытие коммутируют одновременно для целей
-    и программных формул. Случай [GRule] использует естественность закона,
-    включая произвольные вложенные конструкции. Взаимная индукция по
-    исходным формулам применяет к этому случаю предыдущую лемму о законе. *)
-Lemma pure_open_translate :
-  (forall B (g : RF.goal B), forall (C : Type) (pm : B -> option C) w,
-    RT.translate_goal (RuleInstantiation.rename_open_goal pm w g) =
-    pure_open_goal pm w (RT.translate_goal g)) /\
-  (forall B (d : RF.clause B), forall (C : Type) (pm : B -> option C) w,
-    RT.translate_clause (RuleInstantiation.rename_open_clause pm w d) =
-    pure_open_clause pm w (RT.translate_clause d)).
-Proof.
-  apply RF.formula_mutual_ind; intros; simpl.
-  - reflexivity.
-  - reflexivity.
-  - reflexivity.
-  - reflexivity.
-  - now rewrite H, H0.
-  - now rewrite H, H0.
-  - now rewrite H.
-  - now rewrite H.
-  - now rewrite H, H0.
-  - now rewrite H, H0, H1, H2, pure_open_law.
-  - reflexivity.
-  - now rewrite H.
-  - now rewrite H.
-  - now rewrite H, H0.
-Qed.
-
-
-(** Открытие, сохраняющее каждое связанное имя, тождественно на формулах.
-    Поточечное условие остаётся верным после поднятия под квантор.
-    После индукции по термам применяется взаимная индукция по формулам. *)
-Lemma pure_open_identity :
-  (forall B (a : goal B), forall (f : B -> option B) w,
-    (forall b, f b = Some b) -> pure_open_goal f w a = a) /\
-  (forall B (d : clause B), forall (f : B -> option B) w,
-    (forall b, f b = Some b) -> pure_open_clause f w d = d).
-Proof.
-  assert (T : forall B (t : term B) (f : B -> option B) w,
-    (forall b, f b = Some b) ->
-    RuleInstantiation.rename_open_term f w t = t).
-  { intros B t. induction t; intros f w A; simpl; try reflexivity.
-    - now rewrite A.
-    - now rewrite IHt1, IHt2.
-  }
-  apply formula_mutual_ind; intros; simpl.
-  - f_equal. now apply T.
-  - f_equal; now apply T.
-  - reflexivity.
-  - reflexivity.
-  - f_equal; auto.
-  - f_equal; auto.
-  - f_equal. apply H. intros [b|]; simpl; [now rewrite H0|reflexivity].
-  - f_equal. apply H. intros [b|]; simpl; [now rewrite H0|reflexivity].
-  - f_equal; auto.
-  - f_equal. now apply T.
-  - f_equal; [auto|now apply T].
-  - f_equal. apply H. intros [b|]; simpl; [now rewrite H0|reflexivity].
-  - f_equal; auto.
-Qed.
-
 (** Контекст соотносится сам с собой открытием тождественного отображения;
     выбранный свидетель при этом нигде не вставляется. Каждое замыкание
     служит собственным представителем благодаря тождественному открытию. *)
@@ -648,24 +460,6 @@ Proof.
     rewrite (proj2 pure_open_identity X cl (@Some X) w); [|reflexivity].
     split; [reflexivity|]. intros b. reflexivity.
 Qed.
-
-
-(** Последовательное открытие внешних кванторов фактическими свидетелями.
-    Сначала открывается оставшийся внутренний телескоп в расширенном типе
-    имён, после чего снимается внешний слой; это сохраняет порядок и не
-    предполагает перестановочности подстановок. *)
-Fixpoint pure_open_many (ws : list runtime_term) {B : Type}
-    (d : clause B) : option (clause B) :=
-  match ws with
-  | [] => Some d
-  | w :: rest =>
-      (match d in clause X return option (clause X) with
-       | DForall body =>
-           option_map (pure_open_clause (fun b => b) w)
-             (pure_open_many rest body)
-       | _ => None
-       end)
-  end.
 
 (** Реальная обратная цепочка после раскрытия телескопа переносится к
     синтаксическому открытию тем же списком свидетелей. Условия относятся

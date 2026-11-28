@@ -2,15 +2,16 @@ From Stdlib Require Import List Arith Wellfounded.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Pure.PureFormulas Pure.Uniform.PureUniform Rule.RuleFormulas
-  Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
 Module RT := RuleTranslation.
 Module SG := RulePreparationSymbolicGeneralization.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 
 (** * Доступность всех символических выборов сильнее продуктивности
 

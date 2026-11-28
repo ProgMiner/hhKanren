@@ -9,45 +9,23 @@ Require Export Pure.PureStoreSemantics.
 (** * Корректность чистого поиска
 
     После определения переходов в [PureSearch] спросим, что означает ответ
-    в заданном исполнении. Сначала свяжем его с конечным префиксом,
-    затем интерпретируем
-    выходное хранилище в модели Крипке и перенесём денотацию назад к запросу.
+    в заданном исполнении. Достижимость шага, выдавшего ответ, установлена
+    в [PureSearchInvariants]. Здесь интерпретируем выходное хранилище
+    в модели Крипке и переносим денотацию назад к запросу.
     Проекция на наблюдаемые переменные рассматривается отдельно в
     [PureSearchProjection].
     Корректность не утверждает полноты, завершения поиска или существования ответа. *)
 
-
-(** Появление ответа в потоке означает достижимость шага, выдавшего его;
-    индукция по конечному свидетельству принадлежности не требует завершения
-    всего исполнения. *)
-Lemma executes_answer_reaches : forall trace out,
-    in_stream (Answer out) trace -> forall tree,
-    executes (Running tree) trace ->
-    exists reached next, tree_reaches tree reached /\
-      step reached (Answer out) next.
-Proof.
-  intros trace out In; induction In as [x rest|x head rest In IH];
-    intros tree Ex.
-  - inversion Ex; subst. exists tree, next. split; [constructor|assumption].
-  - inversion Ex; subst. destruct next as [|tree'].
-    + match goal with H : executes Stop _ |- _ => inversion H; subst end.
-      inversion In.
-    + match goal with H : executes (Running tree') rest |- _ =>
-        destruct (IH tree' H) as [reached [next' [R S]]] end.
-      exists reached, next'. split; [eapply Reaches_step; eauto|exact S].
-Qed.
-
-
 Section RelationalSemantics.
   Context (M : kripke_model).
 
-  Local Notation update_eigen_at := (PureSemanticsCore.update_eigen_at M).
-  Local Notation environment_valuation := (PureSemanticsContext.environment_valuation M).
+  Local Notation update_eigen_at := (Kripke.update_eigen_at M).
+  Local Notation environment_valuation := (Kripke.environment_valuation M).
   Local Notation closure_valuation := (PureSemanticsContext.closure_valuation M).
   Local Notation forces_closure := (PureSemanticsContext.forces_closure M).
   Local Notation forces_context := (PureSemanticsContext.forces_context M).
   Local Notation environment_valuation_agrees :=
-    (PureSemanticsContext.environment_valuation_agrees M).
+    (Kripke.environment_valuation_agrees M).
   Local Notation forces_context_future := (PureSemanticsContext.forces_context_future M).
   Local Notation formula_support_agrees := (PureSemanticsSupport.formula_support_agrees M).
   Local Notation formula_free_agrees_components :=

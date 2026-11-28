@@ -14,14 +14,15 @@ Require Import Terms Pure.PureFormulas Pure.PureSolution
   Rule.Reduction.Symbolic.RuleReductionSymbolicSupport
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   Rule.Search.Freshness.RuleSearchFreshness
-  Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
-  Rule.Search.Completeness.RuleSearchCompleteness.
-Require Rule.RuleFormulas Rule.Preparation.RulePreparation.
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport.
+Require Rule.RuleFormulas Rule.Preparation.RulePreparation
+  Rule.MatchingSyntax.RuleMatchingSyntax.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RD := RulePreparationDerive.
 Module SG := RulePreparationSymbolicGeneralization.
 Module RF := RuleFormulas.
-Module SC := RuleSearchCompleteness.
 Module RP := RulePreparation.
 
 (** * Жёсткая специализация незаполненных имён окружения [let]
@@ -160,7 +161,7 @@ Qed.
 Lemma open_context_prepared_let_environment_captured :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching theta,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
       Some (vs, a', d', matching) ->
     ~ In (old, level) (term_logical_support
@@ -187,7 +188,7 @@ Qed.
 Theorem open_context_prepared_let_ground_names_quantified :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching theta rho ctx keys,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
       Some (vs, a', d', matching) ->
     let ns := instance theta (instantiate env v3) in
@@ -290,7 +291,7 @@ Qed.
 Theorem open_context_prepared_let_ground_names_derived :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching slot theta rho ctx keys,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
       Some (vs, a', d', matching) ->
     (forall v, In v vs -> Store.StoreImpl.lookup v matching =
@@ -567,7 +568,7 @@ Local Lemma open_context_literal_prepare_payload :
     environment_wf old level env ->
     symbolic_canonical_shape old alpha ->
     instantiate env v0 = LVar slot -> alpha slot = LVar slot ->
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
     Some ([(old, level)], typeof v5 v3 (LVar (old, level)),
       binding_fact v1 (LVar (old, level)),
@@ -595,7 +596,7 @@ Proof.
     (term_logical_support (instance alpha (instantiate env v3)))).
   { eapply hm_matching_ids_fresh; [exact NamesBound|simpl; lia]. }
   specialize (Match ExprFresh NamesFresh).
-  change (SC.MS.match_goal_full closed_environment RP.empty_binder_eq
+  change (RuleMatchingSyntax.match_goal_full closed_environment RP.empty_binder_eq
     [(old, level)]
     (typeof (instance alpha (instantiate env v5))
       (instance alpha (instantiate env v3)) (LVar (old, level)))
@@ -604,7 +605,7 @@ Proof.
     Store.StoreImpl.empty =
     Some (Store.StoreImpl.set (old, level) (LVar slot) Store.StoreImpl.empty))
     in Match.
-  unfold SC.symbolic_prepare. cbn [SC.symbolic_fresh seq map].
+  unfold RulePreparationSymbolic.symbolic_prepare. cbn [Terms.symbolic_fresh seq map].
   rewrite Nat.add_0_r, Pattern, Target, Match. reflexivity.
 Qed.
 
@@ -619,9 +620,9 @@ Theorem open_context_prepared_let_same_payload :
     symbolic_canonical_shape old alpha' ->
     instantiate env v0 = LVar slot ->
     alpha slot = LVar slot -> alpha' slot = LVar slot ->
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
-    SC.symbolic_prepare old level alpha' env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha' env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B).
 Proof.
   intros B env old level alpha alpha' slot Env Canon Canon' Slot Fixed Fixed'.
@@ -663,7 +664,7 @@ Qed.
 Theorem open_context_prepared_let_ground_names_solved_derived :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching slot theta sigma delta ctx keys,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
       Some (vs, a', d', matching) ->
     (forall v, In v vs -> Store.StoreImpl.lookup v matching =

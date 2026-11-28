@@ -1,8 +1,9 @@
 From Stdlib Require Import List Arith Lia Setoid.
 Import ListNotations.
+Require TermBinders.
 Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNormal
   Matching.Matching Matching.MatchingSoundness
-  Rule.RuleFormulas Rule.RuleInstantiation Rule.RuleGuard
+  Rule.RuleFormulas Rule.RuleInstantiation
   Rule.MatchingSyntax.RuleMatchingSyntax
   Rule.MatchingSyntax.RuleMatchingSyntaxFormulas
   Rule.MatchingSyntax.RuleMatchingSyntaxFullSpec.
@@ -35,6 +36,8 @@ Module MS := MatchingSoundness.
     [prepare] получает такое окружение явно. Слой раскрывает связываемые
     имена логическими переменными и сопоставляет runtime-образы обеих сторон;
     это не устанавливает полного соответствия статье или интерпретатору.
+    Успешная подготовка даёт данные фактического шага [Step_prepare_success],
+    но ещё не даёт ответа запроса: только после него вычисляется производная.
     Промежуточная формализация
     [sources/verification-var2/Rule.v] (жёсткое сравнение листьев [B] и
     проверка [runtime_environment]) является историческим промежуточным
@@ -124,6 +127,25 @@ Proof.
         ltac:(lia)). simpl. f_equal; lia.
 Qed.
 
+(** Символическая аллокация совпадает с реальной для любого store:
+    используются только счётчик, длина и уровень. *)
+Lemma symbolic_fresh_allocate : forall s level count,
+  symbolic_fresh (next_id s) level count =
+  fst (allocate_fresh level count s).
+Proof.
+  intros s level count.
+  apply (@nth_ext variable _ _ (next_id s + 0, level) (0, 0)).
+  - unfold symbolic_fresh. rewrite length_map, length_seq.
+    symmetry. apply allocate_fresh_length.
+  - intros i I. unfold symbolic_fresh in *.
+    rewrite length_map, length_seq in I.
+    change (nth i (map (fun j => (next_id s + j, level)) (seq 0 count))
+      ((fun j => (next_id s + j, level)) 0) =
+      nth i (fst (allocate_fresh level count s)) (0, 0)).
+    rewrite map_nth, seq_nth by exact I.
+    rewrite allocate_fresh_nth by exact I. f_equal; lia.
+Qed.
+
 (** Каждая выделенная переменная имеет уровень [level] и идентификатор
     не меньше [next_id s] и строго меньше [next_id s + n]. *)
 Lemma allocate_fresh_bounds : forall level n s,
@@ -167,7 +189,7 @@ Proof.
   apply Forall_impl with
     (P := fun v => next_id s <= fst v < next_id s + n /\ snd v = level).
   - intros v [B E]. destruct B as [B1 B2].
-    unfold PureFormulas.runtime_wf; simpl. split.
+    unfold PureFormulas.runtime_wf, proof_term; simpl. split.
     + intros i [<-|[]]. lia.
     + rewrite E. exact (Nat.le_refl level).
   - exact (allocate_fresh_bounds level n s).
@@ -289,77 +311,21 @@ Section Norm.
 
 End Norm.
 
-(** ** Раскрытие окружения под произвольными связующими операторами
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation lift_term_env :=
+  TermBinders.lift_term_env (only parsing).
+Notation subst_binders_term :=
+  TermBinders.subst_binders_term (only parsing).
 
-    Отображение имён в термы поднимается под квантор: новое имя остаётся
-    связанным, а прежние образы переименовываются с помощью [Some].
-    Поэтому раскрытие не требует разрешимого равенства исходного типа имён
-    и не захватывает внутренние связанные переменные. *)
-Definition lift_term_env {B C} (env : B -> term C)
-    : option B -> term (option C) :=
-  fun b => match b with
-           | None => BVar None
-           | Some x => RuleGuard.guard_rename_term (@Some C) (env x)
-           end.
-
-(** Последовательное поднятие через телескоп вложенного [GRule]. *)
-Fixpoint binders_term_env {B C} (n : nat) (env : B -> term C)
-    : RF.binders n B -> term (RF.binders n C) :=
-  match n with
-  | O => env
-  | S k => lift_term_env (binders_term_env k env)
-  end.
-
-(** Подстановка окружения в терм с сохранением остальных листьев. *)
-Fixpoint subst_binders_term {B C} (env : B -> term C) (t : term B) : term C :=
-  match t with
-  | LVar x => LVar x
-  | EVar x => EVar x
-  | BVar b => env b
-  | Cst c => Cst c
-  | Con a b => Con (subst_binders_term env a) (subst_binders_term env b)
-  end.
-
-(** Раскрытие внешних имён цели под всеми внутренними связующими операторами. *)
-Fixpoint subst_binders_goal {B C} (env : B -> term C) (g : RF.goal B)
-    : RF.goal C :=
-  (match g in RF.goal B0 return (B0 -> term C) -> RF.goal C with
-   | RF.GAtom p t => fun e => RF.GAtom p (subst_binders_term e t)
-   | RF.GEq a b => fun e =>
-       RF.GEq (subst_binders_term e a) (subst_binders_term e b)
-   | RF.GTrue => fun _ => RF.GTrue
-   | RF.GFalse => fun _ => RF.GFalse
-   | RF.GAnd a b => fun e =>
-       RF.GAnd (subst_binders_goal e a) (subst_binders_goal e b)
-   | RF.GOr a b => fun e =>
-       RF.GOr (subst_binders_goal e a) (subst_binders_goal e b)
-   | RF.GExists a => fun e => RF.GExists (subst_binders_goal (lift_term_env e) a)
-   | RF.GForall a => fun e => RF.GForall (subst_binders_goal (lift_term_env e) a)
-   | RF.GImplies d a => fun e =>
-       RF.GImplies (subst_binders_clause e d) (subst_binders_goal e a)
-   | RF.GRule q n a d k => fun e =>
-       RF.GRule (subst_binders_goal e q) n
-         (subst_binders_goal (binders_term_env n e) a)
-         (subst_binders_clause (binders_term_env n e) d)
-         (subst_binders_goal e k)
-   end) env
-(** Раскрытие программных формул взаимно с раскрытием целей. *)
-with subst_binders_clause {B C} (env : B -> term C) (d : RF.clause B)
-    : RF.clause C :=
-  (match d in RF.clause B0 return (B0 -> term C) -> RF.clause C with
-   | RF.DAtom p t => fun e => RF.DAtom p (subst_binders_term e t)
-   | RF.DImplies g p t => fun e =>
-       RF.DImplies (subst_binders_goal e g) p (subst_binders_term e t)
-   | RF.DForall d => fun e => RF.DForall (subst_binders_clause (lift_term_env e) d)
-   | RF.DAnd d e => fun f =>
-       RF.DAnd (subst_binders_clause f d) (subst_binders_clause f e)
-   end) env.
-
-(** Окружение замыкания раскрывает все внешние имена в runtime-термы;
-    связанные имена внутри формулы остаются типизированными. *)
-Definition close_goal {B} (env : environment B) (g : RF.goal B)
-    : RF.goal Empty_set :=
-  subst_binders_goal env g.
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation binders_term_env :=
+  RuleInstantiation.binders_term_env (only parsing).
+Notation subst_binders_goal :=
+  RuleInstantiation.subst_binders_goal (only parsing).
+Notation subst_binders_clause :=
+  RuleInstantiation.subst_binders_clause (only parsing).
+Notation close_goal :=
+  RuleInstantiation.close_goal (only parsing).
 
 (** Равенство пустого типа разрешимо без предположений о внешних именах. *)
 Definition empty_binder_eq : RuleMatchingSyntax.eq_dec Empty_set :=
@@ -417,7 +383,7 @@ Arguments GTOr {B} _ _.
     поддерживаемого фрагмента; кванторы, импликации и вложенные [GRule]
     отклоняются.
     Сопоставление
-    с индексом проводится в зависимом стиле, как [RuleGuard.guard_rename_goal]. *)
+    с индексом проводится в зависимом стиле, как [PureBinding.guard_rename_goal]. *)
 Fixpoint inst_tree {B} (env : environment B) (g : RF.goal B)
     : option (goal_tree Empty_set) :=
   (match g in RF.goal B0

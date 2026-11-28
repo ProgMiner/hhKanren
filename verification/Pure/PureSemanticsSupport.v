@@ -238,10 +238,6 @@ Section InstantiationSemantics.
 
 End InstantiationSemantics.
 
-(** Все имена первого списка входят в список наблюдаемых переменных. *)
-Definition support_in (xs observed : list variable) : Prop :=
-  forall x, In x xs -> In x observed.
-
 Section FreeSupportProperties.
   Context (M : kripke_model).
 
@@ -327,3 +323,28 @@ Section FreeSupportProperties.
     apply formula_mutual_ind; simpl; intros; intuition eauto.
   Qed.
 End FreeSupportProperties.
+
+(** Поточечно равные оценки дают одинаковую истинность обеих разновидностей
+    формул, без аксиомы функциональной экстенсиональности. *)
+Lemma forcing_pointwise : forall M,
+  (forall B (g : goal B) w (v q : valuation M B),
+    (forall x, logical_value M v x = logical_value M q x) ->
+    (forall x, eigen_value M v x = eigen_value M q x) ->
+    (forall b, bound_value M v b = bound_value M q b) ->
+    (forces_goal M w v g <-> forces_goal M w q g)) /\
+  (forall B (c : clause B) w (v q : valuation M B),
+    (forall x, logical_value M v x = logical_value M q x) ->
+    (forall x, eigen_value M v x = eigen_value M q x) ->
+    (forall b, bound_value M v b = bound_value M q b) ->
+    (forces_clause M w v c <-> forces_clause M w q c)).
+Proof.
+  intro M; split; intros B f w v q L E V.
+  - apply (proj1 (free_support_semantics M)); [|exact V].
+    eapply (proj1 (formula_free_agrees_components M))
+      with (rho := v) (sigma := v); try reflexivity; try assumption.
+    apply (proj1 (formula_free_agrees_refl M)).
+  - apply (proj2 (free_support_semantics M)); [|exact V].
+    eapply (proj2 (formula_free_agrees_components M))
+      with (rho := v) (sigma := v); try reflexivity; try assumption.
+    apply (proj2 (formula_free_agrees_refl M)).
+Qed.

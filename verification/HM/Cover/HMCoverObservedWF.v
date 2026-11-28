@@ -30,7 +30,7 @@ Proof.
     intros theta bound level x WF Used; simpl in Used.
   - destruct Used as [Equal|[]]. subst x.
     cbn [solution_term] in WF.
-    now apply (proj1 (RuleInstantiation.formula_term_wf_lift_runtime
+    now apply (proj1 (PureFormulas.formula_term_wf_lift_runtime
       B bound level (theta y))).
   - contradiction.
   - contradiction.
@@ -99,7 +99,7 @@ Proof.
       destruct Head as [Env Form]. rewrite Body in Form. simpl in Form.
       assert (Term : runtime_wf bound level (Con (EVar key) (instance theta typ))).
       { eapply instantiate_wf; eauto. }
-      unfold runtime_wf in Term. destruct Term as [IDs Scope].
+      unfold runtime_wf, proof_term in Term. destruct Term as [IDs Scope].
       apply ids_below_pair in IDs. simpl in Scope.
       eapply hm_cover_logical_image_runtime_wf; [|exact Here].
       split; [tauto|tauto].
@@ -150,7 +150,7 @@ Qed.
 Lemma hm_cover_solution_formula_eigen_wf :
     forall B (t : term B) theta bound level x,
     formula_term_wf bound level (solution_term theta t) ->
-    In x (hm_cover_eigen_support t) -> snd x <= level.
+    In x (term_eigen_support t) -> snd x <= level.
 Proof.
   intros B t. induction t as [y|y|y|c|a IHa b IHb];
     intros theta bound level x WF Used; simpl in Used; try contradiction.
@@ -183,7 +183,7 @@ Qed.
 (** Две формы конечной поддержки терма согласованы на eigen-листьях. *)
 Lemma hm_cover_eigen_support_leaf :
     forall (t : runtime_term) x,
-    In x (hm_cover_eigen_support t) ->
+    In x (term_eigen_support t) ->
     In (hm_cover_eigen x) (hm_cover_term_leaves t).
 Proof.
   induction t as [y|y|y|c|a IHa b IHb]; intros x Used; simpl in *;
@@ -246,7 +246,7 @@ Qed.
 Lemma hm_cover_leaf_eigen_support :
     forall (t : runtime_term) x,
     In (hm_cover_eigen x) (hm_cover_term_leaves t) ->
-    In x (hm_cover_eigen_support t).
+    In x (term_eigen_support t).
 Proof.
   induction t as [y|y|y|c|a IHa b IHb]; intros x Used; simpl in *;
     try contradiction.
@@ -271,13 +271,13 @@ Proof.
   intros theta names frames actual bound level value slot start out
     Stack WF Layout a b x Work Used.
   apply in_app_or in Used. destruct Used as [Left|Right].
-  - assert (Eigen : In x (hm_cover_eigen_support a ++ hm_cover_eigen_support b)).
+  - assert (Eigen : In x (term_eigen_support a ++ term_eigen_support b)).
     { apply in_or_app. left. now apply hm_cover_leaf_eigen_support. }
     destruct (hm_cover_layout_work_eigen_origin _ _ _ _ _ _ Layout
       a b x Work Eigen) as [Target|Frame].
     + contradiction.
     + eapply hm_cover_observed_eigen_level; eauto.
-  - assert (Eigen : In x (hm_cover_eigen_support a ++ hm_cover_eigen_support b)).
+  - assert (Eigen : In x (term_eigen_support a ++ term_eigen_support b)).
     { apply in_or_app. right. now apply hm_cover_leaf_eigen_support. }
     destruct (hm_cover_layout_work_eigen_origin _ _ _ _ _ _ Layout
       a b x Work Eigen) as [Target|Frame].

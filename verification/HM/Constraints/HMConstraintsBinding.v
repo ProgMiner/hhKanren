@@ -343,25 +343,6 @@ Proof.
     Stack' Lexical' Linear' Ground Branch).
 Qed.
 
-(** Фокусировка универсального телескопа извлекает его конкретное тело
-    на строго меньшей высоте. Условие [P] видит открытую голову и
-    сохраняется без равенства зависимых окружений. *)
-Lemma hm_guarded_spine_body_observe :
-    forall h r n level ctx B (env : environment B) c p target,
-    ranked_uniform_back h r n level ctx B env c p target ->
-    forall P, hm_ranked_guarded_spine P env c ->
-    exists k C (e : environment C) (g : marked_goal C) (head : term C),
-      k < h /\ P C e g p head /\ instantiate e head = target /\
-      ranked_uniform k r n level ctx C e g.
-Proof.
-  intros h r n level ctx B env c p target Back.
-  induction Back; intros P Shape; simpl in Shape; try contradiction.
-  - do 5 eexists. repeat split; eauto; lia.
-  - destruct (IHBack P (Shape witness)) as
-      (k & C & e0 & g0 & head0 & Less & Policy & Head & Body).
-    exists k, C, e0, g0, head0. repeat split; auto; lia.
-Qed.
-
 (** Сфокусированная программная клауза переменной порождает структурно
     связный индекс. Никакого предположения о типе найденного значения
     и никакого готового операционного ответа здесь нет. *)

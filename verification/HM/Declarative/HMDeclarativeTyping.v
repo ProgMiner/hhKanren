@@ -35,3 +35,11 @@ Inductive hm_has_type : hm_env -> hm_expr -> hm_type -> Prop :=
     hm_has_type g rhs a ->
     hm_has_type (Gen g a :: g) body b ->
     hm_has_type g (ELet rhs body) b.
+
+(** Любой типизируемый индекс относится к окружению его связываний. *)
+Lemma hm_decl_typing_scoped : forall g e t,
+  hm_has_type g e t -> hm_decl_expr_scoped (length g) e.
+Proof.
+  intros g e t D. induction D; simpl in *; auto.
+  apply nth_error_Some. congruence.
+Qed.

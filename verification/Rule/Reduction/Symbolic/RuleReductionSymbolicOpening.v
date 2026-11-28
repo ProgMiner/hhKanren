@@ -23,7 +23,7 @@ Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.Search.RuleSearchBridge
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Preparation.RulePreparationSymbolicInterface
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -36,13 +36,18 @@ Module RP := RulePreparation.
 Module RI := RuleInstantiation.
 Module DE := RuleDerivedEnvironment.
 Module DT := RuleDerivedTelescope.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module SI := RulePreparationSymbolicInterface.
 Module RS := RuleSearch.
 Module RSI := RuleSearchInvariants.
 Module Sched := RuleSearchScheduling.
 
 Require Export Rule.Reduction.Symbolic.RuleReductionSymbolicSupport.
+
+(** * Как открыть обобщённые имена свежими параметрами?
+
+    Поддержка показывает, что должно остаться неизменным. Для выбранных
+    имён строятся различные eigen-свидетели с общей конечной границей. *)
 
 (** Если оценка фиксирует все логические имена терма, она фиксирует и
     весь терм; eigen-имена, константы и вложенные пары обрабатываются

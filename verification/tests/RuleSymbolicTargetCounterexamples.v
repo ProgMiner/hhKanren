@@ -6,6 +6,7 @@ Require Import Terms Substitution.Substitution Pure.PureFormulas Pure.PureSoluti
   Rule.Preparation.RulePreparationSymbolicInterface
   tests.RuleBoundCounterexample
   Rule.Reduction.Symbolic.RuleReductionSymbolicTarget.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module SI := RulePreparationSymbolicInterface.
 Module RF := RuleFormulas.

@@ -1,16 +1,18 @@
 From Stdlib Require Import List Arith Lia Bool.
 Import ListNotations.
+Require Import Pure.PureSemanticsSolution.
 Require Import Terms Store Kripke Substitution.Substitution
   Substitution.SubstitutionNormal Unification.Unification
   Unification.UnificationSoundness Unification.UnificationTermination
   Streams Pure.PureFormulas Pure.PureSemantics
   Pure.Search.PureSearch Pure.Search.PureSearchInvariants
   Pure.Search.PureSearchSoundness Pure.Search.PureSearchFairness
-  Pure.Search.PureSearchOpenCompleteness
+  Pure.Search.PureSearchCompleteness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Search.RuleSearch Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.
 
 Require Import Rule.Search.RuleSearchBridge.
+Require Import Rule.RuleTranslationContext.
 
 (** * Мост от Rule-поиска к чистому выводу: обычный фрагмент
 

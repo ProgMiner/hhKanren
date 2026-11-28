@@ -1,6 +1,6 @@
 Require Import tests.RuleRankedConcreteExamples.
 (** Проверка предположений производственного модуля. *)
-Require Import Rule.Reduction.Ranked.RuleReductionRankedAdministrativeCut.
+Require Import tests.RuleReductionRankedAdministrativeCut.
 
 Print Assumptions administrative_back_characterization.
 Print Assumptions administrative_uniform_replace.

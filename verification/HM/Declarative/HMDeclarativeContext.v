@@ -7,6 +7,7 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram
   Rule.Preparation.RulePreparationDerive
   Rule.Preparation.RulePreparationSymbolicGeneralization.
 Require Rule.RuleFormulas.
+Require Export HM.Declarative.HMDeclarativeContextRepresentation.
 
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
@@ -16,47 +17,9 @@ Module SG := RulePreparationSymbolicGeneralization.
 
     Имена типов кодируются логическими переменными; ключи кадров являются
     eigen-именами и попарно различны. Кванторы принадлежат каждой схеме,
-    а не общему окружению. Здесь фиксируется точный порядок канонических
-    кадров и вычисляется мономорфная поддержка; общий расчёт для схем с
-    кванторами дан в [HMDeclarativeContextPoly]. *)
-
-(** Замыкание схемы содержит буквально атом связывания с закрытием по
-    кодам её связанных имён. *)
-Definition hm_decl_scheme_frame (names : nat -> variable)
-    (key : variable) (s : hm_scheme) : RF.closure :=
-  {| RF.closure_binders := Empty_set;
-     RF.closure_clause :=
-       RD.close_many (map names (scheme_bound s))
-         (binding_fact (Terms.EVar key) (lift_runtime (encode_type names
-           (scheme_body s))));
-     RF.closure_env := closed_environment |}.
-
-(** Порядок кадров совпадает с порядком индексов де Брейна. Здесь не
-    предполагается совпадение поддержек: оно является отдельной теоремой. *)
-Definition hm_decl_context_representation (names : nat -> variable)
-    (g : hm_env) (keys : list variable) (ctx : RF.context) : Prop :=
-  NoDup keys /\
-  length g = length keys /\
-  ctx = map (fun p => hm_decl_scheme_frame names (snd p) (fst p))
-    (combine g keys).
-
-(** Пустое окружение представляется пустым лексическим контекстом. *)
-Lemma hm_decl_context_representation_nil : forall names,
-  hm_decl_context_representation names [] [] [].
-Proof. intros; repeat split; constructor. Qed.
-
-(** Новый ключ добавляется как ближайший кадр и не совпадает со старыми. *)
-Lemma hm_decl_context_representation_cons :
-  forall names g keys ctx s key,
-  hm_decl_context_representation names g keys ctx ->
-  ~ In key keys ->
-  hm_decl_context_representation names (s :: g) (key :: keys)
-    (hm_decl_scheme_frame names key s :: ctx).
-Proof.
-  intros names g keys ctx s key [Unique [Length Context]] Fresh.
-  unfold hm_decl_context_representation. simpl.
-  split; [now constructor|]. split; [now f_equal|now rewrite Context].
-Qed.
+    а не общему окружению. Здесь вычисляется мономорфная поддержка
+    канонических кадров; общий расчёт для схем с кванторами дан
+    в [HMDeclarativeContextPoly]. *)
 
 (** Подстановка на коде монотипа может переименовывать его переменные
     произвольным отображением, не ограничивая остальные логические имена. *)

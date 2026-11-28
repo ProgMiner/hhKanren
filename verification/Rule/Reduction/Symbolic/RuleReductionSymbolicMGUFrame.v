@@ -23,7 +23,7 @@ Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.Search.RuleSearchBridge
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Preparation.RulePreparationSymbolicInterface
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -36,13 +36,20 @@ Module RP := RulePreparation.
 Module RI := RuleInstantiation.
 Module DE := RuleDerivedEnvironment.
 Module DT := RuleDerivedTelescope.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module SI := RulePreparationSymbolicInterface.
 Module RS := RuleSearch.
 Module RSI := RuleSearchInvariants.
 Module Sched := RuleSearchScheduling.
 
 Require Export Rule.Reduction.Symbolic.RuleReductionSymbolicOpening.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
+
+(** * Какие равенства термов сохраняет факторизация?
+
+    Действие на именах переносится на термы под той же границей.
+    Факторизация в обе стороны позволяет сравнить их равенства. *)
 
 (** Факторизация на всех старых именах переносится на любой терм,
     ограниченный той же границей. Остаток применяется после представителя,
@@ -372,16 +379,16 @@ Theorem symbolic_rule_actual_answer_preserves_allocated :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     RS.executes (RS.RRunning
       (RS.RLeaf ctx env level q (snd (RP.allocate_fresh level n s)))) qt ->
     in_stream (RS.RAnswer actual) qt ->
-    RuleSearchFreshness.store_absent vs (store actual) /\
+    Store.store_absent vs (store actual) /\
     (forall v, In v vs ->
       normal_substitution (store actual) Sactual v = LVar v) /\
-    (forall t, RuleSearchFreshness.rt_absent vs t ->
-      RuleSearchFreshness.rt_absent vs
+    (forall t, Terms.rt_absent vs t ->
+      Terms.rt_absent vs
         (instance (normal_substitution (store actual) Sactual) t)).
 Proof.
   intros B ctx env level q n a d k s Sin initial vs a' d' matching
@@ -394,7 +401,7 @@ Proof.
     _ _ _ Exec) In) as [u [next [Reach Step]]].
   destruct W as [SW [CW [EW GW]]]. simpl in GW.
   destruct GW as [QW [AW [DW KW]]].
-  assert (Absent : RuleSearchFreshness.store_absent vs (store actual)).
+  assert (Absent : Store.store_absent vs (store actual)).
   { exact (RuleSearchFreshnessConnection.query_answer_store_absent
       B level s Sin env ctx q n a d k vs a' d' matching
       (snd (RP.allocate_fresh level n s)) u actual next
@@ -610,20 +617,20 @@ Proof.
       exfalso. apply NotFixed. now apply AlphaFresh. }
     assert (Different : v <> x).
     { intro E. subst v. contradiction. }
-    assert (AbsentA : RuleSearchFreshness.rt_absent [v] (instance alpha a)).
+    assert (AbsentA : Terms.rt_absent [v] (instance alpha a)).
     { intros w [E|[]] Occ. subst w. apply NotFixed.
       eapply symbolic_evaluated_term_live_fixed; [exact AlphaIdem|].
       apply (proj2 (RuleSearchFreshness.runtime_support_occurs _ _)). exact Occ. }
-    assert (AbsentB : RuleSearchFreshness.rt_absent [v] (instance alpha b)).
+    assert (AbsentB : Terms.rt_absent [v] (instance alpha b)).
     { intros w [E|[]] Occ. subst w. apply NotFixed.
       eapply symbolic_evaluated_term_live_fixed; [exact AlphaIdem|].
       apply (proj2 (RuleSearchFreshness.runtime_support_occurs _ _)). exact Occ. }
     assert (AbsentStore :
-      RuleSearchFreshness.store_absent [v] StoreImpl.empty).
+      Store.store_absent [v] StoreImpl.empty).
     { split.
       - intros w _. apply StoreImpl.lookup_empty.
       - intros z t H. rewrite StoreImpl.lookup_empty in H. discriminate. }
-    assert (Below : RuleSearchFreshness.vs_below [v] old).
+    assert (Below : Terms.vs_below [v] old).
     { intros w [E|[]]. subst w. exact Old. }
     assert (Work : RuleSearchFreshness.work_absent [v]
       [(instance alpha a, instance alpha b)]).
@@ -632,7 +639,7 @@ Proof.
       [(instance alpha a, instance alpha b)]
       {| store := StoreImpl.empty; next_id := old |} actual U Below Work
       AbsentStore) as OutputAbsent.
-    assert (InputAbsent : RuleSearchFreshness.rt_absent [v] (LVar x)).
+    assert (InputAbsent : Terms.rt_absent [v] (LVar x)).
     { intros w [E|[]] Occ. subst w. inversion Occ. subst. contradiction. }
     pose proof (RuleSearchFreshness.normal_absent (store actual) (LVar x)
       (normal_substitution (store actual) Sout x) [v]
@@ -720,18 +727,18 @@ Theorem symbolic_select_store_free_framed_mgu :
   forall old alpha a b protected target,
     symbolic_canonical_shape old alpha ->
     ids_below old a -> ids_below old b ->
-    RuleSearchFreshness.vs_below protected old ->
+    Terms.vs_below protected old ->
     (forall v, In v protected -> alpha v = LVar v) ->
-    RuleSearchFreshness.rt_absent protected (instance alpha a) ->
-    RuleSearchFreshness.rt_absent protected (instance alpha b) ->
+    Terms.rt_absent protected (instance alpha a) ->
+    Terms.rt_absent protected (instance alpha b) ->
     scoped_instance target -> symbolic_satisfies alpha target ->
     instance target a = instance target b ->
     exists new out residual,
       symbolic_framed_pair_mgu old new alpha a b protected out /\
       scoped_instance residual /\ symbolic_satisfies out residual /\
       SI.symbolic_factor old target out residual /\
-      forall t, RuleSearchFreshness.rt_absent protected (instance alpha t) ->
-        RuleSearchFreshness.rt_absent protected (instance out t).
+      forall t, Terms.rt_absent protected (instance alpha t) ->
+        Terms.rt_absent protected (instance out t).
 Proof.
   intros old alpha a b protected target Alpha A B Below Fixed FA FB
     TargetScope TargetAlpha Equation.
@@ -751,7 +758,7 @@ Proof.
   { eapply symbolic_instance_ids_below_transfer with (old := old);
       [lia|exact B|].
     intros x X. exact (proj1 (proj2 Alpha) x X). }
-  assert (Store : RuleSearchFreshness.store_absent protected (store s)).
+  assert (Store : Store.store_absent protected (store s)).
   { unfold s. simpl. split.
     - intros v _. apply StoreImpl.lookup_empty.
     - intros v t H. rewrite StoreImpl.lookup_empty in H. discriminate. }
@@ -810,8 +817,8 @@ Qed.
     конечность носителя терма отдельно не предполагаются. *)
 Definition symbolic_frame_extension
     (protected : list variable) (initial out : variable -> runtime_term) : Prop :=
-  forall t, RuleSearchFreshness.rt_absent protected (instance initial t) ->
-    RuleSearchFreshness.rt_absent protected (instance out t).
+  forall t, Terms.rt_absent protected (instance initial t) ->
+    Terms.rt_absent protected (instance out t).
 
 
 (** Frame последовательно выполненных шагов сохраняется с тем же списком
@@ -832,7 +839,7 @@ Qed.
     Сравниваются полные пары имя–уровень; раздельность следует уже из ID. *)
 Lemma symbolic_framed_nested_allocation :
   forall protected s level count initial,
-    RuleSearchFreshness.vs_below protected (next_id s) ->
+    Terms.vs_below protected (next_id s) ->
     symbolic_canonical_shape (next_id s) initial ->
     (forall v w, In v protected ->
       In w (fst (RP.allocate_fresh level count s)) -> v <> w) /\
@@ -861,13 +868,13 @@ Lemma symbolic_frame_extension_preserves_clean_images :
   forall protected initial out,
     symbolic_frame_extension protected initial out ->
     (forall x, ~ In x protected ->
-      RuleSearchFreshness.rt_absent protected (initial x)) ->
+      Terms.rt_absent protected (initial x)) ->
     forall x, ~ In x protected ->
-      RuleSearchFreshness.rt_absent protected (out x).
+      Terms.rt_absent protected (out x).
 Proof.
   intros protected initial out Frame Clean x X.
-  change (RuleSearchFreshness.rt_absent protected (instance out (LVar x))).
-  apply Frame. change (RuleSearchFreshness.rt_absent protected (initial x)).
+  change (Terms.rt_absent protected (instance out (LVar x))).
+  apply Frame. change (Terms.rt_absent protected (initial x)).
   now apply Clean.
 Qed.
 
@@ -886,7 +893,7 @@ Theorem symbolic_derived_strong_frame_fresh :
     RuleSearchFreshness.clause_fresh protected d ->
     RuleSearchFreshness.match_store_fresh protected matching ->
     (forall x, ~ In x protected ->
-      RuleSearchFreshness.rt_absent protected (initial x)) ->
+      Terms.rt_absent protected (initial x)) ->
     symbolic_frame_extension protected initial answer ->
     RuleSearchFreshness.clause_fresh protected
       (SG.symbolic_derived answer (fun x => StoreImpl.lookup x matching)
@@ -895,10 +902,10 @@ Proof.
   intros B env q a d vs ctx matching protected initial answer
     D Match Clean Frame.
   assert (AnswerClean : forall x, ~ In x protected ->
-    RuleSearchFreshness.rt_absent protected (answer x)).
+    Terms.rt_absent protected (answer x)).
   { eapply symbolic_frame_extension_preserves_clean_images; eauto. }
   assert (ImageClean : forall x, ~ In x protected ->
-    RuleSearchFreshness.rt_absent protected
+    Terms.rt_absent protected
       (match StoreImpl.lookup x matching with
        | Some t => t | None => LVar x end)).
   { intros x X v V Occ.
@@ -933,13 +940,13 @@ Theorem symbolic_derived_prepared_store_frame_fresh :
     RS.state_wf s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    RuleSearchFreshness.store_absent protected (store s) ->
-    RuleSearchFreshness.vs_below protected (next_id s) ->
+    Store.store_absent protected (store s) ->
+    Terms.vs_below protected (next_id s) ->
     RuleSearchFreshness.goal_fresh protected q ->
     RuleSearchFreshness.goal_fresh protected a ->
     RuleSearchFreshness.clause_fresh protected d ->
     RuleSearchFreshness.env_fresh protected env ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     symbolic_frame_extension protected initial answer ->
     RuleSearchFreshness.clause_fresh protected
@@ -965,7 +972,7 @@ Proof.
     initial x = normal_substitution (store s) Sin x).
   { eapply symbolic_canonical_same_pointwise; eauto. }
   assert (Clean : forall x, ~ In x protected ->
-    RuleSearchFreshness.rt_absent protected (initial x)).
+    Terms.rt_absent protected (initial x)).
   { intros x X. rewrite Pointwise.
     eapply RuleSearchFreshness.normal_absent.
     - apply normal_substitution_correct.
@@ -985,24 +992,24 @@ Lemma symbolic_prepare_outer_frame_fresh :
     (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
     vs a' d' matching protected,
-    RuleSearchFreshness.vs_below protected old ->
+    Terms.vs_below protected old ->
     RuleSearchFreshness.clause_fresh protected d ->
     RuleSearchFreshness.goal_fresh protected
       (RD.sigma_subst_goal initial (RP.close_goal env q)) ->
-    SC.symbolic_prepare old level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare old level initial env q n a d =
       Some (vs, a', d', matching) ->
     RuleSearchFreshness.clause_fresh protected d' /\
     RuleSearchFreshness.match_store_fresh protected matching.
 Proof.
   intros B old level initial env q n a d vs a' d' matching protected
     Below D Query Prep.
-  unfold SC.symbolic_prepare in Prep.
+  unfold RulePreparationSymbolic.symbolic_prepare in Prep.
   destruct (RuleMatchingSyntax.match_goal_full closed_environment
-    RP.empty_binder_eq (SC.symbolic_fresh old level n)
+    RP.empty_binder_eq (Terms.symbolic_fresh old level n)
     (RD.sigma_subst_goal initial
       (RP.close_goal env
         (RI.open_telescope_goal (Cst 0)
-          (map (fun x => LVar x) (SC.symbolic_fresh old level n)) n a)))
+          (map (fun x => LVar x) (Terms.symbolic_fresh old level n)) n a)))
     (RD.sigma_subst_goal initial (RP.close_goal env q)) StoreImpl.empty)
     as [sigma|] eqn:Match; try discriminate.
   inversion Prep; subst vs a' d' matching.
@@ -1013,7 +1020,7 @@ Proof.
       apply in_map_iff in T. destruct T as [w [E W]]. subst t.
       intros v V Occ. inversion Occ; subst v.
       specialize (Below w V).
-      unfold SC.symbolic_fresh in W.
+      unfold Terms.symbolic_fresh in W.
       apply in_map_iff in W. destruct W as [i [E I]].
       subst w. simpl in Below. lia.
     + exact D.
@@ -1042,14 +1049,14 @@ Theorem symbolic_derived_store_free_prepared_frame_fresh :
     (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
     ctx vs a' d' matching protected answer,
-    RuleSearchFreshness.vs_below protected old ->
+    Terms.vs_below protected old ->
     RuleSearchFreshness.clause_fresh protected d ->
     RuleSearchFreshness.goal_fresh protected
       (RD.sigma_subst_goal initial (RP.close_goal env q)) ->
-    SC.symbolic_prepare old level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare old level initial env q n a d =
       Some (vs, a', d', matching) ->
     (forall x, ~ In x protected ->
-      RuleSearchFreshness.rt_absent protected (initial x)) ->
+      Terms.rt_absent protected (initial x)) ->
     symbolic_frame_extension protected initial answer ->
     RuleSearchFreshness.clause_fresh protected
       (SG.symbolic_derived answer (fun x => StoreImpl.lookup x matching)
@@ -1072,7 +1079,7 @@ Lemma symbolic_closed_query_strong_frame_fresh :
     RuleSearchFreshness.goal_fresh protected q ->
     RuleSearchFreshness.env_fresh protected env ->
     (forall x, ~ In x protected ->
-      RuleSearchFreshness.rt_absent protected (initial x)) ->
+      Terms.rt_absent protected (initial x)) ->
     RuleSearchFreshness.goal_fresh protected
       (RD.sigma_subst_goal initial (RP.close_goal env q)).
 Proof.
@@ -1102,14 +1109,14 @@ Corollary symbolic_derived_source_frame_fresh :
     (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
     ctx vs a' d' matching protected answer,
-    RuleSearchFreshness.vs_below protected old ->
+    Terms.vs_below protected old ->
     RuleSearchFreshness.goal_fresh protected q ->
     RuleSearchFreshness.clause_fresh protected d ->
     RuleSearchFreshness.env_fresh protected env ->
-    SC.symbolic_prepare old level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare old level initial env q n a d =
       Some (vs, a', d', matching) ->
     (forall x, ~ In x protected ->
-      RuleSearchFreshness.rt_absent protected (initial x)) ->
+      Terms.rt_absent protected (initial x)) ->
     symbolic_frame_extension protected initial answer ->
     RuleSearchFreshness.clause_fresh protected
       (SG.symbolic_derived answer (fun x => StoreImpl.lookup x matching)
@@ -1132,7 +1139,7 @@ Corollary symbolic_derived_strong_frame_after_answer :
     RuleSearchFreshness.clause_fresh protected d ->
     RuleSearchFreshness.match_store_fresh protected matching ->
     (forall x, ~ In x protected ->
-      RuleSearchFreshness.rt_absent protected (initial x)) ->
+      Terms.rt_absent protected (initial x)) ->
     symbolic_frame_extension protected initial answer ->
     RuleSearchFreshness.clause_fresh protected
       (RD.sigma_subst_clause answer
@@ -1161,10 +1168,10 @@ Definition symbolic_strong_framed_mgu old new initial a b protected out : Prop :
 Lemma symbolic_fresh_fixed_above :
   forall old level count (alpha : variable -> runtime_term),
     (forall x, old <= fst x -> alpha x = LVar x) ->
-    forall x, In x (SC.symbolic_fresh old level count) -> alpha x = LVar x.
+    forall x, In x (Terms.symbolic_fresh old level count) -> alpha x = LVar x.
 Proof.
   intros old level count alpha Fixed x InX.
-  unfold SC.symbolic_fresh in InX.
+  unfold Terms.symbolic_fresh in InX.
   apply in_map_iff in InX as [i [<- InI]].
   apply Fixed. simpl. lia.
 Qed.

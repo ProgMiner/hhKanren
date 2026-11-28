@@ -16,12 +16,13 @@ Require Rule.RuleInstantiation Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparationDerive
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Preparation.RulePreparationSymbolicInterface
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module SI := RulePreparationSymbolicInterface.
 
 (** * Переход от синтаксического раскрытия к помеченному вектору *)
@@ -133,7 +134,7 @@ Theorem hm_cover_closed_binding_rank_zero :
     Forall (proof_term n level)
       (map (hm_cover_local_vector_witness typ gamma epsilon base codes) xs) ->
     hm_cover_decode base codes (instance epsilon (instance gamma typ)) = result ->
-    (forall c, In c (hm_cover_term_constants typ) ->
+    (forall c, In c (term_constants typ) ->
       c < base \/ base + length codes <= c) ->
     (forall x, In x (term_logical_support typ) -> ~ In x xs ->
       hm_cover_decode base codes (instance epsilon (gamma x)) = beta x) ->
@@ -174,7 +175,7 @@ Theorem hm_cover_actual_derived_rank_zero :
     forall B (env : environment (hm_cover_let_binders B)) old open_level alpha
       vs a' d' matching mu slot old_ctx beta gamma epsilon base codes result
       proof_level initial mctx key,
-    SC.symbolic_prepare old open_level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old open_level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
@@ -182,7 +183,7 @@ Theorem hm_cover_actual_derived_rank_zero :
     scoped_term proof_level result ->
     hm_cover_decode base codes (instance epsilon (instance gamma (mu slot))) =
       result ->
-    (forall c, In c (hm_cover_term_constants (mu slot)) ->
+    (forall c, In c (term_constants (mu slot)) ->
       c < base \/ base + length codes <= c) ->
     (forall x, In x (term_logical_support (mu slot)) ->
       ~ In x (hm_cover_quantified mu
@@ -240,7 +241,7 @@ Qed.
 Theorem hm_cover_actual_derived_rank_zero_context :
     forall B (env : environment (hm_cover_let_binders B)) old open_level alpha
       vs a' d' matching mu ground saved key slot old_ctx rho result,
-    SC.symbolic_prepare old open_level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old open_level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
@@ -254,7 +255,7 @@ Theorem hm_cover_actual_derived_rank_zero_context :
     instantiate env v0 = LVar slot ->
     RF.context_wf (fst slot) open_level old_ctx ->
     exists base,
-      (forall c, In c (hm_cover_term_constants result) -> c < base) /\
+      (forall c, In c (term_constants result) -> c < base) /\
       (forall factor_bound model pi epsilon delta gamma codes
         proof_level initial mctx,
         fst slot <= factor_bound ->

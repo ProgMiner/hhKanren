@@ -1,7 +1,7 @@
 From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Kripke Pure.PureFormulas Pure.PureSemantics
-  Pure.Herbrand.PureHerbrandCompleteness.
+  Pure.Uniform.PureUniform.
 
 (** * Границы прямого переноса классического аргумента
 

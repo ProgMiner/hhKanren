@@ -1,3 +1,4 @@
+Require Import Rule.RuleInstantiationSemantics.
 From Stdlib Require Import List Lia Setoid.
 Import ListNotations.
 Require Import Terms Kripke Pure.PureFormulas.

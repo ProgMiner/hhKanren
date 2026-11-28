@@ -1,6 +1,6 @@
 From Stdlib Require Import List Lia.
 Import ListNotations.
-Require Import Terms.
+Require Import Terms Renaming.
 Require Export Substitution.Substitution.
 
 (** * Разыменование головы
@@ -22,6 +22,21 @@ Inductive walk (s : StoreImpl.t) : runtime_term -> runtime_term -> Prop :=
 | Walk_constant : forall c, walk s (Cst c) (Cst c)
 (** Пара является головой: компоненты здесь не обходятся. *)
 | Walk_pair : forall a b, walk s (Con a b) (Con a b).
+
+(** Конечное разыменование коммутирует с переименованием. Для этого не
+    нужны ни нормализуемость, ни завершение произвольного [walk]. *)
+Lemma search_walk_rename : forall st a b,
+    walk st a b -> forall f st', search_store_rel f st st' ->
+    walk st' (search_rename_term f a) (search_rename_term f b).
+Proof.
+  intros st a b W; induction W; intros f st' [F Range]; simpl.
+  - apply Walk_free. now rewrite F, H.
+  - eapply Walk_bound; [rewrite F, H; reflexivity|].
+    apply IHW; now split.
+  - constructor.
+  - constructor.
+  - constructor.
+Qed.
 
 (** Переменная в результате разыменования свободна: индукция по выводу
     приводит к правилу [Walk_free]. *)
@@ -298,17 +313,6 @@ Proof. intros; apply (proj2_sig (walk_certificate s t W)). Qed.
 Theorem walk_total_unique : forall s t W u,
     walk s t u -> walk_total s t W = u.
 Proof. intros; eapply walk_deterministic; eauto using walk_total_spec. Qed.
-
-(** Петля на себе не допускает конечного walk: индукция по выводу приводит
-    к тому же случаю с меньшим выводом. *)
-Theorem walk_self_loop_no_result : forall s x,
-    StoreImpl.lookup x s = Some (LVar x) -> forall u, ~ walk s (LVar x) u.
-Proof.
-  intros s x L u W.
-  remember (LVar x) as t eqn:E.
-  induction W; inversion E; subst; try congruence.
-  apply IHW; congruence.
-Qed.
 
 (** Рассмотрим теперь добавление связи между двумя различными свободными
     переменными [old] и [fresh]. Старый конечный вывод [walk] переносится в

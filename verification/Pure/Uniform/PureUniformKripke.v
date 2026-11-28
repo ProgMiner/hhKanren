@@ -1,8 +1,7 @@
 From Stdlib Require Import List.
-Require Import Terms Store Kripke Substitution.Substitution
-  Substitution.SubstitutionNormal Substitution.SubstitutionSemantics
-  Pure.PureFormulas Pure.PureSemantics
-  Pure.Search.PureSearchSoundness Pure.Uniform.PureUniformRenaming.
+Require Import Terms Store Kripke Substitution.SubstitutionNormal
+  Pure.PureFormulas Pure.PureSemantics Pure.PureSemanticsBounded
+  Pure.Uniform.PureUniformRenaming.
 
 (** * Семантическая корректность равномерного вывода
 
@@ -15,9 +14,7 @@ Require Import Terms Store Kripke Substitution.Substitution
 (** Пустое хранилище нормализуемо независимо от оценки. *)
 Lemma uniform_kripke_empty_normalizes :
   store_normalizes StoreImpl.empty.
-Proof.
-  intros x t H. rewrite StoreImpl.lookup_empty in H. discriminate.
-Qed.
+Proof. exact empty_store_normalizes. Defined.
 
 (** Обратный вывод при истинном контексте и выбранной формуле доказывает
     целевой атом во всех мирах и при всех допустимых оценках. *)
@@ -29,8 +26,7 @@ Definition uniform_back_valid {B} d (env : environment B)
     predicate M p (eval_runtime M rho t) w.
 
 (** Свежий eigen-параметр корректно обобщается в произвольной модели.
-    Применяется уже доказанная корректность универсального шага поиска,
-    специализированная на пустое хранилище; ответ поиска не предполагается. *)
+    Это чистое семантическое правило для общезначимых секвенций. *)
 Lemma uniform_kripke_forall :
   forall B d (env : environment B) g n level,
   context_wf n level d ->
@@ -38,23 +34,7 @@ Lemma uniform_kripke_forall :
   goal_wf n level g ->
   sequent_valid d (extend_environment (EVar (n, S level)) env) g ->
   sequent_valid d env (GForall g).
-Proof.
-  intros B d env g n level CW EW GW IH M w rho V C.
-  set (s := {| store := StoreImpl.empty; next_id := n |}).
-  assert (E : forall B' (v : valuation M B'),
-      realizes M v StoreImpl.empty).
-  { intros B' v x t H. rewrite StoreImpl.lookup_empty in H. discriminate. }
-  assert (Scoped : scoped_store StoreImpl.empty).
-  { intros x t H. rewrite StoreImpl.lookup_empty in H. discriminate. }
-  assert (D : PureSearchSoundness.leaf_denotation M d
-      (extend_environment (EVar (n, S level)) env) g
-      {| store := StoreImpl.empty; next_id := S n |} s).
-  { intros w' v V' R. split; [apply E|]. apply IH; exact V'. }
-  pose proof (PureSearchSoundness.forall_step_denotation M B d env level g s s
-    uniform_kripke_empty_normalizes Scoped CW EW GW D w rho V (E _ rho))
-    as [_ Result].
-  now apply Result.
-Qed.
+Proof. exact sequent_valid_forall. Qed.
 
 (** Взаимная индукция обосновывает прямые и обратные шаги вывода
     относительно произвольной модели Крипке. *)

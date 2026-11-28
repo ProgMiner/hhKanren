@@ -1,16 +1,16 @@
 From Stdlib Require Import List Lia.
 From Stdlib Require Arith.Cantor.
 Import ListNotations.
+Require Import Pure.PureSemanticsSolution.
 Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal
-  Pure.Herbrand.PureHerbrandOpenCompleteness
   Rule.RuleFormulas Rule.RuleTranslation
-  Rule.Search.RuleSearch Rule.Search.RuleSearchBridge
+  Rule.Search.RuleSearch Rule.RuleTranslationContext
   Rule.Search.Invariants.RuleSearchInvariants
   HM.Program.HMProgram HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeTyping
   HM.Declarative.HMDeclarativeEncoding HM.Declarative.HMDeclarativeTypeEncoding
-  HM.Declarative.Open.HMDeclarativeOpen.
+  HM.Declarative.HMDeclarativeTypeCodec tests.HMDeclarativeOpenEmpty.
 
 (** * Границы общезначимости частичного выражения *)
 
@@ -75,7 +75,7 @@ Example open_expr_existential_not_universal :
      hm_ground_expression (Terms.instance sigma e) /\
      hm_type_code (fun _ => False) (Terms.instance sigma t) /\
      ~ hm_open_declarative_instance e t sigma) /\
-  ~ open_solution_valid (RuleSearchBridge.translate_context hm_context)
+  ~ open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t))
     (fun x => LVar x).
 Proof.
@@ -114,7 +114,7 @@ Example open_expr_all_sorted_not_raw :
      hm_has_type [] E (TArrow TInt TInt)) /\
   (exists rho, scoped_instance rho /\ store_model rho (store open_expr_state) /\
      hm_open_declarative_instance e t rho) /\
-  ~ open_solution_valid (RuleSearchBridge.translate_context hm_context)
+  ~ open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t))
     (fun x => LVar x).
 Proof.
@@ -145,7 +145,7 @@ Qed.
 Example open_expr_unsorted_result_valid :
   let e := encode_expr (ELam (HMDeclarativeSyntax.EVar 0)) in
   let t := tarrow hint hint in
-  open_solution_valid (RuleSearchBridge.translate_context hm_context)
+  open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t))
     (fun x => LVar x) /\
   ~ hm_open_declarative_instance e t (fun x => LVar x).
@@ -212,7 +212,7 @@ Local Definition open_expr_eigen_inhabits (t : runtime_term) (E : hm_expr)
       open_expr_eigen_state) in
   Terms.instance rho e = encode_expr E /\
   Terms.instance rho t = t /\
-  open_solution_valid (RuleSearchBridge.translate_context hm_context)
+  open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal g) rho /\
   (exists tr, RuleSearch.executes c tr) /\
   (forall tr, RuleSearch.executes c tr ->
@@ -239,7 +239,7 @@ Proof.
     induction T; cbn [encode_type tarrow tpair Terms.instance open_expr_eigen];
       now rewrite ?IHT1, ?IHT2. }
   assert (Valid :
-    open_solution_valid (RuleSearchBridge.translate_context hm_context)
+    open_solution_valid (RuleTranslationContext.translate_context hm_context)
       closed_environment
       (RuleTranslation.translate_goal (hm_query (LVar (1, 1)) t))
       (open_expr_fill E)).

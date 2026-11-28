@@ -1,0 +1,73 @@
+From Stdlib Require Import List.
+Require Import Terms Renaming.
+
+(** * Системы уравнений над термами
+
+    Система — конечный список пар термов, а её решение — одновременная
+    подстановка, уравнивающая каждую пару. После применения подстановки
+    получается новая система. Отдельно ограничим имена в обеих сторонах
+    каждого уравнения; для этого модель хранилища и алгоритм не нужны. *)
+
+(** Уравнение состоит из двух runtime-термов. *)
+Definition equation := (runtime_term * runtime_term)%type.
+
+(** Список уравнений переименовывается по обеим сторонам, сохраняя порядок. *)
+Definition search_rename_work n m (work : list equation) : list equation :=
+  map (fun ab => (search_rename_term (search_rename_var n m) (fst ab),
+                  search_rename_term (search_rename_var n m) (snd ab))) work.
+
+(** Подстановка моделирует список уравнений, если у каждой пары равны образы. *)
+Definition equations_model (rho : variable -> runtime_term)
+    (work : list equation) : Prop :=
+  Forall (fun ab => instance rho (fst ab) = instance rho (snd ab)) work.
+
+(** Одновременная подстановка в обе стороны каждого уравнения. *)
+Definition equations_instance (rho : variable -> runtime_term)
+    (work : list equation) : list equation :=
+  map (fun ab => (instance rho (fst ab), instance rho (snd ab))) work.
+
+(** Решение преобразованной системы равносильно решению исходной
+    при композиции подстановок: сначала [inner], затем [outer]. *)
+Lemma equations_model_instance : forall work inner outer,
+    equations_model outer (equations_instance inner work) <->
+    equations_model (compose_instance outer inner) work.
+Proof.
+  intros work inner outer.
+  unfold equations_model, equations_instance, compose_instance.
+  rewrite Forall_map, !Forall_forall.
+  split; intros H [a b] Member; specialize (H (a, b) Member);
+    simpl in *.
+  - now rewrite !instance_compose in H.
+  - now rewrite !instance_compose.
+Qed.
+
+(** Общая граница для списка уравнений позволяет выбирать новые имена так,
+    чтобы они не встречались ни в одной из ещё не обработанных сторон. *)
+Definition equations_below n (work : list equation) :=
+  Forall (fun ab => ids_below n (fst ab) /\ ids_below n (snd ab)) work.
+
+(** Увеличение границы сохраняет ограниченность списка: применяем монотонность
+    идентификаторов к обеим сторонам каждого уравнения. *)
+Lemma equations_below_mono : forall n m work,
+    n <= m -> equations_below n work -> equations_below m work.
+Proof.
+  intros n m work L B; eapply Forall_impl; [|exact B].
+  intros [a b] [A B']; split; eapply ids_below_mono; eauto.
+Qed.
+
+(** Модель ограниченного списка переносится между подстановками, совпадающими
+    ниже его границы; границу можно увеличить. Доказательство действует поэлементно. *)
+Lemma equations_transport : forall n m rho sigma work,
+    n <= m -> same_below n rho sigma -> equations_below n work ->
+    equations_model rho work ->
+    equations_below m work /\ equations_model sigma work.
+Proof.
+  intros n m rho sigma work L A B M; split.
+  - eapply Forall_impl; [|exact B]; intros [a b] [X Y]; split;
+      eapply ids_below_mono; eauto.
+  - unfold equations_below in B; unfold equations_model in *.
+    rewrite Forall_forall in *; intros [a b] I.
+    destruct (B _ I) as [X Y]; specialize (M _ I); simpl in *.
+    now rewrite <- (instance_same_below n rho sigma a X A),
+      <- (instance_same_below n rho sigma b Y A).
+Qed.

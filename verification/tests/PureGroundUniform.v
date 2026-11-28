@@ -1,7 +1,7 @@
 From Stdlib Require Import List Arith Lia Bool.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Pure.Search.PureSearchInvariants Pure.Uniform.PureUniform.
-Require Import Pure.Uniform.PureUniformRenaming Pure.Herbrand.PureHerbrandGrounding.
+Require Import Pure.Uniform.PureUniformRenaming Pure.PureGroundCoding.
 
 (** * Вспомогательное исчисление с ground-свидетелями
 

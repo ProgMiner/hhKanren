@@ -4,7 +4,7 @@ Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniform Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparation Rule.Search.RuleSearch
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
@@ -84,4 +84,3 @@ Proof.
   - simpl. apply U_and; [constructor|]. apply U_implies. constructor.
   - discriminate H.
 Qed.
-

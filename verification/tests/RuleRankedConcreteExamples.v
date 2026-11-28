@@ -4,9 +4,10 @@ Require Import Terms Store Substitution.Substitution
   Pure.PureFormulas Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformTransport Pure.Search.PureSearchLifting
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparationDerive
+  Rule.Preparation.RulePreparationSymbolic
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness
-  Rule.Reduction.Ranked.RuleReductionRankedConcrete
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
+  tests.RuleReductionRankedConcrete
   tests.RuleRankedProductivity.
 
 Module RF := RuleFormulas.
@@ -153,7 +154,7 @@ Proof. reflexivity. Qed.
 (** Терму запроса разрешено быть свидетелем на границе семь и уровне ноль. *)
 Lemma concrete_term_wf : proof_term 7 0 concrete_term.
 Proof.
-  unfold concrete_term, proof_term, runtime_wf, ids_below.
+  unfold concrete_term, runtime_wf, proof_term, ids_below.
   simpl. split; [intros i H; intuition subst; lia|repeat split; lia].
 Qed.
 
@@ -274,7 +275,7 @@ Proof.
 Qed.
 
 
-Require Import Rule.Reduction.Ranked.RuleReductionRankedAdministrativeCut.
+Require Import tests.RuleReductionRankedAdministrativeCut.
 
 (** Замыкание фактической символической производной семивариабельного
     примера: домен подстановки считывается из результата полного matcher. *)

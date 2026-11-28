@@ -8,11 +8,12 @@ Require Import Terms Substitution.Substitution Pure.PureFormulas Pure.PureSoluti
 Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariants
-  Rule.Search.RuleSearchBridge Rule.Search.Scheduling.RuleSearchScheduling
+  Rule.RuleTranslationContext Rule.Search.Scheduling.RuleSearchScheduling
   Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Rule.Preparation.RulePreparationSymbolic.
 
 Module SI := RulePreparationSymbolicInterface.
 Module RF := RuleFormulas.
@@ -21,10 +22,10 @@ Module RP := RulePreparation.
 Module RD := RulePreparationDerive.
 Module RS := RuleSearch.
 Module RSI := RuleSearchInvariants.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 Module Sched := RuleSearchScheduling.
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module UR := RuleReductionSyntacticUniformReduction.
 Module MT := RuleReductionSyntacticMatchTransport.
 
@@ -364,7 +365,7 @@ Definition symbolic_root_matchable {B} old level initial
     (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B)) : Prop :=
   exists vs a' d' sigma,
-    SC.symbolic_prepare old level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare old level initial env q n a d =
       Some (vs, a', d', sigma).
 
 (** Корректность состояния ответа и монотонность его счётчика получаются
@@ -415,7 +416,7 @@ Theorem symbolic_actual_nested_support :
   RP.prepare level s S env q n a d =
     Some (vs, a', d', sigma, prepared) ->
   RS.state_wf mid -> next_id prepared <= next_id mid ->
-  SC.symbolic_prepare (next_id s) level (normal_substitution (store s) S)
+  RulePreparationSymbolic.symbolic_prepare (next_id s) level (normal_substitution (store s) S)
     env q n a d = Some (vs, a', d', sigma) /\
   let derived :=
     {| RF.closure_binders := B;
@@ -430,7 +431,7 @@ Proof.
   intros B ctx env level q n a d k s S vs a' d' sigma prepared mid Smid
     W Prep Mid Bound.
   split.
-  - eapply SC.symbolic_prepare_prepare; exact Prep.
+  - eapply RulePreparationSymbolic.symbolic_prepare_prepare; exact Prep.
   - cbn zeta.
     pose proof (RSI.prepare_rule_continuation_wf B ctx env level q n a d k s
       S vs a' d' sigma prepared W Prep) as Cont.

@@ -1,4 +1,4 @@
-Require Import HM.Lexical.HMLexicalReplay.
+Require Import HM.Program.HMProgram HM.Lexical.HMLexicalReplay.
 
 (** * Проверка общих лемм переноса, без отдельных примеров программ *)
 

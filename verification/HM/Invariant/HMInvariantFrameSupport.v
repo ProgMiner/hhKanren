@@ -5,11 +5,11 @@ Require Import Terms Pure.PureFormulas Pure.PureSolution
   HM.Constraints.HMConstraintsObservation
   HM.Cover.HMCoverObservedWF
   Rule.Reduction.Ranked.RuleReductionRankedUniform
-  Rule.Search.RuleSearchBridge.
+  Rule.RuleTranslationSyntax.
 Require Rule.RuleFormulas.
 
 Module RF := RuleFormulas.
-Module RB := RuleSearchBridge.
+Module RB := RuleTranslationSyntax.
 
 (** * Сырая поддержка общих кадров
 

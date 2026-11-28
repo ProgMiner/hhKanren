@@ -27,10 +27,12 @@ Ltac hm_model_refute_constant_head shape spine Back source :=
     Это обязательство отдельно от структурной связности. Фактический
     вывод остаётся в контексте исходной подстановки [source]; изменяемая
     модель [model] наблюдательно сопоставляется фиксированному стеку.
-    При заданном layout, ground-выражении, согласованных стеках,
-    границах и фактическом ранговом выводе индукция строит таблицу
-    свидетелей для его уравнений. Это не безусловное существование модели
-    для произвольного выражения или произвольной системы. *)
+    При заданных раскладке, ground-выражении, согласованных стеках и
+    границах фокусирование извлекает конкретные свидетели из рангового
+    вывода. Индукция согласует значения для слотов, чтобы получить модель
+    уравнений раскладки. Свидетель открытия квантора — терм, тогда как
+    модель назначает термы слотам и удовлетворяет всем уравнениям.
+    Безусловное существование модели здесь не утверждается. *)
 
 (** Фокус на статическом факте целой константы возвращает в точности
     её тип. Свидетель квантора извлекается из настоящей обратной цепочки;
@@ -53,8 +55,8 @@ Proof.
   pose proof (hm_induction_back_atom_view_valid _ _ _ _ _ _ _ _ _ _ Fact)
     as [_ Head].
   simpl in Head.
-  rewrite PureUniformStructural.instantiate_runtime in Head.
-  inversion Head. rewrite PureUniformStructural.instantiate_runtime in H1.
+  rewrite Terms.instantiate_runtime in Head.
+  inversion Head. rewrite Terms.instantiate_runtime in H1.
   symmetry. exact H1.
 Qed.
 
@@ -77,8 +79,8 @@ Proof.
   pose proof (hm_induction_back_atom_view_valid _ _ _ _ _ _ _ _ _ _ Fact)
     as [_ Head].
   simpl in Head.
-  rewrite PureUniformStructural.instantiate_runtime in Head.
-  inversion Head. rewrite PureUniformStructural.instantiate_runtime in H1.
+  rewrite Terms.instantiate_runtime in Head.
+  inversion Head. rewrite Terms.instantiate_runtime in H1.
   symmetry. exact H1.
 Qed.
 
@@ -161,19 +163,11 @@ Lemma hm_layout_instantiate_logical_bound :
       In x (term_logical_support (env b)) -> fst x < bound) ->
     forall x, In x (term_logical_support (instantiate env t)) -> fst x < bound.
 Proof.
-  intros B t. induction t; intros env bound Free Bound x Member;
-    simpl in *; try contradiction.
-  - apply Free. exact Member.
-  - eapply Bound; [now left|exact Member].
-  - apply in_app_or in Member. destruct Member as [Left|Right].
-    + eapply IHt1; [| |exact Left].
-      * intros y Used. apply Free, in_or_app. now left.
-      * intros b Used y Y. apply Bound with (b := b); [|exact Y].
-        apply in_or_app. now left.
-    + eapply IHt2; [| |exact Right].
-      * intros y Used. apply Free, in_or_app. now right.
-      * intros b Used y Y. apply Bound with (b := b); [|exact Y].
-        apply in_or_app. now right.
+  intros B t env bound Free Bound x Member.
+  destruct (instantiate_logical_origin B t env x Member)
+    as [InTerm|[b [InBinders InImage]]].
+  - exact (Free x InTerm).
+  - exact (Bound b InBinders x InImage).
 Qed.
 
 (** Каждое свободное логическое имя в терме входит в общий список ID;
@@ -617,9 +611,9 @@ Proof.
         as (B & env & bodyName & ns & result & w1 & w2 & h3 & h4 & h5 & re & rf &
             Head & Less & H4 & H5 & Rank & W1 & W2 & EqView & ContextWF &
             EnvWF & Forall & TypeProof).
-      rewrite PureUniformStructural.instantiate_runtime in Head.
+      rewrite Terms.instantiate_runtime in Head.
       cbn [args3 hlam instantiate] in Head.
-      repeat rewrite PureUniformStructural.instantiate_runtime in Head.
+      repeat rewrite Terms.instantiate_runtime in Head.
       assert (BodyValue : env bodyName = body).
       { unfold args3, hlam in Head. simpl in Head. now inversion Head. }
       assert (NamesEnv : env ns = hm_names names).
@@ -706,7 +700,7 @@ Proof.
               (hcons (BVar None) (BVar (Some (Some (Some ns)))))
               (BVar (Some None))))) in TypeProof.
         eapply hm_ranked_atom_instantiate_transport; [|exact TypeProof].
-        rewrite PureUniformStructural.instantiate_runtime. unfold localenv. simpl.
+        rewrite Terms.instantiate_runtime. unfold localenv. simpl.
         now rewrite BodyValue, NamesEnv, BaseSecond. }
       destruct (IHLayout source h5 rf (S n) base ((n, S level) :: names)
         (local :: old) BaseScoped NextStack NextLexical NextLinear GroundBody
@@ -818,11 +812,11 @@ Proof.
           (marked_translate_context hm_context)) source _ Back)
         as (f' & x' & names' & typ' & w & hc & rl & rr & Head & Less &
             Rank & Witness & LeftClosed & RightClosed).
-      rewrite PureUniformStructural.instantiate_runtime in Head.
+      rewrite Terms.instantiate_runtime in Head.
       unfold args3, happ in Head. simpl in Head.
       injection Head as Hf Hx Hnames Htyp.
       subst f' x' names' typ'.
-      rewrite !PureUniformStructural.instantiate_runtime
+      rewrite !Terms.instantiate_runtime
         in LeftClosed, RightClosed.
       set (base := hm_constraint_extend [((start, level), w)] model).
       assert (BaseScoped : scoped_instance base).
@@ -1044,13 +1038,13 @@ Proof.
         as (lhs & rhs & ns & result & w1 & w2 & h3 & h4 & re & rp & rl & rr &
             Head & Less & H4 & Rank3 & Rank4 & W1 & W2 & EqView &
             LeftClosed & RightClosed).
-      rewrite PureUniformStructural.instantiate_runtime in Head.
+      rewrite Terms.instantiate_runtime in Head.
       unfold args3, hpair in Head. simpl in Head.
       injection Head as HL HR HN HT.
       subst lhs rhs ns result.
-      rewrite !PureUniformStructural.instantiate_runtime
+      rewrite !Terms.instantiate_runtime
         in EqView, LeftClosed, RightClosed.
-      rewrite !PureUniformStructural.instantiate_runtime in RightClosed.
+      rewrite !Terms.instantiate_runtime in RightClosed.
       set (parent := [((start, level), w1); ((S start, level), w2)]).
       set (base := hm_constraint_extend parent model).
       assert (ParentUnique : NoDup (map fst parent)).
@@ -1303,9 +1297,9 @@ Proof.
         as (B & env & v & b & ns & result & k & h1 & h2 & hc & rq & rk & w &
             Head & Less & H1 & H2 & HeightRule & Rank & LessQ & LessK &
             ContextWF & EnvWF & Body & Witness & Query & Cont).
-      rewrite PureUniformStructural.instantiate_runtime in Head.
+      rewrite Terms.instantiate_runtime in Head.
       cbn [args3 hlet instantiate] in Head.
-      repeat rewrite PureUniformStructural.instantiate_runtime in Head.
+      repeat rewrite Terms.instantiate_runtime in Head.
       assert (ValueEnv : env v = value).
       { unfold args3, hlet in Head. simpl in Head. now inversion Head. }
       assert (BodyEnv : env b = body).
@@ -1337,7 +1331,7 @@ Proof.
         now rewrite BodyEnv in GB. }
       assert (LawAt : HMConstraintsExtraction.hm_lexical_law_at
         names (n, S level) value (marked_env local) (marked_body local)).
-      { apply hm_observed_lexical_law_at_bridge. unfold local, law, e2. simpl.
+       { unfold local, law, e2. cbn [marked_env marked_body].
         eapply hm_marked_rule_law_lexical_at
           with (value := BVar (Some (Some v)))
                (names := BVar (Some (Some ns))) (b := Some None) (F := value);
@@ -1351,7 +1345,7 @@ Proof.
         Empty_set closed_environment
         (MGAtom hm_typeof (args3 value (hm_names names) w))).
       { eapply hm_ranked_atom_instantiate_transport; [|exact Query].
-        rewrite PureUniformStructural.instantiate_runtime. simpl.
+        rewrite Terms.instantiate_runtime. simpl.
         now rewrite ValueEnv, NamesEnv. }
       assert (BodyClosed : ranked_uniform hc rk (S n) (S level)
         ((local :: old) ++
@@ -1368,7 +1362,7 @@ Proof.
               (hcons (BVar (Some None)) (BVar (Some (Some ns))))
               (BVar (Some (Some result)))))) in Cont.
         eapply hm_ranked_atom_instantiate_transport; [|exact Cont].
-        rewrite PureUniformStructural.instantiate_runtime. unfold e2. simpl.
+        rewrite Terms.instantiate_runtime. unfold e2. simpl.
         now rewrite BodyEnv, NamesEnv, Result. }
       set (parent := [((start, S level), w)]).
       set (base := hm_constraint_extend parent model).

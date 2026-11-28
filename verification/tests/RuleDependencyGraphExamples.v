@@ -2,15 +2,18 @@ From Stdlib Require Import List Arith Lia Wellfounded.
 Import ListNotations.
 Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniform Pure.Uniform.PureUniformTransport Rule.RuleFormulas
-  Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleTranslation Rule.RuleTranslationContext
   Substitution.SubstitutionNormal
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Preparation.RulePreparationSymbolic
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   tests.RuleSymbolicAccessibility
   Rule.Reduction.Demand.RuleReductionDemandAnnotations.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
 Module SG := RulePreparationSymbolicGeneralization.
+Require tests.RuleSymbolicInterfaceExamples.
+Module SIE := RuleSymbolicInterfaceExamples.
 Module SI := RulePreparationSymbolicInterface.
 
 
@@ -33,8 +36,10 @@ Module DGSched := RuleSearchScheduling.
 Module DGSI := RuleSearchInvariants.
 Module DGTrace := RuleReductionSyntacticTrace.
 
-Require Rule.Reduction.Ranked.RuleReductionRankedStructural.
+Require tests.RuleReductionRankedStructural.
 Require Import Unification.Unification Rule.Reduction.Certificate.RuleReductionCertificateConstructors.
+
+Require Import tests.PureSearchUnboundedLifting.
 Module DGConstruct := RuleReductionCertificateConstructors.
 Module DGLex := RuleLexicalSaturation.
 
@@ -352,7 +357,7 @@ Proof. reflexivity. Qed.
 (** Чистый конечный вывод фиксирует два выбора одного и того же исходного
     вхождения: второй находится именно внутри запроса правила. *)
 Lemma dependency_scc_finite_self_dependency :
-  let c := RuleSearchBridge.translate_closure dependency_scc_clause in
+  let c := RuleTranslationContext.translate_closure dependency_scc_clause in
   dependency_origin_uniform 0 0 [(Some 0, c)] Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_scc_root) [0; 0] /\
   dependency_origin_uniform 0 0 [(Some 0, c)] Empty_set closed_environment
@@ -360,13 +365,13 @@ Lemma dependency_scc_finite_self_dependency :
 Proof.
   cbn zeta. split.
   - eapply DOU_atom with (origin := Some 0)
-      (c := RuleSearchBridge.translate_closure dependency_scc_clause)
+      (c := RuleTranslationContext.translate_closure dependency_scc_clause)
       (u := [0]).
     + simpl. auto.
     + unfold dependency_scc_clause, dependency_scc_rule, dependency_scc_query.
       simpl. apply DOB_and_l. apply DOB_rule; [reflexivity|].
       change (dependency_origin_uniform 0 0
-        [(Some 0, RuleSearchBridge.translate_closure dependency_scc_clause)]
+        [(Some 0, RuleTranslationContext.translate_closure dependency_scc_clause)]
         Empty_set closed_environment
         (PF.GAnd (PF.GAtom 1 (Cst 0))
           (PF.GImplies
@@ -374,14 +379,14 @@ Proof.
             PF.GTrue)) ([0] ++ [])).
       apply DOU_and.
       * eapply DOU_atom with (origin := Some 0)
-          (c := RuleSearchBridge.translate_closure dependency_scc_clause)
+          (c := RuleTranslationContext.translate_closure dependency_scc_clause)
           (u := []).
         -- simpl. auto.
         -- unfold dependency_scc_clause. simpl.
            apply DOB_and_r. constructor. reflexivity.
       * apply DOU_implies. constructor.
   - eapply DOU_atom with (origin := Some 0)
-      (c := RuleSearchBridge.translate_closure dependency_scc_clause) (u := []).
+      (c := RuleTranslationContext.translate_closure dependency_scc_clause) (u := []).
     + simpl. auto.
     + unfold dependency_scc_clause. simpl.
       apply DOB_and_r. constructor. reflexivity.
@@ -393,7 +398,7 @@ Qed.
     уменьшения контекста этим фактом не исключается. *)
 Lemma dependency_scc_query_minimal : forall bound level reduced,
   length reduced < length dependency_scc_program ->
-  ~ uniform bound level (RuleSearchBridge.translate_context reduced)
+  ~ uniform bound level (RuleTranslationContext.translate_context reduced)
       Empty_set closed_environment
       (RuleTranslation.translate_goal dependency_scc_query).
 Proof.
@@ -416,7 +421,7 @@ Lemma dependency_scc_pair_minimal :
 Proof.
   intros mid Smid a' d' vs matching k law bound level target
     [|c tail] Subset Query Law Derived.
-  - cbn [solution_context RuleSearchBridge.translate_context
+  - cbn [solution_context RuleTranslationContext.translate_context
       dependency_scc_query RuleTranslation.translate_goal solution_goal] in Query.
     apply herbrand_uniform_atomic_back in Query.
     destruct Query as [chosen [Member _]]. inversion Member.
@@ -449,22 +454,22 @@ Lemma dependency_scc_pair_proofs : forall theta target bound level,
     PF.closure_env := closed_environment |} in
   uniform bound level
     (solution_context theta
-      (RuleSearchBridge.translate_context dependency_scc_program))
+      (RuleTranslationContext.translate_context dependency_scc_program))
     Empty_set (solution_environment theta closed_environment)
     (solution_goal theta (RuleTranslation.translate_goal dependency_scc_query)) /\
   uniform bound level
     (solution_context target
-      (law :: RuleSearchBridge.translate_context dependency_scc_program))
+      (law :: RuleTranslationContext.translate_context dependency_scc_program))
     Empty_set (solution_environment target closed_environment)
     (solution_goal target (RuleTranslation.translate_goal (@RF.GTrue Empty_set))).
 Proof.
   intros theta target bound level. cbn zeta. split.
   - eapply U_atom with (c := solution_closure theta
-      (RuleSearchBridge.translate_closure dependency_scc_clause)).
+      (RuleTranslationContext.translate_closure dependency_scc_clause)).
     + unfold dependency_scc_program, solution_context,
-        RuleSearchBridge.translate_context. simpl. now left.
+        RuleTranslationContext.translate_context. simpl. now left.
     + unfold dependency_scc_clause, solution_closure,
-        RuleSearchBridge.translate_closure. simpl.
+        RuleTranslationContext.translate_closure. simpl.
       apply UB_and_r. constructor. reflexivity.
   - simpl. constructor.
 Qed.
@@ -526,19 +531,19 @@ Definition dependency_duplicate_guard_program : RF.context :=
 (** Дерево запроса действительно выбирает лишь первый программный факт. *)
 Lemma dependency_duplicate_guard_query_origin :
   dependency_origin_uniform 1 0
-    (dependency_origin_image RuleSearchBridge.translate_closure
+    (dependency_origin_image RuleTranslationContext.translate_closure
       (dependency_number_from 0 dependency_duplicate_guard_program))
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_duplicate_query) [0].
 Proof.
   eapply DOU_atom with (origin := Some 0)
-    (c := RuleSearchBridge.translate_closure dependency_duplicate_query_fact)
+    (c := RuleTranslationContext.translate_closure dependency_duplicate_query_fact)
     (u := []).
   - simpl. auto.
   - unfold dependency_duplicate_query_fact,
-      RuleSearchBridge.translate_closure. simpl.
+      RuleTranslationContext.translate_closure. simpl.
     eapply DOB_forall with (witness := LVar (0, 0)).
-    + unfold proof_term, runtime_wf, ids_below. simpl.
+    + unfold runtime_wf, proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; auto|auto].
     + apply DOB_fact. reflexivity.
 Qed.
@@ -583,7 +588,7 @@ Qed.
 Lemma dependency_duplicate_guard_same_origin_after_removal :
   dependency_origin_uniform 1 0
     (filter (dependency_origin_kept (fun i => Nat.ltb i 2))
-      (dependency_origin_image RuleSearchBridge.translate_closure
+      (dependency_origin_image RuleTranslationContext.translate_closure
         (dependency_number_from 0 dependency_duplicate_guard_program)))
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_duplicate_query) [0].
@@ -827,7 +832,7 @@ Qed.
     атома и для запроса вложенного [GRule]. Фактическая обратная цепочка
     между этими шагами раскрывает тело той же программной формулы. *)
 
-Require Rule.Reduction.Ranked.RuleReductionRankedStructural.
+Require tests.RuleReductionRankedStructural.
 
 (** Обратная цепочка в этом конкретном конечном выборе действительно
     активирует тело с [GRule]. В отличие от контрпримера по всем возможным
@@ -881,7 +886,7 @@ Theorem dependency_selected_lexical_rank_increases :
     (DGRS.RLeaf dependency_scc_program closed_environment 0
       dependency_scc_rule dependency_rank_state) /\
   dependency_origin_uniform 0 0
-    [(Some 0, RuleSearchBridge.translate_closure dependency_scc_clause)]
+    [(Some 0, RuleTranslationContext.translate_closure dependency_scc_clause)]
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_scc_root) [0; 0] /\
   length (nodup Nat.eq_dec [0; 0]) = 1 /\
@@ -908,18 +913,18 @@ Qed.
     самого доказательства и не используя равенство зависимых пар. *)
 Lemma dependency_selected_rule_forced : forall bound level,
   uniform bound level
-    (RuleSearchBridge.translate_context dependency_scc_program)
+    (RuleTranslationContext.translate_context dependency_scc_program)
     Empty_set closed_environment (RuleTranslation.translate_goal dependency_scc_root) ->
   uniform bound level
-    (RuleSearchBridge.translate_context dependency_scc_program)
+    (RuleTranslationContext.translate_context dependency_scc_program)
     Empty_set closed_environment (RuleTranslation.translate_goal dependency_scc_rule).
 Proof.
   intros bound level U.
   apply herbrand_uniform_atomic_back in U.
   destruct U as [chosen [Member Back]].
-  unfold dependency_scc_program, RuleSearchBridge.translate_context in Member.
+  unfold dependency_scc_program, RuleTranslationContext.translate_context in Member.
   simpl in Member. destruct Member as [Eq|[]]. subst chosen.
-  unfold RuleSearchBridge.translate_closure, dependency_scc_clause in Back.
+  unfold RuleTranslationContext.translate_closure, dependency_scc_clause in Back.
   simpl in Back.
   pose proof (uniform_back_and_observation _ _ _ _ _ _ _ _ Back) as Choice.
   simpl in Choice. destruct Choice as [Left|Right].
@@ -936,11 +941,11 @@ Qed.
 Theorem dependency_forced_backchain_blocks_goal_count :
   (forall bound level,
     uniform bound level
-      (RuleSearchBridge.translate_context dependency_scc_program)
+      (RuleTranslationContext.translate_context dependency_scc_program)
       Empty_set closed_environment
       (RuleTranslation.translate_goal dependency_scc_root) ->
     uniform bound level
-      (RuleSearchBridge.translate_context dependency_scc_program)
+      (RuleTranslationContext.translate_context dependency_scc_program)
       Empty_set closed_environment
       (RuleTranslation.translate_goal dependency_scc_rule)) /\
   RuleReductionRankedStructural.goal_rule_count dependency_scc_root <
@@ -961,11 +966,11 @@ Qed.
     не устраняется выбором другой ветви продолжения правила. *)
 Lemma dependency_selected_query_forced : forall bound level,
   uniform bound level
-    (RuleSearchBridge.translate_context dependency_scc_program)
+    (RuleTranslationContext.translate_context dependency_scc_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_scc_root) ->
   uniform bound level
-    (RuleSearchBridge.translate_context dependency_scc_program)
+    (RuleTranslationContext.translate_context dependency_scc_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_scc_query).
 Proof.
@@ -1028,36 +1033,36 @@ Proof. exact DGLex.lexical_inner_derived. Qed.
     закон специализируется на [1], а программный факт доказывает посылку. *)
 Lemma dependency_long_source_continuation_height :
   bounded_uniform 5 0 0
-    (SI.counterexample_law ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_law ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_continuation).
 Proof.
   unfold dependency_long_continuation. simpl.
   apply BU_or_r.
-  eapply BU_atom with (c := SI.counterexample_law); [now left|].
-  unfold SI.counterexample_law. simpl.
+  eapply BU_atom with (c := SIE.counterexample_law); [now left|].
+  unfold SIE.counterexample_law. simpl.
   eapply BUB_forall with (witness := Cst 1).
   - split; [intros i []|exact I].
   - eapply BUB_rule; [reflexivity|].
-    eapply BU_atom with (c := SI.counterexample_input).
+    eapply BU_atom with (c := SIE.counterexample_input).
     + simpl. now right; right; left.
-    + unfold SI.counterexample_input. simpl. apply BUB_fact. reflexivity.
+    + unfold SIE.counterexample_input. simpl. apply BUB_fact. reflexivity.
 Qed.
 
 (** Весь исходный чистый перевод, а не только выбранное продолжение,
     имеет конечный вывод высоты семь. *)
 Lemma dependency_long_source_rule_height :
   bounded_uniform 7 0 0
-    (RuleSearchBridge.translate_context DGLex.lexical_program)
+    (RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_rule).
 Proof.
   unfold dependency_long_rule. simpl.
   apply BU_and.
-  - eapply BU_atom with (c := SI.counterexample_query_fact).
+  - eapply BU_atom with (c := SIE.counterexample_query_fact).
     + simpl. now left.
-    + unfold SI.counterexample_query_fact. simpl. apply BUB_fact. reflexivity.
+    + unfold SIE.counterexample_query_fact. simpl. apply BUB_fact. reflexivity.
   - apply BU_implies. exact dependency_long_source_continuation_height.
 Qed.
 
@@ -1066,21 +1071,21 @@ Qed.
     Поэтому любой вывод продолжения имеет высоту больше семи. *)
 Lemma dependency_long_derived_not_height_seven :
   ~ bounded_uniform 7 0 0
-    (SI.counterexample_derived ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_derived ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_continuation).
 Proof.
   intro U.
   change (bounded_uniform 7 0 0
-    (SI.counterexample_derived ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_derived ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (PF.GOr (dependency_pure_truth_spine 7) (PF.GAtom 1 (Cst 1)))) in U.
   pose proof (bounded_uniform_or_observation _ _ _ _ _ _ _ U) as Choice.
   simpl in Choice. destruct (Choice 6 eq_refl) as [Left|Right].
   - eapply (dependency_truth_spine_height_lower 7 6); [lia|exact Left].
-  - apply SI.counterexample_derived_insufficient.
+  - apply SIE.counterexample_derived_insufficient.
     exact ((proj1 bounded_uniform_forget) _ _ _ _ _ _ _ Right).
 Qed.
 
@@ -1088,14 +1093,14 @@ Qed.
     он переключается на длинную левую ветвь и имеет высоту восемь. *)
 Lemma dependency_long_derived_height_eight :
   bounded_uniform 8 0 0
-    (SI.counterexample_derived ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_derived ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_continuation).
 Proof.
   change (bounded_uniform 8 0 0
-    (SI.counterexample_derived ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_derived ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (PF.GOr (dependency_pure_truth_spine 7) (PF.GAtom 1 (Cst 1)))).
   apply BU_or_l. apply dependency_truth_spine_height.
@@ -1111,18 +1116,18 @@ Theorem dependency_long_no_smaller_continuation :
     local_symbolic_rule DGLex.lexical_query 1 DGLex.lexical_premise
       DGLex.lexical_conclusion dependency_long_continuation ctx env old level) /\
   bounded_uniform 7 0 0
-    (RuleSearchBridge.translate_context DGLex.lexical_program)
+    (RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_rule) /\
   (forall height, height <= 7 ->
     ~ bounded_uniform height 0 0
-      (SI.counterexample_derived ::
-        RuleSearchBridge.translate_context DGLex.lexical_program)
+      (SIE.counterexample_derived ::
+        RuleTranslationContext.translate_context DGLex.lexical_program)
       Empty_set closed_environment
       (RuleTranslation.translate_goal dependency_long_continuation)) /\
   bounded_uniform 8 0 0
-    (SI.counterexample_derived ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_derived ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_continuation).
 Proof.
@@ -1232,8 +1237,8 @@ Qed.
     аргумент — [0], а требуется [1]. *)
 Lemma dependency_long_right_impossible_all_bounds : forall bound level,
   ~ uniform bound level
-    (SI.counterexample_derived ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_derived ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment (PF.GAtom 1 (Cst 1)).
 Proof.
   intros bound level U.
@@ -1253,15 +1258,15 @@ Qed.
 Lemma dependency_long_derived_height_gap_all_bounds : forall bound level height,
   height <= 7 ->
   ~ bounded_uniform height bound level
-    (SI.counterexample_derived ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_derived ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_continuation).
 Proof.
   intros bound level height Le U.
   assert (Raised : bounded_uniform 7 bound level
-    (SI.counterexample_derived ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_derived ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (PF.GOr (dependency_pure_truth_spine 7) (PF.GAtom 1 (Cst 1)))).
   { eapply (proj1 bounded_uniform_height_mono); [|exact Le].
@@ -1350,9 +1355,9 @@ Definition dependency_long_actual_context : RF.context :=
 
 (** Его чистый перевод содержит именно ранее исследованный факт [1(0)]. *)
 Lemma dependency_long_actual_context_translation :
-  RuleSearchBridge.translate_context dependency_long_actual_context =
-  SI.counterexample_derived ::
-    RuleSearchBridge.translate_context DGLex.lexical_program.
+  RuleTranslationContext.translate_context dependency_long_actual_context =
+  SIE.counterexample_derived ::
+    RuleTranslationContext.translate_context DGLex.lexical_program.
 Proof.
   unfold dependency_long_actual_context.
   rewrite dependency_long_actual_derived. reflexivity.
@@ -1382,15 +1387,15 @@ Theorem dependency_long_actual_answer_no_height_descent :
     local_symbolic_rule DGLex.lexical_query 1 DGLex.lexical_premise
       DGLex.lexical_conclusion dependency_long_continuation ctx env old level) /\
   bounded_uniform 7 0 0
-    (RuleSearchBridge.translate_context DGLex.lexical_program)
+    (RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment (RuleTranslation.translate_goal dependency_long_rule) /\
   (forall height, height <= 7 ->
     ~ bounded_uniform height 1 0
-      (RuleSearchBridge.translate_context dependency_long_actual_context)
+      (RuleTranslationContext.translate_context dependency_long_actual_context)
       Empty_set closed_environment
       (RuleTranslation.translate_goal dependency_long_continuation)) /\
   bounded_uniform 8 1 0
-    (RuleSearchBridge.translate_context dependency_long_actual_context)
+    (RuleTranslationContext.translate_context dependency_long_actual_context)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_continuation).
 Proof.
@@ -1414,21 +1419,21 @@ Qed.
 Lemma dependency_long_short_source_forces_right : forall height,
   height <= 7 ->
   bounded_uniform height 0 0
-    (SI.counterexample_law ::
-      RuleSearchBridge.translate_context DGLex.lexical_program)
+    (SIE.counterexample_law ::
+      RuleTranslationContext.translate_context DGLex.lexical_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_continuation) ->
   exists branch_height, branch_height < height /\
     bounded_uniform branch_height 0 0
-      (SI.counterexample_law ::
-        RuleSearchBridge.translate_context DGLex.lexical_program)
+      (SIE.counterexample_law ::
+        RuleTranslationContext.translate_context DGLex.lexical_program)
       Empty_set closed_environment (PF.GAtom 1 (Cst 1)).
 Proof.
   intros [|height] Bound U.
   - exfalso. exact (bounded_uniform_zero_observation _ _ _ _ _ _ _ U eq_refl).
   - change (bounded_uniform (S height) 0 0
-      (SI.counterexample_law ::
-        RuleSearchBridge.translate_context DGLex.lexical_program)
+      (SIE.counterexample_law ::
+        RuleTranslationContext.translate_context DGLex.lexical_program)
       Empty_set closed_environment
       (PF.GOr (dependency_pure_truth_spine 7) (PF.GAtom 1 (Cst 1)))) in U.
     pose proof (bounded_uniform_or_observation _ _ _ _ _ _ _ U) as Choice.
@@ -1443,24 +1448,24 @@ Qed.
     том, что короткий исходный вывод обязательно избирает поиск. *)
 Lemma dependency_long_actual_continuation_forces_left : forall bound level,
   uniform bound level
-    (RuleSearchBridge.translate_context dependency_long_actual_context)
+    (RuleTranslationContext.translate_context dependency_long_actual_context)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_long_continuation) ->
   uniform bound level
-    (RuleSearchBridge.translate_context dependency_long_actual_context)
+    (RuleTranslationContext.translate_context dependency_long_actual_context)
     Empty_set closed_environment (dependency_pure_truth_spine 7).
 Proof.
   intros bound level U.
   change (uniform bound level
-    (RuleSearchBridge.translate_context dependency_long_actual_context)
+    (RuleTranslationContext.translate_context dependency_long_actual_context)
     Empty_set closed_environment
     (PF.GOr (dependency_pure_truth_spine 7) (PF.GAtom 1 (Cst 1)))) in U.
   pose proof (uniform_or_observation _ _ _ _ _ _ U) as Choice.
   change (uniform bound level
-      (RuleSearchBridge.translate_context dependency_long_actual_context)
+      (RuleTranslationContext.translate_context dependency_long_actual_context)
       Empty_set closed_environment (dependency_pure_truth_spine 7) \/
     uniform bound level
-      (RuleSearchBridge.translate_context dependency_long_actual_context)
+      (RuleTranslationContext.translate_context dependency_long_actual_context)
       Empty_set closed_environment (PF.GAtom 1 (Cst 1))) in Choice.
   destruct Choice as [Left|Right]; [exact Left|].
   rewrite dependency_long_actual_context_translation in Right.
@@ -1573,7 +1578,7 @@ Qed.
 Lemma dependency_infinite_source_uniform :
   uniform 0 0
     (solution_context (fun x => LVar x)
-      (RuleSearchBridge.translate_context dependency_infinite_program))
+      (RuleTranslationContext.translate_context dependency_infinite_program))
     Empty_set (solution_environment (fun x => LVar x) closed_environment)
     (solution_goal (fun x => LVar x)
       (RuleTranslation.translate_goal dependency_infinite_root)).
@@ -1595,7 +1600,7 @@ Qed.
 Lemma dependency_infinite_source_bounded :
   bounded_uniform 1 (next_id dependency_rank_state) 0
     (solution_context (fun x => LVar x)
-      (RuleSearchBridge.translate_context dependency_infinite_program))
+      (RuleTranslationContext.translate_context dependency_infinite_program))
     Empty_set (solution_environment (fun x => LVar x) closed_environment)
     (solution_goal (fun x => LVar x)
       (RuleTranslation.translate_goal dependency_infinite_root)).
@@ -1616,13 +1621,13 @@ Theorem dependency_full_hypotheses_allow_infinite_branch :
   store_model (fun x => LVar x) (store dependency_rank_state) /\
   uniform (next_id dependency_rank_state) 0
     (solution_context (fun x => LVar x)
-      (RuleSearchBridge.translate_context dependency_infinite_program))
+      (RuleTranslationContext.translate_context dependency_infinite_program))
     Empty_set (solution_environment (fun x => LVar x) closed_environment)
     (solution_goal (fun x => LVar x)
       (RuleTranslation.translate_goal dependency_infinite_root)) /\
   bounded_uniform 1 (next_id dependency_rank_state) 0
     (solution_context (fun x => LVar x)
-      (RuleSearchBridge.translate_context dependency_infinite_program))
+      (RuleTranslationContext.translate_context dependency_infinite_program))
     Empty_set (solution_environment (fun x => LVar x) closed_environment)
     (solution_goal (fun x => LVar x)
       (RuleTranslation.translate_goal dependency_infinite_root)) /\
@@ -1733,12 +1738,12 @@ Proof. reflexivity. Qed.
 
 (** Запрос имеет конечный чистый вывод на единственном факте. *)
 Lemma dependency_min_query_proof :
-  uniform 0 0 (RuleSearchBridge.translate_context dependency_min_program)
+  uniform 0 0 (RuleTranslationContext.translate_context dependency_min_program)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_min_query).
 Proof.
   eapply U_atom with
-    (c := RuleSearchBridge.translate_closure dependency_min_fact).
+    (c := RuleTranslationContext.translate_closure dependency_min_fact).
   - now left.
   - simpl. constructor. reflexivity.
 Qed.
@@ -1749,7 +1754,7 @@ Qed.
 Theorem dependency_min_no_strict_context :
   forall ctx,
   length ctx < length dependency_min_program ->
-  ~ uniform 0 0 (RuleSearchBridge.translate_context ctx)
+  ~ uniform 0 0 (RuleTranslationContext.translate_context ctx)
     Empty_set closed_environment
     (RuleTranslation.translate_goal dependency_min_query).
 Proof.
@@ -1763,7 +1768,7 @@ Qed.
     позиционных вывода одного атома. Каждый из них отмечает другое
     вхождение как неиспользованное; равенство формул их не склеивает. *)
 Lemma dependency_duplicate_positions_example :
-  let c := RuleSearchBridge.translate_closure dependency_min_fact in
+  let c := RuleTranslationContext.translate_closure dependency_min_fact in
   let origins := [(Some 0, c); (Some 1, c)] in
   dependency_origin_uniform 0 0 origins Empty_set closed_environment
     (PF.GAtom 0 (Cst 0)) [0] /\
@@ -1774,11 +1779,11 @@ Lemma dependency_duplicate_positions_example :
 Proof.
   cbn zeta. repeat split.
   - eapply DOU_atom with (origin := Some 0)
-      (c := RuleSearchBridge.translate_closure dependency_min_fact) (u := []).
+      (c := RuleTranslationContext.translate_closure dependency_min_fact) (u := []).
     + simpl. auto.
     + simpl. constructor. reflexivity.
   - eapply DOU_atom with (origin := Some 1)
-      (c := RuleSearchBridge.translate_closure dependency_min_fact) (u := []).
+      (c := RuleTranslationContext.translate_closure dependency_min_fact) (u := []).
     + simpl. auto.
     + simpl. constructor. reflexivity.
 Qed.

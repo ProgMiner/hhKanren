@@ -1,13 +1,14 @@
+Require TermBinders.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNormal
   Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniform
-  Rule.RuleFormulas Rule.RuleTranslation Rule.RuleGuard Rule.RuleInstantiation
+  Rule.RuleFormulas Rule.RuleTranslationSyntax Rule.RuleGuard Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Pure.Uniform.PureUniformLemmaReuse.
 
 Module RF := RuleFormulas.
-Module RT := RuleTranslation.
+Module RT := RuleTranslationSyntax.
 Module RG := RuleGuard.
 Module RI := RuleInstantiation.
 Module RP := RulePreparation.
@@ -108,33 +109,15 @@ Proof.
   - cbn [RT.guard_close]. apply IHn.
 Qed.
 
-(** Переименование связанных имён тождественно на вложенных
-    runtime-термах: связанных листьев у них нет. Индукция по терму. *)
-Lemma bridge_guard_rename_lift : forall B C (f : B -> C)
-    (u : runtime_term),
-  RG.guard_rename_term f (@lift_runtime B u) = lift_runtime u.
-Proof.
-  intros B C f u; induction u as [x|x|z|c|a IHa b IHb]; simpl;
-    try reflexivity.
-  - destruct z.
-  - now rewrite IHa, IHb.
-Qed.
-
-(** Подстановка логических переменных коммутирует с переименованием
-    связанных переменных в терме: подставляемый runtime-терм не содержит
-    связанных переменных. *)
-Lemma bridge_solution_guard_rename_term : forall B C (f : B -> C)
-    (sig : variable -> runtime_term) (t : term B),
-  solution_term sig (RG.guard_rename_term f t) =
-  RG.guard_rename_term f (solution_term sig t).
-Proof.
-  intros B C f sig t; induction t as [x|x|b|c|a IHa b0 IHb]; simpl.
-  - rewrite (bridge_guard_rename_lift B C f (sig x)). reflexivity.
-  - reflexivity.
-  - reflexivity.
-  - reflexivity.
-  - now rewrite IHa, IHb.
-Qed.
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation bridge_guard_rename_lift :=
+  TermBinders.bridge_guard_rename_lift (only parsing).
+Notation bridge_solution_guard_rename_term :=
+  TermBinders.bridge_solution_guard_rename_term (only parsing).
+Notation env_of_pmap :=
+  TermBinders.env_of_pmap (only parsing).
+Notation bridge_instantiate_rename_open_term :=
+  TermBinders.bridge_instantiate_rename_open_term (only parsing).
 
 (** То же равенство для целей и программных формул, включая кванторы;
     взаимная индукция поднимает переименование под каждый связующий слой. *)
@@ -222,47 +205,6 @@ Proof.
   - now rewrite H, H0.
 Qed.
 
-(** Нормализация термов [θ] совпадает с подстановкой канонической
-    нормальной подстановки: обе заменяют лист [LVar x] вставкой
-    [lift_runtime] нормальной формы [θ(x)] = [θ̂ x]. *)
-Lemma bridge_norm_term_solution : forall (s : StoreImpl.t)
-    (S : store_normalizes s) B (t : term B),
-  RP.norm_term s S t =
-  Terms.solution_term (normal_substitution s S) t.
-Proof.
-  intros s S B t; induction t as [x|x|b|c|a IHa b0 IHb]; simpl;
-    try reflexivity.
-  - now rewrite IHa, IHb.
-Qed.
-
-(** Нормализация целей и программных формул [θ] есть подстановка образов
-    канонической нормальной подстановки [θ̂]. Следствие совпадения
-    определений на листьях. *)
-Lemma bridge_norm_sigma_subst :
-  (forall B (g : RF.goal B), forall s S,
-    RP.norm_goal s S g =
-    RD.sigma_subst_goal (normal_substitution s S) g) /\
-  (forall B (d : RF.clause B), forall s S,
-    RP.norm_clause s S d =
-    RD.sigma_subst_clause (normal_substitution s S) d).
-Proof.
-  apply RF.formula_mutual_ind; intros; simpl.
-  - now rewrite bridge_norm_term_solution.
-  - now rewrite !bridge_norm_term_solution.
-  - reflexivity.
-  - reflexivity.
-  - now rewrite H, H0.
-  - now rewrite H, H0.
-  - now rewrite H.
-  - now rewrite H.
-  - now rewrite H, H0.
-  - now rewrite H, H0, H1, H2.
-  - now rewrite bridge_norm_term_solution.
-  - now rewrite H, bridge_norm_term_solution.
-  - now rewrite H.
-  - now rewrite H, H0.
-Qed.
-
 (** Согласованность перевода с нормализацией: перевод нормализованной
     формулы есть [solution] канонической подстановки от перевода.
     Композиция двух предыдущих результатов. *)
@@ -303,34 +245,6 @@ Proof.
   - reflexivity.
   - reflexivity.
   - destruct b as [b'|].
-    + reflexivity.
-    + apply instantiate_lift_runtime.
-  - reflexivity.
-  - now rewrite IHa, IHb.
-Qed.
-
-(** Окружение для произвольного детектора [pm]: позиции с результатом
-    [None] сопоставляется [v], а позиции с результатом [Some c] — значение
-    [env c]. Оно используется для раскрытия частично открытого терма. *)
-Definition env_of_pmap {B C} (pm : B -> option C) (v : runtime_term)
-    (env : environment C) : environment B :=
-  fun b => match pm b with
-           | None => v
-           | Some c => env c
-           end.
-
-(** Инстанцирование после частичного открытия терма совпадает с чтением
-    исходного терма через окружение [env_of_pmap]. *)
-Lemma bridge_instantiate_rename_open_term : forall B C
-    (pm : B -> option C) (v : runtime_term) (env : environment C)
-    (u : term B),
-  instantiate env (RI.rename_open_term pm v u) =
-  instantiate (env_of_pmap pm v env) u.
-Proof.
-  intros B C pm v env u; induction u as [x|x|b|c|a IHa b0 IHb]; simpl.
-  - reflexivity.
-  - reflexivity.
-  - cbv [env_of_pmap]. destruct (pm b) as [c'|].
     + reflexivity.
     + apply instantiate_lift_runtime.
   - reflexivity.
@@ -597,46 +511,30 @@ Fixpoint binders_opt_back (m : nat) {B : Type}
 (** Позиции телескопа: [iter_opt m c] — ядро [c] на глубине [m] в
     [binders m (option B)]; [tele_some m b] — контекстное имя в
     [binders m B]. Обе вычислимы. *)
-Fixpoint iter_opt (m : nat) {B : Type} (c : option B)
-    : RF.binders m (option B) :=
-  match m with
-  | O => c
-  | S m' => Some (iter_opt m' c)
-  end.
+Definition iter_opt (m : nat) {B : Type} (c : option B)
+    : RF.binders m (option B) := RF.binders_outer m c.
 
 (** Внешнее связанное имя [b], поднятое под [m] слоёв телескопа. *)
-Fixpoint tele_some (m : nat) {B : Type} (b : B) : RF.binders m B :=
-  match m with
-  | O => b
-  | S m' => Some (tele_some m' b)
-  end.
-
-(** Перекодировка скобок поднимает ядро [Some]. *)
-Lemma binders_opt_back_iter : forall m B (c : option B),
-  binders_opt_back m (Some (iter_opt m c)) = iter_opt m (Some c).
-Proof.
-  induction m as [|m IHm]; intros B c; simpl.
-  - reflexivity.
-  - rewrite IHm. reflexivity.
-Qed.
+Notation tele_some := RF.binders_outer (only parsing).
 
 (** Перекодировка сдвинутой контекстной позиции (Some-форма). *)
 Lemma binders_opt_back_tele_some : forall m B (b : B),
-  binders_opt_back m (Some (tele_some m b)) = iter_opt m (Some b).
+  binders_opt_back m (Some (tele_some m b)) = tele_some m (Some b).
 Proof.
   induction m as [|m IHm]; intros B b; simpl.
   - reflexivity.
   - rewrite IHm. reflexivity.
 Qed.
 
+(** Перекодировка скобок поднимает ядро [Some]. *)
+Lemma binders_opt_back_iter : forall m B (c : option B),
+  binders_opt_back m (Some (tele_some m c)) = tele_some m (Some c).
+Proof. intros m B c. exact (binders_opt_back_tele_some m (option B) c). Qed.
+
 (** На типе [option B] итерация [tele_some] совпадает с [iter_opt]. *)
 Lemma tele_some_iter_opt : forall m B (c : option B),
   tele_some m c = iter_opt m c.
-Proof.
-  induction m as [|m IHm]; intros B c; simpl.
-  - reflexivity.
-  - rewrite IHm. reflexivity.
-Qed.
+Proof. reflexivity. Qed.
 
 (** Итерация сдвига переводит Some-телескоп глубины [k] в Some-телескоп
     глубины [S k]: каждый слой [RD.shLift] добавляет один [Some]. *)
@@ -653,23 +551,19 @@ Qed.
 (** Итерация сдвига на [iter_opt]: после [k] шагов получается ровно
     [iter_opt (S k)], то есть один дополнительный слой [Some]. *)
 Lemma sh_iter_iter_opt : forall (k : nat) (Y : Type) (c : option Y),
-  sh_iter k (iter_opt k c) = iter_opt (S k) c.
-Proof.
-  induction k as [|k IH]; intros Y c.
-  - reflexivity.
-  - cbn [sh_iter shLift iter_opt]. rewrite IH. reflexivity.
-Qed.
+  sh_iter k (tele_some k c) = tele_some (S k) c.
+Proof. intros; apply sh_iter_tele_some. Qed.
 
 (** Перекодировка итерации глубины [S k] даёт [iter_opt k (Some X)]:
     дополнительный слой [Some] сохраняется в базовом аргументе.
     Индукция по [k] проходит под конструктором [Some]. *)
 Lemma bob_iter_succ : forall (k : nat) (Y : Type) (X : option Y),
-  binders_opt_back k (iter_opt (S k) X) = iter_opt k (Some X).
+  binders_opt_back k (tele_some (S k) X) = tele_some k (Some X).
 Proof.
   induction k as [|k IH]; intros Y X.
   - reflexivity.
-  - change (Some (binders_opt_back k (iter_opt (S k) X)) =
-      Some (iter_opt k (Some X))).
+  - change (Some (binders_opt_back k (tele_some (S k) X)) =
+      Some (tele_some k (Some X))).
     rewrite IH. reflexivity.
 Qed.
 
@@ -795,7 +689,7 @@ Qed.
     есть позиция [iter_opt m None] (обе — [Some^m None] в
     [option^{m+1} B]). Индукция по [m]. *)
 Lemma binders_opt_back_ms : forall m (B : Type),
-  @binders_opt_back m B (@ms_iter m B O) = @iter_opt m B (@None B).
+  @binders_opt_back m B (@ms_iter m B O) = tele_some m (@None B).
 Proof.
   induction m as [|m IHm]; intros B; simpl.
   - reflexivity.
@@ -808,7 +702,7 @@ Qed.
 Lemma env_tele_track_context : forall theta qs B (env : environment B)
     (w : runtime_term) (b : B),
   env_tele theta qs (extend_environment w env)
-    (iter_opt (length qs) (Some b)) =
+    (tele_some (length qs) (Some b)) =
   env_tele theta qs env (tele_some (length qs) b).
 Proof.
   intros theta qs.
@@ -817,7 +711,6 @@ Proof.
   - simpl.
     rewrite binders_opt_back_iter.
     rewrite (IH (option B) (extend_environment w env) (theta y) (Some b)).
-    rewrite tele_some_iter_opt.
     rewrite binders_opt_back_tele_some.
     rewrite (IH B env w b).
     rewrite (IH B env (theta y) b).
@@ -830,7 +723,7 @@ Qed.
 Lemma env_tele_track_none : forall theta qs B (env : environment B)
     (w : runtime_term),
   env_tele theta qs (extend_environment w env)
-    (iter_opt (length qs) None) = w.
+    (tele_some (length qs) None) = w.
 Proof.
   intros theta qs.
   induction qs as [|y qs' IH]; intros B env w; simpl.
@@ -838,7 +731,6 @@ Proof.
   - rewrite binders_opt_back_iter.
     rewrite (env_tele_track_context theta qs' (option B)
       (extend_environment w env) (theta y) None).
-    rewrite tele_some_iter_opt.
     rewrite (IH B env w).
     reflexivity.
 Qed.
@@ -857,7 +749,6 @@ Proof.
     rewrite binders_opt_back_iter.
     rewrite (env_tele_track_context theta qs'' (option B)
       (extend_environment (theta x) env) (theta y) None).
-    rewrite tele_some_iter_opt.
     rewrite <- binders_opt_back_ms.
     exact (IH B env).
 Qed.
@@ -1194,13 +1085,13 @@ Proof.
       rewrite sh_iter_tele_some.
       change (binders_opt_back k (Some (tele_some k c)) =
         tele_some k (Some c)).
-      rewrite binders_opt_back_tele_some, tele_some_iter_opt. reflexivity.
+      rewrite binders_opt_back_tele_some. reflexivity.
     + simpl.
       rewrite sh_iter_tele_some.
       change (binders_opt_back k
         (Some (tele_some k (Some (fold_tele theta xs'' 0 c)))) =
         tele_some k (Some (Some (fold_tele theta xs'' 0 c)))).
-      rewrite binders_opt_back_tele_some, tele_some_iter_opt. reflexivity.
+      rewrite binders_opt_back_tele_some. reflexivity.
 Qed.
 
 (** Каждая позиция либо маркер нового слоя, либо сдвиг прежней позиции. *)
@@ -1331,11 +1222,9 @@ Proof.
           change (env_tele theta us (extend_environment (theta z) (fold_extend theta zs' E))
             (tele_some (length us) (Some (fold_tele theta zs' 0 c))) =
             env_tele theta us E (tele_some (length us) c)).
-          rewrite tele_some_iter_opt.
           refine (eq_trans (env_tele_track_context theta us (opt_iter (length zs') B)
             (fold_extend theta zs' E) (theta z) (fold_tele theta zs' 0 c)) _).
           apply IHc. }
-      rewrite tele_some_iter_opt.
       refine (eq_trans (env_tele_track_context theta us (opt_iter (length xs') B)
         (fold_extend theta xs' env) (theta x) (fold_tele theta xs' 0 c)) _).
       apply (Cons xs' env).

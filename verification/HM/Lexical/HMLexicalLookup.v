@@ -250,11 +250,6 @@ Proof.
   - exact D.
 Qed.
 
-(** Одновременное решение не меняет закрытый индекс де Брейна. *)
-Lemma hm_index_instance : forall rho i,
-    instance rho (hm_index i) = hm_index i.
-Proof. intros rho i. induction i; simpl; auto. now rewrite IHi. Qed.
-
 (** Та же теорема непосредственно для атома после произвольной подстановки:
     его результатом является образ [name], а не исходный терм. Никакой
     границы на идентификаторы или уровни образов не предполагается. *)

@@ -1,6 +1,6 @@
 Require Import tests.RuleRankedConcreteExamples.
 (** Проверка предположений производственного модуля. *)
-Require Import Rule.Reduction.Ranked.RuleReductionRankedConcrete.
+Require Import tests.RuleReductionRankedConcrete.
 
 Print Assumptions concrete_symbolic_match.
 Print Assumptions concrete_matched_derived.

@@ -12,8 +12,13 @@ Require Export Pure.PureSolution Pure.Uniform.PureUniformObservations
 
     Цель lifting — перейти от конечного равномерного вывода секвенции,
     преобразованной решением [rho], к ответу любого данного исполнения.
-    Ответ должен удовлетворять [represents_below] на исходной границе;
-    это условие факторизации не требует буквального равенства ответа [rho].
+    По [represents_below bound rho out] существует подстановка [residual],
+    удовлетворяющая [scoped_instance] и моделирующая [store out].
+    Для всякой переменной [x] с [fst x < bound] (на любом
+    уровне) и всякой её нормальной формы [u] в [store out] выполняется
+    [rho x = instance residual u]. Остаток выбирается до [x] и [u],
+    а не отдельно для каждого наблюдения. Граница здесь — входной
+    счётчик [next_id s], а не счётчик ответа [next_id out].
     Здесь выделены базовые случаи истины и равенства, а также перенос через
     дизъюнкцию и гипотетическую цель. *)
 
@@ -132,69 +137,4 @@ Proof.
   intros g Closed. unfold leaf_wf. simpl. split.
   - split; [|split]; intros x t H; rewrite StoreImpl.lookup_empty in H; discriminate.
   - split; [constructor|]. split; [intros []|exact Closed].
-Qed.
-
-(** Свойство lifting квантифицирует по контексту, окружению, состоянию,
-    допустимой модели хранилища [rho] и исполнению. При корректном листе и
-    равномерном выводе преобразованной секвенции оно требует конечного
-    вхождения представляющего ответа в каждом таком исполнении. *)
-Definition lifting_property {B} (g : goal B) : Prop :=
-  forall d (env : environment B) level s rho tr,
-    leaf_wf d env level g s -> store_model rho (store s) ->
-    scoped_instance rho ->
-    uniform (next_id s) level (solution_context rho d) B
-      (solution_environment rho env) (solution_goal rho g) ->
-    executes (Running (Leaf d env level g s)) tr ->
-    exists out, in_stream (Answer out) tr /\
-      represents_below (next_id s) rho out.
-
-(** Полнота дизъюнкции следует из полноты обеих ветвей и справедливости
-    чередования, даже при бесконечном исполнении другой ветви. *)
-Lemma lifting_or : forall B (a b : goal B),
-    lifting_property a -> lifting_property b -> lifting_property (GOr a b).
-Proof.
-  intros B a b IA IB d env level s rho tr W M SC U Ex.
-  assert (WA : leaf_wf d env level a s).
-  { unfold leaf_wf in *; simpl in *; tauto. }
-  assert (WB : leaf_wf d env level b s).
-  { unfold leaf_wf in *; simpl in *; tauto. }
-  destruct (structural_execution_exists _ _
-    (@leaf_structural_initial B d env level a s WA))
-    as [lt L].
-  destruct (structural_execution_exists _ _
-    (@leaf_structural_initial B d env level b s WB))
-    as [rt R].
-  pose proof (uniform_or_observation _ _ _ _ _ _ U) as O.
-  simpl in O. destruct O as [A|B0].
-  - destruct (IA d env level s rho lt WA M SC A L) as [out [In Rep]].
-    exists out; split; [|exact Rep].
-    eapply disjunction_fair; [exact L|exact R|exact Ex|left; exact In].
-  - destruct (IB d env level s rho rt WB M SC B0 R) as [out [In Rep]].
-    exists out; split; [|exact Rep].
-    eapply disjunction_fair; [exact L|exact R|exact Ex|right; exact In].
-Qed.
-
-(** Добавление гипотезы согласуется с преобразованием контекста; после
-    единственного служебного шага применяется полнота тела. *)
-Lemma lifting_implies : forall B (c : clause B) (a : goal B),
-    lifting_property a -> lifting_property (GImplies c a).
-Proof.
-  intros B c a IH d env level s rho tr W M SC U Ex.
-  pose proof (uniform_implies_observation _ _ _ _ _ _ U) as Body.
-  simpl in Body.
-  inversion Ex; subst.
-  match goal with
-  | H : step (Leaf d env level (GImplies c a) s) _ _ |- _ =>
-      destruct (step_unique _ _ _ _ _ H (Step_implies B d env level c a s))
-        as [E C]; subst
-  end.
-  destruct (IH
-    ({| closure_binders := B; closure_clause := c; closure_env := env |} :: d)
-    env level s rho rest) as [out [In Rep]].
-  - now apply implies_leaf_wf.
-  - exact M.
-  - exact SC.
-  - exact Body.
-  - exact H1.
-  - exists out; split; [now constructor|exact Rep].
 Qed.

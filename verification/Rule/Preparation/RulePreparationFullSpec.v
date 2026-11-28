@@ -26,24 +26,14 @@ Module FI := RuleMatchingSyntaxFullInvariant.
     Модуль следует за [RuleSearch] и [RulePreparationDerive] в графе зависимостей:
     сам [RulePreparation] уже использует формульную спецификацию matcher. *)
 
-(** Поднятие runtime-терма в пустой тип связанных имён оставляет его неизменным. *)
-Lemma lift_runtime_empty_identity : forall (t : runtime_term),
-  (lift_runtime t : runtime_term) = t.
-Proof.
-  induction t as [x|x|b|c|a IHa b IHb];
-    cbn [lift_runtime]; try reflexivity.
-  - destruct b.
-  - now rewrite IHa, IHb.
-Qed.
-
 (** Все образы корректного окружения проходят формульную проверку. *)
 Lemma runtime_env_formula_wf : forall B bound level (env : environment B),
   PF.environment_wf bound level env ->
   forall b, PF.formula_term_wf bound level (env b).
 Proof.
   intros B bound level env Env b.
-  pose proof (RD.lift_runtime_wf bound level Empty_set (env b) (Env b)) as H.
-  rewrite lift_runtime_empty_identity in H. exact H.
+  pose proof (PureFormulas.lift_runtime_wf bound level Empty_set (env b) (Env b)) as H.
+  rewrite lift_runtime_runtime in H. exact H.
 Qed.
 
 (** Логическое вхождение в корректный терм имеет идентификатор ниже границы. *)

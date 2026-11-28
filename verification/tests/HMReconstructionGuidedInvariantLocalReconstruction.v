@@ -7,6 +7,7 @@ Require Import Terms Pure.PureFormulas Pure.PureSolution HM.Program.HMProgram
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicInterface.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module SI := RulePreparationSymbolicInterface.

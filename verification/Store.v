@@ -1,7 +1,7 @@
 From Stdlib Require Import List Arith Bool Lia Sorting.Permutation
   Sorting.Sorted Sorting.Mergesort.
 Import ListNotations.
-Require Import Terms.
+Require Import Terms Renaming.
 
 (** * Конечное хранилище связей
 
@@ -206,3 +206,138 @@ Module StoreImpl : STORE.
       intro x; rewrite !keys_spec, H; reflexivity.
   Qed.
 End StoreImpl.
+
+(** ** Видимые связи и отслеживаемые имена
+
+    Эти свойства зависят только от результатов [lookup], а не от скрытых
+    записей реализации. Расширение сохраняет прежние видимые связи;
+    отсутствие проверяет и ключи, и термы, на которые они указывают. *)
+
+(** Идентификаторы видимых ключей и переменных в их значениях строго меньше
+    границы. Это ограничение понадобится при выделении свежей переменной. *)
+Definition store_below n (s : StoreImpl.t) :=
+  forall x t, StoreImpl.lookup x s = Some t -> fst x < n /\ ids_below n t.
+
+(** Граница ограничивает не только значения связей, но и их ключи. Поэтому
+    переменная с идентификатором на границе или выше ещё не связана: в противном
+    случае найденная запись противоречила бы [store_below]. *)
+Lemma lookup_above_bound : forall n s x,
+    store_below n s -> n <= fst x -> StoreImpl.lookup x s = None.
+Proof.
+  intros n s x B X; destruct (StoreImpl.lookup x s) as [u|] eqn:L; auto.
+  destruct (B _ _ L); lia.
+Qed.
+
+(** В целевом хранилище нет лишних видимых ключей, в том числе в промежутке
+    сдвига. В обе стороны сравниваются только видимые записи. *)
+Definition search_store_rel (f : variable -> variable)
+    (s s' : StoreImpl.t) :=
+  (forall x, StoreImpl.lookup (f x) s' =
+    option_map (search_rename_term f) (StoreImpl.lookup x s)) /\
+  (forall y t, StoreImpl.lookup y s' = Some t -> exists x, y = f x).
+
+(** Видимые обновления связанных хранилищ согласованы при инъективном
+    переименовании; затенённые записи не рассматриваются. *)
+Lemma search_store_set_rel : forall f st st' x t,
+    (forall a b, f a = f b -> a = b) -> search_store_rel f st st' ->
+    search_store_rel f (StoreImpl.set x t st)
+      (StoreImpl.set (f x) (search_rename_term f t) st').
+Proof.
+  intros f st st' x t Inj [Forward Range]. split.
+  - intros y. destruct (variable_eq_dec y x) as [->|N].
+    + now rewrite !StoreImpl.lookup_set_eq.
+    + rewrite !StoreImpl.lookup_set_neq; try exact N.
+      * apply Forward.
+      * intro E; apply N, Inj; exact E.
+  - intros y u L. destruct (variable_eq_dec y (f x)) as [->|N].
+    + exists x; reflexivity.
+    + rewrite StoreImpl.lookup_set_neq in L by exact N. eauto.
+Qed.
+
+(** Хранилище, полностью лежащее ниже старой границы, связано само с собой;
+    отсутствие записей выше границы исключает ключи в промежутке сдвига. *)
+Lemma search_old_store : forall n m st,
+    n <= m -> store_below n st ->
+    search_store_rel (search_rename_var n m) st st.
+Proof.
+  intros n m st NM Below. split.
+  - intros [i l]. destruct (lt_dec i n) as [Old|New].
+    + rewrite search_rename_var_old by (simpl; lia).
+      destruct (StoreImpl.lookup (i, l) st) as [t|] eqn:E;
+        simpl; [|reflexivity].
+      f_equal. symmetry. apply search_old_runtime. exact (proj2 (Below _ _ E)).
+    + assert (F : n <= fst (search_rename_var n m (i, l))).
+      { unfold search_rename_var, rename_shift; simpl.
+        assert ((i <? n) = false) by (apply Nat.ltb_ge; lia).
+        rewrite H; lia. }
+      rewrite (lookup_above_bound n st _ Below F).
+      rewrite (lookup_above_bound n st (i, l) Below) by (simpl; lia).
+      reflexivity.
+  - intros y t H. exists y. symmetry. apply search_rename_var_old.
+    exact (proj1 (Below _ _ H)).
+Qed.
+
+(** Расширение сохраняет все прежние видимые связи без изменения значений. *)
+Definition lookup_extends (s out : StoreImpl.t) : Prop :=
+  forall x t, StoreImpl.lookup x s = Some t -> StoreImpl.lookup x out = Some t.
+
+(** Сохранение связей транзитивно; достаточно последовательно применить его. *)
+Lemma lookup_extends_trans : forall s mid out,
+    lookup_extends s mid -> lookup_extends mid out -> lookup_extends s out.
+Proof. unfold lookup_extends; eauto. Qed.
+
+(** Добавление свободного ключа действительно является расширением. Условие
+    свободы существенно: иначе установка могла бы затенить старое значение.
+    Для остальных ключей поиск не меняется. *)
+Lemma lookup_extends_cons : forall x t s,
+    StoreImpl.lookup x s = None -> lookup_extends s (StoreImpl.set x t s).
+Proof.
+  intros x t s Fresh y u L.
+  destruct (variable_eq_dec y x) as [E | E].
+  - subst; congruence.
+  - now rewrite StoreImpl.lookup_set_neq.
+Qed.
+
+(** Ни одно отслеживаемое имя не встречается в ключах или в образах. *)
+Definition store_absent (vs : list variable) (st : StoreImpl.t) : Prop :=
+  (forall v, In v vs -> StoreImpl.lookup v st = None) /\
+  (forall x t, StoreImpl.lookup x st = Some t ->
+     forall v, In v vs -> ~ occurs v t).
+
+(** Пустое хранилище не содержит ни одного имени. *)
+Lemma store_absent_empty : forall vs, store_absent vs StoreImpl.empty.
+Proof.
+  intros vs; split.
+  - intros v _; apply StoreImpl.lookup_empty.
+  - intros x t L; rewrite StoreImpl.lookup_empty in L; discriminate L.
+Qed.
+
+(** Если ключ [x] и образ [u] не содержат отслеживаемых имён, обновление
+    сохраняет их отсутствие. Свобода [x] в хранилище не требуется: прежнее
+    значение этого ключа может быть затенено, поиск других ключей неизменен. *)
+Lemma store_absent_set : forall vs st x u,
+    store_absent vs st ->
+    ~ In x vs ->
+    rt_absent vs u ->
+    store_absent vs (StoreImpl.set x u st).
+Proof.
+  intros vs st x u [Keys Imgs] Xnotin Unot; split.
+  - intros v I. destruct (variable_eq_dec v x) as [E|E].
+    + subst v; exfalso; exact (Xnotin I).
+    + rewrite StoreImpl.lookup_set_neq by exact E. apply Keys; exact I.
+  - intros y t L v I.
+    destruct (variable_eq_dec y x) as [E|E].
+    + subst y; rewrite StoreImpl.lookup_set_eq in L; injection L as E2; subst t.
+      exact (Unot v I).
+    + rewrite StoreImpl.lookup_set_neq in L by exact E.
+      exact (Imgs y t L v I).
+Qed.
+
+(** Одношаговый образ логической переменной: отсутствующая запись
+    оставляет переменную на месте; найденный терм не разыменовывается. *)
+Definition store_lookup_instance (sigma : StoreImpl.t)
+    (x : variable) : runtime_term :=
+  match StoreImpl.lookup x sigma with
+  | Some t => t
+  | None => LVar x
+  end.

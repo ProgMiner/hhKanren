@@ -2,7 +2,7 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution Unification.Unification
   HM.Cover.HMCoverEncoding HM.Cover.HMCoverWitness
-  HM.Cover.HMCoverGeneralization HM.Lexical.HMLexicalReplay
+  HM.Cover.HMCoverGeneralization HM.Program.HMProgram
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Preparation.RulePreparationDerive
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
@@ -313,7 +313,7 @@ Qed.
     без дополнительных ограничений. *)
 Lemma hm_cover_decode_avoids_constants :
     forall t base xs,
-    (forall c, In c (hm_cover_term_constants t) ->
+    (forall c, In c (term_constants t) ->
       c < base \/ base + length xs <= c) ->
     hm_cover_decode base xs t = t.
 Proof.
@@ -344,7 +344,7 @@ Lemma hm_cover_factored_old_term_agree :
     same_below bound model rho ->
     SI.symbolic_factor factor_bound model pi epsilon ->
     SI.symbolic_factor factor_bound rho pi delta ->
-    (forall c, In c (hm_cover_term_constants (instance rho t)) ->
+    (forall c, In c (term_constants (instance rho t)) ->
       c < base \/ base + length xs <= c) ->
     hm_cover_decode base xs (instance epsilon (instance pi t)) =
       instance delta (instance pi t).
@@ -375,7 +375,7 @@ Theorem hm_cover_old_term_free_alias :
     SI.symbolic_factor factor_bound model pi epsilon ->
     SI.symbolic_factor factor_bound rho pi delta ->
     SI.symbolic_factor factor_bound pi mu gamma ->
-    (forall c, In c (hm_cover_term_constants (instance rho t)) ->
+    (forall c, In c (term_constants (instance rho t)) ->
       c < base \/ base + length xs <= c) ->
     In y (term_logical_support (instance mu t)) ->
     hm_cover_decode base xs (instance epsilon (gamma y)) =

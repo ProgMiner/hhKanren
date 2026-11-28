@@ -1,7 +1,7 @@
 From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Store Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
-  HM.Positions.HMPositionsIndexed HM.Positions.HMPositionsFamily
+  HM.Positions.HMPositionsFamily
   HM.Lexical.HMLexicalEnvironment
   HM.Lexical.HMLexicalTelescope HM.Lexical.HMLexicalStack
   HM.Constraints.HMConstraintsExtraction HM.Constraints.HMConstraintsLayout
@@ -12,6 +12,7 @@ Require Import Terms Store Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HML
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicGeneralization.
 Require Rule.Preparation.RulePreparationDerive.
+Require Import HM.Lexical.HMLexicalSuppliedFrames.
 
 Module RF := RuleFormulas.
 Module SG := RulePreparationSymbolicGeneralization.
@@ -122,20 +123,6 @@ Proof.
     eapply hm_application_linear_origin_let; eauto.
     eapply hm_family_context_fresh_raw_stack; eauto using
       hm_family_origin_is_raw, hm_application_linear_origin_origin.
-Qed.
-
-(** На любой достижимой позиции все локальные кадры имеют именно это
-    линейное происхождение, независимо от успешности поиска. *)
-Theorem hm_application_reachable_linear_origin :
-    forall e t old level alpha rho p,
-    hm_indexed_family e t old level alpha rho p ->
-    hm_application_position_linear_origin p.
-Proof.
-  intros e t old level alpha rho p Reach.
-  unfold hm_indexed_family in Reach. induction Reach.
-  - exists [], []. split; [reflexivity|constructor].
-  - eapply hm_application_step_linear_origin; [exact H| |exact IHReach].
-    eapply hm_family_reachable_position_fresh. exact Reach.
 Qed.
 
 (** Линейная сырая клауза после помеченного перевода сохраняет
@@ -283,26 +270,6 @@ Proof.
   - now apply hm_constraint_stack_observed.
   - now apply hm_application_constraint_stack_lexical with (theta := theta)
       (frames := frames).
-Qed.
-
-(** Корень без внешних схем получает общие кадры из сырой истории. *)
-Theorem hm_application_reachable_common_frames :
-    forall e t old level alpha rho p,
-    hm_indexed_family e t old level alpha rho p ->
-    exists names locals frames,
-      hm_family_position_context p = locals ++ hm_context /\
-      hm_application_linear_origin names locals /\
-      hm_layout_stack_linear frames /\
-      forall theta,
-        hm_constraint_stack theta names frames
-          (marked_solution_context theta (marked_translate_context locals)) /\
-        hm_observed_stack theta names frames
-          (marked_solution_context theta (marked_translate_context locals)) /\
-        hm_lexical_stack names
-          (marked_solution_context theta (marked_translate_context locals)).
-Proof.
-  intros. apply hm_application_origin_common_frames.
-  eapply hm_application_reachable_linear_origin; eauto.
 Qed.
 
 (** Один фактный телескоп не может одновременно иметь два различных

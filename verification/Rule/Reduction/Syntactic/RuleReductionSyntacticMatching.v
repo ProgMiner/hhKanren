@@ -73,34 +73,6 @@ Module MS := Matching.MatchingSoundness.
 
     Ни аксиом, ни [FE], ни [Eqdep], ни [proof_irrelevance] не используется. *)
 
-(** ** 0. Вспомогательные факты о чистом слое
-
-    [lift_runtime] вкладывает runtime-терм в произвольный тип имён; на самом
-    runtime-терме это вложение тождественно. Поэтому стандартная подстановка
-    [solution_term] на runtime-термах совпадает с [instance]. *)
-
-(** Вложение runtime-терма в тип термов с пустым типом связанных имён
-    возвращает исходный терм. *)
-Lemma lift_runtime_id : forall (t : runtime_term), lift_runtime t = t.
-Proof.
-  intros t; induction t as [x|x|z|c|a IHa b IHb]; simpl; try reflexivity.
-  - destruct z.
-  - now rewrite IHa, IHb.
-Qed.
-
-(** Для любой подстановки логических переменных стандартная операция
-    [solution_term] на runtime-терме совпадает с [instance]. *)
-Lemma solution_term_runtime : forall (rho : variable -> runtime_term)
-    (t : runtime_term),
-  solution_term rho t = instance rho t.
-Proof.
-  intros rho t; induction t as [x|x|z|c|a IHa b IHb]; simpl;
-    unfold instance; simpl; try reflexivity.
-  - rewrite lift_runtime_id. reflexivity.
-  - destruct z.
-  - now rewrite IHa, IHb.
-Qed.
-
 (** ** 1. Чтение дерева как чистой формулы
 
     Дерево [goal_tree Empty_set] поддерживаемого фрагмента читается как
@@ -570,9 +542,6 @@ Proof.
   exact E.
 Qed.
 
-(** ** Отчёт об основаниях
-
-    Формульное равенство подготовки и его частные следствия доказаны без
-    аксиом. Общая корректность
-    Rule-поиска, истинность секвенции, семантика правила [GRule] и свойства
-    производной программной формулы здесь не утверждаются. *)
+(** Формульное равенство описывает результат подготовки. Его можно
+    переносить между связанными состояниями, не отождествляя это
+    равенство с истинностью секвенции или с корректностью поиска. *)

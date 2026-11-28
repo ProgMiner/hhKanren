@@ -1,6 +1,7 @@
 From Stdlib Require Import List Arith.
 Import ListNotations.
-Require Import Terms Pure.PureFormulas Unification.Unification HM.Program.HMProgram
+Require Import Terms Pure.PureFormulas Unification.UnificationEquations
+  HM.Program.HMProgram
   HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay
   HM.Constraints.HMConstraintsExtraction HM.Constraints.HMConstraintsLayout
   HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeSyntax

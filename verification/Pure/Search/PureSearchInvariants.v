@@ -1,7 +1,8 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Export Pure.Search.PureSearch.
-Require Import Terms Pure.PureFormulas Streams Unification.Unification
+Require Import Terms Pure.PureFormulas Streams Substitution.SubstitutionNormal
+  Unification.Unification
   Unification.UnificationSoundness.
 
 (** * Инварианты чистого поиска
@@ -12,10 +13,9 @@ Require Import Terms Pure.PureFormulas Streams Unification.Unification
     следует будущая готовность, используемая при построении исполнения; ни
     инвариант, ни готовность сами по себе не обещают появления ответа. *)
 
-(** Состояние имеет свежий счётчик, нормализуемое и корректное по области
-    видимости хранилище; область проверяется относительно каждого ключа. *)
-Definition state_wf s :=
-  fresh_state s /\ store_normalizes (store s) /\ scoped_store (store s).
+(** Чистый поиск использует общий инвариант состояния. *)
+Notation state_wf := search_state_wf (only parsing).
+
 (** Корректность листа объединяет инвариант состояния и корректность контекста,
     окружения и цели относительно его счётчика и уровня. *)
 Definition leaf_wf {B} d (env : environment B) level (g : goal B) s :=
@@ -43,17 +43,6 @@ Definition continuation_wf bound (k : continuation) :=
   environment_wf bound (cont_level k) (cont_env k) /\
   goal_wf bound (cont_level k) (cont_goal k).
 
-(** Увеличение счётчика без изменения хранилища сохраняет корректность
-    состояния: прежние идентификаторы остаются ниже новой границы. *)
-Lemma state_wf_allocate : forall s,
-    state_wf s ->
-    state_wf {| store := store s; next_id := S (next_id s) |}.
-Proof.
-  intros s [F [N S]]; split; [|split; assumption].
-  intros x t L; destruct (F x t L) as [X T]; split; [simpl; lia|].
-  eapply (ids_below_mono (next_id s)); [simpl; lia|exact T].
-Qed.
-
 (** Добавление свежей логической переменной либо eigen-переменной нового
     уровня сохраняет корректность окружения при увеличенном счётчике. Случаи
     нового и прежних имён проверяются отдельно. *)
@@ -73,23 +62,6 @@ Proof.
   - split.
     + unfold ids_below; simpl; intros i [H|[]]; subst; lia.
     + simpl; lia.
-Qed.
-
-(** Успешная унификация термов с ограниченными идентификаторами сохраняет
-    корректность состояния и не уменьшает счётчик. Используются теоремы о
-    нормализации и области хранилища; корректность продолжения не утверждается. *)
-Lemma unification_state_wf : forall a b s out,
-    state_wf s -> ids_below (next_id s) a -> ids_below (next_id s) b ->
-    unify [(a, b)] s (Some out) ->
-    state_wf out /\ next_id s <= next_id out.
-Proof.
-  intros a b s out [F [N S]] A B U.
-  assert (E : equations_below (next_id s) [(a,b)]).
-  { constructor; [simpl; auto|constructor]. }
-  destruct (unify_preserves_store_normalization _ _ _ U F E N)
-    as [F' [L [N' _]]]. split; [|assumption].
-  split; [assumption|]. split; [assumption|].
-  eapply unify_preserves_scoped_store; eauto.
 Qed.
 
 (** Раскрытие импликации корректного листа сохраняет корректность: посылка
@@ -232,6 +204,26 @@ Inductive tree_reaches : search_tree -> search_tree -> Prop :=
 (** Один продолжающийся шаг с последующим конечным префиксом. *)
 | Reaches_step : forall t l u v,
     step t l (Running u) -> tree_reaches u v -> tree_reaches t v.
+
+(** Появление ответа в потоке означает достижимость шага, выдавшего его;
+    индукция по конечному свидетельству принадлежности не требует завершения
+    всего исполнения. *)
+Lemma executes_answer_reaches : forall trace out,
+    in_stream (Answer out) trace -> forall tree,
+    executes (Running tree) trace ->
+    exists reached next, tree_reaches tree reached /\
+      step reached (Answer out) next.
+Proof.
+  intros trace out In; induction In as [x rest|x head rest In IH];
+    intros tree Ex.
+  - inversion Ex; subst. exists tree, next. split; [constructor|assumption].
+  - inversion Ex; subst. destruct next as [|tree'].
+    + match goal with H : executes Stop _ |- _ => inversion H; subst end.
+      inversion In.
+    + match goal with H : executes (Running tree') rest |- _ =>
+        destruct (IH tree' H) as [reached [next' [R S]]] end.
+      exists reached, next'. split; [eapply Reaches_step; eauto|exact S].
+Qed.
 
 (** Одной локальной проверки недостаточно для рассуждения о дальнейшем поиске:
     после шага дерево может измениться. Поэтому требуем готовности каждого

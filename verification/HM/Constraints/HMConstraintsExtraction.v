@@ -67,17 +67,9 @@ Inductive hm_constraint_frame : Type :=
 | hm_cmono : runtime_term -> hm_constraint_frame
 | hm_claw : runtime_term -> hm_constraint_frame.
 
-(** Закон [let] с фиксированным RHS: все его экземпляры используют именно
-    указанное выражение, а не независимо выбранный свидетель. *)
-Definition hm_lexical_law_at (older : list variable) (key : variable)
-    (value : runtime_term) {B} (env : environment B)
-    (c : marked_clause B) : Prop :=
-  (match c in marked_clause C return environment C -> Prop with
-   | MDForall body => fun e =>
-       hm_ground_expression value /\ forall w,
-         hm_lexical_law_instance older key value w (extend_environment w e) body
-   | _ => fun _ => False
-   end) env.
+(** Совместимое имя единой лексической формы с фиксированным RHS. *)
+Notation hm_lexical_law_at := HMLexicalStack.hm_lexical_law_at
+  (only parsing).
 
 (** Закон с фиксированным RHS удовлетворяет исходной лексической форме. *)
 Lemma hm_lexical_law_at_lexical :
@@ -85,8 +77,8 @@ Lemma hm_lexical_law_at_lexical :
     hm_lexical_law_at older key value env c ->
     hm_lexical_law older key env c.
 Proof.
-  intros B c. destruct c; intros env older key value H;
-    cbn [hm_lexical_law_at hm_lexical_law] in *; try contradiction.
+  intros B c env older key value H.
+  apply (proj2 (hm_lexical_law_iff_at B c env older key)).
   now exists value.
 Qed.
 
@@ -95,16 +87,7 @@ Lemma hm_let_law_at : forall value older key,
     hm_ground_expression value ->
     hm_lexical_law_at older key value closed_environment
       (marked_translate_clause (hm_let_law value older key)).
-Proof.
-  intros value older key Ground. cbn [hm_let_law marked_translate_clause
-    hm_lexical_law_at]. split; [exact Ground|].
-  intros w. cbn [hm_lexical_law_instance hm_lexical_law_query typeof args3
-    instantiate extend_environment v0 hm_binding hm_typeof].
-  cbn [marked_translate_goal typeof hm_lexical_law_query args3 instantiate v0
-    extend_environment].
-  repeat rewrite hm_lexical_under_binder_instantiate.
-  repeat split; reflexivity.
-Qed.
+Proof. exact HMLexicalStack.hm_let_law_at. Qed.
 
 (** Фактическое замыкание мономорфного параметра имеет единственную
     атомарную голову с фиксированным ключом и образом символического типа. *)

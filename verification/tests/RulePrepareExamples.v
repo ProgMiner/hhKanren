@@ -100,7 +100,7 @@ Proof.
   intros B env b. cbn [close_goal subst_binders_goal subst_binders_term
     lift_term_env].
   assert (H : forall t : runtime_term,
-      RuleGuard.guard_rename_term (@Some Empty_set) t = lift_runtime t).
+      TermBinders.guard_rename_term (@Some Empty_set) t = lift_runtime t).
   { intros t; induction t as [x|x|x|c|a IHa d IHd]; simpl;
       try reflexivity.
     - destruct x.

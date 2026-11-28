@@ -2,17 +2,20 @@ From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform
-  Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleFormulas Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
 Module RT := RuleTranslation.
 Module SG := RulePreparationSymbolicGeneralization.
+Require tests.RuleSymbolicInterfaceExamples.
+Require Import Rule.Preparation.RulePreparationSymbolic.
+Module SIE := RuleSymbolicInterfaceExamples.
 Module SI := RulePreparationSymbolicInterface.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 
 (** * Лексический push и выбранная ветвь исходного вывода
 
@@ -160,12 +163,12 @@ Lemma lexical_inner_selected_source :
   uniform 0 0 (RSound.translate_context lexical_program) Empty_set
     closed_environment (RT.translate_goal lexical_query) /\
   uniform 0 0
-    (SI.counterexample_law :: RSound.translate_context lexical_program)
+    (SIE.counterexample_law :: RSound.translate_context lexical_program)
     Empty_set closed_environment (RT.translate_goal lexical_right).
 Proof.
   split.
-  - exact SI.counterexample_query_succeeds.
-  - exact SI.counterexample_law_applies.
+  - exact SIE.counterexample_query_succeeds.
+  - exact SIE.counterexample_law_applies.
 Qed.
 
 (** Следовательно, существует исходный чистый вывод внешнего правила,
@@ -215,7 +218,7 @@ Lemma lexical_pushed_right_impossible :
       Empty_set closed_environment (RT.translate_goal lexical_right).
 Proof.
   unfold lexical_derived_closure. rewrite lexical_inner_derived.
-  exact SI.counterexample_derived_insufficient.
+  exact SIE.counterexample_derived_insufficient.
 Qed.
 
 (** Однако всё продолжение выводится на том же стеке по левой ветви.
@@ -227,4 +230,3 @@ Lemma lexical_pushed_continuation :
 Proof.
   unfold lexical_continuation. simpl. apply U_or_l. constructor.
 Qed.
-

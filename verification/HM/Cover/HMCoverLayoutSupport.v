@@ -14,41 +14,10 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram
     ограничений описывают сведения о контексте доказательства; это не
     дополнительные конструкции языка HM. *)
 
-(** При раскрытии терма каждое логическое имя происходит либо из самого
-    терма, либо из значения одного из действительно используемых связанных
-    имён. В отличие от оценки ID здесь сохраняется полная пара имени. *)
-Lemma hm_cover_instantiate_logical_origin :
-    forall B (t : term B) (env : environment B) x,
-    In x (term_logical_support (instantiate env t)) ->
-    In x (term_logical_support t) \/
-    exists b, In b (term_binder_support t) /\
-      In x (term_logical_support (env b)).
-Proof.
-  intros B t. induction t; intros env x Used; simpl in *; try contradiction.
-  - now left.
-  - right. exists b. auto.
-  - apply in_app_or in Used. destruct Used as [Left|Right].
-    + destruct (IHt1 env x Left) as [Free|[b [Binder Image]]].
-      * left. apply in_or_app. now left.
-      * right. exists b. split; [apply in_or_app; now left|exact Image].
-    + destruct (IHt2 env x Right) as [Free|[b [Binder Image]]].
-      * left. apply in_or_app. now right.
-      * right. exists b. split; [apply in_or_app; now right|exact Image].
-Qed.
-
-(** Жёсткие eigen-имена формульного терма; связанные и логические имена
-    собираются отдельными списками. *)
-Fixpoint hm_cover_eigen_support {B} (t : term B) : list variable :=
-  match t with
-  | EVar x => [x]
-  | Con a b => hm_cover_eigen_support a ++ hm_cover_eigen_support b
-  | _ => []
-  end.
-
 (** Eigen-поддержка фактных ветвей, включая вложенные кванторы. *)
 Fixpoint hm_cover_fact_eigen_support {B} (d : marked_clause B) : list variable :=
   match d with
-  | MDAtom _ t => hm_cover_eigen_support t
+  | MDAtom _ t => term_eigen_support t
   | MDForall body => hm_cover_fact_eigen_support body
   | MDAnd lhs rhs =>
       hm_cover_fact_eigen_support lhs ++ hm_cover_fact_eigen_support rhs
@@ -60,7 +29,7 @@ Fixpoint hm_cover_fact_eigen_support {B} (d : marked_clause B) : list variable :
 Definition hm_cover_fact_closure_eigen_support {B} (d : marked_clause B)
     (env : environment B) : list variable :=
   hm_cover_fact_eigen_support d ++
-    flat_map (fun b => hm_cover_eigen_support (env b))
+    flat_map (fun b => term_eigen_support (env b))
       (clause_binder_support (erase_clause d)).
 
 (** В λ-кадре читается тип, в фактном кадре — фактное замыкание; ключ
@@ -73,37 +42,16 @@ Fixpoint hm_cover_frames_eigen_support (frames : list hm_constraint_frame)
       hm_cover_fact_closure_eigen_support (marked_body c) (marked_env c) ++
         hm_cover_frames_eigen_support rest
   | hm_cmono typ :: rest =>
-      hm_cover_eigen_support typ ++ hm_cover_frames_eigen_support rest
+      term_eigen_support typ ++ hm_cover_frames_eigen_support rest
   | hm_claw _ :: rest => hm_cover_frames_eigen_support rest
   end.
-
-(** При раскрытии eigen-имя приходит только из самого терма или из
-    значения реально использованного связанного имени. *)
-Lemma hm_cover_instantiate_eigen_origin :
-    forall B (t : term B) (env : environment B) x,
-    In x (hm_cover_eigen_support (instantiate env t)) ->
-    In x (hm_cover_eigen_support t) \/
-    exists b, In b (term_binder_support t) /\
-      In x (hm_cover_eigen_support (env b)).
-Proof.
-  intros B t. induction t; intros env x Used; simpl in *; try contradiction.
-  - now left.
-  - right. exists b. auto.
-  - apply in_app_or in Used. destruct Used as [Left|Right].
-    + destruct (IHt1 env x Left) as [Free|[b [Binder Image]]].
-      * left. apply in_or_app. now left.
-      * right. exists b. split; [apply in_or_app; now left|exact Image].
-    + destruct (IHt2 env x Right) as [Free|[b [Binder Image]]].
-      * left. apply in_or_app. now right.
-      * right. exists b. split; [apply in_or_app; now right|exact Image].
-Qed.
 
 (** Открытие телескопа добавляет только логические слоты; поэтому eigen
     раскрытого типа уже находился в исходной поддержке замыкания. *)
 Lemma hm_cover_fact_layout_eigen_origin :
     forall B (c : marked_clause B) env key start level stop slots typ,
     hm_layout_fact c env key start level = Some (stop, slots, typ) ->
-    forall x, In x (hm_cover_eigen_support typ) ->
+    forall x, In x (term_eigen_support typ) ->
       In x (hm_cover_fact_closure_eigen_support c env).
 Proof.
   intros B c. induction c; intros env key start level stop slots typ Run x Used;
@@ -114,9 +62,9 @@ Proof.
     destruct a as [v|v|v|v|a1 a2]; try discriminate.
     destruct (variable_eq_dec v key); [|discriminate].
     inversion Run; subst stop slots typ.
-    assert (InHead : In x (hm_cover_eigen_support (instantiate env t))).
+    assert (InHead : In x (term_eigen_support (instantiate env t))).
     { rewrite Head. simpl. now right. }
-    destruct (hm_cover_instantiate_eigen_origin _ t env x InHead)
+    destruct (instantiate_eigen_origin _ t env x InHead)
       as [Free|[name [Binder Image]]].
     + unfold hm_cover_fact_closure_eigen_support. simpl.
       apply in_or_app. now left.
@@ -171,7 +119,7 @@ Proof.
     inversion Run; subst stop slots typ. right.
     assert (InHead : In x (term_logical_support (instantiate env t))).
     { rewrite Head. simpl. exact Used. }
-    destruct (hm_cover_instantiate_logical_origin _ t env x InHead)
+    destruct (instantiate_logical_origin _ t env x InHead)
       as [Free|[name [Binder Image]]].
     + unfold hm_fact_closure_support. simpl. apply in_or_app. now left.
     + unfold hm_fact_closure_support. simpl. apply in_or_app. right.
@@ -270,7 +218,7 @@ Qed.
 Lemma hm_cover_mono_eigen_read :
     forall frames i typ x,
     nth_error frames i = Some (hm_cmono typ) ->
-    In x (hm_cover_eigen_support typ) ->
+    In x (term_eigen_support typ) ->
     In x (hm_cover_frames_eigen_support frames).
 Proof.
   induction frames as [|frame frames IH]; intros [|i] typ x At Used;
@@ -311,8 +259,8 @@ Theorem hm_cover_layout_work_eigen_origin :
     forall frames value typ start level out,
     hm_layout_expr frames value typ start level out ->
     forall a b x, In (a, b) (hm_layout_work out) ->
-    In x (hm_cover_eigen_support a ++ hm_cover_eigen_support b) ->
-    In x (hm_cover_eigen_support typ) \/
+    In x (term_eigen_support a ++ term_eigen_support b) ->
+    In x (term_eigen_support typ) \/
     In x (hm_cover_frames_eigen_support frames).
 Proof.
   intros frames value typ start level out Layout.
@@ -365,8 +313,8 @@ Theorem hm_cover_layout_work_support_origin :
       In x (term_logical_support typ) \/
       In x (hm_observed_frames_support frames) \/
       In x (hm_layout_slots out)) /\
-    (forall x, In x (hm_cover_eigen_support a ++ hm_cover_eigen_support b) ->
-      In x (hm_cover_eigen_support typ) \/
+    (forall x, In x (term_eigen_support a ++ term_eigen_support b) ->
+      In x (term_eigen_support typ) \/
       In x (hm_cover_frames_eigen_support frames)).
 Proof.
   intros frames value typ start level out Layout a b Work. split; intros x Used.

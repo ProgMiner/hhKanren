@@ -1,33 +1,39 @@
 From Stdlib Require Import List Lia Sorting.Permutation.
 From Stdlib Require Arith.Cantor.
 Import ListNotations.
+Require Import Pure.PureSemanticsSolution.
 Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal Unification.Unification
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform
-  Pure.Herbrand.PureHerbrandOpenCompleteness
   Rule.RuleFormulas Rule.Preparation.RulePreparationDerive
-  Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Search.RuleSearch Rule.Search.RuleSearchRepresentedSemantic
   Rule.Search.Scheduling.RuleSearchScheduling
   Rule.Search.Invariants.RuleSearchInvariants
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Reduction.Certificate.RuleReductionCertificateFinite
   Rule.Reduction.Certificate.RuleReductionCertificateConstructors
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   HM.Program.HMProgram HM.Lexical.HMLexical
    HM.Positions.HMPositionsRawContext HM.Positions.HMPositionsSaved
-   HM.Positions.HMPositionsIndexed
   HM.Positions.HMPositionsRuleLiteral HM.Positions.HMPositionsFamily
   HM.Invariant.HMInvariantTargetNames HM.Cover.HMCover
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeTyping
   HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeContext HM.Declarative.Soundness.HMDeclarativeSoundness
-  HM.Declarative.Open.HMDeclarativeOpenContextKripke
-  HM.Declarative.Open.HMDeclarativeOpenEquivalence.
+  HM.Declarative.HMDeclarativeKripke
+  HM.Declarative.HMDeclarativeEquivalence
+  tests.HMDeclarativeOpenSpecializations.
 
 Module RS := RuleSearch.
+Require Import
+  tests.HMDeclarativeCanonicalContext
+  tests.HMDeclarativeEmptyContext
+  tests.HMDeclarativeNormalAnswer.
+Require Import HM.Lexical.HMLexicalSuppliedFrames.
+Require Import Substitution.SubstitutionCanonical.
 
 (** * Запросы с предоставленными лексическими схемами *)
 
@@ -50,7 +56,7 @@ Example hm_open_context_shared_instance :
   let local := [hm_decl_scheme_frame sample_names (3, 0)
     (mono (TVar 0))] in
   open_solution_valid
-    (RuleSearchBridge.translate_context (local ++ hm_context))
+    (RuleTranslationContext.translate_context (local ++ hm_context))
     closed_environment
     (RuleTranslation.translate_goal
       (typeof (LVar (2, 0)) (LVar (1, 0)) (LVar (0, 0)))) sample_rho.
@@ -88,7 +94,7 @@ Qed.
 Example hm_open_context_polymorphic_variable_inhabits_int :
   let s := Gen [] (TVar 0) in
   let local := hm_open_context_canonical [s] [(3, 0)] in
-  open_solution_valid (RuleSearchBridge.translate_context (local ++ hm_context))
+  open_solution_valid (RuleTranslationContext.translate_context (local ++ hm_context))
     closed_environment
     (RuleTranslation.translate_goal
       (typeof (LVar (2, 0)) (LVar (1, 0)) tint))
@@ -117,7 +123,7 @@ Qed.
 (** В пустом частном случае тот же экземпляр [var 0] не типизируется.
     Идентификатор дыры и её подстановка сами не предоставляют схему. *)
 Example hm_open_context_polymorphic_variable_requires_frame :
-  ~ open_solution_valid (RuleSearchBridge.translate_context hm_context)
+  ~ open_solution_valid (RuleTranslationContext.translate_context hm_context)
       closed_environment
       (RuleTranslation.translate_goal (hm_query (LVar (2, 0)) tint))
       sample_rho.
@@ -145,7 +151,7 @@ Example hm_open_context_polymorphic_id_two_instances :
   let s := Gen [] (TArrow (TVar 0) (TVar 0)) in
   let local := hm_open_context_canonical [s] [(3, 0)] in
   let rho := fun _ : variable => encode_expr E in
-  open_solution_valid (RuleSearchBridge.translate_context (local ++ hm_context))
+  open_solution_valid (RuleTranslationContext.translate_context (local ++ hm_context))
     closed_environment
     (RuleTranslation.translate_goal
       (typeof (LVar (2, 0)) (hm_names [(3, 0)]) (tpair tint tbool))) rho.
@@ -260,7 +266,7 @@ Local Ltac sample_unify :=
 
 (** Локальные проверки границ в конкретных состояниях этой ветви. *)
 Local Ltac sample_runtime_wf :=
-  unfold runtime_wf, ids_below; simpl; split;
+  unfold runtime_wf, proof_term, ids_below; simpl; split;
   [ intros ? H; repeat destruct H as [H|H]; try contradiction; subst; lia
   | intuition lia ].
 
@@ -583,12 +589,12 @@ Proof.
         RuleFormulas.closure_clause := type_int;
         RuleFormulas.closure_env := closed_environment |}).
       eapply U_atom with (c := solution_closure unrestricted_query_pi
-        (RuleSearchBridge.translate_closure frame)).
+        (RuleTranslationContext.translate_closure frame)).
       * apply in_map. apply in_map. unfold frame, hm_context, hm_program.
         simpl. tauto.
       * change (uniform_back 4 1
           (solution_context unrestricted_query_pi
-            (RuleSearchBridge.translate_context hm_context))
+            (RuleTranslationContext.translate_context hm_context))
           Empty_set (solution_environment unrestricted_query_pi
             closed_environment)
           (PureFormulas.DForall

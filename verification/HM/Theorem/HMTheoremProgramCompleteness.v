@@ -1,16 +1,19 @@
 From Stdlib Require Import List Sorting.Permutation.
+Require Import Pure.PureSemanticsSolution.
 Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal Substitution.SubstitutionSemantics
   Pure.PureFormulas Pure.PureSolution Pure.PureSemantics
-  Pure.Herbrand.PureHerbrandOpenCompleteness
-  Rule.RuleTranslation Rule.Search.RuleSearch Rule.Search.RuleSearchBridge
+  Pure.PureGroundCoding
+  Rule.RuleTranslation Rule.Search.RuleSearch Rule.RuleTranslationContext
   Rule.Search.RuleSearchRepresentedSemantic
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
-   HM.Program.HMProgram HM.Positions.HMPositionsIndexed HM.Lexical.HMLexical
+   HM.Program.HMProgram HM.Lexical.HMLexical
    HM.Invariant.HMInvariantFinal HM.Invariant.HMInvariantTargetNames
    HM.Invariant.HMInvariantOpenEnv HM.Program.HMProgramMatchingControl.
 Require Import
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
+Require Import HM.Lexical.HMLexicalSuppliedFrames.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RS := RuleSearch.
 
@@ -45,7 +48,7 @@ Module RS := RuleSearch.
     Поэтому всеобщность по исполнениям не используется пустым образом.
 
     Здесь доказана семантико-операционная часть: декларативное суждение
-    в утверждение не входит. Модуль [HMDeclarativeOpenEquivalence]
+    в утверждение не входит. Модуль [HMDeclarativeEquivalence]
     соединяет эту часть с декларативной типизацией, когда экземпляры
     предоставленных кадров представляют Γ, а результат кодирует монотип.
     Внешний телескоп [forall] разбирается отдельно. Ни завершение потока,
@@ -75,7 +78,7 @@ Theorem hm_kripke_valid_iff_represented_answer :
       (typeof e ns t) s ->
     store_model rho (store s) -> scoped_instance rho ->
     (open_solution_valid
-       (RuleSearchBridge.translate_context (local ++ hm_context))
+       (RuleTranslationContext.translate_context (local ++ hm_context))
        closed_environment (RuleTranslation.translate_goal (typeof e ns t)) rho
      <->
      forall tr,

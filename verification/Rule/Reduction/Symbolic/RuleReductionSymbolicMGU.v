@@ -9,7 +9,6 @@ Require Import Terms Store Streams Pure.PureFormulas Pure.PureSolution
   Unification.UnificationCompleteness Unification.UnificationTermination.
 Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparationDerive
-  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge
   Rule.Derived.RuleDerivedEnvironment Rule.Derived.RuleDerivedTelescope
   Rule.Derived.RuleDerivedActualWitnesses
   Rule.RuleInstantiation Rule.Preparation.RulePreparation
@@ -19,30 +18,30 @@ Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.Search.Freshness.RuleSearchFreshnessSupport
   Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant
   Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
-  Rule.Search.RuleSearchSoundness
-  Rule.Search.RuleSearchBridge
+  Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Preparation.RulePreparationSymbolicInterface
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
 Module RD := RulePreparationDerive.
-Module Bridge := RuleReductionSyntacticBridge.
-Module Sound := RuleSearchBridge.
+Module Sound := RuleTranslationContext.
 Module SG := RulePreparationSymbolicGeneralization.
 Module PF := PureFormulas.
 Module RP := RulePreparation.
 Module RI := RuleInstantiation.
 Module DE := RuleDerivedEnvironment.
 Module DT := RuleDerivedTelescope.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module SI := RulePreparationSymbolicInterface.
 Module RS := RuleSearch.
 Module RSI := RuleSearchInvariants.
 Module Sched := RuleSearchScheduling.
 
 Require Export Rule.Preparation.RulePreparationSymbolicInstantiation.
+Require Import Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 (** * Свежий свидетель и одна остаточная подстановка
 
@@ -90,34 +89,6 @@ Proof.
   destruct (variable_eq_dec x (old, level)) as [E|E].
   - subst x. exact W.
   - apply Scoped.
-Qed.
-
-(** Если входное хранилище ограничено [old], его каноническая подстановка
-    фиксирует всякое имя с идентификатором от [old], независимо от уровня. *)
-Lemma symbolic_canonical_fixes_fresh :
-  forall old st (S : store_normalizes st) x,
-    store_below old st -> old <= fst x ->
-    normal_substitution st S x = LVar x.
-Proof.
-  intros old st S x Below X.
-  apply (normal_substitution_free st (normal_substitution st S)
-    (normal_substitution_correct st S)).
-  eapply lookup_above_bound; eauto.
-Qed.
-
-(** Нормальная форма каждого старого имени по ограниченному хранилищу
-    содержит только старые идентификаторы; это свойство хранилища, а не
-    ограничение произвольных образов целевого решения. *)
-Lemma symbolic_canonical_old_support :
-  forall old st (S : store_normalizes st) x,
-    store_below old st -> fst x < old ->
-    ids_below old (normal_substitution st S x).
-Proof.
-  intros old st S x Below X.
-  eapply normal_ids_below.
-  - apply normal_substitution_correct.
-  - exact Below.
-  - unfold ids_below. simpl. intros i [<-|[]]. exact X.
 Qed.
 
 (** Основной чистый шаг экзистенциального lifting: тот же остаток
@@ -187,7 +158,7 @@ Proof.
     + intros x. unfold symbolic_witness_target.
       apply instance_scoped.
       * exact Scoped.
-      * apply RuleSearchSoundness.normal_substitution_scoped.
+      * apply SubstitutionNormal.normal_substitution_scoped.
         exact StoreScoped.
     + eapply store_model_transport; eauto.
 Qed.
@@ -431,70 +402,7 @@ Lemma symbolic_forall_operational_step :
         {| store := store s; next_id := S (next_id s) |})).
 Proof. intros. apply RS.Step_forall. Qed.
 
-(** * Граница для индекса результата запроса
-
-    Каноническая оценка хранится отдельно от целевой оценки. Следующий
-    предикат описывает только её наблюдаемые синтаксические свойства и не
-    упоминает состояние поиска или ответ. *)
-
-(** Допустимая оценка имеет ограниченные старые образы, фиксирует все новые
-    имена на каждом уровне и идемпотентна поточечно. *)
-Definition symbolic_canonical_shape (old : nat)
-    (alpha : variable -> runtime_term) : Prop :=
-  scoped_instance alpha /\
-  (forall x, fst x < old -> ids_below old (alpha x)) /\
-  (forall x, old <= fst x -> alpha x = LVar x) /\
-  (forall x, instance alpha (alpha x) = alpha x).
-
-(** Все эти свойства следуют из нормализации корректного ограниченного
-    хранилища; равенство доказательств нормализуемости не используется. *)
-Lemma symbolic_canonical_shape_from_store :
-  forall old st (S : store_normalizes st),
-    store_below old st -> scoped_store st ->
-    symbolic_canonical_shape old (normal_substitution st S).
-Proof.
-  intros old st S Below Scope.
-  unfold symbolic_canonical_shape. repeat split.
-  - now apply RuleSearchSoundness.normal_substitution_scoped.
-  - intros x X. eapply symbolic_canonical_old_support; eauto.
-  - intros x X. eapply symbolic_canonical_fixes_fresh; eauto.
-  - intros x.
-    pose proof (normal_instance st (LVar x) (normal_substitution st S x)
-      (normal_substitution st S) (normal_substitution_correct st S x)
-      (normal_substitution_is_model st S)) as E.
-    simpl in E. symmetry. exact E.
-Qed.
-
-(** Тождественная оценка удовлетворяет форме при любой границе. *)
-Lemma symbolic_identity_canonical_shape :
-  forall old, symbolic_canonical_shape old symbolic_identity.
-Proof.
-  intros old. unfold symbolic_canonical_shape.
-  split; [apply symbolic_identity_scoped|]. split.
-  - intros x X. unfold symbolic_identity, ids_below. simpl.
-    intros i [<-|[]]. exact X.
-  - split; reflexivity.
-Qed.
-
-(** Увеличение границы сохраняет каноническую форму: на новых старых именах
-    исходная оценка тождественна, а прежняя поддержка расширяется монотонно. *)
-Lemma symbolic_canonical_shape_bound_mono :
-  forall old new alpha,
-    old <= new -> symbolic_canonical_shape old alpha ->
-    symbolic_canonical_shape new alpha.
-Proof.
-  intros old new alpha Bound [Scope [Support [Fresh Idem]]].
-  unfold symbolic_canonical_shape.
-  split; [exact Scope|]. split.
-  - intros x X.
-    destruct (Nat.lt_ge_cases (fst x) old) as [Old|New].
-    + eapply ids_below_mono; [exact Bound|now apply Support].
-    + rewrite Fresh by exact New.
-      unfold ids_below. simpl. intros i [<-|[]]. exact X.
-  - split.
-    + intros x X. apply Fresh. lia.
-    + exact Idem.
-Qed.
+(** * Граница для индекса результата запроса *)
 
 (** Алгебра свежего свидетеля формулируется полностью символически:
     свойства канонической формы обеспечивают поддержку и неподвижность без
@@ -536,20 +444,20 @@ Lemma symbolic_prepare_canonical_to_actual :
   forall B level s (S : store_normalizes (store s)) (env : environment B)
     (q : RF.goal B) n (a : RF.goal (RF.binders n B))
     (d : RF.clause (RF.binders n B)) vs a' d' matching,
-    SC.symbolic_prepare (next_id s) level
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level
       (normal_substitution (store s) S) env q n a d =
       Some (vs, a', d', matching) ->
     RP.prepare level s S env q n a d =
       Some (vs, a', d', matching, snd (RP.allocate_fresh level n s)).
 Proof.
   intros B level s S env q n a d vs a' d' matching Prepared.
-  unfold SC.symbolic_prepare in Prepared.
-  rewrite SC.symbolic_fresh_allocate in Prepared.
+  unfold RulePreparationSymbolic.symbolic_prepare in Prepared.
+  rewrite RP.symbolic_fresh_allocate in Prepared.
   unfold RP.prepare.
   destruct (RP.allocate_fresh level n s) as [fresh allocated] eqn:A.
   simpl in Prepared |- *.
   unfold RP.match_closed_goals.
-  rewrite !(proj1 Bridge.bridge_norm_sigma_subst).
+  rewrite !(proj1 RD.bridge_norm_sigma_subst).
   destruct (RuleMatchingSyntax.match_goal_full closed_environment RP.empty_binder_eq
     fresh
     (RD.sigma_subst_goal (normal_substitution (store s) S)
@@ -572,7 +480,7 @@ Theorem symbolic_rule_initial_prepare_actual :
     RS.state_wf s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) S) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     RP.prepare level s S env q n a d =
       Some (vs, a', d', matching, snd (RP.allocate_fresh level n s)).
@@ -599,7 +507,7 @@ Qed.
 (** Поточечное удовлетворение уже накопленной подстановке. Оно не требует
     равенства функций и не ограничивает идентификаторы в образах [rho]. *)
 Definition symbolic_satisfies (alpha rho : variable -> runtime_term) : Prop :=
-  forall x, instance rho (alpha x) = rho x.
+  instance_absorbs rho alpha.
 
 (** Декларативный ограниченный scoped MGU для пары исходных runtime-термов.
     Любое допустимое решение входной оценки и уравнения факторизуется на всех
@@ -705,8 +613,8 @@ Proof.
   unfold symbolic_pair_mgu. split; [exact Monotone|]. split.
   - eapply symbolic_canonical_shape_from_store; [exact FreshOut|exact ScopeOut].
   - split.
-    + unfold symbolic_satisfies.
-      apply SC.model_absorbs_normal_substitution. exact InModel.
+    + unfold symbolic_satisfies, instance_absorbs.
+      apply SubstitutionNormal.model_absorbs_normal_substitution. exact InModel.
     + split.
       * inversion Equation; subst. exact H1.
       * intros rho RhoScope Abs Equal.
@@ -717,8 +625,8 @@ Proof.
         destruct (Principal rho RhoModel RhoScope Equations)
           as [beta [BetaScope [BetaModel Factor]]].
         exists beta. split; [exact BetaScope|]. split.
-        -- unfold symbolic_satisfies.
-           apply SC.model_absorbs_normal_substitution. exact BetaModel.
+         -- unfold symbolic_satisfies, instance_absorbs.
+           apply SubstitutionNormal.model_absorbs_normal_substitution. exact BetaModel.
         -- intros x X. symmetry. now apply Factor.
 Qed.
 
@@ -872,7 +780,7 @@ Theorem symbolic_rule_actual_components :
     RS.state_wf s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     represents_below (next_id (snd (RP.allocate_fresh level n s)))
       symbolic_answer actual ->
@@ -905,25 +813,13 @@ Lemma symbolic_idempotent_instance :
   forall alpha,
     (forall x, instance alpha (alpha x) = alpha x) ->
     forall t, instance alpha (instance alpha t) = instance alpha t.
-Proof.
-  intros alpha Idem t.
-  induction t as [x|x|x|c|a IHa b IHb]; simpl; try reflexivity.
-  - apply Idem.
-  - destruct x.
-  - now rewrite IHa, IHb.
-Qed.
+Proof. exact instance_idempotent_term. Qed.
 
 (** Поточечное поглощение оценки распространяется на любой runtime-терм. *)
 Lemma symbolic_satisfies_instance :
   forall alpha beta, symbolic_satisfies alpha beta ->
     forall t, instance beta (instance alpha t) = instance beta t.
-Proof.
-  intros alpha beta Abs t.
-  induction t as [x|x|x|c|a IHa b IHb]; simpl; try reflexivity.
-  - apply Abs.
-  - destruct x.
-  - now rewrite IHa, IHb.
-Qed.
+Proof. intros alpha beta. exact (instance_absorbs_term beta alpha). Qed.
 
 (** Уточнение оценок транзитивно на всех именах и уровнях: если [beta]
     поглощает [alpha], а [gamma] поглощает [beta], то [gamma] поглощает
@@ -961,20 +857,20 @@ Theorem symbolic_actual_pair_mgu_allocated_frame :
     (Sout : store_normalizes (store actual)),
     RS.state_wf s -> RS.state_wf actual ->
     ids_below (next_id s) a -> ids_below (next_id s) b ->
-    RuleSearchFreshness.vs_below vs (next_id s) ->
-    RuleSearchFreshness.rt_absent vs a ->
-    RuleSearchFreshness.rt_absent vs b ->
-    RuleSearchFreshness.store_absent vs (store s) ->
+    Terms.vs_below vs (next_id s) ->
+    Terms.rt_absent vs a ->
+    Terms.rt_absent vs b ->
+    Store.store_absent vs (store s) ->
     unify [(a, b)] s (Some actual) ->
     symbolic_pair_mgu (next_id s) (next_id actual)
       (normal_substitution (store s) Sin) a b
       (normal_substitution (store actual) Sout) /\
-    RuleSearchFreshness.store_absent vs (store actual) /\
+    Store.store_absent vs (store actual) /\
     forall v, In v vs ->
       normal_substitution (store actual) Sout v = LVar v.
 Proof.
   intros vs a b s actual Sin Sout SW AW A B Below FreshA FreshB Store U.
-  assert (Absent : RuleSearchFreshness.store_absent vs (store actual)).
+  assert (Absent : Store.store_absent vs (store actual)).
   { eapply RuleSearchFreshness.unify_preserves_absent;
       [exact U|exact Below| |exact Store].
     constructor; [simpl; auto|constructor]. }
@@ -1002,10 +898,10 @@ Theorem symbolic_select_actual_local_mgu :
   forall vs a b s (Sin : store_normalizes (store s)) target,
     RS.state_wf s ->
     ids_below (next_id s) a -> ids_below (next_id s) b ->
-    RuleSearchFreshness.vs_below vs (next_id s) ->
-    RuleSearchFreshness.rt_absent vs a ->
-    RuleSearchFreshness.rt_absent vs b ->
-    RuleSearchFreshness.store_absent vs (store s) ->
+    Terms.vs_below vs (next_id s) ->
+    Terms.rt_absent vs a ->
+    Terms.rt_absent vs b ->
+    Store.store_absent vs (store s) ->
     scoped_instance target -> store_model target (store s) ->
     instance target a = instance target b ->
     exists actual (Sout : store_normalizes (store actual)) residual,
@@ -1014,7 +910,7 @@ Theorem symbolic_select_actual_local_mgu :
       symbolic_pair_mgu (next_id s) (next_id actual)
         (normal_substitution (store s) Sin) a b
         (normal_substitution (store actual) Sout) /\
-      RuleSearchFreshness.store_absent vs (store actual) /\
+      Store.store_absent vs (store actual) /\
       (forall v, In v vs ->
         normal_substitution (store actual) Sout v = LVar v) /\
       scoped_instance residual /\
@@ -1042,7 +938,7 @@ Proof.
   destruct MGU as [N [Canon [Abs [Equations Principal]]]].
   assert (TargetAbs :
     symbolic_satisfies (normal_substitution (store s) Sin) target).
-  { intro x. apply SC.model_absorbs_normal_substitution. exact Model. }
+  { intro x. apply SubstitutionNormal.model_absorbs_normal_substitution. exact Model. }
   destruct (Principal target Scope TargetAbs Eq)
     as [residual [ResidualScope [ResidualAbs Factor]]].
   exists actual, Sout, residual.
@@ -1074,10 +970,10 @@ Corollary symbolic_framed_mgu_select_from_store :
   forall vs a b s (Sin : store_normalizes (store s)) target,
     RS.state_wf s ->
     ids_below (next_id s) a -> ids_below (next_id s) b ->
-    RuleSearchFreshness.vs_below vs (next_id s) ->
-    RuleSearchFreshness.rt_absent vs a ->
-    RuleSearchFreshness.rt_absent vs b ->
-    RuleSearchFreshness.store_absent vs (store s) ->
+    Terms.vs_below vs (next_id s) ->
+    Terms.rt_absent vs a ->
+    Terms.rt_absent vs b ->
+    Store.store_absent vs (store s) ->
     scoped_instance target -> store_model target (store s) ->
     instance target a = instance target b ->
     exists actual (Sout : store_normalizes (store actual)) residual,
@@ -1085,7 +981,7 @@ Corollary symbolic_framed_mgu_select_from_store :
       symbolic_framed_pair_mgu (next_id s) (next_id actual)
         (normal_substitution (store s) Sin) a b vs
         (normal_substitution (store actual) Sout) /\
-      RuleSearchFreshness.store_absent vs (store actual) /\
+      Store.store_absent vs (store actual) /\
       scoped_instance residual /\
       symbolic_satisfies (normal_substitution (store actual) Sout) residual /\
       SI.symbolic_factor (next_id s) target

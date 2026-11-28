@@ -13,23 +13,9 @@ Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
     Модель кадров квантифицирована независимо, что позволяет открыть
     мономорфный кадр λ, не перенося произвольный вывод между контекстами. *)
 
-(** Представление атомарной обратной фазы: для атома требуется совпадение
-    предиката и раскрытой головы, а для остальных форм условие тривиально.
-    Параметры высоты, ранга и контекста здесь лишь согласуют интерфейс. *)
-Definition hm_induction_back_atom_view (h r n level : nat)
-    (ctx : marked_context) B
-    (env : environment B) (c : marked_clause B) p target : Prop :=
-  (match c in marked_clause C return environment C -> Prop with
-   | MDAtom q head => fun e => p = q /\ instantiate e head = target
-   | _ => fun _ => True
-   end) env.
-
-(** Наблюдение извлекается из любого рангового обратного вывода. *)
-Lemma hm_induction_back_atom_view_valid :
-    forall h r n level ctx B env c p target,
-    ranked_uniform_back h r n level ctx B env c p target ->
-    hm_induction_back_atom_view h r n level ctx B env c p target.
-Proof. intros h r n level ctx B env c p target D. destruct D; simpl; auto. Qed.
+(** Совместимые имена наблюдения атомарной обратной цепочки. *)
+Notation hm_induction_back_atom_view := ranked_back_atom_view (only parsing).
+Notation hm_induction_back_atom_view_valid := ranked_back_atom_view_valid (only parsing).
 
 (** При заданном чистом ранговом выводе, ground-выражении, согласованных
     стеках и линейных фактных кадрах высотная индукция устанавливает

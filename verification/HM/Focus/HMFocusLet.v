@@ -2,7 +2,6 @@ From Stdlib Require Import List Lia.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack
-  HM.Constraints.HMConstraintsBinding
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
 (** Наблюдение реального [let] сохраняет полное исходное правило [forall],

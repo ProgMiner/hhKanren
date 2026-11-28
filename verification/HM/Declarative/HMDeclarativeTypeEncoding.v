@@ -97,3 +97,57 @@ Proof.
   intros; split; [eapply hm_type_code_instance_reflect |
                   eapply hm_type_code_instance]; eauto.
 Qed.
+
+(** Логические переменные и типовые конструкторы сохраняются; все остальные
+    атомы и неверно сформированные конструкторы заменяются на [tint]. *)
+Fixpoint hm_repair_type (t : runtime_term) : runtime_term :=
+  match t with
+  | LVar x => LVar x
+  | EVar _ => tint
+  | BVar x => match x with end
+  | Cst 11 => tint
+  | Cst 12 => tbool
+  | Cst _ => tint
+  | Con (Cst 13) (Con a b) =>
+      tarrow (hm_repair_type a) (hm_repair_type b)
+  | Con (Cst 14) (Con a b) =>
+      tpair (hm_repair_type a) (hm_repair_type b)
+  | Con _ _ => tint
+  end.
+
+(** Стирание не меняет уже сортированный терм без eigen-листьев. *)
+Lemma hm_repair_sorted_identity : forall t,
+  hm_type_code (fun _ => False) t -> hm_repair_type t = t.
+Proof.
+  intros t H. induction H; simpl; try contradiction; try reflexivity;
+    unfold tarrow, tpair in *; simpl; now rewrite ?IHhm_type_code1,
+      ?IHhm_type_code2.
+Qed.
+
+(** Результат стирания всегда является сортированным типовым кодом. *)
+Lemma hm_repair_sorted : forall t,
+  hm_type_code (fun _ => False) (hm_repair_type t).
+Proof.
+  fix IH 1. intros t.
+  destruct t as [x|x|x|c|a b].
+  - simpl. constructor.
+  - simpl. constructor.
+  - destruct x.
+  - destruct c as [|[|[|[|[|[|[|[|[|[|[|[|[|c]]]]]]]]]]]]];
+      simpl; constructor.
+  - destruct a as [x|x|x|c|a1 a2].
+    + destruct b; simpl; constructor.
+    + destruct b; simpl; constructor.
+    + destruct x.
+    + destruct b as [y|y|y|d|b1 b2].
+      * do 15 (destruct c as [|c]; [simpl; constructor|]).
+        simpl; constructor.
+      * do 15 (destruct c as [|c]; [simpl; constructor|]).
+        simpl; constructor.
+      * destruct y.
+      * do 15 (destruct c as [|c]; [simpl; constructor|]).
+        simpl; constructor.
+      * destruct c as [|[|[|[|[|[|[|[|[|[|[|[|[|[|[|c]]]]]]]]]]]]]]];
+          simpl; try (constructor; apply IH); constructor.
+    + destruct b; simpl; constructor.
+Qed.

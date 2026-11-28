@@ -1,3 +1,4 @@
+Require Import Rule.RuleInstantiationSemantics.
 From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Kripke Pure.PureFormulas.
@@ -36,10 +37,10 @@ Proof.
   - reflexivity.
   - exact (RI.runtime_wf_cst 1 0 0).
   - constructor; [|constructor; [|constructor]].
-    + unfold PureFormulas.runtime_wf; simpl; split.
+    + unfold PureFormulas.runtime_wf, proof_term; simpl; split.
       * intros j [E|[]]; subst; auto.
       * simpl; auto.
-    + unfold PureFormulas.runtime_wf; simpl; split; [intros j []|exact I].
+    + unfold PureFormulas.runtime_wf, proof_term; simpl; split; [intros j []|exact I].
   - split; exact I.
 Qed.
 
@@ -63,8 +64,8 @@ Print Assumptions RI.open_goal_wf.
 Print Assumptions RI.open_clause_wf.
 Print Assumptions RI.open_telescope_goal_wf.
 Print Assumptions RI.open_telescope_clause_wf.
-Print Assumptions RI.rename_open_semantics.
-Print Assumptions RI.open_goal_semantics.
-Print Assumptions RI.open_clause_semantics.
-Print Assumptions RI.open_telescope_goal_semantics.
-Print Assumptions RI.open_telescope_clause_semantics.
+Print Assumptions RuleInstantiationSemantics.rename_open_semantics.
+Print Assumptions RuleInstantiationSemantics.open_goal_semantics.
+Print Assumptions RuleInstantiationSemantics.open_clause_semantics.
+Print Assumptions RuleInstantiationSemantics.open_telescope_goal_semantics.
+Print Assumptions RuleInstantiationSemantics.open_telescope_clause_semantics.

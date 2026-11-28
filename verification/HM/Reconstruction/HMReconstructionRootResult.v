@@ -6,12 +6,12 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram
   HM.Constraints.HMConstraintsCanonical HM.Reconstruction.HMReconstructionConstraints
   HM.Reconstruction.HMReconstructionBounds
   HM.Reconstruction.HMReconstructionRoot
-  Pure.Herbrand.PureHerbrandOpenCompleteness
   Pure.Uniform.PureUniformStructural Unification.Unification
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicInterface.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module SI := RulePreparationSymbolicInterface.
@@ -22,8 +22,10 @@ Module SI := RulePreparationSymbolicInterface.
     а пустые окружения сравниваются поточечно. Заключительный переход
     восстанавливает ранговый запрос при заданных layout, модели,
     факторизации и исходном выводе; он не устанавливает существование
-    этих данных для произвольного выражения и не доказывает корректность
-    реализации на Python. *)
+    этих данных для произвольного выражения. Лемма о стоимости
+    [hm_root_cost_reconstruction] даёт ранг не выше исходного ранга
+    запроса. Корневой результат формулирует нужную для протокола оценку
+    иначе: строго ниже ранга всего правила, [S (Nat.max rq rk)]. *)
 
 (** Решение не меняет помеченные тела девяти закрытых клауз программы.
     Равенство окружений функций при этом не утверждается. *)
@@ -164,11 +166,11 @@ Proof.
   - reflexivity.
 Qed.
 
-(** Корневая реконструкция одного layout. Исходная сырая секвенция,
-    факторизация и модель уравнений вместе с лексическим стеком,
-    линейностью кадров и остальными указанными ниже гипотезами достаточны
-    для построения запроса при [pi]. Его ранг меньше
-    [S (max rq rk)]; эта оценка не утверждает сама по себе [rpi <= rq]. *)
+(** Корневая реконструкция одного layout использует исходный вывод
+    при [rho], факторизацию и модель уравнений вместе с сырой
+    корректностью и условиями на лексические кадры. Она строит запрос
+    при [pi] на границе идентификаторов [bpi]; отдельно ограничивает
+    его ранг неравенством [rpi < S (Nat.max rq rk)]. *)
 Theorem hm_final_layout_ranked_query_reconstruction :
     forall B (env : environment B) ctx
       (expr ns typ : term B) old n level alpha rho pi delta

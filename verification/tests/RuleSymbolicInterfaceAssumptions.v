@@ -1,5 +1,6 @@
 (** Проверка предположений производственного модуля. *)
-Require Import Rule.Preparation.RulePreparationSymbolicInterface.
+Require Import Rule.Preparation.RulePreparationSymbolicInterface
+  tests.RuleSymbolicInterfaceExamples.
 
 Print Assumptions symbolic_factor_old_name.
 Print Assumptions symbolic_matching_not_rejected.

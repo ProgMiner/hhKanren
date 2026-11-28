@@ -1,4 +1,7 @@
-Require Import HM.Positions.HMPositionsIndexed.
+Require Import
+  tests.HMProgramEmptyKripke.
+
+Require Import tests.HMPositionsIndexedFixedRule tests.HMPositionsIndexedHistory.
 
 (** * Проверка свежести входа для индексированного узла HM [let] *)
 

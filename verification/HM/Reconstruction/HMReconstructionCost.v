@@ -1000,8 +1000,8 @@ Proof.
         level (S level)); [lia|lia|apply Env4WF]. }
     assert (LawAt : HMConstraintsExtraction.hm_lexical_law_at
       names (bound, S level) value (marked_env newlocal) (marked_body newlocal)).
-    { apply hm_observed_lexical_law_at_bridge.
-      unfold newlocal, law, e6, e5, e4, e3, e2, e1. simpl.
+    { unfold newlocal, law, e6, e5, e4, e3, e2, e1.
+      cbn [marked_env marked_body].
       eapply hm_marked_rule_law_lexical_at
         with (value := v5) (names := v3) (b := Some None) (F := value);
         simpl; eauto. }
@@ -1435,8 +1435,7 @@ Proof.
       assert (LawAt : HMConstraintsExtraction.hm_lexical_law_at
         names (bound, S level) value (marked_env newlocal)
         (marked_body newlocal)).
-      { apply hm_observed_lexical_law_at_bridge.
-        unfold newlocal, law, e2. simpl.
+       { unfold newlocal, law, e2. cbn [marked_env marked_body].
         eapply hm_marked_rule_law_lexical_at
           with (value := BVar (Some (Some v)))
                (names := BVar (Some (Some ns))) (b := Some None) (F := value);

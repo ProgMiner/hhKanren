@@ -1,20 +1,25 @@
 From Stdlib Require Import List Lia.
 From Stdlib Require Arith.Cantor.
 Import ListNotations.
+Require Import Pure.PureSemanticsSolution.
 Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal
-  Pure.Herbrand.PureHerbrandOpenCompleteness
   Rule.RuleFormulas Rule.RuleTranslation
-  Rule.Search.RuleSearch Rule.Search.RuleSearchBridge
-  Rule.Search.RuleSearchSoundness
+  Rule.Search.RuleSearch Rule.RuleTranslationContext
   Rule.Search.Invariants.RuleSearchInvariants
   HM.Program.HMProgram HM.Declarative.HMDeclarativeSyntax
-  HM.Lexical.HMLexical HM.Positions.HMPositionsIndexed
+  HM.Lexical.HMLexical
   HM.Positions.HMPositionsRawContext
   HM.Declarative.HMDeclarativeTyping HM.Declarative.HMDeclarativeEncoding
-  HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.Open.HMDeclarativeOpenContextKripke
-  HM.Declarative.Open.HMDeclarativeOpenEquivalence
-  HM.Declarative.Open.HMDeclarativeOpenEigen HM.Declarative.Open.HMDeclarativeOpenForall.
+  HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeKripke
+  HM.Declarative.HMDeclarativeEquivalence
+  HM.Declarative.HMDeclarativeTypeCodec
+  HM.Declarative.HMDeclarativeForallEquivalence
+  tests.HMDeclarativeOpenSpecializations.
+Require Import
+  tests.HMDeclarativeCanonicalContext
+  tests.HMOpenForallEnvironment.
+Require Import HM.Lexical.HMLexicalSuppliedFrames.
 
 (** * Примеры буквального всеобщего запроса *)
 
@@ -120,7 +125,7 @@ Example hm_open_forall_const_with_old_type_hole :
   Terms.instance example_fill (hm_open_forall_type 1 0 example_state t) =
     tarrow (Terms.EVar (2, 1))
       (tarrow (Terms.EVar (2, 0)) (Terms.EVar (2, 1))) /\
-  open_solution_valid (RuleSearchBridge.translate_context hm_context)
+  open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal g) example_fill /\
   (exists tr, RuleSearch.executes c tr) /\
   (forall tr, RuleSearch.executes c tr ->
@@ -165,7 +170,7 @@ Qed.
 Example hm_open_forall_identity :
   let E := ELam (HMDeclarativeSyntax.EVar 0) in
   let t : term (option Empty_set) := tarrow (BVar None) (BVar None) in
-  open_solution_valid (RuleSearchBridge.translate_context hm_context)
+  open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal
        (hm_open_forall_query 1 (encode_expr E) hnil t)) (fun x => LVar x).
 Proof.
@@ -202,7 +207,7 @@ Example hm_open_forall_two_binders :
   hm_open_forall_type 2 0 example_state t =
     tarrow (Terms.EVar (2, 1)) (tarrow (Terms.EVar (3, 2))
       (tpair (Terms.EVar (3, 2)) (Terms.EVar (2, 1)))) /\
-  open_solution_valid (RuleSearchBridge.translate_context hm_context)
+  open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal
        (hm_open_forall_query 2 e hnil t)) (fun x => LVar x).
 Proof.

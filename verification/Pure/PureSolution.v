@@ -1,6 +1,11 @@
-From Stdlib Require Import List.
+From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Export Terms Pure.PureFormulas.
+Require TermBinders.
+
+(** Прежнее имя леммы о корректности подстановки в терм. *)
+Notation open_rectangle_solution_term_wf :=
+  TermBinders.open_rectangle_solution_term_wf (only parsing).
 
 (** * Решения и формулы
 
@@ -31,6 +36,15 @@ with solution_clause {B} (rho : variable -> runtime_term) (c : clause B)
   | DForall a => DForall (solution_clause rho a)
   | DAnd a b => DAnd (solution_clause rho a) (solution_clause rho b)
   end.
+
+(** Тождественное решение не меняет цели и программные формулы. *)
+Lemma solution_formula_identity :
+    (forall B (g : goal B), solution_goal (fun x => LVar x) g = g) /\
+    (forall B (c : clause B), solution_clause (fun x => LVar x) c = c).
+Proof.
+  apply formula_mutual_ind; simpl; intros;
+    rewrite ?solution_term_identity; congruence.
+Qed.
 
 (** Замыкание сохраняет свой тип связанных имён при преобразовании. *)
 Definition solution_closure (rho : variable -> runtime_term) (c : closure)
@@ -80,4 +94,43 @@ Proof.
   intros B e n l rho q W S x. apply instance_same_below with (n := n).
   - exact (proj1 (W x)).
   - exact S.
+Qed.
+
+(** ** Корректность формул после применения решения
+
+    Граница образов берётся по прямоугольнику исходных имён. Корректность
+    термов и окружений установлена в [TermBinders] и [PureFormulas];
+    здесь распространяем её на формулы и контекст. *)
+
+(** Одновременная подстановка корректна во всей цели и программной формуле,
+    в том числе под кванторами и локальными правилами. *)
+Lemma open_rectangle_solution_formulas_wf :
+  (forall B (g : goal B) n level rho,
+    scoped_instance rho -> goal_wf n level g ->
+    goal_wf (open_rectangle_bound n level rho) level (solution_goal rho g)) /\
+  (forall B (c : clause B) n level rho,
+    scoped_instance rho -> clause_wf n level c ->
+    clause_wf (open_rectangle_bound n level rho) level
+      (solution_clause rho c)).
+Proof.
+  apply formula_mutual_ind; simpl; intros;
+    intuition eauto using TermBinders.open_rectangle_solution_term_wf.
+Qed.
+
+(** Весь контекст после применения решения корректен на общей границе;
+    порядок и совместное использование переменных замыканий сохраняются. *)
+Lemma open_rectangle_solution_context_wf : forall d n level rho,
+    scoped_instance rho -> context_wf n level d ->
+    context_wf (open_rectangle_bound n level rho) level
+      (solution_context rho d).
+Proof.
+  intros d n level rho SC W. unfold solution_context, context_wf in *.
+  apply Forall_forall. intros c InC. apply in_map_iff in InC.
+  destruct InC as [[B p e] [<- InD]].
+  apply Forall_forall with (x :=
+    {| closure_binders := B; closure_clause := p; closure_env := e |}) in W;
+    [|exact InD].
+  destruct W as [E P]. unfold closure_wf, solution_closure; simpl in *.
+  split; [eapply open_rectangle_solution_environment_wf|
+    eapply (proj2 open_rectangle_solution_formulas_wf)]; eauto.
 Qed.

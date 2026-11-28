@@ -1,10 +1,10 @@
 From Stdlib Require Import List.
-Require Import Terms Store Streams Substitution.SubstitutionNormal
+Require Import Pure.PureSemanticsSolution.
+Require Import Terms Kripke Store Streams Substitution.SubstitutionNormal
   Pure.PureSolution Pure.PureSemantics
-  Pure.Herbrand.PureHerbrandOpenCompleteness
   Pure.Search.PureSearchCompleteness
-  Rule.RuleTranslation Rule.Search.RuleSearchBridge
-  Rule.Search.Completeness.RuleSearchCompletenessWide
+  Rule.RuleTranslation Rule.RuleTranslationContext
+  tests.RuleSearchCompletenessWide
   tests.RuleCounterexampleSearch
   tests.RuleCounterexampleInvariant
   tests.RuleCounterexampleFinal
@@ -16,7 +16,7 @@ Module CF := RuleCounterexampleFinal.
 Module CS := RuleCounterexampleSemantic.
 Module RS := RuleSearch.
 Module RT := RuleTranslation.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 
 (** * Контрпример к широкому ранговому инварианту
 

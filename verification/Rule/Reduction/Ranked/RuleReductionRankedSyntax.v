@@ -18,7 +18,9 @@ Require Import Terms Store Streams Substitution.Substitution
     от обычной высоты, служебные кванторы сами его не увеличивают. Стирание
     возвращает чистый вывод той же высоты, а подъём ограниченного чистого
     вывода выбирает некоторый ранг для заранее заданных меток. Это ещё не
-    доказывает уменьшение ранга после замены закона производной. *)
+    доказывает уменьшение ранга после замены закона производной. Для перехода
+    к поиску индексированный протокол должен дать меньший вывод выбранного
+    запроса и меньший вывод продолжения при фактическом уточнении. *)
 
 (** Полный чистый синтаксис целей и программных формул с метками узлов
     конъюнкции целей. Метки внутри программных формул тоже сохраняются. *)
@@ -122,6 +124,84 @@ Definition erase_closure (c : marked_closure) : closure :=
 
 (** Контекст хранит именно вхождения помеченных замыканий. *)
 Definition marked_context := list marked_closure.
+
+(** Соответствующие замыкания содержат буквально одну и ту же помеченную
+    формулу, а их окружения совпадают поточечно. *)
+Inductive marked_closure_pointwise : marked_closure -> marked_closure -> Prop :=
+| marked_closure_pointwise_intro : forall B (c : marked_clause B)
+    (e e' : environment B),
+    (forall x, e x = e' x) ->
+    marked_closure_pointwise
+      {| marked_binders := B; marked_body := c; marked_env := e |}
+      {| marked_binders := B; marked_body := c; marked_env := e' |}.
+
+(** Каждый элемент каждого контекста представлен в другом замыканием с теми
+    же внутренними метками. Отношение использует принадлежность [In], а не
+    биекцию позиций, поэтому порядок и кратность не сравниваются. *)
+Definition marked_context_pointwise (d d' : marked_context) : Prop :=
+  (forall c, In c d -> exists c', In c' d' /\ marked_closure_pointwise c c') /\
+  (forall c', In c' d' -> exists c, In c d /\ marked_closure_pointwise c c').
+
+(** Поточечное совпадение замыканий симметрично; полное окружение
+    сравнивается по аргументам, без равенства функций. *)
+Lemma marked_closure_pointwise_sym :
+    forall a b, marked_closure_pointwise a b -> marked_closure_pointwise b a.
+Proof.
+  intros a b R. destruct R. constructor. intros x. symmetry. apply H.
+Qed.
+
+(** Поточечное соответствие контекстов симметрично без равенства функций. *)
+Lemma marked_context_pointwise_sym : forall a b,
+  marked_context_pointwise a b -> marked_context_pointwise b a.
+Proof.
+  intros a b [Forward Back]. split; intros c InC.
+  - destruct (Back c InC) as [d [InD Rel]]. exists d. split; [exact InD|].
+    destruct Rel. constructor. intros x. symmetry. auto.
+  - destruct (Forward c InC) as [d [InD Rel]]. exists d. split; [exact InD|].
+    destruct Rel. constructor. intros x. symmetry. auto.
+Qed.
+
+(** Поточечное соответствие кадров и хвостов сохраняется при добавлении
+    ближайшего кадра к обоим контекстам. *)
+Lemma marked_context_pointwise_cons : forall a b xs ys,
+  marked_closure_pointwise a b ->
+  marked_context_pointwise xs ys ->
+  marked_context_pointwise (a :: xs) (b :: ys).
+Proof.
+  intros a b xs ys Frame [Forward Back]. split; intros c [<-|InC].
+  - exists b. split; [now left|exact Frame].
+  - destruct (Forward c InC) as [d [D Rel]].
+    exists d. split; [now right|exact Rel].
+  - exists a. split; [now left|exact Frame].
+  - destruct (Back c InC) as [d [D Rel]].
+    exists d. split; [now right|exact Rel].
+Qed.
+
+(** Соответствие замыканий сохраняется при конкатенации двух контекстов. *)
+Lemma marked_context_pointwise_app : forall a a' b b',
+  marked_context_pointwise a a' ->
+  marked_context_pointwise b b' ->
+  marked_context_pointwise (a ++ b) (a' ++ b').
+Proof.
+  intros a a' b b' [AF AB] [BF BB].
+  split; intros c Member; apply in_app_or in Member as [M|M].
+  - destruct (AF c M) as [d [D R]].
+    exists d. split; [apply in_or_app; now left|exact R].
+  - destruct (BF c M) as [d [D R]].
+    exists d. split; [apply in_or_app; now right|exact R].
+  - destruct (AB c M) as [d [D R]].
+    exists d. split; [apply in_or_app; now left|exact R].
+  - destruct (BB c M) as [d [D R]].
+    exists d. split; [apply in_or_app; now right|exact R].
+Qed.
+
+(** Всякий помеченный контекст поточечно соответствует самому себе:
+    в частности, одинаковые стёртые замыкания не смешивают метки. *)
+Lemma marked_context_pointwise_refl : forall d, marked_context_pointwise d d.
+Proof.
+  intros d. split; intros c I; exists c; split; [exact I| |exact I|].
+  all: destruct c as [B body env]; constructor; reflexivity.
+Qed.
 
 (** Стирание контекста сохраняет порядок и кратность вхождений. *)
 Definition erase_context (ctx : marked_context) : context :=
@@ -497,3 +577,261 @@ Proof.
     solution_context. rewrite !map_map. apply map_ext.
   intros c. apply erase_solution_closure.
 Qed.
+
+(** * Наблюдатели помеченного вывода
+
+    Разбор последнего правила раскрывает подвыводы и их индексы.
+    Для всеобщей цели также сохраняется корректность, необходимая
+    для согласования свежего eigen-имени с операционным шагом. *)
+
+(** Наблюдатель равенства извлекает равенство раскрытых термов, не
+    зависящее от программного контекста. *)
+Definition ranked_eq_view {B} (env : environment B) (g : marked_goal B)
+    : Prop :=
+  (match g in marked_goal C return environment C -> Prop with
+  | MGEq a b => fun e => instantiate e a = instantiate e b
+  | _ => fun _ => True
+  end) env.
+
+(** Наблюдатель равенства корректен для рангового вывода. *)
+Lemma ranked_eq_view_valid : forall h r n l ctx B env g,
+    ranked_uniform h r n l ctx B env g -> ranked_eq_view env g.
+Proof. intros h r n l ctx B env g D. destruct D; simpl; auto. Qed.
+
+(** Ранг корня равенства всегда равен нулю. *)
+Definition ranked_eq_rank {B} (r : nat) (g : marked_goal B) : Prop :=
+  match g with MGEq _ _ => r = 0 | _ => True end.
+
+(** Нулевой ранг извлекается без зависимого уничтожения равенств. *)
+Lemma ranked_eq_rank_valid : forall h r n l ctx B env g,
+    ranked_uniform h r n l ctx B env g -> ranked_eq_rank r g.
+Proof. intros h r n l ctx B env g D. destruct D; simpl; auto. Qed.
+
+(** Равенство переносится в любой контекст с теми же высотой и рангом. *)
+Lemma ranked_eq_replay :
+    forall h r n l source target B (env : environment B) a b,
+    ranked_uniform h r n l source B env (MGEq a b) ->
+    ranked_uniform h r n l target B env (MGEq a b).
+Proof.
+  intros h r n l source target B env a b D.
+  pose proof (ranked_eq_view_valid h r n l source B env (MGEq a b) D) as E.
+  pose proof (ranked_eq_rank_valid h r n l source B env (MGEq a b) D) as R.
+  simpl in E, R. subst r. now apply RU_eq.
+Qed.
+
+(** Наблюдение дизъюнкции сохраняет ранг выбранной ветви и строго уменьшает
+    высоту; зависимый тип окружения не сравнивается через равенство пар. *)
+Definition ranked_or_view h rank n l ctx B (env : environment B)
+    (g : marked_goal B) : Prop :=
+  (match g in marked_goal X return environment X -> Prop with
+   | MGOr a b => fun e =>
+       exists h', h = S h' /\
+         (ranked_uniform h' rank n l ctx _ e a \/
+          ranked_uniform h' rank n l ctx _ e b)
+   | _ => fun _ => True
+   end) env.
+
+(** Корректность наблюдателя следует разбором конструктора рангового вывода. *)
+Lemma ranked_or_view_valid : forall h rank n l ctx B
+    (env : environment B) g,
+  ranked_uniform h rank n l ctx B env g ->
+  ranked_or_view h rank n l ctx B env g.
+Proof.
+  intros h rank n l ctx B env g U. destruct U; cbn [ranked_or_view];
+    try exact I; eauto.
+Qed.
+
+(** Наблюдатель произвольной помеченной конъюнкции выделяет обе ветви с
+    общей меньшей высотой и точной формулой ранга. *)
+Definition ranked_tagged_and_view h r n l ctx B (env : environment B)
+    (g : marked_goal B) : Prop :=
+  (match g in marked_goal C return environment C -> Prop with
+  | MGAnd tag a b => fun e =>
+      exists hb ra rb, h = S hb /\ r = conjunction_rank tag ra rb /\
+        ranked_uniform hb ra n l ctx _ e a /\
+        ranked_uniform hb rb n l ctx _ e b
+  | _ => fun _ => True
+  end) env.
+
+(** Наблюдатель конъюнкции работает как для служебной метки, так и для
+    пометки [rule], не ослабляя получаемую оценку ранга. *)
+Lemma ranked_tagged_and_view_valid : forall h r n l ctx B env g,
+    ranked_uniform h r n l ctx B env g ->
+    ranked_tagged_and_view h r n l ctx B env g.
+Proof.
+  intros h r n l ctx B env g D. destruct D; simpl; try exact I.
+  exists h, r, s. auto.
+Qed.
+
+(** Обычная непомеченная конъюнкция разделяет ранг на максимум рангов двух
+    ветвей, не прибавляя единицу. *)
+Definition ranked_and_view h rank n l ctx B (env : environment B)
+    (g : marked_goal B) : Prop :=
+  (match g in marked_goal X return environment X -> Prop with
+   | MGAnd false a b => fun e =>
+       exists h' ra rb, h = S h' /\ rank = Nat.max ra rb /\
+         ranked_uniform h' ra n l ctx _ e a /\
+         ranked_uniform h' rb n l ctx _ e b
+   | _ => fun _ => True
+   end) env.
+
+(** Наблюдатель не использует ни аксиому зависимых пар, ни равенство функций. *)
+Lemma ranked_and_view_valid : forall h rank n l ctx B
+    (env : environment B) g,
+  ranked_uniform h rank n l ctx B env g ->
+  ranked_and_view h rank n l ctx B env g.
+Proof.
+  intros h rank n l ctx B env g U.
+  pose proof (ranked_tagged_and_view_valid h rank n l ctx B env g U) as V.
+  destruct g as [B p t|B a b|B|B|B tag a b|B a b|B a|B a|B d a];
+    try exact I.
+  destruct tag; [exact I|exact V].
+Qed.
+
+(** Наблюдение существования предъявляет конкретный допустимый свидетель и
+    подвывод с тем же рангом и меньшей высотой. *)
+Definition ranked_exists_view h rank n l ctx B (env : environment B)
+    (g : marked_goal B) : Prop :=
+  (match g in marked_goal X return environment X -> Prop with
+   | MGExists a => fun e =>
+       exists h' witness, h = S h' /\ proof_term n l witness /\
+         ranked_uniform h' rank n l ctx (option _) (extend_environment witness e) a
+   | _ => fun _ => True
+   end) env.
+
+(** Наблюдатель существования извлекается непосредственно из правила вывода. *)
+Lemma ranked_exists_view_valid : forall h rank n l ctx B
+    (env : environment B) g,
+  ranked_uniform h rank n l ctx B env g ->
+  ranked_exists_view h rank n l ctx B env g.
+Proof.
+  intros h rank n l ctx B env g U. destruct U; cbn [ranked_exists_view];
+    try exact I. eauto.
+Qed.
+
+(** Обратное правило предъявляет совпадение головы и вывод тела с тем же
+    рангом и меньшей высотой. *)
+Definition ranked_back_rule_view h rank n l ctx B (env : environment B)
+    (c : marked_clause B) p t : Prop :=
+  (match c in marked_clause X return environment X -> nat -> runtime_term -> Prop with
+   | MDImplies g pred head => fun e p' target =>
+       p' = pred /\ instantiate e head = target /\
+       exists h', h = S h' /\ ranked_uniform h' rank n l ctx _ e g
+   | _ => fun _ _ _ => True
+   end) env p t.
+
+(** Наблюдатель обратного правила следует разбором его конструктора. *)
+Lemma ranked_back_rule_view_valid : forall h rank n l ctx B
+    (env : environment B) c p t,
+  ranked_uniform_back h rank n l ctx B env c p t ->
+  ranked_back_rule_view h rank n l ctx B env c p t.
+Proof.
+  intros h rank n l ctx B env c p t U. destruct U;
+    cbn [ranked_back_rule_view]; try exact I. eauto.
+Qed.
+
+(** Наблюдение программной конъюнкции сохраняет выбранную ветвь и её ранг. *)
+Definition ranked_back_and_view h rank n l ctx B (env : environment B)
+    (c : marked_clause B) p t : Prop :=
+  (match c in marked_clause X return environment X -> Prop with
+   | MDAnd a b => fun e =>
+       exists h', h = S h' /\
+         (ranked_uniform_back h' rank n l ctx _ e a p t \/
+          ranked_uniform_back h' rank n l ctx _ e b p t)
+   | _ => fun _ => True
+   end) env.
+
+(** Две возможные ветви обратной конъюнкции разбираются без Eqdep. *)
+Lemma ranked_back_and_view_valid : forall h rank n l ctx B
+    (env : environment B) c p t,
+  ranked_uniform_back h rank n l ctx B env c p t ->
+  ranked_back_and_view h rank n l ctx B env c p t.
+Proof.
+  intros h rank n l ctx B env c p t U. destruct U;
+    cbn [ranked_back_and_view]; try exact I; eauto.
+Qed.
+
+(** Наблюдение программного квантора предъявляет допустимый свидетель. *)
+Definition ranked_back_forall_view h rank n l ctx B (env : environment B)
+    (c : marked_clause B) p t : Prop :=
+  (match c in marked_clause X return environment X -> Prop with
+   | MDForall a => fun e =>
+       exists h' witness, h = S h' /\ proof_term n l witness /\
+         ranked_uniform_back h' rank n l ctx (option _)
+           (extend_environment witness e) a p t
+   | _ => fun _ => True
+   end) env.
+
+(** Наблюдатель программного квантора сохраняет точный ранг. *)
+Lemma ranked_back_forall_view_valid : forall h rank n l ctx B
+    (env : environment B) c p t,
+  ranked_uniform_back h rank n l ctx B env c p t ->
+  ranked_back_forall_view h rank n l ctx B env c p t.
+Proof.
+  intros h rank n l ctx B env c p t U. destruct U;
+    cbn [ranked_back_forall_view]; try exact I; eauto.
+Qed.
+
+(** Атом выбирает конкретное помеченное вхождение программы и продолжает
+    обратный вывод с тем же рангом и меньшей высотой. *)
+Definition ranked_atom_view h rank n l ctx B (env : environment B)
+    (g : marked_goal B) : Prop :=
+  (match g in marked_goal X return environment X -> Prop with
+   | MGAtom p t => fun e =>
+       exists h' c, h = S h' /\ In c ctx /\
+         ranked_uniform_back h' rank n l ctx (marked_binders c)
+           (marked_env c) (marked_body c) p (instantiate e t)
+   | _ => fun _ => True
+   end) env.
+
+(** Наблюдение атома сохраняет именно выбранное помеченное вхождение. *)
+Lemma ranked_atom_view_valid : forall h rank n l ctx B
+    (env : environment B) g,
+  ranked_uniform h rank n l ctx B env g ->
+  ranked_atom_view h rank n l ctx B env g.
+Proof.
+  intros h rank n l ctx B env g U. destruct U; cbn [ranked_atom_view];
+    try exact I. eauto.
+Qed.
+
+(** Всеобщая цель предъявляет не только подвывод, но и локальную
+    корректность источника, достаточную для обмена свежих eigen-имён. *)
+Definition ranked_wide_forall_view h rank n l ctx B (env : environment B)
+    (g : marked_goal B) : Prop :=
+  (match g in marked_goal X return environment X -> Prop with
+   | MGForall a => fun e =>
+       context_wf n l (erase_context ctx) /\ environment_wf n l e /\
+       goal_wf n l (erase_goal a) /\
+       exists h', h = S h' /\
+         ranked_uniform h' rank (S n) (S l) ctx (option _)
+           (extend_environment (EVar (n, S l)) e) a
+   | _ => fun _ => True
+   end) env.
+
+(** Корректность наблюдателя следует непосредственно из правила [forall]. *)
+Lemma ranked_wide_forall_view_valid : forall h rank n l ctx B
+    (env : environment B) g,
+  ranked_uniform h rank n l ctx B env g ->
+  ranked_wide_forall_view h rank n l ctx B env g.
+Proof.
+  intros h rank n l ctx B env g U. destruct U; cbn [ranked_wide_forall_view];
+    try exact I.
+  split; [exact H|]. split; [exact H0|]. split; [exact H1|].
+  exists h. auto.
+Qed.
+
+(** У атомарной клаузы обратная цепочка раскрывает именно её голову. *)
+Definition ranked_back_atom_view (h r n l : nat)
+    (ctx : marked_context) B (env : environment B)
+    (c : marked_clause B) p target : Prop :=
+  (match c in marked_clause C return environment C -> Prop with
+   | MDAtom q head => fun e => p = q /\ instantiate e head = target
+   | _ => fun _ => True
+   end) env.
+
+(** Наблюдение головы извлекается непосредственно из обратного вывода. *)
+Lemma ranked_back_atom_view_valid :
+    forall h r n l ctx B env c p target,
+    ranked_uniform_back h r n l ctx B env c p target ->
+    ranked_back_atom_view h r n l ctx B env c p target.
+Proof. intros h r n l ctx B env c p target D; destruct D; simpl; auto. Qed.

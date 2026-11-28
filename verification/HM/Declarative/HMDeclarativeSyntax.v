@@ -28,6 +28,19 @@ Inductive hm_expr : Type :=
 | EPair : hm_expr -> hm_expr -> hm_expr
 | ELet : hm_expr -> hm_expr -> hm_expr.
 
+(** Все свободные индексы выражения находятся в конечном префиксе;
+    у лямбды и тела [let] глубина увеличивается на единицу. *)
+Fixpoint hm_decl_expr_scoped (depth : nat) (e : hm_expr) : Prop :=
+  match e with
+  | EVar x => x < depth
+  | EInt | EBool => True
+  | ELam body => hm_decl_expr_scoped (S depth) body
+  | EApp f a | EPair f a =>
+      hm_decl_expr_scoped depth f /\ hm_decl_expr_scoped depth a
+  | ELet rhs body =>
+      hm_decl_expr_scoped depth rhs /\ hm_decl_expr_scoped (S depth) body
+  end.
+
 (** Список вхождений свободных переменных монотипа. *)
 Fixpoint type_fv (t : hm_type) : list nat :=
   match t with

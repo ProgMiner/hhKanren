@@ -1,3 +1,4 @@
+Require Import Substitution.SubstitutionProjection.
 Require Import Substitution.SubstitutionSemantics Pure.PureSemantics Pure.PureStoreSemantics
   Pure.PureUnificationSemantics.
 

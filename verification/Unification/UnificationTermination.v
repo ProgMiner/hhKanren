@@ -119,12 +119,7 @@ Proof. intros; right; apply normalized_work_decompose. Qed.
     содержать повторы; следующее определение [term_roots] удаляет их. В общем
     терме это все логические переменные, а свободными в хранилище они становятся
     при рассмотрении нормальной формы. *)
-Fixpoint term_roots_raw (t : runtime_term) : list variable :=
-  match t with
-  | LVar x => [x]
-  | Con a b => term_roots_raw a ++ term_roots_raw b
-  | _ => []
-  end.
+Definition term_roots_raw := @term_logical_support Empty_set.
 
 (** Корни представлены списком без повторов. Один и тот же корень в нескольких
     местах терма учитывается один раз: это существенно для общей меры задачи,
@@ -136,18 +131,7 @@ Definition term_roots (t : runtime_term) : list variable :=
     Индукция по терму использует объединение списков для пары. *)
 Lemma term_roots_raw_spec : forall t x,
     In x (term_roots_raw t) <-> occurs x t.
-Proof.
-  induction t as [y|y|z|c|a IH b IH']; intros x; simpl.
-  - split.
-    + intros [E|[]]; subst; constructor.
-    + intro H; inversion H; subst; auto.
-  - split; [contradiction|intro H; inversion H].
-  - destruct z.
-  - split; [contradiction|intro H; inversion H].
-  - rewrite in_app_iff, IH, IH'; split.
-    + intros [H|H]; [now apply Occurs_left|now apply Occurs_right].
-    + intro H; inversion H; subst; auto.
-Qed.
+Proof. exact runtime_support_occurs. Qed.
 
 (** Удаление повторов не меняет множество вхождений; применяем спецификацию
     сырого списка и свойство [nodup]. *)
@@ -1055,7 +1039,7 @@ Proof.
   subst a'' b'' r'.
   assert (I : forall x, In x (term_roots (Con a' (Con b' r))) <->
       In x (term_roots (Con b' (Con a' r)))).
-  { intro x; unfold term_roots; rewrite !nodup_In; simpl.
+  { intro x; unfold term_roots, term_roots_raw; rewrite !nodup_In; simpl.
     repeat rewrite in_app_iff; tauto. }
   pose proof (NoDup_incl_length (term_roots_nodup (Con a' (Con b' r)))
     (fun x H => proj1 (I x) H)).
@@ -1335,7 +1319,7 @@ Proof.
         (Con (instance sigma b2) r))))) <->
     In x (term_roots (Con (Con (instance sigma a1) (instance sigma a2))
       (Con (Con (instance sigma b1) (instance sigma b2)) r)))).
-  { intro x; unfold term_roots; rewrite !nodup_In; simpl.
+  { intro x; unfold term_roots, term_roots_raw; rewrite !nodup_In; simpl.
     repeat rewrite in_app_iff; tauto. }
   pose proof (NoDup_incl_length (term_roots_nodup _)
     (fun x H => proj1 (I x) H)) as LE.

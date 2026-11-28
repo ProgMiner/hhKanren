@@ -74,9 +74,9 @@ Proof.
   destruct (Nat.ltb (fst x) n && Nat.leb (snd x) l)%bool eqn:E.
   - apply Bool.andb_true_iff in E as [A B].
     apply Nat.ltb_lt in A. apply Nat.leb_le in B.
-    unfold proof_term, runtime_wf, ids_below. simpl.
+    unfold runtime_wf, proof_term, ids_below. simpl.
     split; [intros i [<-|[]]; exact A|exact B].
-  - unfold proof_term, runtime_wf, ids_below. simpl.
+  - unfold runtime_wf, proof_term, ids_below. simpl.
     split; [intros i []|constructor].
 Qed.
 
@@ -94,7 +94,7 @@ Proof.
   - rewrite generalization_substitution_other.
     + reflexivity.
     + apply Free. left. reflexivity.
-    + unfold proof_term, runtime_wf, ids_below. simpl.
+    + unfold runtime_wf, proof_term, ids_below. simpl.
       destruct W as [A D]. split; [intros i [<-|[]]; exact A|exact D].
   - destruct W as [Wa Wb]. rewrite IH, IHb; auto;
       intros x Hx; apply Free; apply in_or_app; auto.
@@ -237,7 +237,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H1 x)).
-      * unfold runtime_wf, ids_below. simpl.
+      * unfold runtime_wf, proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + simpl in H2. exact ((proj1 formulas_wf_mono) _ g n (S n) l (S l)
         (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) H2).
@@ -245,7 +245,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e' x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H5 x)).
-      * unfold runtime_wf, ids_below. simpl.
+      * unfold runtime_wf, proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + intros [x|] X; simpl.
       * apply H6. simpl. apply outer_binder_support_some. exact X.

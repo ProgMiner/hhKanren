@@ -205,7 +205,7 @@ Proof.
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono (e x) n (S n) l (S l));
           [lia|lia|apply H3].
-      * unfold runtime_wf, ids_below. simpl.
+      * unfold runtime_wf, proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + simpl in H4.
       eapply (proj1 formulas_wf_mono _ g n (S n) l (S l));

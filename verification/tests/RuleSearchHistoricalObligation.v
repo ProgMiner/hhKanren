@@ -6,11 +6,11 @@ Require Import Terms Store Kripke Substitution.Substitution
   Streams Pure.PureFormulas Pure.PureSemantics
   Pure.Search.PureSearch Pure.Search.PureSearchInvariants
   Pure.Search.PureSearchSoundness Pure.Search.PureSearchFairness
-  Pure.Search.PureSearchOpenCompleteness
+  Pure.Search.PureSearchCompleteness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Search.RuleSearch Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.
 
-Require Import Rule.Search.RuleSearchBridge.
+Require Import Rule.RuleTranslationContext.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -126,4 +126,3 @@ Proof.
       Prepared Law Premise w rho V Real).
   - exact Ctx.
 Qed.
-

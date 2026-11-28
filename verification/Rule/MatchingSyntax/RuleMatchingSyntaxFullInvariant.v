@@ -1,5 +1,6 @@
 From Stdlib Require Import List Arith.
 Import ListNotations.
+Require TermBinders Rule.RuleInstantiation.
 Require Import Terms Store Substitution.Substitution Pure.PureFormulas
   Rule.RuleFormulas Rule.Preparation.RulePreparation Rule.RuleGuard
   Rule.MatchingSyntax.RuleMatchingSyntax
@@ -43,60 +44,17 @@ Proof.
   inversion Conv; subst. destruct Good. split; eauto.
 Qed.
 
-(** Корректное отображение имён сохраняет корректность при подъёме
-    под квантор и под телескоп любой длины. *)
-Lemma lift_term_env_wf : forall B C (env : B -> term C) n level,
-  (forall b, PureFormulas.formula_term_wf n level (env b)) ->
-  forall b, PureFormulas.formula_term_wf n level
-    (RulePreparation.lift_term_env env b).
-Proof.
-  intros B C env n level H [b|]; cbn [RulePreparation.lift_term_env].
-  - apply (proj2 (RuleGuard.guard_rename_term_wf C (option C)
-      (env b) (@Some C) n level)). apply H.
-  - exact I.
-Qed.
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation lift_term_env_wf :=
+  TermBinders.lift_term_env_wf (only parsing).
+Notation subst_binders_term_wf :=
+  TermBinders.subst_binders_term_wf (only parsing).
 
-(** Последовательное поднятие через телескоп сохраняет корректность. *)
-Lemma binders_term_env_wf : forall k B C (env : B -> term C) n level,
-  (forall b, PureFormulas.formula_term_wf n level (env b)) ->
-  forall b, PureFormulas.formula_term_wf n level
-    (RulePreparation.binders_term_env k env b).
-Proof.
-  induction k as [|k IH]; intros B C env n level H b;
-    cbn [RulePreparation.binders_term_env].
-  - apply H.
-  - apply lift_term_env_wf. apply IH. exact H.
-Qed.
-
-(** Подстановка корректных образов связанных имён сохраняет проверку терма. *)
-Lemma subst_binders_term_wf : forall B C (env : B -> term C) n level t,
-  (forall b, PureFormulas.formula_term_wf n level (env b)) ->
-  PureFormulas.formula_term_wf n level t ->
-  PureFormulas.formula_term_wf n level (RulePreparation.subst_binders_term env t).
-Proof.
-  intros B C env n level t; induction t; cbn
-    [RulePreparation.subst_binders_term PureFormulas.formula_term_wf];
-    intros Env W; eauto.
-  destruct W. split; eauto.
-Qed.
-
-(** Закрытие корректно под всеми внутренними связующими операторами. *)
-Lemma subst_binders_formulas_wf :
-  (forall B (g : RF.goal B) C (env : B -> term C) n level,
-    (forall b, PureFormulas.formula_term_wf n level (env b)) ->
-    RF.goal_wf n level g ->
-    RF.goal_wf n level (RulePreparation.subst_binders_goal env g)) /\
-  (forall B (d : RF.clause B) C (env : B -> term C) n level,
-    (forall b, PureFormulas.formula_term_wf n level (env b)) ->
-    RF.clause_wf n level d ->
-    RF.clause_wf n level (RulePreparation.subst_binders_clause env d)).
-Proof.
-  apply RF.formula_mutual_ind; intros;
-    cbn [RF.goal_wf RF.clause_wf RulePreparation.subst_binders_goal
-         RulePreparation.subst_binders_clause] in *;
-    intuition eauto using subst_binders_term_wf, lift_term_env_wf,
-      binders_term_env_wf.
-Qed.
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation binders_term_env_wf :=
+  RuleInstantiation.binders_term_env_wf (only parsing).
+Notation subst_binders_formulas_wf :=
+  RuleInstantiation.subst_binders_formulas_wf (only parsing).
 
 (** Переименование только связанных имён не меняет проверку логических
     и eigen-имён. *)

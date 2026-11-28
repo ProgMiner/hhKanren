@@ -1,45 +1,31 @@
-From Stdlib Require Import List Lia Setoid.
-Import ListNotations.
-Require Import Terms Kripke Pure.PureFormulas.
-Require Rule.RuleFormulas Rule.RuleTranslation.
+From Stdlib Require Import List Lia.
+Require Import Terms.
+Require TermBinders Rule.RuleFormulas.
 
 Module RF := RuleFormulas.
-Module RT := RuleTranslation.
 
-(** * Открытие связанных имён и телескоп свежих переменных
+(** * Связанные имена в формулах Rule
 
-    Этот слой определяет синтаксическое открытие связанных имён формул
-    расширенного синтаксиса [RuleFormulas] подстановкой runtime-термов:
-    одиночное открытие внешнего связанного имени (под квантором
-    существования или общности, а также внешнего слоя конструкции [GRule])
-    и телескопическое открытие всех [n] имён посылки и заключения [GRule].
-    Типизированные связанные имена делают подстановку заведомо
-    capture-avoiding: новые связанные имена кванторов внутри формулы
-    представлены новыми слоями [option], поэтому заменяется ровно тот слой,
-    который соответствует открываемому связанному имени, а вложенные [GRule]
-    корректно обрабатываются частичным отображением, спускающимся через
-    [n] слоёв их собственных связанных имён. Доказываются сохранение
-    корректности формул и согласованность с прямой семантикой
-    [RuleTranslation.rule_forces_goal]. *)
+    Под одним квантором отображение поднимается на один слой [option].
+    В [GRule] телескоп связан только в посылке и заключении. Открытие
+    подставляет runtime-терм в выбранные листья; подстановка окружения
+    допускает произвольный терм для каждого внешнего имени. *)
 
-(** ** Частичные отображения связанных имён
-
-    Открытие подставляет runtime-терм вместо ровно одного класса имён;
-    остальные имена сохраняются. Такое отображение удобно представлять
-    частичной функцией [pm : B -> option C]: [None] означает «заменить лист
-    вставленным runtime-термом», [Some c] — «переименовать в [c]». *)
-
-(** Поднятие частичного отображения под один квантор: новое связанное имя
-    [None] сохраняется, прежние имена обрабатываются рекурсивно, а результат
-    поднимается ещё одним слоем [Some]. *)
-Definition lift_pmap {B C} (pm : B -> option C) : option B -> option (option C) :=
-  fun x => match x with
-           | None => Some None
-           | Some y => match pm y with
-                       | None => None
-                       | Some c => Some (Some c)
-                       end
-           end.
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation lift_pmap :=
+  TermBinders.lift_pmap (only parsing).
+Notation rename_open_term :=
+  TermBinders.rename_open_term (only parsing).
+Notation rename_open_term_wf :=
+  TermBinders.rename_open_term_wf (only parsing).
+Notation rename_open_term_lift_runtime :=
+  TermBinders.rename_open_term_lift_runtime (only parsing).
+Notation runtime_wf_cst :=
+  TermBinders.runtime_wf_cst (only parsing).
+Notation runtime_wf_hd_default :=
+  TermBinders.runtime_wf_hd_default (only parsing).
+Notation runtime_wf_tl :=
+  TermBinders.runtime_wf_tl (only parsing).
 
 (** Поднятие частичного отображения через [n] слоёв телескопа [binders n B]:
     каждый внешний слой сохраняется, на глубине [n] действует [pm]. *)
@@ -63,86 +49,6 @@ Fixpoint binders_pmap {B C} (n : nat) (pm : B -> option C)
 Lemma binders_pmap_succ : forall B C (pm : B -> option C) n',
   binders_pmap (S n') pm = lift_pmap (binders_pmap n' pm).
 Proof. reflexivity. Qed.
-
-(** ** Открытие термов
-
-    Заменяемые листья [BVar b] с [pm b = None] превращаются во вставленный
-    runtime-терм [lift_runtime t]; остальные связанные имена переименовываются
-    по [pm], свободные переменные и конструкторы сохраняются. *)
-Fixpoint rename_open_term {B C} (pm : B -> option C) (t : runtime_term)
-    (u : term B) : term C :=
-  match u with
-  | LVar x => LVar x
-  | EVar x => EVar x
-  | BVar b => match pm b with
-              | None => lift_runtime t
-              | Some c => BVar c
-              end
-  | Cst c => Cst c
-  | Con a b => Con (rename_open_term pm t a) (rename_open_term pm t b)
-  end.
-
-(** Корректность вставленного runtime-терма совпадает с его корректностью
-    как терма без связанных имён: вложение [lift_runtime] сохраняет обе
-    компоненты определения [runtime_wf]. Индукция разбирает конструкторы
-    терма; список идентификаторов пары раскладывается по компонентам. *)
-Lemma formula_term_wf_lift_runtime : forall B n level (t : runtime_term),
-  formula_term_wf n level (@lift_runtime B t) <->
-  PureFormulas.runtime_wf n level t.
-Proof.
-  intros B n level t; induction t as [x|x|x|c|a IHa b IHb];
-    unfold PureFormulas.runtime_wf in *; simpl in *.
-  - split.
-    + intros [A L]; split; [|exact L]. intros i [E|[]]; subst; exact A.
-    + intros [A L]; split; auto. apply (A (fst x)); simpl; auto.
-  - split.
-    + intros [A L]; split; [|exact L]. intros i [E|[]]; subst; exact A.
-    + intros [A L]; split; auto. apply (A (fst x)); simpl; auto.
-  - destruct x.
-  - split; [intros _; split; [intros i []|exact I]|intros _; exact I].
-  - split.
-    + intros [FA FB]; split.
-      * intros i IAB. apply in_app_or in IAB. destruct IAB as [IA|IB].
-        -- exact (proj1 (proj1 IHa FA) i IA).
-        -- exact (proj1 (proj1 IHb FB) i IB).
-      * split; [exact (proj2 (proj1 IHa FA))|exact (proj2 (proj1 IHb FB))].
-    + intros [AB [SA SB]]; split.
-      * apply (proj2 IHa). split; [|exact SA].
-        intros i IA. exact (AB i (in_or_app _ _ _ (or_introl IA))).
-      * apply (proj2 IHb). split; [|exact SB].
-        intros i IB. exact (AB i (in_or_app _ _ _ (or_intror IB))).
-Qed.
-
-(** Открытый терм корректен, если корректен вставляемый runtime-терм:
-    заменяемый лист обрабатывается предыдущей леммой, а сохранённые
-    связанные имена корректны тривиально. *)
-Lemma rename_open_term_wf : forall B C (pm : B -> option C)
-    (t : runtime_term) n level,
-  PureFormulas.runtime_wf n level t ->
-  forall u : term B,
-    formula_term_wf n level u ->
-    formula_term_wf n level (rename_open_term pm t u).
-Proof.
-  intros B C pm t n level RW u; induction u as [x|x|b|c|a IHa b' IHb];
-    simpl in *; intros W; auto.
-  - destruct (pm b) as [c|].
-    + exact I.
-    + apply (proj2 (formula_term_wf_lift_runtime C n level t)); exact RW.
-  - destruct W as [Wa Wb]; split; auto.
-Qed.
-
-(** Открытие не меняет термов без связанных имён: вставленный runtime-терм
-    не содержит связанных листьев, поэтому его повторный проход любым
-    частичным отображением тождественен. Индукция по строению терма. *)
-Lemma rename_open_term_lift_runtime : forall B C (pm : B -> option C)
-    (t : runtime_term) (u : runtime_term),
-  rename_open_term pm t (@lift_runtime B u) = lift_runtime u.
-Proof.
-  intros B C pm t u; induction u as [x|x|x|c|a IHa b IHb]; simpl;
-    try reflexivity.
-  - destruct x.
-  - now rewrite IHa, IHb.
-Qed.
 
 (** ** Открытие целей и программных формул
 
@@ -310,40 +216,6 @@ Lemma open_telescope_clause_zero : forall B (dflt : runtime_term)
   open_telescope_clause dflt ts 0 d = d.
 Proof. reflexivity. Qed.
 
-(** Константа, вставляемая при исчерпании списка, корректна при любых
-    границе и уровне: идентификаторов у неё нет, ограничение области
-    уровня тривиально. *)
-Lemma runtime_wf_cst : forall n level (c : nat),
-  PureFormulas.runtime_wf n level (Cst c).
-Proof.
-  intros n level c. unfold PureFormulas.runtime_wf; simpl.
-  split; [intros i []|exact I].
-Qed.
-
-(** Голова непустого корректного списка остаётся корректным runtime-термом;
-    для пустого списка голова равна явно заданному терму по умолчанию, чья
-    корректность предъявляется отдельно. Тем самым выбор значения по
-    умолчанию виден на каждом вызове и не зависит от скрытых констант. *)
-Lemma runtime_wf_hd_default : forall n level (dflt : runtime_term)
-    (ts : list runtime_term),
-  PureFormulas.runtime_wf n level dflt ->
-  Forall (PureFormulas.runtime_wf n level) ts ->
-  PureFormulas.runtime_wf n level (hd dflt ts).
-Proof.
-  intros n level dflt ts D F. destruct ts as [|t0 ts'].
-  - exact D.
-  - exact (Forall_inv F).
-Qed.
-
-(** Хвост корректного списка сохраняет корректность всех своих элементов. *)
-Lemma runtime_wf_tl : forall n level (ts : list runtime_term),
-  Forall (PureFormulas.runtime_wf n level) ts ->
-  Forall (PureFormulas.runtime_wf n level) (tl ts).
-Proof.
-  intros n level ts F. destruct ts as [|t0 ts'].
-  - exact F.
-  - exact (Forall_inv_tail F).
-Qed.
 
 (** Телескопическое открытие сохраняет корректность цели, если список
     свежих переменных достаточно длинен и все его элементы корректны:
@@ -391,341 +263,379 @@ Proof.
         (Forall_inv F) W).
 Qed.
 
-(** ** Согласованность с семантикой
+(** ** Подстановка окружения *)
 
-    Фиксируем модель Крипке и покажем, что открытие формулы соответствует
-    оценке её связанных имён значениями вставленных runtime-термов:
-    истинность открытой формулы при оценке [sigma] равносильна истинности
-    исходной формулы при оценке, где каждое открываемое имя обозначает
-    значение своего образа в [sigma]. *)
-Section Semantics.
-  Context (M : kripke_model).
+(** Последовательное поднятие через телескоп вложенного [GRule]. *)
+Fixpoint binders_term_env {B C} (n : nat) (env : B -> term C)
+    : RF.binders n B -> term (RF.binders n C) :=
+  match n with
+  | O => env
+  | S k => TermBinders.lift_term_env (binders_term_env k env)
+  end.
 
-  (** Значение вставленного runtime-терма не зависит от связанных имён
-      оценки, поэтому вложение [lift_runtime] вычисляется как [eval_runtime].
-      Индукция повторяет структуру терма; пустого разбора связанных имён
-      здесь не требуется. *)
-  Lemma eval_lift_runtime : forall B (sigma : valuation M B)
+
+(** Раскрытие внешних имён цели под всеми внутренними связующими операторами. *)
+Fixpoint subst_binders_goal {B C} (env : B -> term C) (g : RF.goal B)
+    : RF.goal C :=
+  (match g in RF.goal B0 return (B0 -> term C) -> RF.goal C with
+   | RF.GAtom p t => fun e => RF.GAtom p (TermBinders.subst_binders_term e t)
+   | RF.GEq a b => fun e =>
+       RF.GEq (TermBinders.subst_binders_term e a) (TermBinders.subst_binders_term e b)
+   | RF.GTrue => fun _ => RF.GTrue
+   | RF.GFalse => fun _ => RF.GFalse
+   | RF.GAnd a b => fun e =>
+       RF.GAnd (subst_binders_goal e a) (subst_binders_goal e b)
+   | RF.GOr a b => fun e =>
+       RF.GOr (subst_binders_goal e a) (subst_binders_goal e b)
+   | RF.GExists a => fun e => RF.GExists (subst_binders_goal (TermBinders.lift_term_env e) a)
+   | RF.GForall a => fun e => RF.GForall (subst_binders_goal (TermBinders.lift_term_env e) a)
+   | RF.GImplies d a => fun e =>
+       RF.GImplies (subst_binders_clause e d) (subst_binders_goal e a)
+   | RF.GRule q n a d k => fun e =>
+       RF.GRule (subst_binders_goal e q) n
+         (subst_binders_goal (binders_term_env n e) a)
+         (subst_binders_clause (binders_term_env n e) d)
+         (subst_binders_goal e k)
+   end) env
+(** Раскрытие программных формул взаимно с раскрытием целей. *)
+with subst_binders_clause {B C} (env : B -> term C) (d : RF.clause B)
+    : RF.clause C :=
+  (match d in RF.clause B0 return (B0 -> term C) -> RF.clause C with
+   | RF.DAtom p t => fun e => RF.DAtom p (TermBinders.subst_binders_term e t)
+   | RF.DImplies g p t => fun e =>
+       RF.DImplies (subst_binders_goal e g) p (TermBinders.subst_binders_term e t)
+   | RF.DForall d => fun e => RF.DForall (subst_binders_clause (TermBinders.lift_term_env e) d)
+   | RF.DAnd d e => fun f =>
+       RF.DAnd (subst_binders_clause f d) (subst_binders_clause f e)
+   end) env.
+
+(** Окружение замыкания раскрывает все внешние имена в runtime-термы;
+    связанные имена внутри формулы остаются типизированными. *)
+Definition close_goal {B} (env : environment B) (g : RF.goal B)
+    : RF.goal Empty_set :=
+  subst_binders_goal env g.
+
+(** Последовательное поднятие через телескоп сохраняет корректность. *)
+Lemma binders_term_env_wf : forall k B C (env : B -> term C) n level,
+  (forall b, PureFormulas.formula_term_wf n level (env b)) ->
+  forall b, PureFormulas.formula_term_wf n level
+    (binders_term_env k env b).
+Proof.
+  induction k as [|k IH]; intros B C env n level H b;
+    cbn [binders_term_env].
+  - apply H.
+  - apply TermBinders.lift_term_env_wf. apply IH. exact H.
+Qed.
+
+(** Закрытие корректно под всеми внутренними связующими операторами. *)
+Lemma subst_binders_formulas_wf :
+  (forall B (g : RF.goal B) C (env : B -> term C) n level,
+    (forall b, PureFormulas.formula_term_wf n level (env b)) ->
+    RF.goal_wf n level g ->
+    RF.goal_wf n level (subst_binders_goal env g)) /\
+  (forall B (d : RF.clause B) C (env : B -> term C) n level,
+    (forall b, PureFormulas.formula_term_wf n level (env b)) ->
+    RF.clause_wf n level d ->
+    RF.clause_wf n level (subst_binders_clause env d)).
+Proof.
+  apply RF.formula_mutual_ind; intros;
+    cbn [RF.goal_wf RF.clause_wf subst_binders_goal
+         subst_binders_clause] in *;
+    intuition eauto using TermBinders.subst_binders_term_wf, TermBinders.lift_term_env_wf,
+      binders_term_env_wf.
+Qed.
+
+(** Окружение для телескопа [binders n B]: чистое имя слоя получает
+    безвредную константу (слой связан самим [GRule]), а имя с полезной
+    нагрузкой [b : B] — значение [env b]: свободные внешние связанные
+    имена сохраняют свои лексические значения и не заменяются фиктивной
+    константой. *)
+Fixpoint env_binders {B} (n : nat) (env : environment B)
+    : environment (RF.binders n B) :=
+  match n with
+  | O => env
+  | S n' => fun x => match x with
+                     | None => Cst 0
+                     | Some y => env_binders n' env y
+                     end
+  end.
+
+(** ** Алгебра открытия формул *)
+
+(** Поточечное равенство сохраняется при подъёме через телескоп;
+    доказательство — индукция по числу его слоёв. *)
+Lemma binders_pmap_agree : forall n B C (pm1 pm2 : B -> option C),
+  (forall b, pm1 b = pm2 b) ->
+  forall b : RF.binders n B,
+    binders_pmap n pm1 b = binders_pmap n pm2 b.
+Proof.
+  intros n B C pm1 pm2 A.
+  induction n as [|n IHn]; intros b; simpl; auto.
+  destruct b as [b'|]; simpl; auto.
+  rewrite IHn. reflexivity.
+Qed.
+
+(** Поточечно равные отображения дают одинаковое открытие формулы.
+    Взаимная индукция поднимает равенство под кванторы и телескопы. *)
+Theorem rename_open_agree :
+  (forall B (g : RF.goal B), forall C (pm1 pm2 : B -> option C)
       (t : runtime_term),
-    eval M sigma (lift_runtime t) = eval_runtime M sigma t.
-  Proof.
-    intros B sigma t; induction t as [x|x|x|c|a IHa b IHb];
-      simpl; try reflexivity.
-    - destruct x.
-    - now rewrite IHa, IHb.
-  Qed.
+    (forall b, pm1 b = pm2 b) ->
+    rename_open_goal pm1 t g = rename_open_goal pm2 t g) /\
+  (forall B (d : RF.clause B), forall C (pm1 pm2 : B -> option C)
+      (t : runtime_term),
+    (forall b, pm1 b = pm2 b) ->
+    rename_open_clause pm1 t d = rename_open_clause pm2 t d).
+Proof.
+  apply RF.formula_mutual_ind.
+  - intros B p u C pm1 pm2 t A; simpl.
+    f_equal. apply TermBinders.rename_open_term_agree; exact A.
+  - intros B a b C pm1 pm2 t A; simpl.
+    rewrite (TermBinders.rename_open_term_agree B C pm1 pm2 t a A),
+      (TermBinders.rename_open_term_agree B C pm1 pm2 t b A); reflexivity.
+  - intros B C pm1 pm2 t _; simpl. reflexivity.
+  - intros B C pm1 pm2 t _; simpl. reflexivity.
+  - intros B a Ha b Hb C pm1 pm2 t A; simpl.
+    rewrite (Ha C pm1 pm2 t A), (Hb C pm1 pm2 t A); reflexivity.
+  - intros B a Ha b Hb C pm1 pm2 t A; simpl.
+    rewrite (Ha C pm1 pm2 t A), (Hb C pm1 pm2 t A); reflexivity.
+  - intros B a Ha C pm1 pm2 t A; simpl.
+    rewrite (Ha (option C) (lift_pmap pm1) (lift_pmap pm2) t);
+      [|intros [b|]; simpl; [rewrite (A b)|]; reflexivity].
+    reflexivity.
+  - intros B a Ha C pm1 pm2 t A; simpl.
+    rewrite (Ha (option C) (lift_pmap pm1) (lift_pmap pm2) t);
+      [|intros [b|]; simpl; [rewrite (A b)|]; reflexivity].
+    reflexivity.
+  - intros B d Hd a Ha C pm1 pm2 t A; simpl.
+    rewrite (Hd C pm1 pm2 t A), (Ha C pm1 pm2 t A); reflexivity.
+  - intros B q Hq n a Ha d Hd k Hk C pm1 pm2 t A; simpl.
+    rewrite (Hq C pm1 pm2 t A), (Hk C pm1 pm2 t A).
+    rewrite (Ha (RF.binders n C) (binders_pmap n pm1)
+      (binders_pmap n pm2) t);
+      [|apply binders_pmap_agree; exact A].
+    rewrite (Hd (RF.binders n C) (binders_pmap n pm1)
+      (binders_pmap n pm2) t);
+      [|apply binders_pmap_agree; exact A].
+    reflexivity.
+  - intros B p u C pm1 pm2 t A; simpl.
+    f_equal. apply TermBinders.rename_open_term_agree; exact A.
+  - intros B g Hg p u C pm1 pm2 t A; simpl.
+    rewrite (Hg C pm1 pm2 t A).
+    f_equal. apply TermBinders.rename_open_term_agree; exact A.
+  - intros B d Hd C pm1 pm2 t A; simpl.
+    rewrite (Hd (option C) (lift_pmap pm1) (lift_pmap pm2) t);
+      [|intros [b|]; simpl; [rewrite (A b)|]; reflexivity].
+    reflexivity.
+  - intros B d Hd e He C pm1 pm2 t A; simpl.
+    rewrite (Hd C pm1 pm2 t A), (He C pm1 pm2 t A); reflexivity.
+Qed.
 
-  (** Согласованность оценок для открытия: свободные переменные совпадают,
-      сохраняемое связанное имя [pm b = Some c] обозначает в исходной оценке
-      то же значение, что [c] в целевой, а заменяемое имя [pm b = None]
-      обозначает в исходной оценке значение вставленного терма в целевой. *)
-  Definition open_agree {B C} (pm : B -> option C) (t : runtime_term)
-      (rho : valuation M B) (sigma : valuation M C) : Prop :=
-    (forall x, logical_value M sigma x = logical_value M rho x) /\
-    (forall x, eigen_value M sigma x = eigen_value M rho x) /\
-    (forall b, match pm b with
-               | None => bound_value M rho b = eval_runtime M sigma t
-               | Some c => bound_value M rho b = bound_value M sigma c
-               end).
+(** Поднятие всюду определённого отображения через телескоп остаётся
+    всюду определённым; доказательство разбирает слои индукцией. *)
+Lemma binders_pmap_some : forall n B C (pm : B -> option C),
+  (forall b, pm b <> None) ->
+  forall b : RF.binders n B, binders_pmap n pm b <> None.
+Proof.
+  intros n B C pm N.
+  induction n as [|n IHn]; intros b.
+  - exact (N b).
+  - simpl in b. destruct b as [b'|] eqn:Eb; simpl in *;
+      try (intro E; discriminate).
+    destruct (binders_pmap n pm b') as [c|] eqn:E.
+    + intro H; discriminate.
+    + intro H; exact (IHn b' E).
+Qed.
 
-  (** Добавление одного значения новой связанной переменной сохраняет
-      согласованность: новое имя получает общее значение с обеих сторон,
-      прежние имена проходят через поднятое отображение, а значение
-      вставленного терма не меняется при расширении оценки. *)
-  Lemma open_agree_lift {B C} {pm : B -> option C} {t : runtime_term}
-      {rho : valuation M B} {sigma : valuation M C}
-      (H : open_agree pm t rho sigma) (x : individual M) :
-    open_agree (lift_pmap pm) t (extend M x rho) (extend M x sigma).
-  Proof.
-    destruct H as [L [E B']]; split; [|split].
-    - intros x0; simpl; exact (L x0).
-    - intros x0; simpl; exact (E x0).
-    - intros [b|]; simpl.
-      + pose proof (B' b) as Hb. destruct (pm b) as [c|];
-          simpl in Hb |- *; rewrite ?eval_runtime_extend; auto.
-      + reflexivity.
-  Qed.
+(** Поднятие композиции частичных отображений совпадает с композицией
+    поднятий. Индукция рассматривает сохранённое и заменяемое имя. *)
+Lemma binders_pmap_comp : forall n B C D (pm1 : C -> option D)
+    (pm2 : B -> option C) (b : RF.binders n B),
+  (match binders_pmap n pm2 b with
+   | None => None
+   | Some c => binders_pmap n pm1 c
+   end) =
+  binders_pmap n
+    (fun b0 => match pm2 b0 with
+               | None => None
+               | Some c => pm1 c
+               end) b.
+Proof.
+  induction n as [|n IHn]; intros B C D pm1 pm2 b; simpl.
+  - reflexivity.
+  - simpl in b. destruct b as [b'|] eqn:Eb; simpl in *; auto.
+    rewrite <- (IHn B C D pm1 pm2 b').
+    destruct (binders_pmap n pm2 b') as [c|]; reflexivity.
+Qed.
 
-  (** Согласованность поднимается через телескоп [binders_valuation]:
-      каждый слой телескопа получает общее значение, а на глубине [n]
-      действует исходное отображение. Индукция по числу слоёв опирается
-      на совпадение [binders_pmap (S n)] с поднятием [lift_pmap]. *)
-  Lemma open_agree_binders {B C} {pm : B -> option C} {t : runtime_term}
-      {rho : valuation M B} {sigma : valuation M C}
-      (H : open_agree pm t rho sigma) n (f : nat -> individual M) :
-    open_agree (binders_pmap n pm) t
-      (RT.binders_valuation M n f rho) (RT.binders_valuation M n f sigma).
-  Proof.
-    revert n f; induction n as [|n IHn]; intros f.
-    - exact H.
-    - rewrite binders_pmap_succ.
-      exact (open_agree_lift (IHn (fun i => f (S i))) (f 0)).
-  Qed.
+(** Если ни одно имя не заменяется, открытие не зависит от вставляемого
+    runtime-терма. Взаимная индукция использует тот же факт для термов
+    и сохранение условия под квантором и телескопом. *)
+Theorem rename_open_default_irrel :
+  (forall B (g : RF.goal B), forall C (pm : B -> option C)
+      (t1 t2 : runtime_term),
+    (forall b, pm b <> None) ->
+    rename_open_goal pm t1 g = rename_open_goal pm t2 g) /\
+  (forall B (d : RF.clause B), forall C (pm : B -> option C)
+      (t1 t2 : runtime_term),
+    (forall b, pm b <> None) ->
+    rename_open_clause pm t1 d = rename_open_clause pm t2 d).
+Proof.
+  apply RF.formula_mutual_ind.
+  - intros B p u C pm t1 t2 N; simpl.
+    f_equal. apply TermBinders.rename_open_term_default_irrel; exact N.
+  - intros B a b C pm t1 t2 N; simpl.
+    rewrite !(TermBinders.rename_open_term_default_irrel B C pm t1 t2 _ N); reflexivity.
+  - intros B C pm t1 t2 N; simpl. reflexivity.
+  - intros B C pm t1 t2 N; simpl. reflexivity.
+  - intros B a Ha b Hb C pm t1 t2 N; simpl.
+    rewrite (Ha C pm t1 t2 N), (Hb C pm t1 t2 N); reflexivity.
+  - intros B a Ha b Hb C pm t1 t2 N; simpl.
+    rewrite (Ha C pm t1 t2 N), (Hb C pm t1 t2 N); reflexivity.
+  - intros B a Ha C pm t1 t2 N; simpl.
+    rewrite (Ha (option C) (lift_pmap pm) t1 t2).
+    + reflexivity.
+    + intros [b|] E; simpl in E.
+      * destruct (pm b) as [c'|] eqn:Eb.
+        -- discriminate E.
+        -- exfalso. exact (N b Eb).
+      * discriminate E.
+  - intros B a Ha C pm t1 t2 N; simpl.
+    rewrite (Ha (option C) (lift_pmap pm) t1 t2).
+    + reflexivity.
+    + intros [b|] E; simpl in E.
+      * destruct (pm b) as [c'|] eqn:Eb.
+        -- discriminate E.
+        -- exfalso. exact (N b Eb).
+      * discriminate E.
+  - intros B d Hd a Ha C pm t1 t2 N; simpl.
+    rewrite (Hd C pm t1 t2 N), (Ha C pm t1 t2 N); reflexivity.
+  - intros B q Hq n a Ha d Hd k Hk C pm t1 t2 N; simpl.
+    assert (Nn : forall b : RF.binders n B,
+      binders_pmap n pm b <> None).
+    { exact (binders_pmap_some n B C pm N). }
+    rewrite (Hq C pm t1 t2 N), (Hk C pm t1 t2 N).
+    rewrite (Ha (RF.binders n C) (binders_pmap n pm) t1 t2 Nn).
+    rewrite (Hd (RF.binders n C) (binders_pmap n pm) t1 t2 Nn).
+    reflexivity.
+  - intros B p u C pm t1 t2 N; simpl.
+    f_equal. apply TermBinders.rename_open_term_default_irrel; exact N.
+  - intros B g Hg p u C pm t1 t2 N; simpl.
+    rewrite (Hg C pm t1 t2 N).
+    f_equal. apply TermBinders.rename_open_term_default_irrel; exact N.
+  - intros B d Hd C pm t1 t2 N; simpl.
+    rewrite (Hd (option C) (lift_pmap pm) t1 t2).
+    + reflexivity.
+    + intros [b|] E; simpl in E.
+      * destruct (pm b) as [c'|] eqn:Eb.
+        -- discriminate E.
+        -- exfalso. exact (N b Eb).
+      * discriminate E.
+  - intros B d Hd e He C pm t1 t2 N; simpl.
+    rewrite (Hd C pm t1 t2 N), (He C pm t1 t2 N); reflexivity.
+Qed.
 
-  (** При согласованных оценках открытие терма сохраняет его значение:
-      заменяемый лист обозначает значение вставленного терма по условию
-      согласованности, сохранённые имена совпадают по построению. *)
-  Lemma rename_open_term_eval {B C} {pm : B -> option C} {t : runtime_term}
-      {u : term B} {rho : valuation M B} {sigma : valuation M C}
-      (H : open_agree pm t rho sigma) :
-    eval M sigma (rename_open_term pm t u) = eval M rho u.
-  Proof.
-    destruct H as [L [E B']]; induction u as [x|x|b|c|a IHa b' IHb];
-      simpl.
-    - exact (L x).
-    - exact (E x).
-    - pose proof (B' b) as Hb. destruct (pm b) as [c|]; simpl in Hb |- *.
-      + exact (eq_sym Hb).
-      + rewrite eval_lift_runtime. exact (eq_sym Hb).
-    - reflexivity.
-    - now rewrite IHa, IHb.
-  Qed.
+(** Композиция двух [rename_open] с общим вставляемым термином [t]:
+    вставленные образы не содержат связанных листьев, поэтому внешний
+    обход их не трогает, а совпадение дефолтов на ветвях [None] делает
+    композицию безусловной (единый дефолт [t] с обеих сторон). *)
+Theorem rename_open_comp :
+  (forall B (g : RF.goal B), forall C (pm2 : B -> option C)
+      D (pm1 : C -> option D) (t : runtime_term),
+    rename_open_goal pm1 t (rename_open_goal pm2 t g) =
+    rename_open_goal
+      (fun b => match pm2 b with
+                | None => None
+                | Some c => pm1 c
+                end) t g) /\
+  (forall B (d : RF.clause B), forall C (pm2 : B -> option C)
+      D (pm1 : C -> option D) (t : runtime_term),
+    rename_open_clause pm1 t (rename_open_clause pm2 t d) =
+    rename_open_clause
+      (fun b => match pm2 b with
+                | None => None
+                | Some c => pm1 c
+                end) t d).
+Proof.
+  apply RF.formula_mutual_ind.
+  - intros B p u C pm2 D pm1 t; simpl.
+    f_equal. apply TermBinders.rename_open_term_comp.
+  - intros B a b C pm2 D pm1 t; simpl.
+    rewrite !TermBinders.rename_open_term_comp; reflexivity.
+  - intros B C pm2 D pm1 t; simpl. reflexivity.
+  - intros B C pm2 D pm1 t; simpl. reflexivity.
+  - intros B a Ha b Hb C pm2 D pm1 t; simpl.
+    rewrite (Ha C pm2 D pm1 t), (Hb C pm2 D pm1 t); reflexivity.
+  - intros B a Ha b Hb C pm2 D pm1 t; simpl.
+    rewrite (Ha C pm2 D pm1 t), (Hb C pm2 D pm1 t); reflexivity.
+  - intros B a Ha C pm2 D pm1 t; simpl.
+    rewrite (Ha (option C) (lift_pmap pm2) (option D)
+      (lift_pmap pm1) t).
+    f_equal.
+    apply (proj1 rename_open_agree).
+    intros [b|]; simpl; try reflexivity.
+    destruct (pm2 b) as [c|]; reflexivity.
+  - intros B a Ha C pm2 D pm1 t; simpl.
+    rewrite (Ha (option C) (lift_pmap pm2) (option D)
+      (lift_pmap pm1) t).
+    f_equal.
+    apply (proj1 rename_open_agree).
+    intros [b|]; simpl; try reflexivity.
+    destruct (pm2 b) as [c|]; reflexivity.
+  - intros B d Hd a Ha C pm2 D pm1 t; simpl.
+    rewrite (Hd C pm2 D pm1 t), (Ha C pm2 D pm1 t); reflexivity.
+  - intros B q Hq n a Ha d Hd k Hk C pm2 D pm1 t; simpl.
+    rewrite (Hq C pm2 D pm1 t), (Hk C pm2 D pm1 t).
+    rewrite (Ha (RF.binders n C) (binders_pmap n pm2) (RF.binders n D)
+      (binders_pmap n pm1) t).
+    rewrite (Hd (RF.binders n C) (binders_pmap n pm2) (RF.binders n D)
+      (binders_pmap n pm1) t).
+    f_equal.
+    + apply (proj1 rename_open_agree).
+      intros b. apply binders_pmap_comp.
+    + apply (proj2 rename_open_agree).
+      intros b. apply binders_pmap_comp.
+  - intros B p u C pm2 D pm1 t; simpl.
+    f_equal. apply TermBinders.rename_open_term_comp.
+  - intros B g Hg p u C pm2 D pm1 t; simpl.
+    rewrite (Hg C pm2 D pm1 t).
+    f_equal. apply TermBinders.rename_open_term_comp.
+  - intros B d Hd C pm2 D pm1 t; simpl.
+    rewrite (Hd (option C) (lift_pmap pm2) (option D)
+      (lift_pmap pm1) t).
+    f_equal.
+    apply (proj2 rename_open_agree).
+    intros [b|]; simpl; try reflexivity.
+    destruct (pm2 b) as [c|]; reflexivity.
+  - intros B d Hd e He C pm2 D pm1 t; simpl.
+    rewrite (Hd C pm2 D pm1 t), (He C pm2 D pm1 t); reflexivity.
+Qed.
 
-  (** Открытие формулы семантически верно: истинность открытой цели или
-      программной формулы при целевой оценке равносильна истинности
-      исходной формулы при исходной оценке. Доказательство — взаимная
-      индукция; под каждым квантором согласованность восстанавливается для
-      расширенных оценок и поднятого отображения, а для посылки и
-      заключения [GRule] — для оценок [binders_valuation] и отображения
-      [binders_pmap]. *)
-  Theorem rename_open_semantics :
-    (forall B (g : RF.goal B) C (pm : B -> option C) (t : runtime_term)
-        (rho : valuation M B) (sigma : valuation M C),
-      open_agree pm t rho sigma ->
-      forall w, RT.rule_forces_goal M w sigma (rename_open_goal pm t g) <->
-                RT.rule_forces_goal M w rho g) /\
-    (forall B (d : RF.clause B) C (pm : B -> option C) (t : runtime_term)
-        (rho : valuation M B) (sigma : valuation M C),
-      open_agree pm t rho sigma ->
-      forall w, RT.rule_forces_clause M w sigma (rename_open_clause pm t d) <->
-                RT.rule_forces_clause M w rho d).
-  Proof.
-    apply RF.formula_mutual_ind.
-    - intros B p u C0 pm t rho sigma AG w.
-      cbn [RT.rule_forces_goal rename_open_goal].
-      now rewrite (rename_open_term_eval AG).
-    - intros B a b C0 pm t rho sigma AG w.
-      cbn [RT.rule_forces_goal rename_open_goal].
-      rewrite !(rename_open_term_eval AG). reflexivity.
-    - intros B C0 pm t rho sigma AG w. reflexivity.
-    - intros B C0 pm t rho sigma AG w. reflexivity.
-    - intros B a Ha b Hb C0 pm t rho sigma AG w; split.
-      + intros [G1 G2]; split.
-        * exact (proj1 (Ha C0 pm t rho sigma AG w) G1).
-        * exact (proj1 (Hb C0 pm t rho sigma AG w) G2).
-      + intros [G1 G2]; split.
-        * exact (proj2 (Ha C0 pm t rho sigma AG w) G1).
-        * exact (proj2 (Hb C0 pm t rho sigma AG w) G2).
-    - intros B a Ha b Hb C0 pm t rho sigma AG w; split.
-      + intros [G1|G2]; [left|right].
-        * exact (proj1 (Ha C0 pm t rho sigma AG w) G1).
-        * exact (proj1 (Hb C0 pm t rho sigma AG w) G2).
-      + intros [G1|G2]; [left|right].
-        * exact (proj2 (Ha C0 pm t rho sigma AG w) G1).
-        * exact (proj2 (Hb C0 pm t rho sigma AG w) G2).
-    - intros B a Ha C0 pm t rho sigma AG w; split.
-      + intros [x [Dx G]]; exists x; split; [exact Dx|].
-        exact (proj1 (Ha (option C0) (lift_pmap pm) t (extend M x rho)
-          (extend M x sigma) (open_agree_lift AG x) w) G).
-      + intros [x [Dx G]]; exists x; split; [exact Dx|].
-        exact (proj2 (Ha (option C0) (lift_pmap pm) t (extend M x rho)
-          (extend M x sigma) (open_agree_lift AG x) w) G).
-    - intros B a Ha C0 pm t rho sigma AG w; split.
-      + intros H' v x F Dx.
-        exact (proj1 (Ha (option C0) (lift_pmap pm) t (extend M x rho)
-          (extend M x sigma) (open_agree_lift AG x) v) (H' v x F Dx)).
-      + intros H' v x F Dx.
-        exact (proj2 (Ha (option C0) (lift_pmap pm) t (extend M x rho)
-          (extend M x sigma) (open_agree_lift AG x) v) (H' v x F Dx)).
-    - intros B d Hd a Ha C0 pm t rho sigma AG w; split; intros H' v F D.
-      + exact (proj1 (Ha C0 pm t rho sigma AG v)
-          (H' v F (proj2 (Hd C0 pm t rho sigma AG v) D))).
-      + exact (proj2 (Ha C0 pm t rho sigma AG v)
-          (H' v F (proj1 (Hd C0 pm t rho sigma AG v) D))).
-    - intros B q Hq n a Ha d Hd k Hk C0 pm t rho sigma AG w; split.
-      + intros [Q K]; split.
-        * exact (proj1 (Hq C0 pm t rho sigma AG w) Q).
-        * intros v F L.
-          exact (proj1 (Hk C0 pm t rho sigma AG v)
-            (K v F (fun u f S Ds A0 =>
-              proj2 (Hd (RF.binders n C0) (binders_pmap n pm) t
-                (RT.binders_valuation M n f rho)
-                (RT.binders_valuation M n f sigma)
-                (open_agree_binders AG n f) u)
-              (L u f S Ds (proj1 (Ha (RF.binders n C0) (binders_pmap n pm) t
-                (RT.binders_valuation M n f rho)
-                (RT.binders_valuation M n f sigma)
-                (open_agree_binders AG n f) u) A0))))).
-      + intros [Q K]; split.
-        * exact (proj2 (Hq C0 pm t rho sigma AG w) Q).
-        * intros v F L.
-          exact (proj2 (Hk C0 pm t rho sigma AG v)
-            (K v F (fun u f S Ds A0 =>
-              proj1 (Hd (RF.binders n C0) (binders_pmap n pm) t
-                (RT.binders_valuation M n f rho)
-                (RT.binders_valuation M n f sigma)
-                (open_agree_binders AG n f) u)
-              (L u f S Ds (proj2 (Ha (RF.binders n C0) (binders_pmap n pm) t
-                (RT.binders_valuation M n f rho)
-                (RT.binders_valuation M n f sigma)
-                (open_agree_binders AG n f) u) A0))))).
-    - intros B p u C0 pm t rho sigma AG w.
-      cbn [RT.rule_forces_clause rename_open_clause].
-      now rewrite (rename_open_term_eval AG).
-    - intros B g Hg p u C0 pm t rho sigma AG w.
-      cbn [RT.rule_forces_clause rename_open_clause].
-      rewrite (rename_open_term_eval AG); split; intros H' v F G.
-      + exact (H' v F (proj2 (Hg C0 pm t rho sigma AG v) G)).
-      + exact (H' v F (proj1 (Hg C0 pm t rho sigma AG v) G)).
-    - intros B d Hd C0 pm t rho sigma AG w; split.
-      + intros H' v x F Dx.
-        exact (proj1 (Hd (option C0) (lift_pmap pm) t (extend M x rho)
-          (extend M x sigma) (open_agree_lift AG x) v) (H' v x F Dx)).
-      + intros H' v x F Dx.
-        exact (proj2 (Hd (option C0) (lift_pmap pm) t (extend M x rho)
-          (extend M x sigma) (open_agree_lift AG x) v) (H' v x F Dx)).
-    - intros B d Hd e He C0 pm t rho sigma AG w; split.
-      + intros [D1 D2]; split.
-        * exact (proj1 (Hd C0 pm t rho sigma AG w) D1).
-        * exact (proj1 (He C0 pm t rho sigma AG w) D2).
-      + intros [D1 D2]; split.
-        * exact (proj2 (Hd C0 pm t rho sigma AG w) D1).
-        * exact (proj2 (He C0 pm t rho sigma AG w) D2).
-  Qed.
+(** ** Подстановка σ в формулы без захвата связанных имён *)
+Fixpoint sigma_subst_goal {B} (sigma : variable -> runtime_term)
+  (g : RF.goal B) : RF.goal B :=
+  (match g in RF.goal B0 return RF.goal B0 with
+   | RF.GAtom p t => RF.GAtom p (solution_term sigma t)
+   | RF.GEq a b => RF.GEq (solution_term sigma a) (solution_term sigma b)
+   | RF.GTrue => RF.GTrue
+   | RF.GFalse => RF.GFalse
+   | RF.GAnd a b => RF.GAnd (sigma_subst_goal sigma a) (sigma_subst_goal sigma b)
+   | RF.GOr a b => RF.GOr (sigma_subst_goal sigma a) (sigma_subst_goal sigma b)
+   | RF.GExists a => RF.GExists (sigma_subst_goal sigma a)
+   | RF.GForall a => RF.GForall (sigma_subst_goal sigma a)
+   | RF.GImplies d a =>
+       RF.GImplies (sigma_subst_clause sigma d) (sigma_subst_goal sigma a)
+   | RF.GRule q n a d k =>
+       RF.GRule (sigma_subst_goal sigma q) n (sigma_subst_goal sigma a)
+         (sigma_subst_clause sigma d) (sigma_subst_goal sigma k)
+   end)
 
-  (** Согласованность для единичного открытия: исходная оценка расширяется
-      значением вставленного терма, вычисленным в целевой оценке; новое
-      связанное имя обозначает это значение, прежние имена сохраняются.
-      Условия проверяются разбором имени на внешний слой и глубинное. *)
-  Lemma open_agree_outer {B} {t : runtime_term} {rho : valuation M B} :
-    open_agree (fun x : option B => x) t
-      (extend M (eval_runtime M rho t) rho) rho.
-  Proof.
-    split; [|split]; intros; try reflexivity.
-    destruct b as [b|]; reflexivity.
-  Qed.
-
-  (** Единичное открытие семантически верно: истинность открытой цели при
-      оценке [rho] равносильна истинности исходной цели при оценке, где
-      новое связанное имя обозначает значение вставленного терма. *)
-  Lemma open_goal_semantics : forall B (t : runtime_term)
-      (g : RF.goal (option B)) (rho : valuation M B) w,
-    RT.rule_forces_goal M w rho (open_goal t g) <->
-    RT.rule_forces_goal M w (extend M (eval_runtime M rho t) rho) g.
-  Proof.
-    intros B t g rho w.
-    exact (proj1 rename_open_semantics (option B) g B (fun x => x) t
-      (extend M (eval_runtime M rho t) rho) rho open_agree_outer w).
-  Qed.
-
-  (** Взаимный вариант единичной семантики для программных формул. *)
-  Lemma open_clause_semantics : forall B (t : runtime_term)
-      (d : RF.clause (option B)) (rho : valuation M B) w,
-    RT.rule_forces_clause M w rho (open_clause t d) <->
-    RT.rule_forces_clause M w (extend M (eval_runtime M rho t) rho) d.
-  Proof.
-    intros B t d rho w.
-    exact (proj2 rename_open_semantics (option B) d B (fun x => x) t
-      (extend M (eval_runtime M rho t) rho) rho open_agree_outer w).
-  Qed.
-
-  (** Семантический двойник телескопического открытия: оценка, построенная
-      рекурсией по числу слоёв, в точности повторяет рекурсию
-      [open_telescope_goal]: внешний слой получает значение головы списка
-       runtime-термов, внутренние слои — рекурсивное значение хвоста.
-       При исчерпании списка используется заданный терм [dflt]. *)
-  Fixpoint telescope_valuation {B} (dflt : runtime_term)
-      (ts : list runtime_term) (n : nat) (rho : valuation M B) {struct n}
-      : valuation M (RF.binders n B) :=
-    match n as n0 return valuation M (RF.binders n0 B) with
-    | O => rho
-    | S n' => extend M (eval_runtime M rho (hd dflt ts))
-        (telescope_valuation dflt (tl ts) n' rho)
-    end.
-
-  (** Свободные компоненты оценки [telescope_valuation] совпадают с
-      исходной оценкой: телескоп добавляет только связанные значения. *)
-  Lemma telescope_valuation_logical : forall B (dflt : runtime_term)
-      (ts : list runtime_term) n (rho : valuation M B) x,
-    logical_value M (telescope_valuation dflt ts n rho) x =
-    logical_value M rho x.
-  Proof.
-    intros B dflt ts n; revert ts; induction n as [|n IHn]; intros ts rho x;
-      simpl; auto.
-  Qed.
-
-  (** Eigen-компонента оценки [telescope_valuation] также совпадает с
-      исходной оценкой. *)
-  Lemma telescope_valuation_eigen : forall B (dflt : runtime_term)
-      (ts : list runtime_term) n (rho : valuation M B) x,
-    eigen_value M (telescope_valuation dflt ts n rho) x =
-    eigen_value M rho x.
-  Proof.
-    intros B dflt ts n; revert ts; induction n as [|n IHn]; intros ts rho x;
-      simpl; auto.
-  Qed.
-
-  (** Значение вставленного терма не меняется при переходе к оценке
-      [telescope_valuation]. *)
-  Lemma eval_runtime_telescope_valuation {B} (dflt : runtime_term)
-      (ts : list runtime_term) n (rho : valuation M B) t :
-    eval_runtime M (telescope_valuation dflt ts n rho) t =
-    eval_runtime M rho t.
-  Proof.
-    exact (eval_runtime_logical_agrees M _ _ _ _ t
-      (telescope_valuation_logical B dflt ts n rho)
-      (telescope_valuation_eigen B dflt ts n rho)).
-  Qed.
-
-  (** Телескопическое открытие семантически верно: истинность открытой
-      цели при оценке [rho] равносильна истинности исходной цели при оценке
-      [telescope_valuation], где [i]-й слой обозначает значение [i]-го
-      элемента списка свежих переменных. Индукция по числу слоёв опирается
-      на единичную семантику и независимость значений вставленных термов
-      от связанных имён оценки. *)
-  Lemma open_telescope_goal_semantics : forall B (dflt : runtime_term)
-      (ts : list runtime_term) n (g : RF.goal (RF.binders n B))
-      (rho : valuation M B) w,
-    RT.rule_forces_goal M w rho (open_telescope_goal dflt ts n g) <->
-    RT.rule_forces_goal M w (telescope_valuation dflt ts n rho) g.
-  Proof.
-    intros B dflt ts n g rho w; revert ts g;
-      induction n as [|n IHn]; intros ts g.
-    - reflexivity.
-    - destruct ts as [|t0 ts'].
-      + cbn [open_telescope_goal tl hd].
-        rewrite (IHn [] (open_goal dflt g)).
-        rewrite open_goal_semantics.
-        rewrite eval_runtime_telescope_valuation.
-        reflexivity.
-      + cbn [open_telescope_goal tl hd].
-        rewrite (IHn ts' (open_goal t0 g)).
-        rewrite open_goal_semantics.
-        rewrite eval_runtime_telescope_valuation.
-        reflexivity.
-  Qed.
-
-  (** Взаимный вариант телескопической семантики для программных формул. *)
-  Lemma open_telescope_clause_semantics : forall B (dflt : runtime_term)
-      (ts : list runtime_term) n (d : RF.clause (RF.binders n B))
-      (rho : valuation M B) w,
-    RT.rule_forces_clause M w rho (open_telescope_clause dflt ts n d) <->
-    RT.rule_forces_clause M w (telescope_valuation dflt ts n rho) d.
-  Proof.
-    intros B dflt ts n d rho w; revert ts d;
-      induction n as [|n IHn]; intros ts d.
-    - reflexivity.
-    - destruct ts as [|t0 ts'].
-      + cbn [open_telescope_clause tl hd].
-        rewrite (IHn [] (open_clause dflt d)).
-        rewrite open_clause_semantics.
-        rewrite eval_runtime_telescope_valuation.
-        reflexivity.
-      + cbn [open_telescope_clause tl hd].
-        rewrite (IHn ts' (open_clause t0 d)).
-        rewrite open_clause_semantics.
-        rewrite eval_runtime_telescope_valuation.
-        reflexivity.
-  Qed.
-
-End Semantics.
+with sigma_subst_clause {B} (sigma : variable -> runtime_term)
+  (d : RF.clause B) : RF.clause B :=
+  (match d in RF.clause B0 return RF.clause B0 with
+   | RF.DAtom p t => RF.DAtom p (solution_term sigma t)
+   | RF.DImplies g p t =>
+       RF.DImplies (sigma_subst_goal sigma g) p (solution_term sigma t)
+   | RF.DForall d => RF.DForall (sigma_subst_clause sigma d)
+   | RF.DAnd d e => RF.DAnd (sigma_subst_clause sigma d) (sigma_subst_clause sigma e)
+   end).

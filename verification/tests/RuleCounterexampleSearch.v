@@ -7,8 +7,8 @@ Require Import Terms Store Streams Substitution.Substitution
   Unification.Unification Rule.Search.RuleSearch
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform Rule.RuleTranslation
   Pure.Search.PureSearchCompleteness
-  Rule.Search.RuleSearchBridge
-  Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.RuleTranslationContext
+  Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
   Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge.
@@ -101,7 +101,7 @@ Lemma ce_derive_exact : forall B (env : environment B) s
   RF.DAtom ce_p (Cst 0).
 Proof.
   intros B env s Sn v ctx.
-  unfold RD.derive_ctx, RD.derive.
+  unfold RD.derive_ctx, RD.derive, store_lookup_instance.
   cbv beta iota zeta delta [ce_a RD.goal_free_norm RD.clause_free_norm
     RD.term_free_norm RD.list_minus app filter RD.sigma_subst_clause
     solution_term].
@@ -426,7 +426,7 @@ Qed.
 Theorem ce_pure_uniform_identity :
   uniform 0 0
     (solution_context (fun x => LVar x)
-      (RuleSearchBridge.translate_context (ce_context 0)))
+      (RuleTranslationContext.translate_context (ce_context 0)))
     Empty_set
     (solution_environment (fun x => LVar x) closed_environment)
     (solution_goal (fun x => LVar x)
@@ -435,16 +435,16 @@ Proof.
   rewrite (proj1 solution_formula_identity).
   eapply (proj1 lifting_uniform_pointwise_mutual); [exact ce_pure_uniform| |].
   - unfold lifting_context_rel, ce_context, solution_context.
-    cbv beta iota zeta delta [RuleSearchBridge.translate_context
-      RuleSearchBridge.translate_closure solution_closure ce_program_clause
+    cbv beta iota zeta delta [RuleTranslationContext.translate_context
+      RuleTranslationContext.translate_closure solution_closure ce_program_clause
       map repeat app RF.closure_clause RF.closure_env RF.closure_binders].
     rewrite (proj2 solution_formula_identity).
     split.
     + intros c [E|[]]. subst c. eexists. split; [left; reflexivity|].
-      unfold ce_pure_clause. cbn [RuleSearchBridge.translate_closure
+      unfold ce_pure_clause. cbn [RuleTranslationContext.translate_closure
         solution_closure ce_program_clause]. constructor. intros [].
     + intros c [E|[]]. subst c. exists ce_pure_clause. split; [left; reflexivity|].
-      unfold ce_pure_clause. cbn [RuleSearchBridge.translate_closure
+      unfold ce_pure_clause. cbn [RuleTranslationContext.translate_closure
         solution_closure ce_program_clause]. constructor. intros [].
   - intros [].
 Qed.
@@ -678,7 +678,7 @@ Theorem ce_matching_operational_gap :
   store_model (fun x => LVar x) (store ce_initial) /\
   uniform 0 0
     (solution_context (fun x => LVar x)
-      (RuleSearchBridge.translate_context (ce_context 0)))
+      (RuleTranslationContext.translate_context (ce_context 0)))
     Empty_set
     (solution_environment (fun x => LVar x) closed_environment)
     (solution_goal (fun x => LVar x)

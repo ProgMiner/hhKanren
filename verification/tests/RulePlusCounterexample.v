@@ -6,6 +6,7 @@ Require Import Terms Pure.PureSolution Pure.Uniform.PureUniform
   Rule.Search.RuleSearch Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
   Rule.Preparation.RulePreparationSymbolicInterface
   tests.RuleSymbolicInstantiation.
+Require Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -147,7 +148,7 @@ Qed.
 Theorem plus_counterexample_no_symbolic :
   forall level initial new outlevel out,
   ~ Sym.symbolic_uniform_plus 0 level [] Empty_set closed_environment
-      plus_counterexample initial RulePreparationSymbolicInstantiation.symbolic_identity
+      plus_counterexample initial SubstitutionCanonical.symbolic_identity
       new outlevel out.
 Proof.
   intros level initial new outlevel out H.
@@ -161,7 +162,7 @@ Proof.
   pose proof (plus_observe_true_factor _ _ _ _ _ _ _ _ _ _ _ Right)
     as [beta Factor].
   specialize (Factor (0, level) ltac:(simpl; lia)).
-  unfold RulePreparationSymbolicInstantiation.symbolic_identity in Factor.
+  unfold SubstitutionCanonical.symbolic_identity in Factor.
   rewrite Equal in Factor. discriminate.
 Qed.
 

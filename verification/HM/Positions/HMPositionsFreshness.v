@@ -4,9 +4,10 @@ Require Import Terms Store Substitution.SubstitutionNormal
   Pure.PureFormulas HM.Constraints.HMConstraintsLinear
   Rule.Derived.RuleDerivedGeneralization
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparation
   Rule.Preparation.RulePreparationSymbolicGeneralization Rule.Search.RuleSearch.
+Require Import Rule.Preparation.RulePreparation.
 
 Module RF := RuleFormulas.
 Module RP := RulePreparation.
@@ -15,9 +16,10 @@ Module RS := RuleSearch.
 
 (** * Свежесть фактического ответа относительно полного HM-контекста
 
-    Эти результаты условны относительно конкретных успешных переходов
-    подготовки и ответа. Они не утверждают существования ответа и не
-    используют недоказанный replay или направляющий инвариант. *)
+    В отличие от свежести ячейки при выделении, здесь проверяется
+    нормальная подстановка после фактического [RS.step] с [RAnswer].
+    Утверждение условно по успешной подготовке и этому ответу: оно
+    не строит ответ и не опирается на направляющий инвариант. *)
 
 (** Успешная подготовка возвращает точный список исходной аллокации,
     включая уровни; для этого не требуется существования ответа запроса. *)

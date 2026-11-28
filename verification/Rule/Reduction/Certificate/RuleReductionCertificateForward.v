@@ -4,18 +4,19 @@ Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniform Pure.Uniform.PureUniformTransport
   Pure.Uniform.PureUniformObservations Pure.Search.PureSearchLifting
-  Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearchSoundness
+  Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
-  Rule.Search.RuleSearch Rule.Search.RuleSearchBridge
+  Rule.Search.RuleSearch Rule.RuleTranslationContext
   Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Scheduling.RuleSearchScheduling
   Rule.Search.Invariants.RuleSearchInvariantsStore
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
   Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Certificate.RuleReductionCertificateFinite
   Rule.Reduction.Demand.RuleReductionDemandAnnotations.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
@@ -23,7 +24,7 @@ Module RT := RuleTranslation.
 Module RP := RulePreparation.
 Module RD := RulePreparationDerive.
 Module RS := RuleSearch.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 Module RSI := RuleSearchInvariants.
 Module Sched := RuleSearchScheduling.
 Module SI := RulePreparationSymbolicInterface.
@@ -138,10 +139,10 @@ Proof.
   assert (ExtInitial : lookup_extends (store s) (store mid)).
   { rewrite <- PreparedStore. exact ExtPrepared. }
   assert (InitialScoped : scoped_instance (normal_substitution (store s) S)).
-  { apply RuleSearchSoundness.normal_substitution_scoped.
+  { apply SubstitutionNormal.normal_substitution_scoped.
     exact (proj2 (proj2 (proj1 W))). }
   assert (MidScoped : scoped_instance (normal_substitution (store mid) Smid)).
-  { apply RuleSearchSoundness.normal_substitution_scoped.
+  { apply SubstitutionNormal.normal_substitution_scoped.
     exact (proj2 (proj2 MidW)). }
   pose proof (canonical_query_compatible (next_id s) s mid S Smid ExtInitial)
     as InitialFactor.

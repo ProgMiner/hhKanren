@@ -188,7 +188,8 @@ Proof.
 Qed.
 
 (** Тот же результат после дальнейшей подстановки [beta] к производной и
-    её окружению, как в заключении [guided_local_rule]. *)
+    её окружению, как в условии на продолжение
+    [guided_indexed_local_rule_for]. *)
 Theorem hm_symbolic_derived_binder_keyed_solution :
     forall B (q a : RF.goal B) (d : RF.clause B) b key
       theta matching (env : environment B) vs ctx beta,

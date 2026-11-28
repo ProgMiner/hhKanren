@@ -7,6 +7,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.Preparation.RulePreparationSymbolicInterface.
+Require Import Substitution.SubstitutionCanonical.
 
 Module SI := RulePreparationSymbolicInterface.
 
@@ -20,9 +21,7 @@ Module SI := RulePreparationSymbolicInterface.
 
 (** Одновременное применение фиксированного входа к обеим сторонам
     каждого уравнения конечной системы. *)
-Definition hm_local_normalize_work (alpha : variable -> runtime_term)
-    (work : list equation) : list equation :=
-  map (fun ab => (instance alpha (fst ab), instance alpha (snd ab))) work.
+Definition hm_local_normalize_work := equations_instance.
 
 (** Модель нормализованной системы в точности соответствует модели
     исходной системы при композиции оценок. Все runtime-термы, включая
@@ -31,29 +30,7 @@ Lemma hm_local_normalized_model_compose :
     forall work alpha sigma,
     equations_model sigma (hm_local_normalize_work alpha work) <->
     equations_model (fun x => instance sigma (alpha x)) work.
-Proof.
-  intros work alpha sigma. induction work as [|[a b] work IH].
-  - split; intros; constructor.
-  - split; intros H.
-    + change (Forall (fun ab => instance sigma (fst ab) = instance sigma (snd ab))
-        ((instance alpha a, instance alpha b) ::
-        hm_local_normalize_work alpha work)) in H.
-      inversion H as [|? ? Head Tail]; subst.
-      constructor.
-      * simpl in *. now rewrite <- !instance_compose.
-      * now apply IH.
-    + change (Forall (fun ab =>
-        instance (fun x => instance sigma (alpha x)) (fst ab) =
-        instance (fun x => instance sigma (alpha x)) (snd ab))
-        ((a, b) :: work)) in H.
-      inversion H as [|? ? Head Tail]; subst.
-      change (Forall (fun ab => instance sigma (fst ab) = instance sigma (snd ab))
-        ((instance alpha a, instance alpha b) ::
-        hm_local_normalize_work alpha work)).
-      constructor.
-      * simpl in *. now rewrite !instance_compose.
-      * now apply IH.
-Qed.
+Proof. exact equations_model_instance. Qed.
 
 (** Модель исходной системы, глобально поглощающая [alpha], решает и
     нормализованную систему. Её образы не обязаны быть ограниченными по ID. *)
@@ -64,7 +41,7 @@ Lemma hm_local_absorbing_model_normalized :
     equations_model model (hm_local_normalize_work alpha work).
 Proof.
   intros work alpha model Abs Model.
-  unfold equations_model, hm_local_normalize_work in *.
+  unfold equations_model, hm_local_normalize_work, equations_instance in *.
   apply Forall_forall. intros [a b] Member.
   apply in_map_iff in Member. destruct Member as [[x y] [Equal InWork]].
   simpl in Equal. inversion Equal; subst a b.

@@ -2,7 +2,6 @@ From Stdlib Require Import Lia.
 Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
   HM.Program.HMProgram HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay
   HM.Lexical.HMLexicalStack
-  HM.Constraints.HMConstraintsBinding
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
 (** Реальная цепочка приложения раскрывает голову и оба её подвывода.

@@ -4,6 +4,7 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram
   HM.Lexical.HMLexical HM.Lexical.HMLexicalLookup HM.Positions.HMPositionsFresh.
 Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform.
 Require Import Rule.Reduction.Symbolic.RuleReductionSymbolicMGU.
+Require Import Substitution.SubstitutionCanonical.
 From Stdlib Require Import Arith Lia.
 
 (** * Независимые проверки поиска по сохранённому окружению *)

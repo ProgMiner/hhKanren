@@ -20,25 +20,27 @@ Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant
   Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
   Rule.Search.RuleSearchSoundness
-  Rule.Search.RuleSearchBridge
+  Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Preparation.RulePreparationSymbolicInterface
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 Require Export Rule.Reduction.Symbolic.RuleReductionSymbolicSupportOpening.
+Require Import Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
 Module RD := RulePreparationDerive.
 Module Bridge := RuleReductionSyntacticBridge.
-Module Sound := RuleSearchBridge.
+Module Sound := RuleTranslationContext.
 Module SG := RulePreparationSymbolicGeneralization.
 Module PF := PureFormulas.
 Module RP := RulePreparation.
 Module RI := RuleInstantiation.
 Module DE := RuleDerivedEnvironment.
 Module DT := RuleDerivedTelescope.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module SI := RulePreparationSymbolicInterface.
 Module RS := RuleSearch.
 Module RSI := RuleSearchInvariants.
@@ -119,7 +121,7 @@ Inductive symbolic_uniform : nat -> nat -> RF.context -> forall B,
     scoped_instance alpha -> scoped_instance beta ->
     SI.symbolic_factor old alpha initial alpha ->
     SI.symbolic_factor old target alpha beta ->
-    SC.symbolic_prepare old level initial env q count a d =
+    RulePreparationSymbolic.symbolic_prepare old level initial env q count a d =
       Some (vs, a', d', matching) ->
     old + count <= next_old ->
     symbolic_uniform (old + count) level ctx B env q alpha ->
@@ -168,7 +170,7 @@ Example symbolic_prepare_fresh_interference :
   let q := @RF.GAtom Empty_set 0 (Cst 0) in
   let a := @RF.GAtom (option Empty_set) 0 (BVar None) in
   let d := @RF.DAtom (option Empty_set) 0 (Cst 0) in
-  (match SC.symbolic_prepare 0 0 (fun x => LVar x)
+  (match RulePreparationSymbolic.symbolic_prepare 0 0 (fun x => LVar x)
      (solution_environment symbolic_fresh_interference closed_environment)
      (RD.sigma_subst_goal symbolic_fresh_interference q) 1
      (RD.sigma_subst_goal symbolic_fresh_interference a)
@@ -176,7 +178,7 @@ Example symbolic_prepare_fresh_interference :
    | Some (_, _, _, matching) => StoreImpl.lookup (0, 0) matching
    | None => None
    end) = Some (Cst 0) /\
-  (match SC.symbolic_prepare 0 0
+  (match RulePreparationSymbolic.symbolic_prepare 0 0
      (fun x => instance (fun y => LVar y) (symbolic_fresh_interference x))
      closed_environment q 1 a d with
    | Some (_, _, _, matching) => StoreImpl.lookup (0, 0) matching
@@ -196,10 +198,10 @@ Definition symbolic_old_interference (x : variable) : runtime_term :=
 
 (** Неподвижность действительно выполняется на выделяемом имени. *)
 Lemma symbolic_old_interference_fresh :
-  forall x, In x (SC.symbolic_fresh 2 0 1) ->
+  forall x, In x (Terms.symbolic_fresh 2 0 1) ->
     symbolic_old_interference x = LVar x.
 Proof.
-  intros x I. cbn [SC.symbolic_fresh] in I.
+  intros x I. cbn [Terms.symbolic_fresh] in I.
   destruct I as [<-|[]]. reflexivity.
 Qed.
 
@@ -209,12 +211,12 @@ Example symbolic_prepare_matcher_changes :
   let q := @RF.GAtom Empty_set 0 (LVar (1, 0)) in
   let a := @RF.GAtom (option Empty_set) 0 (BVar None) in
   let d := @RF.DAtom (option Empty_set) 0 (Cst 0) in
-  (match SC.symbolic_prepare 2 0 (fun x => LVar x) closed_environment
+  (match RulePreparationSymbolic.symbolic_prepare 2 0 (fun x => LVar x) closed_environment
      q 1 a d with
    | Some (_, _, _, matching) => StoreImpl.lookup (2, 0) matching
    | None => None
    end) = Some (LVar (1, 0)) /\
-  (match SC.symbolic_prepare 2 0 (fun x => LVar x)
+  (match RulePreparationSymbolic.symbolic_prepare 2 0 (fun x => LVar x)
      (solution_environment symbolic_old_interference closed_environment)
      (RD.sigma_subst_goal symbolic_old_interference q) 1
      (RD.sigma_subst_goal symbolic_old_interference a)
@@ -243,7 +245,7 @@ Print Assumptions symbolic_prepare_matcher_changes.
 (** В конкретной подготовке совпадают оба входа полного matcher; нулевой
     телескоп не выделяет имён, а matcher не меняет внутреннее хранилище. *)
 Lemma symbolic_bad_prepare :
-  SC.symbolic_prepare 0 0 symbolic_identity closed_environment
+  RulePreparationSymbolic.symbolic_prepare 0 0 symbolic_identity closed_environment
     (@RF.GEq Empty_set (LVar (0, 0)) (Cst 0)) 0
     (@RF.GEq Empty_set (LVar (0, 0)) (Cst 0))
     (@RF.DAtom Empty_set 0 (Cst 0)) =
@@ -319,7 +321,7 @@ Print Assumptions symbolic_uniform_not_unconditionally_sound.
     для произвольного лексического окружения. *)
 Lemma symbolic_true_prepare :
   forall old level B (env : environment B),
-    SC.symbolic_prepare old level symbolic_identity env RF.GTrue 0 RF.GTrue
+    RulePreparationSymbolic.symbolic_prepare old level symbolic_identity env RF.GTrue 0 RF.GTrue
       (RF.DAtom 0 (Cst 0)) =
     Some ([], RF.GTrue, RF.DAtom 0 (Cst 0), StoreImpl.empty).
 Proof. reflexivity. Qed.
@@ -416,7 +418,7 @@ Qed.
 (** Полная подготовка действительно сравнивает вложенную конструкцию
     [GRule] как запрос и образец, а не заменяет её чистым переводом. *)
 Example symbolic_prepare_nested_rule :
-  SC.symbolic_prepare 0 0 symbolic_identity closed_environment
+  RulePreparationSymbolic.symbolic_prepare 0 0 symbolic_identity closed_environment
     (RF.GRule RF.GTrue 0 RF.GTrue (RF.DAtom 0 (Cst 0)) RF.GTrue) 0
     (RF.GRule RF.GTrue 0 RF.GTrue (RF.DAtom 0 (Cst 0)) RF.GTrue)
     (RF.DAtom 0 (Cst 0)) =
@@ -432,7 +434,7 @@ Print Assumptions symbolic_prepare_nested_rule.
 (** Здесь все имена запроса ограничены границей один. При свободном выборе
     начальной подстановки образец и запрос совпадают. *)
 Lemma symbolic_chosen_initial_matches :
-  SC.symbolic_prepare 1 0 symbolic_fresh_interference closed_environment
+  RulePreparationSymbolic.symbolic_prepare 1 0 symbolic_fresh_interference closed_environment
     (@RF.GEq Empty_set (LVar (0, 0)) (Cst 0)) 0
     (@RF.GEq Empty_set (Cst 0) (Cst 0))
     (@RF.DAtom Empty_set 0 (Cst 0)) =
@@ -442,7 +444,7 @@ Proof. vm_compute. reflexivity. Qed.
 (** При тождественной начальной подстановке тот же полный matcher отказывает:
     нулевой телескоп не разрешает связывать переменную запроса. *)
 Lemma symbolic_actual_identity_rejects :
-  SC.symbolic_prepare 1 0 symbolic_identity closed_environment
+  RulePreparationSymbolic.symbolic_prepare 1 0 symbolic_identity closed_environment
     (@RF.GEq Empty_set (LVar (0, 0)) (Cst 0)) 0
     (@RF.GEq Empty_set (Cst 0) (Cst 0))
     (@RF.DAtom Empty_set 0 (Cst 0)) = None.
@@ -517,13 +519,13 @@ Proof.
     (@RF.GEq Empty_set (Cst 0) (Cst 0))
     (@RF.DAtom Empty_set 0 (Cst 0))) as [[[[[vs a] d] matching] prepared]|]
     eqn:Prepare; [|reflexivity].
-  pose proof (SC.symbolic_prepare_prepare Empty_set 0 symbolic_empty_state
+  pose proof (RulePreparationSymbolic.symbolic_prepare_prepare Empty_set 0 symbolic_empty_state
     symbolic_empty_normal closed_environment
     (RF.GEq (LVar (0, 0)) (Cst 0)) 0 (RF.GEq (Cst 0) (Cst 0))
     (RF.DAtom 0 (Cst 0)) vs a d matching prepared Prepare) as P.
   cbn [symbolic_empty_state] in P.
-  unfold SC.symbolic_prepare in P.
-  cbn [SC.symbolic_fresh RI.open_telescope_goal RI.open_telescope_clause
+  unfold RulePreparationSymbolic.symbolic_prepare in P.
+  cbn [Terms.symbolic_fresh RI.open_telescope_goal RI.open_telescope_clause
     RP.close_goal RP.subst_binders_goal RP.subst_binders_term
     RD.sigma_subst_goal solution_term symbolic_empty_state] in P.
   rewrite symbolic_empty_normal_pointwise in P.
@@ -689,7 +691,7 @@ Example symbolic_continuation_rejects_unrelated_initial :
   let v := symbolic_continuation_after symbolic_identity
     (fun x => StoreImpl.lookup x StoreImpl.empty) [] closed_environment
     (@RF.GTrue Empty_set) RF.GTrue (RF.DAtom 0 (Cst 0)) [] RF.GTrue in
-  SC.symbolic_prepare 1 0 (view_initial Empty_set v) (view_source_env Empty_set v)
+  RulePreparationSymbolic.symbolic_prepare 1 0 (view_initial Empty_set v) (view_source_env Empty_set v)
     (RF.GEq (LVar (0, 0)) (Cst 0)) 0
     (RF.GEq (Cst 0) (Cst 0)) (RF.DAtom 0 (Cst 0)) = None.
 Proof. exact symbolic_actual_identity_rejects. Qed.
@@ -700,7 +702,7 @@ Example symbolic_continuation_nested_succeeds :
   let v := symbolic_continuation_after symbolic_identity
     (fun x => StoreImpl.lookup x StoreImpl.empty) [] closed_environment
     (@RF.GTrue Empty_set) RF.GTrue (RF.DAtom 0 (Cst 0)) [] RF.GTrue in
-  SC.symbolic_prepare 0 0 (view_initial Empty_set v) (view_source_env Empty_set v)
+  RulePreparationSymbolic.symbolic_prepare 0 0 (view_initial Empty_set v) (view_source_env Empty_set v)
     (RF.GRule RF.GTrue 0 RF.GTrue (RF.DAtom 0 (Cst 0)) RF.GTrue) 0
     (RF.GRule RF.GTrue 0 RF.GTrue (RF.DAtom 0 (Cst 0)) RF.GTrue)
     (RF.DAtom 0 (Cst 0)) =
@@ -768,7 +770,7 @@ Example symbolic_post_witness_changes_prepare :
   let q := @RF.GEq (option Empty_set) (Cst 0) (Cst 0) in
   let a := @RF.GEq (option Empty_set) (BVar None) (Cst 0) in
   let d := @RF.DAtom (option Empty_set) 0 (Cst 0) in
-  SC.symbolic_prepare 1 0 symbolic_fresh_interference env q 0 a d =
+  RulePreparationSymbolic.symbolic_prepare 1 0 symbolic_fresh_interference env q 0 a d =
     Some ([], a, d, StoreImpl.empty) /\
   symbolic_prepare_evaluated 1 0 symbolic_fresh_interference env q 0 a d = None.
 Proof. vm_compute. auto. Qed.
@@ -1041,7 +1043,7 @@ Inductive symbolic_uniform_plus : nat -> nat -> RF.context -> forall B,
     (a : RF.goal (RF.binders count B)) (d : RF.clause (RF.binders count B))
     k initial target vs a' d' matching mid answer beta new out,
     symbolic_plus_goal_wf old level ctx env (RF.GRule q count a d k) initial ->
-    SC.symbolic_prepare old level initial env q count a d =
+    RulePreparationSymbolic.symbolic_prepare old level initial env q count a d =
       Some (vs, a', d', matching) ->
     symbolic_uniform_plus (old + count) level ctx B env q initial answer
       mid level answer ->
@@ -1264,7 +1266,7 @@ Lemma symbolic_plus_rule_prepare_observation :
     match g in RF.goal C return environment C -> Prop with
     | RF.GRule q n a d _ => fun e =>
         exists vs a' d' matching,
-          SC.symbolic_prepare old level initial e q n a d =
+          RulePreparationSymbolic.symbolic_prepare old level initial e q n a d =
             Some (vs, a', d', matching)
     | _ => fun _ => True
     end env.
@@ -1303,7 +1305,7 @@ Proof.
   intros target new outlevel out D.
   pose proof (symbolic_plus_rule_prepare_observation
     _ _ _ _ _ _ _ _ _ _ _ D) as [vs [a' [d' [matching Prepare]]]].
-  change (SC.symbolic_prepare 1 0 symbolic_identity closed_environment
+  change (RulePreparationSymbolic.symbolic_prepare 1 0 symbolic_identity closed_environment
     (@RF.GEq Empty_set (LVar (0, 0)) (Cst 0)) 0
     (@RF.GEq Empty_set (Cst 0) (Cst 0))
     (@RF.DAtom Empty_set 0 (Cst 0)) = Some (vs, a', d', matching)) in Prepare.
@@ -1799,11 +1801,11 @@ Example symbolic_mgu_representatives_match_differently :
   symbolic_pair_mgu 1 2 symbolic_identity (Cst 0) (Cst 0) symbolic_identity /\
   symbolic_pair_mgu 1 2 symbolic_identity (Cst 0) (Cst 0)
     symbolic_cross_boundary /\
-  (match SC.symbolic_prepare 2 0 symbolic_identity closed_environment q 1 a d with
+  (match RulePreparationSymbolic.symbolic_prepare 2 0 symbolic_identity closed_environment q 1 a d with
    | Some (_, _, _, matching) => StoreImpl.lookup (2, 0) matching
    | None => None
    end) = Some (LVar (0, 0)) /\
-  (match SC.symbolic_prepare 2 0 symbolic_cross_boundary
+  (match RulePreparationSymbolic.symbolic_prepare 2 0 symbolic_cross_boundary
      closed_environment q 1 a d with
    | Some (_, _, _, matching) => StoreImpl.lookup (2, 0) matching
    | None => None
@@ -1943,7 +1945,7 @@ Print Assumptions symbolic_generalization_changes_binder_count.
 (** Этот matcher действительно получается начальной подготовкой: запрос и
     образец обрабатываются до выбора одного из двух ответов запроса. *)
 Example symbolic_generalization_prepare_exact :
-  SC.symbolic_prepare 1 0 symbolic_identity closed_environment
+  RulePreparationSymbolic.symbolic_prepare 1 0 symbolic_identity closed_environment
     symbolic_generalization_query 1
     (@RF.GAtom (option Empty_set) 0 (BVar None))
     (@RF.DAtom (option Empty_set) 1 (BVar None)) =
@@ -2148,7 +2150,7 @@ Print Assumptions symbolic_generalization_finite_rename_membership.
     запроса. Посылка не использует выделенное имя, поэтому matcher пуст,
     а заключение содержит именно это имя. *)
 Example symbolic_fixed_fresh_prepare :
-  SC.symbolic_prepare 0 0 symbolic_identity closed_environment
+  RulePreparationSymbolic.symbolic_prepare 0 0 symbolic_identity closed_environment
     (@RF.GEq Empty_set (Cst 0) (Cst 0)) 1
     (@RF.GEq (option Empty_set) (Cst 0) (Cst 0))
     (@RF.DAtom (option Empty_set) 1 (BVar None)) =
@@ -2432,7 +2434,7 @@ Proof.
   apply symbolic_plus_mutind; intros;
     eauto 8 using symbolic_satisfies_trans, symbolic_pair_mgu_satisfies_initial.
   - unfold symbolic_plus_goal_wf, symbolic_canonical_shape,
-      symbolic_satisfies in *. intuition.
+      symbolic_satisfies, instance_absorbs in *. intuition.
 Qed.
 
 (** Согласованная каноническая входная оценка и её уточнение дают модель
@@ -2541,7 +2543,7 @@ Definition symbolic_instance_branch_premise : RF.goal Empty_set :=
 (** Реальная символическая подготовка возвращает один и тот же matcher,
     независимо от последующего выбора ветви запроса. *)
 Example symbolic_instance_branch_prepare :
-  SC.symbolic_prepare 1 0 symbolic_identity closed_environment
+  RulePreparationSymbolic.symbolic_prepare 1 0 symbolic_identity closed_environment
     symbolic_instance_branch_query 1
     (@RF.GOr (option Empty_set)
       (RF.GEq (BVar None) (Cst 0)) RF.GTrue)
@@ -3056,11 +3058,11 @@ Print Assumptions symbolic_select_store_free_framed_mgu.
 Theorem symbolic_plus_equality_framed_choice :
   forall B old level ctx (env : environment B) a b initial target protected,
     symbolic_plus_goal_wf old level ctx env (RF.GEq a b) initial ->
-    RuleSearchFreshness.vs_below protected old ->
+    Terms.vs_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
-    RuleSearchFreshness.rt_absent protected
+    Terms.rt_absent protected
       (instance initial (instantiate env a)) ->
-    RuleSearchFreshness.rt_absent protected
+    Terms.rt_absent protected
       (instance initial (instantiate env b)) ->
     scoped_instance target -> symbolic_satisfies initial target ->
     instance target (instantiate env a) = instance target (instantiate env b) ->
@@ -3104,11 +3106,11 @@ Print Assumptions symbolic_plus_equality_framed_choice.
 Theorem symbolic_back_fact_framed_choice :
   forall B old level ctx (env : environment B) p h t initial target protected,
     symbolic_plus_back_wf old level ctx env (RF.DAtom p h) t initial ->
-    RuleSearchFreshness.vs_below protected old ->
+    Terms.vs_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
-    RuleSearchFreshness.rt_absent protected
+    Terms.rt_absent protected
       (instance initial (instantiate env h)) ->
-    RuleSearchFreshness.rt_absent protected (instance initial t) ->
+    Terms.rt_absent protected (instance initial t) ->
     scoped_instance target -> symbolic_satisfies initial target ->
     instance target (instantiate env h) = instance target t ->
     exists new out,
@@ -3157,7 +3159,7 @@ Theorem symbolic_rule_framed_structural_step :
     (a : RF.goal (RF.binders count B)) (d : RF.clause (RF.binders count B))
     k initial target vs a' d' matching mid answer beta new out protected,
     symbolic_plus_goal_wf old level ctx env (RF.GRule q count a d k) initial ->
-    SC.symbolic_prepare old level initial env q count a d =
+    RulePreparationSymbolic.symbolic_prepare old level initial env q count a d =
       Some (vs, a', d', matching) ->
     symbolic_uniform_plus (old + count) level ctx B env q initial answer
       mid level answer ->
@@ -3354,7 +3356,7 @@ Inductive framed_uniform_plus :
     k initial target vs a' d' matching mid answer new out,
     symbolic_uniform_plus old level ctx B env (RF.GRule q count a d k)
       initial target new level out ->
-    SC.symbolic_prepare old level initial env q count a d =
+    RulePreparationSymbolic.symbolic_prepare old level initial env q count a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus (protected ++ vs) (old + count) level ctx B env q
       initial answer mid level answer ->
@@ -3466,11 +3468,11 @@ Print Assumptions framed_plus_strong_frame.
 Theorem framed_plus_equality_choice :
   forall protected B old level ctx (env : environment B) a b initial target,
     symbolic_plus_goal_wf old level ctx env (RF.GEq a b) initial ->
-    RuleSearchFreshness.vs_below protected old ->
+    Terms.vs_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
-    RuleSearchFreshness.rt_absent protected
+    Terms.rt_absent protected
       (instance initial (instantiate env a)) ->
-    RuleSearchFreshness.rt_absent protected
+    Terms.rt_absent protected
       (instance initial (instantiate env b)) ->
     scoped_instance target -> symbolic_satisfies initial target ->
     instance target (instantiate env a) = instance target (instantiate env b) ->
@@ -3506,11 +3508,11 @@ Qed.
 Theorem framed_back_fact_choice :
   forall protected B old level ctx (env : environment B) p h t initial target,
     symbolic_plus_back_wf old level ctx env (RF.DAtom p h) t initial ->
-    RuleSearchFreshness.vs_below protected old ->
+    Terms.vs_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
-    RuleSearchFreshness.rt_absent protected
+    Terms.rt_absent protected
       (instance initial (instantiate env h)) ->
-    RuleSearchFreshness.rt_absent protected (instance initial t) ->
+    Terms.rt_absent protected (instance initial t) ->
     scoped_instance target -> symbolic_satisfies initial target ->
     instance target (instantiate env h) = instance target t ->
     exists new out,
@@ -3657,7 +3659,7 @@ Theorem framed_rule_query_actual_shared_frame :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus (protected ++ vs)
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -3666,7 +3668,7 @@ Theorem framed_rule_query_actual_shared_frame :
       (RS.RLeaf ctx env level q (snd (RP.allocate_fresh level n s)))) qt ->
     in_stream (RS.RAnswer actual) qt ->
     represents_below (next_id (snd (RP.allocate_fresh level n s))) answer actual ->
-    RuleSearchFreshness.store_absent vs (store actual) /\
+    Store.store_absent vs (store actual) /\
     (forall v, In v vs -> answer v = LVar v) /\
     (forall v, In v vs ->
       normal_substitution (store actual) Sactual v = LVar v) /\
@@ -3784,8 +3786,8 @@ Lemma framed_query_factor_preserves_reserved :
       mid outlevel answer ->
     SI.symbolic_factor old answer actual residual ->
     ids_below old t ->
-    RuleSearchFreshness.rt_absent (protected ++ vs) (instance initial t) ->
-    RuleSearchFreshness.rt_absent (protected ++ vs)
+    Terms.rt_absent (protected ++ vs) (instance initial t) ->
+    Terms.rt_absent (protected ++ vs)
       (instance residual (instance actual t)).
 Proof.
   intros protected vs old level ctx B env q initial answer mid outlevel actual
@@ -3809,7 +3811,7 @@ Theorem framed_query_recomputed_capture_origin :
       mid outlevel answer ->
     SI.symbolic_factor old answer actual residual ->
     ids_below old t ->
-    RuleSearchFreshness.rt_absent (protected ++ vs) (instance initial t) ->
+    Terms.rt_absent (protected ++ vs) (instance initial t) ->
     In y (RD.list_minus
       (RD.list_minus
         (term_logical_support (instance residual (instance actual t)))
@@ -3918,7 +3920,7 @@ Theorem framed_prepared_rule_generalization_bounded_origin :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus (protected ++ vs)
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -3975,7 +3977,7 @@ Theorem framed_root_prepared_query_support_fresh :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus vs
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -4020,7 +4022,7 @@ Corollary framed_root_prepared_generalization_origin :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus vs
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -4130,7 +4132,7 @@ Theorem framed_root_query_residual_live_avoids_reserved :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus vs
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -4356,7 +4358,7 @@ Theorem framed_root_match_live_quantifier_noninterference :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus vs
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -4458,7 +4460,7 @@ Theorem framed_root_derived_body_general_noninterference :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus vs
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -4559,7 +4561,7 @@ Theorem framed_root_source_clause_residual_avoids_reserved :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus vs
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -4612,7 +4614,7 @@ Theorem framed_root_derived_body_quantifier_noninterference :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus vs
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -4677,7 +4679,7 @@ Proof.
         - rewrite (ActualFixed z Zvs) in Image. simpl in Image.
           destruct Image as [E|[]]. subst x. apply NotXs.
           eapply symbolic_quantified_contains_remaining; eauto.
-        - assert (Absent : RuleSearchFreshness.rt_absent vs (LVar z)).
+        - assert (Absent : Terms.rt_absent vs (LVar z)).
           { intros v V O. inversion O; subst. contradiction. }
           pose proof (ActualClean (LVar z) Absent x Xvs) as No.
           apply No. apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)).
@@ -4717,7 +4719,7 @@ Theorem framed_root_derived_parallel_open_agreement :
     RS.leaf_wf ctx env level (RF.GRule q n a d k) s ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus vs
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q
@@ -4793,7 +4795,7 @@ Theorem framed_root_derived_fresh_witness_open_agreement :
     RS.state_wf actual ->
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
-    SC.symbolic_prepare (next_id s) level initial env q n a d =
+    RulePreparationSymbolic.symbolic_prepare (next_id s) level initial env q n a d =
       Some (vs, a', d', matching) ->
     framed_uniform_plus vs
       (next_id (snd (RP.allocate_fresh level n s))) level ctx B env q

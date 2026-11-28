@@ -5,17 +5,18 @@ Require Import Terms Store Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HML
   HM.Cover.HMCoverEncoding HM.Cover.HMCoverResidual
   HM.Cover.HMCover HM.Cover.HMCoverCaptured
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Preparation.RulePreparationDerive
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Reduction.Symbolic.RuleReductionSymbolicSupport.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicInterface.
+Require Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
 Module SG := RulePreparationSymbolicGeneralization.
 Module SI := RulePreparationSymbolicInterface.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 
 (** * Конечные сырые чтения полного контекста *)
 
@@ -201,7 +202,7 @@ Theorem hm_cover_context_support_free_alias :
     forall ctx rho bound level extra,
     RF.context_wf bound level ctx ->
     exists base,
-      (forall t c, In t extra -> In c (hm_cover_term_constants t) -> c < base) /\
+      (forall t c, In t extra -> In c (term_constants t) -> c < base) /\
       (forall factor_bound model pi epsilon delta mu gamma xs x,
         bound <= factor_bound ->
         same_below bound model rho ->
@@ -213,7 +214,7 @@ Theorem hm_cover_context_support_free_alias :
           instance delta (gamma x)).
 Proof.
   intros ctx rho bound level extra WF.
-  destruct (hm_cover_constants_finite_bound
+  destruct (term_constants_finite_bound
     (extra ++ map (instance rho) (hm_cover_context_reads ctx)))
     as [base Fresh].
   exists base. split.
@@ -239,7 +240,7 @@ Qed.
 Theorem hm_cover_let_nonquantified_free_alias :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha
       vs a' d' matching mu ground saved eigen slot ctx rho extra,
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     guided_fresh_frame old 1 level mu ->
@@ -252,7 +253,7 @@ Theorem hm_cover_let_nonquantified_free_alias :
     instantiate env v0 = LVar slot ->
     RF.context_wf (fst slot) level ctx ->
     exists base,
-      (forall t c, In t extra -> In c (hm_cover_term_constants t) -> c < base) /\
+      (forall t c, In t extra -> In c (term_constants t) -> c < base) /\
       (forall factor_bound model pi epsilon delta gamma xs x,
         fst slot <= factor_bound ->
         same_below (fst slot) model rho ->

@@ -1,3 +1,5 @@
+Require Import Substitution.SubstitutionNormal.
+Require Import Rule.RuleTranslationContext.
 Require Import Rule.Search.RuleSearchSoundness.
 Require Import Terms Kripke Store Streams Substitution.Substitution
   Substitution.SubstitutionSemantics

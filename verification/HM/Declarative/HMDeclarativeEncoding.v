@@ -1,7 +1,6 @@
 From Stdlib Require Import List Bool Arith.
 Import ListNotations.
 Require Import Terms HM.Program.HMProgram HM.Lexical.HMLexical
-  HM.Lexical.HMLexicalReplay
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeTypeEncoding.
 
 (** * Символическое кодирование декларативного синтаксиса
@@ -10,7 +9,7 @@ Require Import Terms HM.Program.HMProgram HM.Lexical.HMLexical
     Идентификаторы и уровни задаёт отображение кодирования. Ground-код
     выражения может содержать свободные индексы де Брейна: это не означает
     типизируемости в пустом окружении. Жёсткие типовые параметры открытого
-    запроса вводятся отдельной интерпретацией в [HMDeclarativeOpenEigen]. *)
+    запроса вводятся отдельной интерпретацией в [HMDeclarativeTypeCodec]. *)
 
 (** Код индекса использует существующее представление [hm_index]. *)
 Fixpoint encode_expr (e : hm_expr) : runtime_term :=

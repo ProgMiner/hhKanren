@@ -1,6 +1,27 @@
-From Stdlib Require Import List Lia.
+From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms.
+Require TermBinders.
+
+(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+Notation formula_term_wf :=
+  TermBinders.formula_term_wf (only parsing).
+Notation runtime_wf :=
+  TermBinders.runtime_wf (only parsing).
+Notation formula_term_wf_lift_runtime :=
+  TermBinders.formula_term_wf_lift_runtime (only parsing).
+Notation lift_runtime_formula_wf :=
+  TermBinders.lift_runtime_formula_wf (only parsing).
+Notation lift_runtime_wf :=
+  TermBinders.lift_runtime_wf (only parsing).
+Notation open_lift_runtime_wf :=
+  TermBinders.open_lift_runtime_wf (only parsing).
+Notation formula_term_wf_mono :=
+  TermBinders.formula_term_wf_mono (only parsing).
+Notation runtime_wf_mono :=
+  TermBinders.runtime_wf_mono (only parsing).
+Notation open_rectangle_instance_wf :=
+  Terms.open_rectangle_instance_wf (only parsing).
 
 (** * Синтаксис чистого фрагмента
 
@@ -8,7 +29,7 @@ Require Import Terms.
     Связанные переменные [BVar] представлены типом [B]; логические переменные
     [LVar] и eigen-переменные [EVar] остаются свободными. Сам синтаксис
     ещё не выбирает способ поиска: переходы определены в [PureSearch],
-    а оценка истинности в модели Крипке — в [PureSemantics]. *)
+    а оценка истинности в модели Крипке — в [Pure.PureSemanticsCore]. *)
 
 (** Цели и программные формулы [clause] определяются одновременно:
     импликация цели содержит программную формулу, а тело правила — цель.
@@ -44,17 +65,6 @@ with clause : Type -> Type :=
 | DForall : forall {B}, clause (option B) -> clause B
 (** Обе программные формулы доступны для обратного вывода. *)
 | DAnd : forall {B}, clause B -> clause B -> clause B.
-
-(** Свободные переменные терма имеют идентификаторы ниже счётчика и уровни не
-    выше текущего. Связанные имена типизированы, их образы проверяются отдельно. *)
-Fixpoint formula_term_wf {B} (bound level : nat) (t : term B) : Prop :=
-  match t with
-  | LVar x | EVar x => fst x < bound /\ snd x <= level
-  | BVar _ => True
-  | Cst _ => True
-  | Con a b => formula_term_wf bound level a /\
-               formula_term_wf bound level b
-  end.
 
 (** Взаимная корректность цели и программы требует корректности всех их
     термов при указанной границе идентификаторов и уровне. *)
@@ -162,15 +172,25 @@ Record closure := {
 (** Контекст — список доступных программных замыканий. *)
 Definition context := list closure.
 
+(** Замыкания с одной формулой соответствуют при поточечном равенстве
+    окружений, не требующем равенства функций. *)
+Inductive lifting_closure_rel : closure -> closure -> Prop :=
+| lifting_closure_rel_intro : forall B (c : clause B) (e e' : environment B),
+    (forall x, e x = e' x) ->
+    lifting_closure_rel
+      {| closure_binders := B; closure_clause := c; closure_env := e |}
+      {| closure_binders := B; closure_clause := c; closure_env := e' |}.
+
+(** Каждое замыкание каждого из двух контекстов представлено в другом. *)
+Definition lifting_context_rel (d d' : context) : Prop :=
+  (forall c, In c d -> exists c', In c' d' /\ lifting_closure_rel c c') /\
+  (forall c', In c' d' -> exists c, In c d /\ lifting_closure_rel c c').
+
 (** Новое связанное имя отображается в данный runtime-терм, а прежние
     разрешаются в старом окружении. *)
 Definition extend_environment {B} (t : runtime_term) (env : environment B)
     : environment (option B) :=
   fun x => match x with None => t | Some y => env y end.
-
-(** Runtime-терм корректен относительно границы имён и уровня видимости. *)
-Definition runtime_wf bound level t :=
-  ids_below bound t /\ scoped_term level t.
 
 (** Каждый образ связанного имени окружения является корректным термом. *)
 Definition environment_wf {B} bound level (env : environment B) :=
@@ -185,15 +205,21 @@ Definition closure_wf bound level (c : closure) :=
 Definition context_wf bound level (d : context) :=
   Forall (closure_wf bound level) d.
 
-(** Увеличение границы и уровня сохраняет корректность терма. Индукция по
-    терму использует транзитивность неравенств для переменных. *)
-Lemma formula_term_wf_mono : forall B (t : term B) n m k l,
-    n <= m -> k <= l -> formula_term_wf n k t ->
-    formula_term_wf m l t.
+(** ** Граница для подстановки в окружениях *)
+
+(** После подстановки всё окружение, включая неиспользуемые значения,
+    корректно без конечности типа связанных имён. *)
+Lemma open_rectangle_solution_environment_wf : forall B (e : environment B)
+    n level rho,
+    scoped_instance rho -> environment_wf n level e ->
+    environment_wf (open_rectangle_bound n level rho) level
+      (solution_environment rho e).
 Proof.
-  intros B t; induction t; simpl; intros; try tauto; try lia.
-  destruct H1; split; eauto.
+  intros B e n level rho SC W x. unfold solution_environment.
+  apply Terms.open_rectangle_instance_wf; [exact SC|exact (W x)].
 Qed.
+
+(** ** Монотонность условий корректности *)
 
 (** Корректность целей и программных формул также монотонна по границе и уровню.
     Взаимная индукция сводит термы к предыдущей лемме. *)
@@ -205,16 +231,6 @@ Lemma formulas_wf_mono :
 Proof.
   apply formula_mutual_ind; simpl; intros;
     intuition eauto using formula_term_wf_mono.
-Qed.
-
-(** Корректный runtime-терм остаётся корректным при увеличении обеих границ;
-    отдельно применяются монотонность идентификаторов и области видимости. *)
-Lemma runtime_wf_mono : forall t n m k l,
-    n <= m -> k <= l -> runtime_wf n k t -> runtime_wf m l t.
-Proof.
-  intros t n m k l N L [B S]; split.
-  - eapply ids_below_mono; eauto.
-  - eapply scoped_term_mono; eauto.
 Qed.
 
 (** Увеличение границы и уровня сохраняет корректность контекста. Для каждого
@@ -255,3 +271,10 @@ Qed.
 Lemma instantiate_exists : forall {B} (t : term B) (env : environment B) n level,
     formula_term_wf n level t -> exists u, instantiate env t = u.
 Proof. intros; eexists; reflexivity. Qed.
+
+(** Наблюдаемы логические переменные программных формул и используемых
+    значений окружений контекста. *)
+Definition context_support_in (d : context) observed :=
+  Forall (fun c => support_in (clause_logical_support (closure_clause c))
+    observed /\ environment_support_in (closure_env c)
+      (clause_binder_support (closure_clause c)) observed) d.

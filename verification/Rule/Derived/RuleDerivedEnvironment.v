@@ -366,7 +366,7 @@ Proof.
     apply (proj2 full_env_open_formulas)]; intros b;
     unfold RuleReductionSyntacticBridge.env_of_pmap;
     destruct (pm b); simpl; try reflexivity;
-    symmetry; apply lift_runtime_id.
+    symmetry; apply lift_runtime_runtime.
 Qed.
 
 (** Закрытие окружения коммутирует с runtime-подстановкой для всех чистых
@@ -381,9 +381,9 @@ Corollary full_env_close_solution :
 Proof.
   split; intros.
   - apply (proj1 full_env_solution_formulas). intros b.
-    symmetry. apply RuleReductionSyntacticMatching.solution_term_runtime.
+    symmetry. apply Terms.solution_term_runtime.
   - apply (proj2 full_env_solution_formulas). intros b.
-    symmetry. apply RuleReductionSyntacticMatching.solution_term_runtime.
+    symmetry. apply Terms.solution_term_runtime.
 Qed.
 
 (** Тождественная на именах подстановка сохраняет обе категории формул. *)

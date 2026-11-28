@@ -1,8 +1,9 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms Rule.Search.Completeness.RuleSearchCompleteness
+Require Import Terms Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
+Require Import Substitution.SubstitutionCanonical.
 
 (** * Точная арифметика рамки свежих идентификаторов
 

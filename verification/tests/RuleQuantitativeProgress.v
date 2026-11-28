@@ -2,14 +2,14 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Pure.PureFormulas Pure.Uniform.PureUniformTransport
-  Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleFormulas Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   tests.RuleSymbolicAccessibility.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
-Module Sound := RuleSearchBridge.
+Module Sound := RuleTranslationContext.
 Module SG := RulePreparationSymbolicGeneralization.
 
 (** * Препятствие для потенциала по конечной поддержке

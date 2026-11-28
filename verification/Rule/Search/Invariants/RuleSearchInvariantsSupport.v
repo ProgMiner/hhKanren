@@ -37,17 +37,12 @@ Module M := Matching.
     строго меньше [bound], а все уровни не превосходят [level]. Это ровно
     та гарантия, которую [RulePreparationDerive.derive_wf] требует от [sigma]. *)
 
-Definition match_store_wf (bound level : nat) (sigma : StoreImpl.t) : Prop :=
-  forall x t, StoreImpl.lookup x sigma = Some t ->
-    PureFormulas.runtime_wf bound level t.
+Notation match_store_wf := RD.store_wf_invariant (only parsing).
 
 (** Пустое хранилище корректно при любой границе и уровне. *)
 Lemma match_store_wf_empty : forall bound level,
   match_store_wf bound level StoreImpl.empty.
-Proof.
-  intros bound level x t L. rewrite StoreImpl.lookup_empty in L.
-  discriminate.
-Qed.
+Proof. exact RD.store_wf_invariant_empty. Qed.
 
 (** Инвариант хранилища образов монотонен по границе и уровню. *)
 Lemma match_store_wf_mono : forall sigma n m k l,
@@ -60,49 +55,14 @@ Qed.
 (** Сопоставление термов сохраняет инвариант хранилища образов: новая
     связь есть либо прежняя связь, либо сам субъект [b], либо его часть.
     Требуется корректность именно субъекта [b] — правой стороны
-    сопоставления, то есть образа запроса. Доказательство повторяет
-    рекурсию [match_term] по образцу. *)
+    сопоставления, то есть образа запроса. Используем инвариант подготовки. *)
 Lemma match_term_preserves_store_wf : forall bindable (a b : runtime_term)
     (s out : StoreImpl.t) n level,
   M.match_term bindable a b s = Some out ->
   PureFormulas.runtime_wf n level b ->
   match_store_wf n level s ->
   match_store_wf n level out.
-Proof.
-  induction a as [x|x|z|c|a1 IH1 a2 IH2]; intros b s out n level Mat Wb Ws;
-    cbn [M.match_term] in Mat; try discriminate.
-  - destruct (in_dec variable_eq_dec x bindable) as [X|X].
-    + destruct (StoreImpl.lookup x s) as [c0|] eqn:E.
-      * destruct (runtime_term_eq_dec c0 b) as [Ecb|Ecb]; try discriminate.
-        subst c0. inversion Mat; subst. exact Ws.
-      * inversion Mat; subst out; clear Mat.
-        intros y t Ly. destruct (variable_eq_dec y x) as [->|N].
-        -- rewrite StoreImpl.lookup_set_eq in Ly.
-           inversion Ly; subst t. exact Wb.
-        -- rewrite (StoreImpl.lookup_set_neq y x b s N) in Ly.
-           exact (Ws y t Ly).
-    + destruct (runtime_term_eq_dec (LVar x) b) as [E|E]; try discriminate.
-      inversion Mat; subst. exact Ws.
-  - destruct (runtime_term_eq_dec (EVar x) b) as [E|E]; try discriminate.
-    inversion Mat; subst. exact Ws.
-  - destruct z.
-  - destruct (runtime_term_eq_dec (Cst c) b) as [E|E]; try discriminate.
-    inversion Mat; subst. exact Ws.
-  - destruct b as [x'|x'|z'|c'|b1 b2]; try discriminate.
-    destruct (M.match_term bindable a1 b1 s) as [s'|] eqn:E1; try discriminate.
-    destruct Wb as [Wb1 [Ws1 Ws2]].
-    apply (IH2 b2 s').
-    + exact Mat.
-    + split.
-      * intros i Hi. apply Wb1. apply in_or_app. right. exact Hi.
-      * exact Ws2.
-    + apply (IH1 b1 s).
-      * exact E1.
-      * split.
-        -- intros i Hi. apply Wb1. apply in_or_app. left. exact Hi.
-        -- exact Ws1.
-      * exact Ws.
-Qed.
+Proof. exact RD.match_term_preserves_wf. Qed.
 
 (** ** Листья дерева поддерживаемого фрагмента
 
@@ -111,16 +71,7 @@ Qed.
     то условие на дерево запроса, при котором обход [match_tree]
     сохраняет инвариант хранилища образов. *)
 
-Fixpoint leaves_wf (n level : nat) (y : RP.goal_tree Empty_set) : Prop :=
-  match y with
-  | RP.GTAtom _ t => PureFormulas.runtime_wf n level t
-  | RP.GTEq a b =>
-      PureFormulas.runtime_wf n level a /\ PureFormulas.runtime_wf n level b
-  | RP.GTTrue => True
-  | RP.GTFalse => True
-  | RP.GTAnd y1 y2 => leaves_wf n level y1 /\ leaves_wf n level y2
-  | RP.GTOr y1 y2 => leaves_wf n level y1 /\ leaves_wf n level y2
-  end.
+Notation leaves_wf := RD.tree_wf_leaves (only parsing).
 
 (** Обход дерева сопоставлением сохраняет инвариант хранилища образов:
     на листьях применяется лемма для [match_term], на ветвях — индукция
@@ -132,30 +83,7 @@ Lemma match_tree_preserves_store_wf : forall bindable
   leaves_wf n level y ->
   match_store_wf n level s ->
   match_store_wf n level out.
-Proof.
-  intros bindable x; induction x as
-    [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
-    intros y s out n level Mat Wy Ws;
-    destruct y as [p' t'|b1 b2| | |y1 y2|y1 y2]; simpl in Mat |- *;
-    try discriminate; try solve [injection Mat as <-; exact Ws].
-  - destruct (Nat.eq_dec p p') as [E|E]; [|discriminate].
-    eapply match_term_preserves_store_wf; [exact Mat|exact Wy|exact Ws].
-  - destruct (M.match_term bindable a1 b1 s) as [mid|] eqn:E1;
-      [|discriminate].
-    destruct Wy as [W1 W2].
-    eapply match_term_preserves_store_wf; [exact Mat|exact W2|].
-    eapply match_term_preserves_store_wf; [exact E1|exact W1|exact Ws].
-  - destruct (RP.match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-      [|discriminate].
-    destruct Wy as [W1 W2].
-    eapply IH2; [exact Mat|exact W2|].
-    eapply IH1; [exact E1|exact W1|exact Ws].
-  - destruct (RP.match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-      [|discriminate].
-    destruct Wy as [W1 W2].
-    eapply IH2; [exact Mat|exact W2|].
-    eapply IH1; [exact E1|exact W1|exact Ws].
-Qed.
+Proof. exact RD.match_tree_preserves_wf. Qed.
 
 (** ** Связь проверок [formula_term_wf] и [runtime_wf]
 

@@ -81,8 +81,8 @@ Proof.
     CW EW GW).
 Qed.
 
-(** Два независимых обхода runtime-подстановки совпадают на полном
-    синтаксисе, включая программные формулы и вложенные правила. *)
+(** Оба интерфейса используют одну подстановку на полном синтаксисе,
+    включая программные формулы и вложенные правила. *)
 Lemma full_match_substitution_agrees :
   (forall B (g : RF.goal B) rho,
     RuleMatchingSyntaxFormulas.sigma_subst_goal rho g =
@@ -90,10 +90,7 @@ Lemma full_match_substitution_agrees :
   (forall B (d : RF.clause B) rho,
     RuleMatchingSyntaxFormulas.sigma_subst_clause rho d =
     RD.sigma_subst_clause rho d).
-Proof.
-  apply RF.formula_mutual_ind; intros; simpl; try reflexivity;
-    f_equal; auto.
-Qed.
+Proof. split; reflexivity. Qed.
 
 (** Перевод полного формульного образа коммутирует с одновременной
     runtime-подстановкой. Связанные имена и телескопы остаются типизированными. *)
@@ -104,13 +101,7 @@ Lemma full_match_translate_substitution :
   (forall B (d : RF.clause B) rho,
     RT.translate_clause (RuleMatchingSyntaxFormulas.sigma_subst_clause rho d) =
     solution_clause rho (RT.translate_clause d)).
-Proof.
-  split; intros.
-  - rewrite (proj1 full_match_substitution_agrees).
-    apply (proj1 RuleReductionSyntacticBridge.bridge_translate_sigma_subst).
-  - rewrite (proj2 full_match_substitution_agrees).
-    apply (proj2 RuleReductionSyntacticBridge.bridge_translate_sigma_subst).
-Qed.
+Proof. exact RuleReductionSyntacticBridge.bridge_translate_sigma_subst. Qed.
 
 (** Равенство фактической посылки и запроса после ответа сохраняется
     переводом в чистый синтаксис для всех форм исходной FOHH-цели. *)
@@ -171,4 +162,3 @@ Proof.
   apply (f_equal (@RT.translate_goal Empty_set)) in E.
   now rewrite !((proj1 full_match_translate_substitution) Empty_set) in E.
 Qed.
-

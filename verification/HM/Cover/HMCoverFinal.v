@@ -4,7 +4,7 @@ Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   HM.Program.HMProgram HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay
   HM.Lexical.HMLexicalStack HM.Positions.HMPositionsFamily
   HM.Lexical.HMLexicalLookup HM.Lexical.HMLexicalTelescope
-  HM.Positions.HMPositionsIndexed HM.Constraints.HMConstraintsLocalPrincipal
+  HM.Constraints.HMConstraintsLocalPrincipal
   HM.Constraints.HMConstraintsExtraction HM.Constraints.HMConstraintsLayout
   HM.Constraints.HMConstraintsCanonical HM.Constraints.HMConstraintsObservation
   HM.Constraints.HMConstraintsInduction
@@ -19,25 +19,19 @@ Require Import Terms Store Pure.PureFormulas Pure.PureSolution
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction
-  Rule.Search.RuleSearchBridge
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.RuleTranslationContext
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module SI := RulePreparationSymbolicInterface.
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module SU := RuleReductionSyntacticUniformReduction.
-Module RB := RuleSearchBridge.
+Module RB := RuleTranslationContext.
 
 (** * Корневое покрытие продолжения [let] *)
-
-(** Итог связывает подготовку действительного правила, систему ограничений
-    правой части и парный перенос продолжения. Вывод использует одну
-    композицию [beta] и буквальную [symbolic_derived] с результатом данного
-    matcher. Это условная теорема покрытия: в частности, модельность и
-    принципиальность расширенной системы, свежесть, корректность контекста
-    и исходные ранговые выводы перечислены в её предпосылках. Она не
-    утверждает существование общего HM-решения без этих данных. *)
 
 (** Двойная подстановка в общий старый контекст сравнивается с [rho]
     по исходной сырой границе. Связанные окружения сопоставляются
@@ -76,10 +70,14 @@ Proof.
 Qed.
 
 (** Условное корневое покрытие продолжения [let]: исходный локальный
-    закон заменяется фактической производной подготовленного правила,
-    а продолжение переносится одной составной подстановкой [beta].
-    Заключение сохраняет указанную ранговую границу при перечисленных
-    предпосылках о подготовке, ограничениях и исходных выводах. *)
+    закон заменяется буквальной [symbolic_derived] из результата
+    [symbolic_prepare] и решения [mu]. Продолжение переносится
+    составной подстановкой [beta]. В применении к трассе роль [mu]
+    играет нормальная подстановка ответа; здесь наблюдение ответа
+    не является предпосылкой.
+    Ранг результата строго ниже [S (Nat.max rq rk)]. Модельность и
+    принципиальность расширенной системы, свежесть, корректность
+    контекста и исходные ранговые выводы остаются предпосылками. *)
 Theorem hm_cover_let_ranked_continuation_final :
     forall B (env : environment (hm_cover_let_binders B)) ctx locals
       old level alpha rho sigma delta names frames source_local
@@ -115,7 +113,7 @@ Theorem hm_cover_let_ranked_continuation_final :
     ~ In slot (hm_observed_frames_support frames) ->
     (forall x, In x (hm_observed_frames_support frames) -> fst x < start) ->
     store s = StoreImpl.empty ->
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->

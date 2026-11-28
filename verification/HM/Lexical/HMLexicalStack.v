@@ -15,11 +15,16 @@ Module SG := RulePreparationSymbolicGeneralization.
 
 (** * Упорядоченный лексический стек для повторного вывода
 
-    В схеме разрешены только факты, кванторы и конъюнкции. Чистый закон
-    [let] имеет отдельную форму: его тело типизирует фиксированное ground
-    выражение в сохранённом более старом стеке. Это важно: одно только
-    ограничение головы [binding] допускало бы произвольное тело, ссылающееся
-    на более позднее имя, и не обосновывало бы удаление поздних клауз. *)
+    Параметр λ добавляет мономорфный факт; предоставленная входная схема
+    уже задаёт фактное связывание. Общая грамматика фактных деревьев
+    допускает также кванторы и конъюнкции, но не посылки.
+    Чистый закон [let], напротив, хранит посылку: типизацию фиксированного
+    ground-выражения в захваченном старом стеке при том же параметре типа,
+    что и в голове [binding]. Фактная производная [let] — не этот закон
+    и не входная схема: она строится из заключения после подготовки и
+    ответа на запрос и не хранит посылку RHS.
+    Одна лишь форма головы не исключала бы зависимость посылки от
+    поздних имён и потому не обосновывала бы удаление поздних клауз. *)
 
 (** Полиморфная схема связывания без тела правила. *)
 Fixpoint hm_lexical_fact_tree (key : variable) {B}
@@ -75,12 +80,26 @@ Definition hm_lexical_law (older : list variable) (key : variable) {B}
 Definition hm_lexical_law_at (older : list variable) (key : variable)
     (value : runtime_term) {B} (env : environment B)
     (c : marked_clause B) : Prop :=
-  hm_ground_expression value /\
   (match c in marked_clause C return environment C -> Prop with
-  | MDForall body => fun e => forall w,
-      hm_lexical_law_instance older key value w (extend_environment w e) body
+  | MDForall body => fun e =>
+      hm_ground_expression value /\ forall w,
+        hm_lexical_law_instance older key value w (extend_environment w e) body
   | _ => fun _ => False
   end) env.
+
+(** Эквивалентная запись с проверкой ground снаружи зависимого разбора:
+    на некванторных клаузах обе записи ложны, но не конвертируемы. *)
+Lemma hm_lexical_law_at_ground_outside :
+    forall B (c : marked_clause B) env older key value,
+    hm_lexical_law_at older key value env c <->
+    hm_ground_expression value /\
+      (match c in marked_clause C return environment C -> Prop with
+       | MDForall body => fun e => forall w,
+           hm_lexical_law_instance older key value w
+             (extend_environment w e) body
+       | _ => fun _ => False
+       end) env.
+Proof. intros B c; destruct c; cbn [hm_lexical_law_at]; tauto. Qed.
 
 (** Обычная лексическая форма в точности существует над значениями
     параметризованной формы; свидетель должен передаваться явно. *)
@@ -167,6 +186,22 @@ Proof.
     now rewrite IHa, IHb.
 Qed.
 
+(** Фактический программный закон [let] фиксирует именно переданный RHS. *)
+Lemma hm_let_law_at : forall value older key,
+    hm_ground_expression value ->
+    hm_lexical_law_at older key value closed_environment
+      (marked_translate_clause (hm_let_law value older key)).
+Proof.
+  intros value older key Ground. cbn [hm_let_law marked_translate_clause
+    hm_lexical_law_at]. split; [exact Ground|].
+  intros w. cbn [hm_lexical_law_instance hm_lexical_law_query typeof args3
+    instantiate extend_environment v0 hm_binding hm_typeof].
+  cbn [marked_translate_goal typeof hm_lexical_law_query args3 instantiate v0
+    extend_environment].
+  repeat rewrite hm_lexical_under_binder_instantiate.
+  repeat split; reflexivity.
+Qed.
+
 (** Конкретный [hm_let_law] программы удовлетворяет грамматике закона
     для любого ground значения, старого стека и eigen-ключа. *)
 Lemma hm_let_law_lexical : forall value older key,
@@ -174,15 +209,9 @@ Lemma hm_let_law_lexical : forall value older key,
     hm_lexical_law older key closed_environment
       (marked_translate_clause (hm_let_law value older key)).
 Proof.
-  intros value older key Ground. cbn [hm_let_law marked_translate_clause
-    hm_lexical_law].
-  exists value. split; [exact Ground|].
-  intros w. cbn [hm_lexical_law_instance hm_lexical_law_query typeof args3
-    instantiate extend_environment v0 hm_binding hm_typeof].
-  cbn [marked_translate_goal typeof hm_lexical_law_query args3 instantiate v0
-    extend_environment].
-  repeat rewrite hm_lexical_under_binder_instantiate.
-  repeat split; reflexivity.
+  intros value older key Ground.
+  apply (proj2 (hm_lexical_law_iff_at _ _ _ _ _)).
+  exists value. now apply hm_let_law_at.
 Qed.
 
 (** Поднятие старых связанных имён через [Some] не меняет раскрытый
@@ -496,8 +525,8 @@ Lemma hm_lexical_law_at_back_replay :
 Proof.
   intros h r n l source B env c p t older key value D.
   induction D; intros Shape target IH;
-    cbn [hm_lexical_law_at] in Shape;
-    destruct Shape as [Ground Shape]; try contradiction.
+    cbn [hm_lexical_law_at] in Shape; try contradiction.
+  destruct Shape as [Ground Shape].
   eapply RUB_forall; [exact H|].
   eapply hm_lexical_law_instance_back_replay; [exact D|apply Shape|].
   intros k K ProofSource. eapply IH; [lia|exact ProofSource].
@@ -1956,7 +1985,7 @@ Proof.
   eapply hm_ranked_exists_replay_step; [exact Body1|].
   intros h2 w2 Less2 Witness2 Body2.
   eapply hm_ranked_and_replay_step; [exact Body2| |].
-  - intros he rank LessEq Equal. eapply hm_ranked_eq_replay; exact Equal.
+  - intros he rank LessEq Equal. eapply ranked_eq_replay; exact Equal.
   - intros hf rank LessForall ForallProof.
     pose proof (hm_ranked_forall_view_valid hf rank n l
       (later ++ stack ++
@@ -2479,7 +2508,7 @@ Proof.
   eapply hm_ranked_exists_replay_step; [exact Body1|].
   intros h2 w2 Less2 Witness2 Body2.
   eapply hm_ranked_and_replay_step; [exact Body2| |].
-  - intros hb rank Less3 Equal. eapply hm_ranked_eq_replay; exact Equal.
+  - intros hb rank Less3 Equal. eapply ranked_eq_replay; exact Equal.
   - intros hb rank Less3 Both.
     eapply hm_ranked_and_replay_step; [exact Both| |].
     + intros hc rank' Less4 Branch.
@@ -2662,11 +2691,14 @@ Proof.
         eapply IH; [lia|exact GF|exact Stack'|exact Sub|exact Later'|exact Branch].
 Qed.
 
-(** Полное обязательство повторной типизации RHS. Исходное выражение
-    произвольно в ground-грамматике программы; образы типов и окружений
-    не ограничиваются кодами HM. Поздние клаузы имеют новые ключи,
-    старый стек состоит из мономорфных фактов, фактных схем и чистых
-    нерекурсивных законов с сохранённым хвостом имён.
+(** Удаление позднего префикса из заданного вывода [typeof]. Значение
+    принадлежит ground-грамматике HM, аргумент среды равен [hm_names names],
+    а [oldlocal] образует строгий [hm_lexical_stack names oldlocal].
+    Для каждой клаузы [later] нужен ключ вне [names]: по
+    [hm_environment_keyed_tree] все её головы после любых специализаций
+    имеют форму [binding] с этим ключом. Попарная различность поздних
+    ключей не требуется. Решённый статический суффикс программы
+    и аргумент типа остаются теми же.
 
     Теорема следует из усиленной взаимной индукции, допускающей сохранённые
     подсреды и точно сохраняющей высоту и ранг вывода. *)

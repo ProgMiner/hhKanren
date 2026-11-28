@@ -1,6 +1,6 @@
 From Stdlib Require Import List Lia.
 Require Import Terms Store Pure.PureFormulas
-  HM.Program.HMProgram HM.Positions.HMPositionsIndexed HM.Positions.HMPositionsFamily
+  HM.Program.HMProgram
   Rule.Search.Invariants.RuleSearchInvariants
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
@@ -8,6 +8,8 @@ Require Import Terms Store Pure.PureFormulas
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant.
 Require Rule.RuleFormulas.
+Require Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
@@ -15,7 +17,6 @@ Module SG := RulePreparationSymbolicGeneralization.
 Module RSI := RuleSearchInvariants.
 Module FI := RuleMatchingSyntaxFullInvariant.
 Module RP := RulePreparation.
-Module SC := RuleSearchCompleteness.
 
 (** * Корректность сырого контекста достижимых позиций
 
@@ -51,7 +52,7 @@ Lemma hm_raw_symbolic_prepare_match_wf :
     symbolic_canonical_shape old alpha ->
     PureFormulas.environment_wf old level env ->
     RF.goal_wf old level q ->
-    SC.symbolic_prepare old level alpha env q n a d =
+    RulePreparationSymbolic.symbolic_prepare old level alpha env q n a d =
       Some (vs, a', d', matching) ->
     forall x t, StoreImpl.lookup x matching = Some t ->
       PureFormulas.runtime_wf old level t.
@@ -65,13 +66,13 @@ Proof.
       eapply (proj1 FI.subst_binders_formulas_wf B q); eauto.
       intros b. apply (proj2 (FI.runtime_formula_wf _ _ (env b))).
       apply Env. }
-  unfold SC.symbolic_prepare in Prep.
+  unfold RulePreparationSymbolic.symbolic_prepare in Prep.
   destruct (RuleMatchingSyntax.match_goal_full closed_environment
-    RP.empty_binder_eq (SC.symbolic_fresh old level n)
+    RP.empty_binder_eq (Terms.symbolic_fresh old level n)
     (RD.sigma_subst_goal alpha
       (RP.close_goal env
         (RuleInstantiation.open_telescope_goal (Cst 0)
-          (map (fun x => LVar x) (SC.symbolic_fresh old level n)) n a)))
+          (map (fun x => LVar x) (Terms.symbolic_fresh old level n)) n a)))
     (RD.sigma_subst_goal alpha (RP.close_goal env q)) StoreImpl.empty)
     as [result|] eqn:Match; try discriminate.
   inversion Prep; subst.
@@ -99,7 +100,7 @@ Proof.
   intros B env old level Env [b|]; simpl.
   - eapply PureFormulas.runtime_wf_mono with (n := old) (k := level);
       [lia|lia|apply Env].
-  - unfold PureFormulas.runtime_wf, ids_below. simpl.
+  - unfold PureFormulas.runtime_wf, proof_term, ids_below. simpl.
     split; [intros i [<-|[]]; lia|lia].
 Qed.
 
@@ -113,7 +114,7 @@ Proof.
   intros B env old level Env [b|]; simpl.
   - eapply PureFormulas.runtime_wf_mono with (n := old) (k := level);
       [lia|lia|apply Env].
-  - unfold PureFormulas.runtime_wf, ids_below. simpl.
+  - unfold PureFormulas.runtime_wf, proof_term, ids_below. simpl.
     split; [intros i [<-|[]]; lia|lia].
 Qed.
 
@@ -183,32 +184,32 @@ Lemma hm_raw_symbolic_prepare_open_wf :
       (q : RF.goal B) n (a : RF.goal (RF.binders n B))
       (d : RF.clause (RF.binders n B)) vs a' d' matching,
     RF.goal_wf old level a -> RF.clause_wf old level d ->
-    SC.symbolic_prepare old level alpha env q n a d =
+    RulePreparationSymbolic.symbolic_prepare old level alpha env q n a d =
       Some (vs, a', d', matching) ->
     RF.goal_wf (old + n) level a' /\
     RF.clause_wf (old + n) level d'.
 Proof.
   intros B old level alpha env q n a d vs a' d' matching AW DW Prep.
-  unfold SC.symbolic_prepare in Prep.
+  unfold RulePreparationSymbolic.symbolic_prepare in Prep.
   destruct (RuleMatchingSyntax.match_goal_full closed_environment
-    RP.empty_binder_eq (SC.symbolic_fresh old level n)
+    RP.empty_binder_eq (Terms.symbolic_fresh old level n)
     (RD.sigma_subst_goal alpha
       (RP.close_goal env
         (RuleInstantiation.open_telescope_goal (Cst 0)
-          (map (fun x => LVar x) (SC.symbolic_fresh old level n)) n a)))
+          (map (fun x => LVar x) (Terms.symbolic_fresh old level n)) n a)))
     (RD.sigma_subst_goal alpha (RP.close_goal env q)) StoreImpl.empty)
     as [result|] eqn:Match; try discriminate.
   inversion Prep; subst.
   assert (Len : n <= length
-    (map (fun x => @LVar Empty_set x) (SC.symbolic_fresh old level n))).
-  { unfold SC.symbolic_fresh. rewrite !length_map, length_seq. lia. }
+    (map (fun x => @LVar Empty_set x) (Terms.symbolic_fresh old level n))).
+  { unfold Terms.symbolic_fresh. rewrite !length_map, length_seq. lia. }
   assert (Fresh : Forall (PureFormulas.runtime_wf (old + n) level)
-    (map (fun x => LVar x) (SC.symbolic_fresh old level n))).
+    (map (fun x => LVar x) (Terms.symbolic_fresh old level n))).
   { apply Forall_forall. intros t InT. apply in_map_iff in InT.
     destruct InT as [x [Equal InX]]. subst t.
-    unfold SC.symbolic_fresh in InX. apply in_map_iff in InX.
+    unfold Terms.symbolic_fresh in InX. apply in_map_iff in InX.
     destruct InX as [i [Equal InI]]. subst x.
-    apply in_seq in InI. unfold PureFormulas.runtime_wf, ids_below.
+    apply in_seq in InI. unfold PureFormulas.runtime_wf, proof_term, ids_below.
     simpl. split; [intros j [<-|[]]; lia|lia]. }
   split.
   - eapply RuleInstantiation.open_telescope_goal_wf; eauto
@@ -231,7 +232,7 @@ Lemma hm_raw_prepared_derived_wf :
     PureFormulas.environment_wf old level env ->
     RF.goal_wf old level q -> RF.goal_wf old level a ->
     RF.clause_wf old level d ->
-    SC.symbolic_prepare old level alpha env q n a d =
+    RulePreparationSymbolic.symbolic_prepare old level alpha env q n a d =
       Some (vs, a', d', matching) ->
     old + n <= m -> symbolic_canonical_shape m mu ->
     RF.clause_wf m level
@@ -270,19 +271,6 @@ Proof.
       tint tbool tarrow tpair v0 v1 v2 v3 v4 v5 v6]; intuition.
 Qed.
 
-(** Единственная предпосылка о запросе корня — его исходная корректность;
-    она не требует синтаксической замкнутости выражения. *)
-Lemma hm_raw_root_wf : forall e t old level alpha rho,
-    RF.goal_wf old level (hm_query e t) ->
-    hm_raw_position_wf
-      (Guided_indexed_goal Empty_set hm_context closed_environment old level
-        alpha rho (hm_query e t)).
-Proof.
-  intros e t old level alpha rho Goal.
-  split; [apply hm_raw_program_wf|].
-  split; [intros []|exact Goal].
-Qed.
-
 (** Каждый индексированный переход сохраняет корректность полного сырого
     контекста, активного окружения, фокуса и обратного аргумента. *)
 Theorem hm_raw_step_wf :
@@ -291,8 +279,8 @@ Theorem hm_raw_step_wf :
     hm_raw_position_wf child.
 Proof.
   intros parent child WF Step.
-  pose proof (hm_family_step_bounds_mono _ _ Step) as [Bound Level].
-  destruct Step; cbn [hm_raw_position_wf hm_family_position_bounds] in *;
+  pose proof (guided_indexed_step_bounds_mono _ _ Step) as [Bound Level].
+  destruct Step; cbn [hm_raw_position_wf guided_indexed_position_bounds] in *;
     destruct WF as [Ctx [Env Focus]]; simpl in Focus;
     simpl in Bound, Level.
   - split; [exact Ctx|]. split; [exact Env|tauto].
@@ -377,70 +365,4 @@ Proof.
       * eapply RSI.environment_wf_mono; eauto.
       * eapply (proj1 RF.formulas_wf_mono) with (n := old) (k := l);
           eauto.
-Qed.
-
-(** Из корректного исходного запроса сырая корректность наследуется всеми
-    достижимыми индексированными позициями, без условия успешности поиска. *)
-Theorem hm_raw_reachable_wf :
-    forall e t old level alpha rho,
-    RF.goal_wf old level (hm_query e t) ->
-    forall p, hm_indexed_family e t old level alpha rho p ->
-      hm_raw_position_wf p.
-Proof.
-  intros e t old level alpha rho Root p Reach.
-  unfold hm_indexed_family in Reach. induction Reach.
-  - now apply hm_raw_root_wf.
-  - eapply hm_raw_step_wf; eauto.
-Qed.
-
-(** До выделения логической переменной текущий полный контекст ограничен
-    её идентификатором; переход [exists] не изменяет этот контекст. *)
-Corollary hm_raw_reachable_exists_preallocation :
-    forall e t root_old root_level root_alpha root_rho
-      B ctx (env : environment B) old level alpha rho
-      (g : RF.goal (option B)),
-    RF.goal_wf root_old root_level (hm_query e t) ->
-    hm_indexed_family e t root_old root_level root_alpha root_rho
-      (Guided_indexed_goal B ctx env old level alpha rho (RF.GExists g)) ->
-    RF.context_wf old level ctx.
-Proof.
-  intros e t root_old root_level root_alpha root_rho B ctx env old level
-    alpha rho g Root Reach.
-  exact (proj1 (hm_raw_reachable_wf e t root_old root_level root_alpha
-    root_rho Root _ Reach)).
-Qed.
-
-(** Непосредственно перед типовой ячейкой достижимого [let] полный
-    контекст ограничен её идентификатором [S old]; тот же контекст
-    сохраняется в полученной после выделения позиции [rule]. *)
-Corollary hm_raw_reachable_let_preallocation :
-    forall e t root_old root_level root_alpha root_rho
-      B ctx (env : environment (option (option (option (option B)))))
-      old level alpha rho,
-    RF.goal_wf root_old root_level (hm_query e t) ->
-    symbolic_canonical_shape root_old root_alpha ->
-    scoped_instance rho ->
-    hm_indexed_family e t root_old root_level root_alpha root_rho
-      (Guided_indexed_goal _ ctx env old level alpha rho hm_indexed_let_body) ->
-    RF.context_wf (S old) (S level) ctx /\
-    hm_indexed_family e t root_old root_level root_alpha root_rho
-      (Guided_indexed_goal _
-        ctx
-        (extend_environment (LVar (S old, S level))
-          (extend_environment (EVar (old, S level)) env))
-        (S (S old)) (S level) alpha rho
-        (RF.GRule (typeof v5 v3 v0) 1
-          (typeof v6 v4 v0) (binding_fact v2 v0)
-          (typeof v4 (hcons v1 v3) v2))).
-Proof.
-  intros e t root_old root_level root_alpha root_rho B ctx env old level
-    alpha rho Root Canon Scope Reach.
-  pose proof (hm_raw_reachable_wf e t root_old root_level root_alpha root_rho
-    Root _ Reach) as [Context _].
-  split.
-  - eapply RSI.context_wf_mono with (n := old) (level := level);
-      [lia|lia|exact Context].
-  - destruct (hm_family_reachable_let_fresh_rhs e t root_old root_level
-      root_alpha root_rho B ctx env old level alpha rho Canon Scope Reach)
-      as [Rule _]. exact Rule.
 Qed.

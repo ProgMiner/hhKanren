@@ -14,7 +14,8 @@ Require Import Streams Pure.PureFormulas Pure.Search.PureSearchInvariants Pure.S
 Definition unify_answer (r : option state) : label * configuration :=
   match r with Some s => (Answer s, Stop) | None => (Tick, Stop) end.
 
-(** Результат успешного сопоставления правила запускает его тело. *)
+(** Успешная унификация аргумента головы правила с целевым термом запускает
+    тело правила; при [None] ветвь останавливается без ответа. *)
 Definition unify_body {B} d (env : environment B) level (body : goal B)
     (r : option state) : label * configuration :=
   match r with

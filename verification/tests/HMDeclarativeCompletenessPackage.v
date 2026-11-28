@@ -9,7 +9,7 @@ Require Import Terms Pure.PureFormulas Unification.Unification HM.Program.HMProg
   HM.Declarative.HMDeclarativeContext HM.Declarative.HMDeclarativeTypeEncoding
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative
   HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeReindex
+  tests.HMDeclarativeLiteralDecode
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
   tests.HMDeclarativeCompletenessLawUseAlternative
   Rule.Reduction.Ranked.RuleReductionRankedUniform.

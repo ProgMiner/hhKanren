@@ -6,6 +6,7 @@ Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
   HM.Declarative.HMDeclarativeEncoding HM.Declarative.HMDeclarativeContext
   HM.Declarative.HMDeclarativeContextPoly
   HM.Declarative.HMDeclarativeSubstitutionBridge
+  HM.Declarative.HMDeclarativeTypeInterpretation
   HM.Declarative.Soundness.HMDeclarativeSoundnessSemantic
   HM.Lexical.HMLexical HM.Lexical.HMLexicalStack HM.Lexical.HMLexicalReplay
   HM.Cover.HMCoverReplacement HM.Cover.HMCoverObservedWF
@@ -51,32 +52,9 @@ Proof.
     firstorder.
 Qed.
 
-(** Поточечное соответствие контекстов симметрично без равенства функций. *)
-Lemma hm_decl_context_pointwise_sym : forall a b,
-  marked_context_pointwise a b -> marked_context_pointwise b a.
-Proof.
-  intros a b [Forward Back]. split; intros c InC.
-  - destruct (Back c InC) as [d [InD Rel]]. exists d. split; [exact InD|].
-    destruct Rel. constructor. intros x. symmetry. auto.
-  - destruct (Forward c InC) as [d [InD Rel]]. exists d. split; [exact InD|].
-    destruct Rel. constructor. intros x. symmetry. auto.
-Qed.
-
-(** Поточечное соответствие кадров и хвостов сохраняется при добавлении
-    ближайшего кадра к обоим контекстам. *)
-Lemma hm_decl_context_pointwise_cons : forall a b xs ys,
-  marked_closure_pointwise a b ->
-  marked_context_pointwise xs ys ->
-  marked_context_pointwise (a :: xs) (b :: ys).
-Proof.
-  intros a b xs ys Frame [Forward Back]. split; intros c [<-|InC].
-  - exists b. split; [now left|exact Frame].
-  - destruct (Forward c InC) as [d [D Rel]].
-    exists d. split; [now right|exact Rel].
-  - exists a. split; [now left|exact Frame].
-  - destruct (Back c InC) as [d [D Rel]].
-    exists d. split; [now right|exact Rel].
-Qed.
+(** Совместимые имена операций над отношением контекстов. *)
+Notation hm_decl_context_pointwise_sym := marked_context_pointwise_sym (only parsing).
+Notation hm_decl_context_pointwise_cons := marked_context_pointwise_cons (only parsing).
 
 (** Замена одного замыкания относительно заданного нижнего мира требует
     сохранения корректности лишь в этом и во всех его продолжениях. *)
@@ -638,40 +616,7 @@ Lemma hm_decl_uniform_application :
     Empty_set closed_environment
     (MGAtom hm_typeof
       (args3 (happ (encode_expr f) (encode_expr e)) (hm_names keys) b)).
-Proof.
-  intros rho local keys bound level f e a b hf rf he re Names A B Left Right.
-  set (common := Nat.max hf he).
-  exists (S (S (S (S (S (S (S (S common)))))))).
-  eapply RU_atom with (c := hm_static_solved_closure rho type_app).
-  - apply in_or_app. right. apply hm_static_solved_closure_member.
-    unfold hm_program. simpl. tauto.
-  - cbn [hm_static_solved_closure type_app marked_translate_closure
-      marked_solution_closure marked_translate_clause marked_solution_clause].
-    eapply RUB_forall with (witness := encode_expr f).
-    + apply hm_synth_ground_witness, encode_expr_ground.
-    + eapply RUB_forall with (witness := encode_expr e).
-      * apply hm_synth_ground_witness, encode_expr_ground.
-      * eapply RUB_forall with (witness := hm_names keys); [exact Names|].
-        eapply RUB_forall with (witness := b); [exact B|].
-        eapply RUB_rule.
-        -- rewrite instantiate_runtime.
-           cbn [instantiate extend_environment args3 happ v0 v1 v2 v3].
-           reflexivity.
-        -- eapply RU_exists with (t := a); [exact A|].
-           eapply (RU_and common rf re bound level _ _ _ false).
-           ++ eapply hm_ranked_atom_instantiate_transport; [|].
-              ** rewrite instantiate_runtime.
-                 cbn [instantiate extend_environment args3 tarrow
-                   v0 v1 v2 v3 v4]. reflexivity.
-              ** eapply (proj1 hm_cover_ranked_height_monotone);
-                   [exact Left|unfold common; apply Nat.le_max_l].
-           ++ eapply hm_ranked_atom_instantiate_transport; [|].
-              ** rewrite instantiate_runtime.
-                 cbn [instantiate extend_environment args3 v0 v1 v2 v3].
-                 reflexivity.
-              ** eapply (proj1 hm_cover_ranked_height_monotone);
-                   [exact Right|unfold common; apply Nat.le_max_r].
-Qed.
+Proof. exact hm_sem_uniform_app_rule. Qed.
 
 (** Клауза пары объединяет независимые выводы компонент, сохраняя
     максимальный ранг и выбирая именно их допустимые типы. *)
@@ -693,49 +638,7 @@ Lemma hm_decl_uniform_pair :
     (MGAtom hm_typeof
       (args3 (hpair (encode_expr e1) (encode_expr e2)) (hm_names keys)
         (tpair a b))).
-Proof.
-  intros rho local keys bound level e1 e2 a b h1 r1 h2 r2 Names A B Left Right.
-  set (common := Nat.max h1 h2).
-  exists (S (S (S (S (S (S (S (S (S (S common)))))))))).
-  eapply RU_atom with (c := hm_static_solved_closure rho type_pair).
-  - apply in_or_app. right. apply hm_static_solved_closure_member.
-    unfold hm_program. simpl. tauto.
-  - cbn [hm_static_solved_closure type_pair marked_translate_closure
-      marked_solution_closure marked_translate_clause marked_solution_clause].
-    eapply RUB_forall with (witness := encode_expr e1).
-    + apply hm_synth_ground_witness, encode_expr_ground.
-    + eapply RUB_forall with (witness := encode_expr e2).
-      * apply hm_synth_ground_witness, encode_expr_ground.
-      * eapply RUB_forall with (witness := hm_names keys); [exact Names|].
-        eapply RUB_forall with (witness := tpair a b).
-        -- unfold tpair. repeat apply hm_synth_con_witness; auto.
-           split; simpl; [unfold ids_below; simpl; tauto|exact I].
-        -- eapply RUB_rule.
-           ++ rewrite instantiate_runtime.
-              cbn [instantiate extend_environment args3 hpair tpair
-                v0 v1 v2 v3]. reflexivity.
-           ++ eapply RU_exists with (t := a); [exact A|].
-              eapply RU_exists with (t := b); [exact B|].
-              change (Nat.max r1 r2) with
-                (conjunction_rank false 0 (Nat.max r1 r2)).
-              eapply (RU_and (S common) 0 (Nat.max r1 r2)
-                bound level _ _ _ false).
-              ** apply RU_eq. cbn [instantiate extend_environment tpair
-                   v0 v1 v2]. reflexivity.
-              ** eapply (RU_and common r1 r2 bound level _ _ _ false).
-                 --- eapply hm_ranked_atom_instantiate_transport; [|].
-                     +++ rewrite instantiate_runtime.
-                         cbn [instantiate extend_environment args3
-                           v0 v1 v2 v3 v4 v5]. reflexivity.
-                     +++ eapply (proj1 hm_cover_ranked_height_monotone);
-                           [exact Left|unfold common; apply Nat.le_max_l].
-                 --- eapply hm_ranked_atom_instantiate_transport; [|].
-                     +++ rewrite instantiate_runtime.
-                         cbn [instantiate extend_environment args3
-                           v0 v1 v2 v3 v4]. reflexivity.
-                     +++ eapply (proj1 hm_cover_ranked_height_monotone);
-                           [exact Right|unfold common; apply Nat.le_max_r].
-Qed.
+Proof. exact hm_sem_uniform_pair_rule. Qed.
 
 (** Одна фактическая инстанция охраняемого [let]-закона предоставляет
     связывание лишь после настоящего вывода его посылки с тем же типом.
@@ -749,19 +652,7 @@ Lemma hm_decl_guarded_binding :
     (MGAtom hm_typeof (args3 value (hm_names saved) typ)) ->
   ranked_uniform (S (S (S h))) rank bound level ctx Empty_set
     closed_environment (MGAtom hm_binding (Con (Terms.EVar key) typ)).
-Proof.
-  intros ctx [B d env] saved key value typ h rank bound level Member Shape
-    TypeWF Query.
-  cbn in Shape.
-  destruct d as [p head|g p head|inner|left right];
-    cbn [hm_lexical_law_at] in Shape;
-    try (destruct Shape as [_ Contra]; contradiction).
-  destruct Shape as [_ Instances].
-  eapply RU_atom; [exact Member|].
-  rewrite instantiate_runtime.
-  eapply RUB_forall with (witness := typ); [exact TypeWF|].
-  eapply hm_synth_law_instance_back; [apply Instances|exact Query].
-Qed.
+Proof. exact hm_sem_guarded_binding. Qed.
 
 (** Усиленный результат о runtime-оценках применяется к оценке, у
     которой каждый образ допустим в данном мире. Её ограничение не

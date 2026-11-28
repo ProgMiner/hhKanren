@@ -23,7 +23,7 @@ Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.Search.RuleSearchBridge
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Preparation.RulePreparationSymbolicInterface
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -36,13 +36,18 @@ Module RP := RulePreparation.
 Module RI := RuleInstantiation.
 Module DE := RuleDerivedEnvironment.
 Module DT := RuleDerivedTelescope.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 Module SI := RulePreparationSymbolicInterface.
 Module RS := RuleSearch.
 Module RSI := RuleSearchInvariants.
 Module Sched := RuleSearchScheduling.
 
 Require Export Rule.Reduction.Symbolic.RuleReductionSymbolicMGU.
+
+(** * Как композиция подстановок меняет поддержку?
+
+    Достаточно знать образы живых логических имён; этот расчёт нужен,
+    чтобы сравнивать поддержки при переносе между секвенциями. *)
 
 (** Поддержка одновременного инстанцирования точно состоит из поддержек
     образов живых логических переменных исходного runtime-терма.
@@ -156,7 +161,7 @@ Lemma symbolic_dummy_environment_wf :
       (fun x : option B => match x with None => Cst 0 | Some y => env y end).
 Proof.
   intros B env old level W [x|]; [apply W|].
-  unfold runtime_wf, ids_below. simpl. split; [intros i []|exact I].
+  unfold runtime_wf, proof_term, ids_below. simpl. split; [intros i []|exact I].
 Qed.
 
 (** Итерация фиктивных имён телескопа сохраняет корректность окружения для

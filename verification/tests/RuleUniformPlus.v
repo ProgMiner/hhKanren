@@ -1,6 +1,7 @@
 From Stdlib Require Import List Arith Lia
   Wellfounded.Lexicographic_Product Wellfounded.Inverse_Image.
 Import ListNotations.
+Require Rule.RuleTranslationContext.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform
@@ -8,7 +9,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Reduction.Demand.RuleReductionDemandAnnotations
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Demand.RuleReductionDemandResidual
   Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut
   tests.RuleLexicalSaturation
@@ -20,9 +21,12 @@ Require Import Terms Store Substitution.Substitution
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
 Module SG := RulePreparationSymbolicGeneralization.
+Require tests.RuleSymbolicInterfaceExamples.
+Require Import Rule.Preparation.RulePreparationSymbolic.
+Module SIE := RuleSymbolicInterfaceExamples.
 Module SI := RulePreparationSymbolicInterface.
 Module Lex := RuleLexicalSaturation.
-Module Sound := RuleSearchBridge.
+Module Sound := RuleTranslationContext.
 Module DG := RuleDependencyGraphExamples.
 Module Base := RuleReductionLexicalDependencyGraph.
 Module LI := RuleReductionLexicalInduction.
@@ -273,10 +277,10 @@ Lemma plus_ghost_selected_source :
     Empty_set closed_environment (RuleTranslation.translate_goal plus_ghost_outer).
 Proof.
   unfold plus_ghost_outer. simpl. apply U_and.
-  - exact SI.counterexample_query_succeeds.
+  - exact SIE.counterexample_query_succeeds.
   - apply U_implies. unfold plus_ghost_continuation, plus_ghost_inner.
     simpl. apply U_or_r. apply U_and.
-    + exact SI.counterexample_law_applies.
+    + exact SIE.counterexample_law_applies.
     + apply U_implies. constructor.
 Qed.
 
@@ -374,20 +378,20 @@ Lemma plus_budget_source :
     (RuleTranslation.translate_goal (plus_budget_rule depth)).
 Proof.
   intro depth. unfold plus_budget_rule. simpl. apply BU_and.
-  - eapply BU_atom with (c := SI.counterexample_query_fact).
+  - eapply BU_atom with (c := SIE.counterexample_query_fact).
     + simpl. now left.
-    + unfold SI.counterexample_query_fact. simpl.
+    + unfold SIE.counterexample_query_fact. simpl.
       apply BUB_fact. reflexivity.
   - apply BU_implies. unfold plus_budget_continuation. simpl.
     apply BU_or_r.
-    eapply BU_atom with (c := SI.counterexample_law); [now left|].
-    unfold SI.counterexample_law. simpl.
+    eapply BU_atom with (c := SIE.counterexample_law); [now left|].
+    unfold SIE.counterexample_law. simpl.
     eapply BUB_forall with (witness := Cst 1).
     + split; [intros i []|exact I].
     + eapply BUB_rule; [reflexivity|].
-      eapply BU_atom with (c := SI.counterexample_input).
+      eapply BU_atom with (c := SIE.counterexample_input).
       * simpl. now right; right; left.
-      * unfold SI.counterexample_input. simpl. apply BUB_fact. reflexivity.
+      * unfold SIE.counterexample_input. simpl. apply BUB_fact. reflexivity.
 Qed.
 
 (** Сам запрос после фактического ответа имеет высоту один при его
@@ -577,13 +581,13 @@ Theorem plus_actual_reverse_cut :
       RulePreparationDerive.derive_ctx mid Smid env q a' d' vs sigma ctx;
     RF.closure_env := env |} in
   let derived := solution_closure rho
-    (RuleSearchBridge.translate_closure dc) in
+    (RuleTranslationContext.translate_closure dc) in
   let law := solution_closure rho {| PF.closure_binders := B;
     PF.closure_clause := RuleTranslation.law n
       (RuleTranslation.translate_goal a) (RuleTranslation.translate_clause d);
     PF.closure_env := env |} in
   let base := solution_context rho
-    (RuleSearchBridge.translate_context ctx) in
+    (RuleTranslationContext.translate_context ctx) in
   RuleSearch.prepare_wf ctx env level q n a d k s ->
   RulePreparation.prepare level s Sin env q n a d =
     Some (vs, a', d', sigma, prepared) ->
@@ -594,7 +598,7 @@ Theorem plus_actual_reverse_cut :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   bounded_uniform hq base_bound level
     (solution_context (normal_substitution (store mid) Smid)
-      (RuleSearchBridge.translate_context ctx)) B
+      (RuleTranslationContext.translate_context ctx)) B
     (solution_environment (normal_substitution (store mid) Smid) env)
     (solution_goal (normal_substitution (store mid) Smid)
       (RuleTranslation.translate_goal q)) ->

@@ -73,6 +73,79 @@ Definition happ {B} (f x : term B) := Con (Cst 8) (Con f x).
 Definition hpair {B} (x y : term B) := Con (Cst 9) (Con x y).
 (** Код нерекурсивного [let]. *)
 Definition hlet {B} (x y : term B) := Con (Cst 10) (Con x y).
+(** Код натурального индекса точно использует конструкторы программы HM. *)
+Fixpoint hm_index (i : nat) : runtime_term :=
+  match i with
+  | 0 => hzero
+  | S j => hsucc (hm_index j)
+  end.
+
+(** Одновременное решение не меняет закрытый индекс де Брейна. *)
+Lemma hm_index_instance : forall rho i,
+    instance rho (hm_index i) = hm_index i.
+Proof. intros rho i. induction i; simpl; auto. now rewrite IHi. Qed.
+
+(** Конечные ground-коды выражений программы HM не содержат термовых
+    переменных. Однако индекс переменной выражения может быть любым
+    натуральным числом: ground здесь не означает замкнутости выражения
+    относительно лексических связываний или его типизируемости. *)
+Inductive hm_ground_expression : runtime_term -> Prop :=
+| hm_ground_int : hm_ground_expression hint
+| hm_ground_bool : hm_ground_expression hbool
+| hm_ground_var : forall i, hm_ground_expression (hvar (hm_index i))
+| hm_ground_lam : forall body,
+    hm_ground_expression body -> hm_ground_expression (hlam body)
+| hm_ground_app : forall f x,
+    hm_ground_expression f -> hm_ground_expression x ->
+    hm_ground_expression (happ f x)
+| hm_ground_pair : forall x y,
+    hm_ground_expression x -> hm_ground_expression y ->
+    hm_ground_expression (hpair x y)
+| hm_ground_let : forall value body,
+    hm_ground_expression value -> hm_ground_expression body ->
+    hm_ground_expression (hlet value body).
+
+(** Произвольное одновременное решение, без ограничения уровней и образов,
+    не изменяет код фиксированного выражения HM. *)
+Lemma hm_ground_expression_instance : forall e,
+    hm_ground_expression e -> forall rho, instance rho e = e.
+Proof.
+  intros e H. induction H; intros rho; simpl; try reflexivity.
+  - unfold hvar. simpl. now rewrite hm_index_instance.
+  - unfold hlam. simpl. now rewrite IHhm_ground_expression.
+  - unfold happ. simpl.
+    now rewrite IHhm_ground_expression1, IHhm_ground_expression2.
+  - unfold hpair. simpl.
+    now rewrite IHhm_ground_expression1, IHhm_ground_expression2.
+  - unfold hlet. simpl.
+    now rewrite IHhm_ground_expression1, IHhm_ground_expression2.
+Qed.
+
+(** Если ground-выражение имеет форму переменной, его аргумент обязательно
+    является закодированным натуральным индексом де Брэйна. *)
+Lemma hm_ground_variable_index : forall i,
+    hm_ground_expression (hvar i) -> exists k, i = hm_index k.
+Proof.
+  intros i Ground. inversion Ground; subst; try discriminate.
+  eexists. reflexivity.
+Qed.
+
+(** Ground-применение содержит два ground-подвыражения. *)
+Lemma hm_ground_application_parts : forall f x,
+    hm_ground_expression (happ f x) ->
+    hm_ground_expression f /\ hm_ground_expression x.
+Proof.
+  intros f x Ground. inversion Ground; subst; try discriminate. auto.
+Qed.
+
+(** Ground-пара содержит два ground-подвыражения. *)
+Lemma hm_ground_pair_parts : forall x y,
+    hm_ground_expression (hpair x y) ->
+    hm_ground_expression x /\ hm_ground_expression y.
+Proof.
+  intros x y Ground. inversion Ground; subst; try discriminate. auto.
+Qed.
+
 (** Код целочисленного типа. *)
 Definition tint {B} : term B := Cst 11.
 (** Код булева типа. *)
@@ -142,9 +215,19 @@ Definition type_pair : RF.clause Empty_set :=
         (RF.GAnd (RF.GEq v2 (tpair v1 v0))
           (RF.GAnd (typeof v5 v3 v1) (typeof v4 v3 v0)))))
       hm_typeof (args3 (hpair v3 v2) v1 v0))))).
-(** [let] сначала выводит тип значения, затем [GRule] добавляет его
-    обобщённое связывание только при выводе тела. Единственный параметр
-    forward-формулы связан внутри [GRule], имя введено через [GForall]. *)
+(** Внешний [GForall] вводит eigen-ключ нового связывания, а [GExists] —
+    логический слот для типа RHS. Четыре формульных поля [GRule] таковы:
+
+    - Запрос [typeof v5 v3 v0] типизирует RHS в старом списке имён;
+      [v0] здесь обозначает новый логический слот.
+    - Посылка [typeof v6 v4 v0] типизирует тот же RHS в том же списке,
+      но под телескопом [GRule] с одним связанным именем: здесь [v0] —
+      параметр типа, который подготовка сопоставляет со слотом запроса.
+    - Заключение [binding_fact v2 v0] связывает внешний eigen-ключ
+      с тем же связанным параметром типа.
+    - Продолжение [typeof v4 (hcons v1 v3) v2] проверяет тело [let]
+      с eigen-ключом в голове списка и с исходным типом результата.
+      Производная из заключения доступна локально только здесь. *)
 Definition type_let : RF.clause Empty_set :=
   RF.DForall (RF.DForall (RF.DForall (RF.DForall
     (RF.DImplies

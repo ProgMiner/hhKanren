@@ -4,16 +4,17 @@ Require Import Terms Store Pure.PureFormulas HM.Program.HMProgram HM.Program.HMP
   HM.Cover.HMCover
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatching
-  Rule.Reduction.Symbolic.RuleReductionSymbolicMGUFrame
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Reduction.Symbolic.RuleReductionSymbolicMGUFrame.
 Require Rule.RuleFormulas Rule.RuleInstantiation
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive.
+  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
+  Rule.MatchingSyntax.RuleMatchingSyntax.
+Require Import Rule.Preparation.RulePreparationSymbolic.
+Require Import Substitution.SubstitutionCanonical.
 
 Module RF := RuleFormulas.
 Module RI := RuleInstantiation.
 Module RP := RulePreparation.
 Module RD := RulePreparationDerive.
-Module SC := RuleSearchCompleteness.
 
 (** * Точное значение одноарного сопоставителя
 
@@ -42,7 +43,7 @@ Theorem hm_complete_prepare_matcher_from_normal_forms :
     RD.sigma_subst_goal alpha (RP.close_goal env q) = typeof expr names typ ->
     ~ In v (term_logical_support expr) ->
     ~ In v (term_logical_support names) ->
-    SC.symbolic_prepare old level alpha env q 1 a d =
+    RulePreparationSymbolic.symbolic_prepare old level alpha env q 1 a d =
       Some (vs, a', d', matching) ->
     vs = [v] /\
     matching = StoreImpl.set v typ StoreImpl.empty /\
@@ -50,13 +51,13 @@ Theorem hm_complete_prepare_matcher_from_normal_forms :
 Proof.
   intros B env old level alpha q a d vs a' d' matching expr names typ.
   cbn zeta. intros Pattern Target ExprFresh NamesFresh Prepare.
-  unfold SC.symbolic_prepare in Prepare.
-  cbn [SC.symbolic_fresh seq map] in Prepare.
+  unfold RulePreparationSymbolic.symbolic_prepare in Prepare.
+  cbn [Terms.symbolic_fresh seq map] in Prepare.
   rewrite Nat.add_0_r in Prepare.
   rewrite Pattern, Target in Prepare.
   pose proof (hm_matching_typeof_goal_fresh_parameter expr names typ
     (old, level) ExprFresh NamesFresh) as Match.
-  change (SC.MS.match_goal_full closed_environment RP.empty_binder_eq
+  change (RuleMatchingSyntax.match_goal_full closed_environment RP.empty_binder_eq
     [(old, level)] (typeof expr names (LVar (old, level)))
     (typeof expr names typ) StoreImpl.empty =
     Some (StoreImpl.set (old, level) typ StoreImpl.empty)) in Match.
@@ -93,7 +94,7 @@ Proof.
   unfold RD.sigma_subst_goal, typeof, args3.
   cbn [solution_term].
   repeat rewrite RuleReductionSyntacticMatchTransport.solution_term_lift_runtime.
-  repeat rewrite RuleReductionSyntacticMatching.solution_term_runtime.
+  repeat rewrite Terms.solution_term_runtime.
   change (env None = LVar slot) in Slot.
   cbn [instantiate v0 instance]. rewrite Slot. cbn [instance].
   rewrite Fresh, Fixed.
@@ -109,7 +110,7 @@ Theorem hm_complete_literal_prepare_exact_matcher :
     environment_wf old level env ->
     symbolic_canonical_shape old alpha ->
     instantiate env v0 = LVar slot -> alpha slot = LVar slot ->
-    SC.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
+    RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     vs = [(old, level)] /\

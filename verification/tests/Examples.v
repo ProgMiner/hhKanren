@@ -2,7 +2,7 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Substitution.SubstitutionNormal Substitution.SubstitutionLower
   Unification.Unification Unification.UnificationSoundness
-  Unification.UnificationCompleteness.
+  Unification.UnificationCompleteness tests.SubstitutionWalkSelfLoop.
 
 Example cyclic_store_has_no_walk : forall x u,
     ~ walk (StoreImpl.set x (LVar x) StoreImpl.empty) (LVar x) u.

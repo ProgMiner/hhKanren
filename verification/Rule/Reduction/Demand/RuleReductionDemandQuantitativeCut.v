@@ -4,6 +4,10 @@ Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformTransport Pure.Uniform.PureUniformStructural
   Pure.Uniform.PureUniformBoundedCut.
 
+(** * Количественный разрез по одной программной формуле *)
+
+(** ** Вводное наблюдение о всеобщей цели *)
+
 (** Зависимое наблюдение последнего правила всеобщей цели извлекает
     корректность контекста без инъективности зависимых пар. *)
 Lemma quant_forall_requires_context_wf :
@@ -15,7 +19,7 @@ Lemma quant_forall_requires_context_wf :
   end env.
 Proof. intros n l ctx B env g U. destruct U; simpl; auto. Qed.
 
-(** * Количественный разрез по одной программной формуле
+(** ** Разрез при атомарном обслуживании
 
     Разрез удаляет выбранное вхождение замыкания из чистого контекста.
     Для этого предполагается атомарное обслуживание: обратную цепочку по
@@ -164,7 +168,7 @@ Proof.
       (le_n n) (le_n l) [] eq_refl).
 Qed.
 
-(** * Количественный разрез для корректных секвенций
+(** ** Количественный разрез для корректных секвенций
 
     Неограниченный по корректности интерфейс выше слишком силён для
     всеобщих запросов: некорректный префикс может заблокировать [U_forall].
@@ -244,7 +248,7 @@ Proof.
         -- intros [x|]; simpl.
            ++ exact (runtime_wf_mono (e x) n (S n) l (S l)
                 (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H3 x)).
-           ++ unfold runtime_wf, ids_below. simpl.
+           ++ unfold runtime_wf, proof_term, ids_below. simpl.
               split; [intros i [<-|[]]; lia|lia].
         -- simpl in *.
            exact ((proj1 formulas_wf_mono) _ g n (S n) l (S l)

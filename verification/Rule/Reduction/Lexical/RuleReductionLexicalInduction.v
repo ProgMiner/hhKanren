@@ -4,19 +4,20 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformTransport Pure.Uniform.PureUniformStructural
   Pure.Search.PureSearchLifting
-  Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearchBridge
+  Rule.RuleFormulas Rule.RuleTranslation Rule.RuleTranslationContext
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Demand.RuleReductionDemandAnnotations
   Rule.Reduction.Lexical.RuleReductionLexicalDependencyGraph.
+Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
 Module RT := RuleTranslation.
 Module SG := RulePreparationSymbolicGeneralization.
 Module SI := RulePreparationSymbolicInterface.
-Module RSound := RuleSearchBridge.
+Module RSound := RuleTranslationContext.
 Module DG := RuleReductionLexicalDependencyGraph.
 Module RD := RulePreparationDerive.
 
@@ -675,5 +676,3 @@ Proof.
     as [h' [Lt U]].
   exact (Minimal h' Lt U).
 Qed.
-
-

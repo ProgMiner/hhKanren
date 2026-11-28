@@ -13,7 +13,10 @@ Require Import Terms Pure.PureFormulas Unification.Unification
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
-Require Import HM.Declarative.Completeness.HMDeclarativeCompletenessLawUse.
+Require Import tests.HMDeclarativeCompletenessLawUse.
+Require Import
+  tests.HMDeclarativeLiteralDecode.
+Require Import Substitution.SubstitutionCanonical.
 
 (** * Обратное отражение фактического использования закона [let] *)
 

@@ -6,21 +6,19 @@ Require Import Terms Store Pure.PureFormulas Pure.PureSolution HM.Program.HMProg
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparationSymbolicGeneralization
-  Rule.Search.Completeness.RuleSearchCompleteness.
+  Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
+Require Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.
 Module RI := RuleInstantiation.
 Module SG := RulePreparationSymbolicGeneralization.
-Module SC := RuleSearchCompleteness.
+Module SC := RuleSearchCompletenessSymbolic.
 
 (** * Открытие заключения [binding] под телескопом [rule] *)
 
 (** Имя внешнего окружения, поднятое через все связующие телескопа. *)
-Fixpoint hm_telescope_outer {B} (n : nat) : B -> RF.binders n B :=
-  match n with
-  | 0 => fun b => b
-  | S k => fun b => Some (hm_telescope_outer k b)
-  end.
+Definition hm_telescope_outer {B} (n : nat) : B -> RF.binders n B :=
+  RF.binders_outer n.
 
 (** Открытие произвольного числа имён не меняет внешнее имя ключа
     заключения. Тип может зависеть от любых открываемых имён и открывается
@@ -34,7 +32,7 @@ Lemma hm_telescope_open_binding :
 Proof.
   induction n as [|n IH]; intros B b typ dflt ts.
   - exists typ. reflexivity.
-  - cbn [RI.open_telescope_clause hm_telescope_outer].
+  - cbn [RI.open_telescope_clause hm_telescope_outer RF.binders_outer].
     change (exists typ' : term B,
       RI.open_telescope_clause dflt (tl ts) n
         (binding_fact (BVar (hm_telescope_outer n b))
@@ -50,20 +48,20 @@ Lemma hm_prepare_open_binding :
     forall B (env : environment B) old level alpha (q : RF.goal B) n
       (a : RF.goal (RF.binders n B)) b
       (typ : term (RF.binders n B)) vs a' d' matching,
-    SC.symbolic_prepare old level alpha env q n a
+    RulePreparationSymbolic.symbolic_prepare old level alpha env q n a
       (binding_fact (BVar (hm_telescope_outer n b)) typ) =
         Some (vs, a', d', matching) ->
     exists typ' : term B, d' = binding_fact (BVar b) typ'.
 Proof.
   intros B env old level alpha q n a b typ vs a' d' matching Prepare.
-  unfold SC.symbolic_prepare in Prepare.
+  unfold RulePreparationSymbolic.symbolic_prepare in Prepare.
   destruct (RuleMatchingSyntax.match_goal_full
     closed_environment RulePreparation.empty_binder_eq
-    (SC.symbolic_fresh old level n)
+    (Terms.symbolic_fresh old level n)
     (RulePreparationDerive.sigma_subst_goal alpha
       (RulePreparation.close_goal env
         (RI.open_telescope_goal (Cst 0)
-          (map LVar (SC.symbolic_fresh old level n)) n a)))
+          (map LVar (Terms.symbolic_fresh old level n)) n a)))
     (RulePreparationDerive.sigma_subst_goal alpha
       (RulePreparation.close_goal env q)) StoreImpl.empty)
     eqn:Match; try discriminate.
@@ -80,7 +78,7 @@ Theorem hm_prepared_binding_derived_lexical :
       (typ : term (RF.binders n B)) vs a' d' matching
       key theta beta ctx,
     env b = EVar key ->
-    SC.symbolic_prepare old level alpha env q n a
+    RulePreparationSymbolic.symbolic_prepare old level alpha env q n a
       (binding_fact (BVar (hm_telescope_outer n b)) typ) =
         Some (vs, a', d', matching) ->
     hm_lexical_fact_tree key (solution_environment beta env)
@@ -106,7 +104,7 @@ Theorem hm_type_let_prepared_derived_lexical :
       (option (option (option (option (option (option B)))))))
       old level alpha vs a' d' matching key theta beta ctx,
     env (Some None) = EVar key ->
-    SC.symbolic_prepare old level alpha env
+    RulePreparationSymbolic.symbolic_prepare old level alpha env
       (typeof v5 v3 v0) 1 (typeof v6 v4 v0) (binding_fact v2 v0) =
         Some (vs, a', d', matching) ->
     let derived :=
@@ -139,7 +137,7 @@ Corollary hm_type_let_eigen_derived_lexical :
     let env' :=
       extend_environment (LVar (S old, S level))
         (extend_environment (EVar (old, S level)) env) in
-    SC.symbolic_prepare (S (S old)) (S level) alpha env'
+    RulePreparationSymbolic.symbolic_prepare (S (S old)) (S level) alpha env'
       (typeof v5 v3 v0) 1 (typeof v6 v4 v0) (binding_fact v2 v0) =
         Some (vs, a', d', matching) ->
     hm_lexical_fact_tree (old, S level) (solution_environment beta env')

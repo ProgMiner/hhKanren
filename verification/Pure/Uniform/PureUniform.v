@@ -1,9 +1,13 @@
 From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas.
-Require Export Pure.PureSemantics.
+Require TermBinders.
 
-(** * Равномерные выводы и семантика секвенций
+(** Прежнее имя перехода от допустимого свидетеля к проверке терма. *)
+Notation herbrand_runtime_formula_wf :=
+  TermBinders.proof_term_to_formula_term_wf (only parsing).
+
+(** * Синтаксис равномерных выводов
 
     Между общезначимостью и конкретным алгоритмом поиска вводится независимая
     система конечных выводов. Она разбирает неатомарную цель по её главной
@@ -68,19 +72,6 @@ with uniform_back : nat -> nat -> context -> forall B,
     proof_term n l witness ->
     uniform_back n l d (option B) (extend_environment witness e) c p t ->
     uniform_back n l d B e (DForall c) p t.
-
-(** Для runtime-терма ограничения вывода дают корректность как терма формулы. *)
-Lemma herbrand_runtime_formula_wf : forall t n l,
-    proof_term n l t -> formula_term_wf n l t.
-Proof.
-  induction t as [x|x|x|c|a IH b IH']; intros n l [I S]; simpl in *.
-  - split; [unfold ids_below in I; apply I; simpl; auto|exact S].
-  - split; [unfold ids_below in I; apply I; simpl; auto|exact S].
-  - destruct x.
-  - exact S.
-  - apply ids_below_pair in I as [A B0]. destruct S as [C D].
-    split; [exact (IH n l (conj A C))|exact (IH' n l (conj B0 D))].
-Qed.
 
 (** Атомарный равномерный вывод содержит выбранное замыкание и обратную
     цепочку с тем же раскрытым аргументом. *)

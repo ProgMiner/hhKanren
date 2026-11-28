@@ -27,11 +27,7 @@ Module RD := RulePreparationDerive.
 
 (** Хранилище [σX], читаемое [derive]: связь выделенной переменной её
     образом, свободные имена — собой. *)
-Definition derive_sigma (sigma : StoreImpl.t) : variable -> runtime_term :=
-  fun x => match StoreImpl.lookup x sigma with
-           | Some t => t
-           | None => LVar x
-           end.
+Definition derive_sigma := store_lookup_instance.
 
 (** Связь «ответ запроса даёт посылку в σX-инстанциации». Если запрос [q]
     истинен во всех моделях хранилища ответа, то σX-образ открытой посылки
@@ -54,7 +50,7 @@ Definition sigma_premise_link (M : kripke_model) : Prop :=
      SubstitutionSemantics.realizes M rho (store s') ->
      forces_goal M w
        (environment_valuation M
-         (sigma_valuation M rho (derive_sigma sigma)) env)
+          (substituted_valuation M rho (derive_sigma sigma)) env)
        (RT.translate_goal a')).
 
 (** Семантика замыкания производной программной формулы: если нормализованный
@@ -141,7 +137,7 @@ Definition derive_forward_sound_fixed (M : kripke_model) : Prop :=
     - [norm_rule_forces]: нормализация хранилищем сохраняет истинность
       целей и программных формул;
     - [sigma_subst_rule_forces]: семантика подстановки [σX] через
-      [sigma_valuation];
+      [substituted_valuation];
     - [open_telescope_translate_goal]/[open_telescope_translate_clause]:
       семантика телескопического открытия переведённых формул;
     - [telescope_valuation_binders]: телескопная оценка совпадает с

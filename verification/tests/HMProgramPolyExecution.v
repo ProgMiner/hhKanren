@@ -1110,7 +1110,8 @@ Lemma hm_poly_rhs_derive_actual :
   hm_let_rhs_derived_scheme.
 Proof.
   rewrite hm_derive_ctx_static_context.
-  unfold RD.derive_ctx, RD.derive, RD.context_free_support.
+  unfold RD.derive_ctx, RD.derive, store_lookup_instance,
+    RD.context_free_support.
   cbn [flat_map].
   unfold hm_let_rule_query, hm_let_actual_open_premise,
     hm_let_actual_open_conclusion, hm_let_rhs_derived_scheme,

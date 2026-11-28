@@ -768,19 +768,12 @@ Proof.
   eapply hm_lambda_scope_all_mono_types. exact BodyScope.
 Qed.
 
-(** Запись фиксированного RHS из лексического слоя влечёт запись слоя
-    ограничений для того же выражения. Формулировка этой леммы содержит
-    только указанное направление переноса. *)
+(** Совместимость прежних имён формы с фиксированным RHS. *)
 Lemma hm_observed_lexical_law_at_bridge :
     forall B (c : marked_clause B) env names key value,
     HMLexicalStack.hm_lexical_law_at names key value env c ->
     HMConstraintsExtraction.hm_lexical_law_at names key value env c.
-Proof.
-  intros B c env names key value Law.
-  unfold HMLexicalStack.hm_lexical_law_at in Law.
-  unfold HMConstraintsExtraction.hm_lexical_law_at.
-  destruct c; simpl in *; tauto.
-Qed.
+Proof. auto. Qed.
 
 (** Индукционный шаг открытого [let]. Запрос и тело извлекаются из
     настоящей помеченной конъюнкции, а тело получает наблюдательный
@@ -846,7 +839,7 @@ Proof.
   { eapply hm_lexical_stack_fresh_eigen; eauto. }
   assert (LawAt : HMConstraintsExtraction.hm_lexical_law_at
       names (n, S level) F (marked_env local) (marked_body local)).
-  { apply hm_observed_lexical_law_at_bridge. unfold local, law, e2. simpl.
+  { unfold local, law, e2. cbn [marked_env marked_body].
     eapply hm_marked_rule_law_lexical_at
       with (value := BVar (Some (Some value)))
            (names := BVar (Some (Some ns))) (b := Some None) (F := F);

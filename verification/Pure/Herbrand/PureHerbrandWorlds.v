@@ -2,7 +2,7 @@ From Stdlib Require Import List Arith Lia Bool.
 Import ListNotations.
 Require Import Terms Kripke Pure.PureFormulas Pure.PureSemantics
   Pure.Uniform.PureUniform.
-Require Export Pure.Herbrand.PureHerbrandSyntax.
+Require Export Pure.PureGroundCoding Pure.Herbrand.PureHerbrandSyntax.
 
 (** * Миры и области модели Эрбрана
 

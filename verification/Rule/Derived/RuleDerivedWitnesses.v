@@ -5,7 +5,7 @@ Require Import Terms Store Substitution.Substitution
   Pure.Uniform.PureUniformLemmaReuse Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Preparation.RulePreparationDerive
   Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness Rule.Search.Freshness.RuleSearchFreshnessConnection
-  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge Rule.Search.RuleSearchBridge
+  Rule.Reduction.Syntactic.RuleReductionSyntacticBridge Rule.RuleTranslationContext
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatching Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Rule.Search.Invariants.RuleSearchInvariantsSupport
   Rule.Search.Freshness.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
@@ -198,9 +198,9 @@ Lemma quantified_witness_assignment_wf : forall n l xs ws,
 Proof.
   intros n l xs; induction xs as [|y ys IH]; intros ws W x;
     destruct ws as [|w rest]; simpl.
-  - unfold proof_term, runtime_wf, ids_below. simpl. split; firstorder.
-  - unfold proof_term, runtime_wf, ids_below. simpl. split; firstorder.
-  - unfold proof_term, runtime_wf, ids_below. simpl. split; firstorder.
+  - unfold runtime_wf, proof_term, ids_below. simpl. split; firstorder.
+  - unfold runtime_wf, proof_term, ids_below. simpl. split; firstorder.
+  - unfold runtime_wf, proof_term, ids_below. simpl. split; firstorder.
   - inversion W as [|? ? Ww Wr]; subst.
     destruct (variable_eq_dec x y); [exact Ww|].
     apply IH. exact Wr.
@@ -362,7 +362,7 @@ Theorem derive_ctx_witnesses_transport_query :
   RuleSearch.tree_reaches (RuleSearch.RLeaf ctx env level q s') u ->
   RuleSearch.step u (RuleSearch.RAnswer out) next ->
   let theta := normal_substitution (store out) Sout in
-  let C := solution_context theta (RuleSearchBridge.translate_context ctx) in
+  let C := solution_context theta (RuleTranslationContext.translate_context ctx) in
   context_wf bound lev C ->
   environment_wf bound lev (solution_environment theta env) ->
   goal_wf bound lev (solution_goal theta (RT.translate_goal q)) ->
@@ -414,14 +414,14 @@ Proof.
   - intros x X.
     exact (quantified_witness_assignment_wf bound lev quantified ws WF x).
   - intros pc I.
-    unfold C, solution_context, RuleSearchBridge.translate_context in I.
+    unfold C, solution_context, RuleTranslationContext.translate_context in I.
     apply in_map_iff in I. destruct I as [pc0 [Eq I]].
     apply in_map_iff in I. destruct I as [rc [Eq0 Irc]].
     subst pc0 pc.
     pose proof (query_answer_quantified_pure_context_fresh B level s S env
       ctx q arity a d k vs a' d' sigma s' u out next Sout
       P FS Wq We Wc R St rc Irc) as Fresh.
-    cbn [solution_closure RuleSearchBridge.translate_closure].
+    cbn [solution_closure RuleTranslationContext.translate_closure].
     split.
     + intros x In Xq. exact (proj1 (Fresh x Xq) In).
     + intros b Ib x In Xq.

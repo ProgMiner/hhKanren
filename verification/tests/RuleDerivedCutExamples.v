@@ -108,7 +108,8 @@ Lemma derived_example_derive :
     [(1, 0)] (StoreImpl.set (1, 0) (LVar (0, 0)) StoreImpl.empty)
     derived_example_context = RF.DAtom 1 (LVar (0, 0)).
 Proof.
-  unfold RD.derive_ctx, RD.derive, RD.context_free_support,
+  unfold RD.derive_ctx, RD.derive, store_lookup_instance,
+    RD.context_free_support,
     derived_example_context, derived_example_answer.
   cbn [flat_map store RD.goal_free_norm RD.clause_free_norm RD.term_free_norm].
   rewrite !derived_example_normal_form.
@@ -184,7 +185,7 @@ Proof.
       (DForall (DImplies (GAtom 0 (BVar None)) 1 (BVar None))) 1
       (instantiate e t)).
     eapply UB_forall with (witness := LVar (0, 0)).
-    + unfold proof_term, runtime_wf, ids_below. simpl.
+    + unfold runtime_wf, proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; lia|lia].
     + eapply UB_rule.
       * simpl. exact E.
@@ -241,7 +242,7 @@ Proof.
         end e).
     { intros. destruct H0; simpl; auto. }
     pose proof (Obs _ _ _ _ _ _ _ _ B) as E. simpl in E. subst w.
-    unfold proof_term, runtime_wf, ids_below in W. simpl in W.
+    unfold runtime_wf, proof_term, ids_below in W. simpl in W.
     destruct W as [W _]. specialize (W 0 (or_introl eq_refl)). lia.
   - change (uniform_back 0 0 [derived_example_law; derived_example_fact]
       Empty_set closed_environment (DAtom 0 (LVar (0, 0))) 1

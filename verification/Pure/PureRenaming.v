@@ -8,7 +8,9 @@ Require Export Renaming Pure.PureFormulas.
     сохраняя структуру секвенции. Продолжим переименование термов на формулы,
     окружения и замыкания; поточечные отношения позволяют сравнивать окружения
     без равенства функций. Затем установим сохранение корректности и то, что
-    сдвиг оставляет старую ограниченную сигнатуру неподвижной. *)
+    сдвиг оставляет старую ограниченную сигнатуру неподвижной. Различаем
+    переименование только eigen-имён и переименование обоих свободных
+    пространств имён. *)
 
 (** Полное переименование применяется поточечно к типизированному окружению. *)
 Definition rename_full_env {B} (f : variable -> variable)
@@ -237,4 +239,74 @@ Proof.
   intros [B c e] n m l k [E C]. simpl in *.
   rewrite <- (proj2 rename_shift_old_formulas B c n m l k C) at 2.
   constructor. intros x. symmetry. apply rename_shift_old_runtime, E.
+Qed.
+
+(** ** Переименование логических и eigen-имён в формулах *)
+
+(** Расширение окружений сохраняет их отношение без равенства функций. *)
+Lemma search_env_rel_extend : forall B (e e' : environment B) f t,
+    search_env_rel f e e' ->
+    search_env_rel f (extend_environment t e)
+      (extend_environment (search_rename_term f t) e').
+Proof. intros B e e' f t E [x|]; simpl; auto. Qed.
+
+(** Цели и программные формулы переименовываются под всеми связующими
+    конструкциями. *)
+Fixpoint search_rename_goal {B} f (g : goal B) : goal B :=
+  match g with
+  | GAtom p t => GAtom p (search_rename_term f t)
+  | GEq a b => GEq (search_rename_term f a) (search_rename_term f b)
+  | GTrue => GTrue
+  | GFalse => GFalse
+  | GAnd a b => GAnd (search_rename_goal f a) (search_rename_goal f b)
+  | GOr a b => GOr (search_rename_goal f a) (search_rename_goal f b)
+  | GExists a => GExists (search_rename_goal f a)
+  | GForall a => GForall (search_rename_goal f a)
+  | GImplies d a => GImplies (search_rename_clause f d)
+                               (search_rename_goal f a)
+  end
+(** Программная часть преобразуется совместно с целями. *)
+with search_rename_clause {B} f (d : clause B) : clause B :=
+  match d with
+  | DAtom p t => DAtom p (search_rename_term f t)
+  | DImplies g p t => DImplies (search_rename_goal f g) p
+                                (search_rename_term f t)
+  | DForall a => DForall (search_rename_clause f a)
+  | DAnd a b => DAnd (search_rename_clause f a) (search_rename_clause f b)
+  end.
+
+(** Старые цели и программные формулы неподвижны на любой глубине кванторов. *)
+Lemma search_old_formulas :
+  (forall B (g : goal B) n m level, goal_wf n level g ->
+    search_rename_goal (search_rename_var n m) g = g) /\
+  (forall B (d : clause B) n m level, clause_wf n level d ->
+    search_rename_clause (search_rename_var n m) d = d).
+Proof.
+  apply formula_mutual_ind; simpl; intros;
+    repeat match goal with H : _ /\ _ |- _ => destruct H end;
+    f_equal; eauto using search_old_formula_term.
+Qed.
+
+(** Замыкания сохраняют тип связанных имён, а окружения сравнивают поточечно. *)
+Inductive search_closure_rel (f : variable -> variable) :
+    closure -> closure -> Prop :=
+| Search_closure_rel : forall B (d : clause B) (e e' : environment B),
+    search_env_rel f e e' ->
+    search_closure_rel f
+      {| closure_binders := B; closure_clause := d; closure_env := e |}
+      {| closure_binders := B; closure_clause := search_rename_clause f d;
+         closure_env := e' |}.
+
+(** Замыкания сравниваются попарно в исходном порядке, с учётом повторов. *)
+Definition search_context_rel f := Forall2 (search_closure_rel f).
+
+(** Корректный старый контекст связан сам с собой поточечно. *)
+Lemma search_old_context : forall d n m level,
+    context_wf n level d -> search_context_rel (search_rename_var n m) d d.
+Proof.
+  intros d n m level W. induction W as [|[B c e] d [E C] W IH].
+  - constructor.
+  - constructor; [|exact IH].
+    rewrite <- (proj2 search_old_formulas B c n m level C) at 2.
+    constructor. intros x. symmetry. apply search_old_runtime. exact (proj1 (E x)).
 Qed.

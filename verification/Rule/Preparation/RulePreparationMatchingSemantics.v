@@ -79,24 +79,6 @@ Section TreeSemantics.
     apply eval_runtime_logical_agrees; reflexivity.
   Qed.
 
-  (** Вычисления согласуются, если оценки согласованы на вхождениях терма. *)
-  Lemma eval_runtime_occurs_agree : forall B C (rho : valuation M B)
-      (sigma : valuation M C) t,
-      (forall x, occurs x t -> logical_value M rho x = logical_value M sigma x) ->
-      (forall x, eigen_value M rho x = eigen_value M sigma x) ->
-      eval_runtime M rho t = eval_runtime M sigma t.
-  Proof.
-    intros B C rho sigma t; induction t as [x|x|z|c|a IHa b IHb];
-      intros L E; simpl.
-    - apply L; constructor.
-    - apply E.
-    - destruct z.
-    - reflexivity.
-    - unfold eval_runtime; simpl. f_equal.
-      + apply IHa; [intros y O; apply L|exact E]; now apply Occurs_left.
-      + apply IHb; [intros y O; apply L|exact E]; now apply Occurs_right.
-  Qed.
-
   (** [eval_subst] зависит только от значений подстановки на вхождениях. *)
   Lemma eval_subst_agree : forall B (rho : valuation M B) tau1 tau2 t,
       (forall x, occurs x t -> tau1 x = tau2 x) ->
@@ -297,27 +279,14 @@ Section MatchingLink.
 
   (** ** Нормализация под подстановкой [τ] *)
 
-  (** Если оценка, индуцированная [τ], реализует хранилище, то нормализация
-      не меняет значения терма при [eval_subst]. *)
   (** [norm_term] на runtime-термах — это в точности [normal_form]:
       нормализация применяется к листьям-переменным, а пары собираются из
       нормальных компонент, что совпадает с единственной нормальной формой. *)
-  Lemma lift_runtime_identity : forall (t : runtime_term),
-      lift_runtime (B := Empty_set) t = t.
-  Proof.
-    intros t; induction t as [x|x|z|c|a IHa b IHb]; simpl.
-    - reflexivity.
-    - reflexivity.
-    - destruct z.
-    - reflexivity.
-    - rewrite IHa, IHb. reflexivity.
-  Qed.
-
   Lemma norm_term_normal_form : forall s S (t : runtime_term),
       RP.norm_term s S t = normal_form s S t.
   Proof.
     intros s S t; induction t as [x|x|z|c|a IHa b IHb]; simpl.
-    - rewrite lift_runtime_identity. reflexivity.
+    - rewrite lift_runtime_runtime. reflexivity.
     - symmetry. apply (proj1 (normal_iff_normal_form s S (EVar x) (EVar x))).
       apply Normal_eigen, Walk_eigen.
     - destruct z.
@@ -331,6 +300,8 @@ Section MatchingLink.
         apply normal_form_correct].
   Qed.
 
+  (** Если оценка, индуцированная [τ], реализует хранилище, то нормализация
+      не меняет значения терма при [eval_subst]. *)
   Lemma eval_subst_norm : forall s S (rho : valuation M Empty_set)
       (tau : variable -> runtime_term) (t : runtime_term),
       SubstitutionSemantics.realizes M
@@ -412,7 +383,7 @@ Section MatchingLink.
 
   Lemma realizes_match_image : forall s (rho : valuation M Empty_set) vs sigma,
       SubstitutionSemantics.realizes M rho s ->
-      MF.store_absent vs s ->
+      Store.store_absent vs s ->
       (forall x t, StoreImpl.lookup x sigma = Some t -> In x vs) ->
       SubstitutionSemantics.realizes M
         (substituted_valuation M rho (MT.match_image vs sigma)) s.
@@ -437,17 +408,15 @@ Section MatchingLink.
 
   (** ** Подстановка [σX] и [match_image] *)
 
-  Definition derive_sigma (sigma : StoreImpl.t) : variable -> runtime_term :=
-    fun x => match StoreImpl.lookup x sigma with
-             | Some t => t
-             | None => LVar x
-             end.
+  (** Совместимое имя одношаговой подстановки, используемой [derive]. *)
+  Definition derive_sigma := store_lookup_instance.
 
   Lemma derive_sigma_match_image : forall vs sigma,
       (forall x t, StoreImpl.lookup x sigma = Some t -> In x vs) ->
       forall x, derive_sigma sigma x = MT.match_image vs sigma x.
   Proof.
-    intros vs sigma Dom x. unfold derive_sigma, MT.match_image.
+    intros vs sigma Dom x.
+    unfold derive_sigma, store_lookup_instance, MT.match_image.
     destruct (in_dec variable_eq_dec x vs) as [I|I].
     - reflexivity.
     - destruct (StoreImpl.lookup x sigma) as [t|] eqn:E; [|reflexivity].
@@ -497,7 +466,7 @@ Section MatchingLink.
     RP.inst_tree env a' = Some ta ->
     (forall x t, StoreImpl.lookup x sigma = Some t -> In x vs) ->
     (forall v, In v vs -> ~ In v (MF.tree_support tq)) ->
-    MF.store_absent vs (store s) ->
+    Store.store_absent vs (store s) ->
     SubstitutionSemantics.realizes M rho (store s) ->
     RP.tree_instance (MT.match_image vs sigma)
       (RP.tree_map_term (RP.norm_term (store s) S) ta) =
@@ -596,7 +565,7 @@ Section MatchingLink.
     RP.inst_tree env a' = Some ta ->
     (forall x t, StoreImpl.lookup x sigma = Some t -> In x vs) ->
     (forall v, In v vs -> ~ In v (MF.tree_support tq)) ->
-    MF.store_absent vs (store s) ->
+    Store.store_absent vs (store s) ->
     SubstitutionSemantics.realizes M rho s' ->
     RP.tree_instance (MT.match_image vs sigma)
       (RP.tree_map_term (RP.norm_term (store s) S) ta) =

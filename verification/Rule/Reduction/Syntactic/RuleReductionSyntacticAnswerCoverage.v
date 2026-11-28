@@ -1,71 +1,19 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
+Require Import Pure.PureSemanticsSolution.
 Require Import Terms Streams Substitution.Substitution Substitution.SubstitutionNormal
   Pure.PureFormulas Pure.PureSemantics
-  Pure.Search.PureSearchInvariants Pure.Search.PureSearchOpenCompleteness
+  Pure.Search.PureSearchInvariants Pure.Search.PureSearchCompleteness
   Pure.Search.PureSearchFairness Pure.Search.PureSearchLifting
   Pure.Search.PureSearchFactorization.
 
 (** * Покрытие моделей хранилища одним чистым ответом
 
-    Алгебраическая лемма о покрытии существующим чистым ответом. Хранилище
-    [R = store rule_out] — это выходное хранилище Rule-ответа; его каноническая
-    нормальная подстановка фиксирует образ каждой переменной её нормальной
-    формой. Чистый ответ [pure_out] — отдельное состояние: он лишь
-    представляет [sigma] на заданной границе. Тогда тот же чистый ответ
-    покрывает и каждую scoped-модель [R]: она получается из существующего
-    остатка композицией с моделью. Синтаксис [Rule] здесь не используется:
-    рассуждение опирается только на нормализацию, модели хранилища и
-    композицию допустимых подстановок. Покрываются только модели именно
-    этого хранилища и только ниже указанной границы; теорема не обещает
-    покрытия всех решений, не связанных с данным ответом. *)
-
-(** ** Алгебраическая лемма покрытия
-
-    Пусть [R = store rule_out] — нормализуемое scoped-хранилище Rule-ответа,
-    [sigma] — его каноническая нормальная подстановка. Если произвольный
-    чистый ответ [pure_out] представляет [sigma] на границе [bound] (то есть
-    [represents_below bound sigma pure_out] с существующим остатком [P]), то
-    тот же [pure_out] покрывает и каждую scoped-модель [rho] хранилища [R]:
-    композиция [fun x => instance rho (P x)] является единым остатком для
-    всех переменных ниже границы. Условия [scoped_store] и [store_normalizes]
-    предъявлены явно, как того требует постановка задачи. *)
-Lemma answer_coverage_below : forall (rule_out pure_out : state)
-    (S : store_normalizes (store rule_out)) (bound : nat),
-  scoped_store (store rule_out) ->
-  represents_below bound (normal_substitution (store rule_out) S) pure_out ->
-  forall rho, scoped_instance rho -> store_model rho (store rule_out) ->
-    represents_below bound rho pure_out.
-Proof.
-  intros rule_out pure_out S Bound Scoped Rep rho SC M.
-  destruct Rep as [P [PSC [PM RepP]]].
-  (** Единый остаток для всех переменных: композиция модели с [P]. *)
-  exists (fun x => instance rho (P x)).
-  split.
-  - (** Композиция допустимых подстановок допустима. *)
-    exact (scoped_instance_compose rho P SC PSC).
-  - split.
-    + (** Композиция моделирует хранилище чистого ответа: каждая его связь
-        [x ↦ t] сохраняется, так как [P] её моделирует, а применение [rho] к
-        обеим частям равенства даёт уравнение для композиции. *)
-      intros x t L.
-      change (instance rho (P x) =
-        instance (fun y => instance rho (P y)) t).
-      rewrite <- (instance_compose rho P t).
-      now rewrite (PM x t L).
-    + (** Для каждой переменной ниже границы образ [rho x] равен применению
-        остатка к её нормальной форме в [pure_out]: [rho x] совпадает с
-        образом канонической нормальной формы [sigma x] по [normal_instance]
-        для хранилища [R], а [sigma x] раскрывается через [P] по предположению
-        о представлении. *)
-      intros x u X N.
-      transitivity (instance rho (normal_substitution (store rule_out) S x)).
-      * exact (normal_instance (store rule_out) (LVar x)
-          (normal_substitution (store rule_out) S x) rho
-          (normal_substitution_correct (store rule_out) S x) M).
-      * rewrite (RepP x u X N).
-        exact (instance_compose rho P u).
-Qed.
+    Применим общую лемму [answer_coverage_below] к ответу, который
+    представляет каноническую нормальную подстановку Rule-хранилища.
+    Такой чистый ответ получим из семантической полноты поиска или из
+    равномерного вывода. Покрываются модели только этого хранилища и
+    только ниже указанной границы. *)
 
 (** ** Условная связка с открытой семантической полнотой поиска
 
@@ -109,7 +57,7 @@ Proof.
   (** Открытая семантическая полнота исходного листа даёт чистый ответ,
       представляющий каноническое решение на исходной границе, с
       существующим остатком [P]. *)
-  destruct (open_semantic_search_completeness B d e level g s sigma tr
+  destruct (pure_search_completeness B d e level g s sigma tr
     W M SC Valid Ex) as [pure_out [In [P [PSC [PM RepP]]]]].
   exists pure_out; split; [exact In|].
   intros rho RSC RM.

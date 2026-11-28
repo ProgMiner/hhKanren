@@ -1,68 +1,12 @@
-From Stdlib Require Import List Lia.
+From Stdlib Require Import List.
 Import ListNotations.
-Require Import Terms Kripke Substitution.SubstitutionNormal.
+Require Import Terms Kripke Substitution.SubstitutionNormal
+  Substitution.SubstitutionProjection.
 
 (** * Интерпретация хранилища и наблюдаемых ответов
 
     Хранилище остаётся синтаксическим объектом; его связи накладывают
     уравнения на оценки произвольной модели Крипке. *)
-
-(** Проекция связывает каждую наблюдаемую переменную с её нормальной формой.
-    Остаточные переменные являются совместными параметрами ответа. *)
-Definition projected_answer (s : StoreImpl.t) (observed : list variable)
-    (terms : list runtime_term) : Prop :=
-  Forall2 (fun x t => normal s (LVar x) t) observed terms.
-
-(** Вычислимая проекция использует один нормализатор для всех компонент. *)
-Definition project (s : StoreImpl.t) (N : store_normalizes s)
-    (observed : list variable) : list runtime_term :=
-  map (fun x => NormalFormImplementation.normal_form s N (LVar x)) observed.
-
-(** При нормализуемости хранилища реляционная проекция единственна и равна
-    вычисленной. Индукция по списку использует единственность нормальной формы
-    для каждого наблюдаемого имени и корректность нормализатора. *)
-Lemma projected_answer_project : forall s N observed terms,
-    projected_answer s observed terms <-> terms = project s N observed.
-Proof.
-  intros s N observed terms; split.
-  - intro P; induction P; simpl; [reflexivity|].
-    unfold project in *; simpl in *; f_equal; auto.
-    eapply normal_deterministic; [eassumption|].
-    apply NormalFormImplementation.normal_form_correct.
-  - intro E; subst terms; unfold project.
-    induction observed; simpl; constructor; auto.
-    apply NormalFormImplementation.normal_form_correct.
-Qed.
-
-(** Нормализуемое хранилище допускает проекцию на любой конечный список. *)
-Lemma projected_answer_exists : forall s,
-    store_normalizes s -> forall observed, exists terms,
-      projected_answer s observed terms.
-Proof.
-  intros s N observed; induction observed as [|x xs [ts IH]].
-  - exists []; constructor.
-  - exists (normal_substitution s N x :: ts); constructor; auto.
-    apply normal_substitution_correct.
-Qed.
-
-(** При [scoped_store] каждая компонента проекции допустима на уровне своей
-    переменной: применяем сохранение уровней нормализацией к каждой паре списка. *)
-Lemma projected_answer_scoped : forall s observed terms,
-    scoped_store s -> projected_answer s observed terms ->
-    Forall2 (fun x t => scoped_term (snd x) t) observed terms.
-Proof.
-  intros s observed terms S P; induction P; constructor; auto.
-  eapply normal_preserves_scope; [eassumption|exact S|simpl; lia].
-Qed.
-
-(** Список содержит ключи и логические переменные, встречающиеся в видимых
-    значениях хранилища; переменные могут повторяться. *)
-Definition store_logical_support (s : StoreImpl.t) : list variable :=
-  StoreImpl.keys s ++
-  flat_map (fun x => match StoreImpl.lookup x s with
-                     | Some t => term_logical_support t
-                     | None => []
-                     end) (StoreImpl.keys s).
 
 Section ModelInterpretation.
   Context (M : kripke_model).
@@ -71,6 +15,48 @@ Section ModelInterpretation.
   Definition realizes {B} (rho : valuation M B) (s : StoreImpl.t) : Prop :=
     forall x t, StoreImpl.lookup x s = Some t ->
       logical_value M rho x = eval_runtime M rho t.
+
+  (** Согласие оценок на свободных компонентах переносит реализацию
+      хранилища: [realizes] зависит только от логических значений и
+      [eval_runtime]. *)
+  Lemma realizes_agree : forall B C (rho : valuation M B)
+      (sigma : valuation M C) s,
+    (forall x, logical_value M sigma x = logical_value M rho x) ->
+    (forall x, eigen_value M sigma x = eigen_value M rho x) ->
+    realizes rho s ->
+    realizes sigma s.
+  Proof.
+    intros B C rho sigma s L E R y t Lu.
+    rewrite (eval_runtime_logical_agrees M C B sigma rho t L E).
+    rewrite (L y).
+    exact (R y t Lu).
+  Qed.
+
+  (** Расширение оценки новым связанным значением не меняет реализацию
+      хранилища. *)
+  Lemma realizes_extend : forall B (rho : valuation M B) s x,
+    realizes rho s ->
+    realizes (extend M x rho) s.
+  Proof.
+    intros B rho s x R.
+    apply (realizes_agree B (option B) rho (extend M x rho) s).
+    - intros y; reflexivity.
+    - intros y; reflexivity.
+    - exact R.
+  Qed.
+
+  (** Синтаксическая модель хранилища задаёт реализующую его оценку Крипке:
+      уравнения подстановки интерпретируются вычислением runtime-термов. *)
+  Lemma store_model_realizes : forall B
+      (rho : valuation M B) sigma s,
+    store_model sigma s -> realizes (substituted_valuation M rho sigma) s.
+  Proof.
+    intros B rho sigma s H x t L.
+    change (eval_runtime M rho (sigma x) =
+      eval_runtime M (substituted_valuation M rho sigma) t).
+    rewrite <- eval_runtime_instance, (H x t L). reflexivity.
+  Qed.
+
 
   (** Разыменование сохраняет значение при реализации хранилища: индукция по
       выводу заменяет логическую переменную значением её найденной записи. *)
@@ -117,9 +103,8 @@ Section ModelInterpretation.
       (N : store_normalizes s),
       realizes (substituted_valuation M rho (normal_substitution s N)) s.
   Proof.
-    intros B rho s N x t L.
-    pose proof (normal_substitution_is_model s N x t L) as E.
-    simpl. rewrite <- eval_runtime_instance, E; reflexivity.
+    intros B rho s N.
+    apply store_model_realizes, normal_substitution_is_model.
   Qed.
 
   (** Нормальная подстановка сохраняет допустимость оценки. *)
@@ -127,9 +112,7 @@ Section ModelInterpretation.
       (N : store_normalizes s), valuation_in M w rho ->
       valuation_in M w (substituted_valuation M rho (normal_substitution s N)).
   Proof.
-    intros B w rho s N V. destruct V as [L [E T]].
-    repeat split; simpl; auto.
-    intro x; apply eval_runtime_in_domain; repeat split; assumption.
+    intros B w rho s N V. now apply substituted_valuation_admissible.
   Qed.
 
   (** Нормализуемое хранилище имеет допустимую реализацию в любом мире.

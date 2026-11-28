@@ -25,7 +25,7 @@ Lemma hm_cover_decoded_type_instance :
     forall t gamma epsilon theta base xs,
     (forall x, In x (term_logical_support t) ->
       theta x = hm_cover_decode base xs (instance epsilon (gamma x))) ->
-    (forall c, In c (hm_cover_term_constants t) ->
+    (forall c, In c (term_constants t) ->
       c < base \/ base + length xs <= c) ->
     instance theta t =
       hm_cover_decode base xs (instance epsilon (instance gamma t)).
@@ -65,7 +65,7 @@ Definition hm_cover_opened_assignment
 Theorem hm_cover_opened_type_exact :
     forall t quantified gamma epsilon beta base xs result,
     hm_cover_decode base xs (instance epsilon (instance gamma t)) = result ->
-    (forall c, In c (hm_cover_term_constants t) ->
+    (forall c, In c (term_constants t) ->
       c < base \/ base + length xs <= c) ->
     (forall x, In x (term_logical_support t) -> ~ In x quantified ->
       hm_cover_decode base xs (instance epsilon (gamma x)) = beta x) ->
@@ -94,7 +94,7 @@ Theorem hm_cover_actual_derived_opened_type :
       (env : environment B) vs ctx slot gamma epsilon beta base xs result,
     hm_cover_decode base xs (instance epsilon (instance gamma (mu slot))) =
       result ->
-    (forall c, In c (hm_cover_term_constants (mu slot)) ->
+    (forall c, In c (term_constants (mu slot)) ->
       c < base \/ base + length xs <= c) ->
     (forall x, In x (term_logical_support (mu slot)) ->
       ~ In x (hm_cover_quantified mu matching env q a d vs ctx) ->

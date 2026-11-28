@@ -1,6 +1,7 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms.
+Require Import Terms Renaming.
+Require Export Unification.UnificationEquations.
 Require Export Substitution.SubstitutionLower.
 
 (** * Унификация как отношение поиска
@@ -14,14 +15,6 @@ Require Export Substitution.SubstitutionLower.
     Ниже сначала определено отношение поиска, затем установлены его
     детерминированность и инварианты, необходимые для продолжения поиска. *)
 
-(** Уравнение состоит из двух runtime-термов. *)
-Definition equation := (runtime_term * runtime_term)%type.
-
-(** Подстановка моделирует список уравнений, если у каждой пары равны образы. *)
-Definition equations_model (rho : variable -> runtime_term)
-    (work : list equation) : Prop :=
-  Forall (fun ab => instance rho (fst ab) = instance rho (snd ab)) work.
-
 (** Жёсткое несовпадение голов: конструкторы различны либо их метки не равны;
     две пары разбираются отдельно и сюда не входят. *)
 Inductive clash : runtime_term -> runtime_term -> Prop :=
@@ -33,6 +26,15 @@ Inductive clash : runtime_term -> runtime_term -> Prop :=
 | Clash_pair_eigen : forall a b x, clash (Con a b) (EVar x)
 | Clash_constant_pair : forall c a b, clash (Cst c) (Con a b)
 | Clash_pair_constant : forall a b c, clash (Con a b) (Cst c).
+
+(** Жёсткий конфликт сохраняется инъективным переименованием; в частности,
+    различные eigen-переменные не могут слиться. *)
+Lemma search_clash_rename : forall a b f,
+    (forall x y, f x = f y -> x = y) -> clash a b ->
+    clash (search_rename_term f a) (search_rename_term f b).
+Proof.
+  intros a b f Inj C. inversion C; subst; simpl; constructor; eauto.
+Qed.
 
 (** Жёсткий конфликт не устраняется подстановкой: после подстановки остаётся
     различие конструкторов или их меток. Это свойство пригодится при разборе
@@ -275,28 +277,6 @@ Proof.
   eapply (proj1 unify_deterministic_mutual); eauto.
 Qed.
 
-(** Общая граница для списка уравнений позволяет выбирать новые имена так,
-    чтобы они не встречались ни в одной из ещё не обработанных сторон. *)
-Definition equations_below n (work : list equation) :=
-  Forall (fun ab => ids_below n (fst ab) /\ ids_below n (snd ab)) work.
-
-(** Модель ограниченного списка переносится между подстановками, совпадающими
-    ниже его границы; границу можно увеличить. Доказательство действует поэлементно. *)
-Lemma equations_transport : forall n m rho sigma work,
-    n <= m -> same_below n rho sigma -> equations_below n work ->
-    equations_model rho work ->
-    equations_below m work /\ equations_model sigma work.
-Proof.
-  intros n m rho sigma work L A B M; split.
-  - eapply Forall_impl; [|exact B]; intros [a b] [X Y]; split;
-      eapply ids_below_mono; eauto.
-  - unfold equations_below in B; unfold equations_model in *.
-    rewrite Forall_forall in *; intros [a b] I.
-    destruct (B _ I) as [X Y]; specialize (M _ I); simpl in *.
-    now rewrite <- (instance_same_below n rho sigma a X A),
-      <- (instance_same_below n rho sigma b Y A).
-Qed.
-
 (** Вернёмся к успешному связыванию: [bind_preserves_normalization] из
     [SubstitutionLower] сохраняет свежесть и нормализуемость прежних термов.
     Для продолжения поиска отсюда получаем нормализуемость хранилища и, по
@@ -369,15 +349,6 @@ Definition work_normalization work s result : Prop :=
 (** Тот же инвариант для списка с заданными головами [a] и [b]. *)
 Definition heads_normalization a b todo s result : Prop :=
   work_normalization ((a,b)::todo) s result.
-
-(** Увеличение границы сохраняет ограниченность списка: применяем монотонность
-    идентификаторов к обеим сторонам каждого уравнения. *)
-Lemma equations_below_mono : forall n m work,
-    n <= m -> equations_below n work -> equations_below m work.
-Proof.
-  intros n m work L B; eapply Forall_impl; [|exact B].
-  intros [a b] [A B']; split; eapply ids_below_mono; eauto.
-Qed.
 
 (** Все выводы списка и голов удовлетворяют инварианту нормализации. Взаимная
     индукция использует сохранение при связывании и разбирает пары покомпонентно. *)

@@ -10,6 +10,7 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
+Require Import Substitution.SubstitutionCanonical.
 
 (** * Фактическое использование сохранённого закона *)
 
@@ -107,7 +108,7 @@ Theorem hm_cover_fixed_law_encoded_model :
         equations_model model ((expr, frozen) :: hm_layout_work out)) /\
       (forall x, ~ In x (slot :: hm_layout_slots out) -> model x = rho x) /\
       model slot = hm_cover_encode base xs witness /\
-      ((forall k, In k (hm_cover_term_constants witness) -> k < base) ->
+      ((forall k, In k (term_constants witness) -> k < base) ->
         hm_cover_decode base xs (model slot) = witness).
 Proof.
   intros h r n level source later names old B env c key value p target frames
