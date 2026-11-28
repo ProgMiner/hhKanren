@@ -39,8 +39,10 @@ Require Import HM.Cover.HMCoverPrincipalBridge.
     границей; она не является отдельной теоремой о главном типе HM.
     Границы свежих имён выбираются с учётом выражения, типа и поддержки
     наблюдаемых кадров, после чего чистый вывод реконструируется при [pi].
-    Во второй теореме нужный общий стек извлекается из достижимости
-    позиции минимального семейства. *)
+    В первом построении общий стек задан явно, а для минимального
+    семейства он извлекается из достижимости позиции. Явная форма нужна
+    и при работе с открытым аргументом среды, после его жёсткого
+    заполнения в доказательстве. *)
 
 (** Для общего сырого стека строится принципиальный [pi] системы [W+]
     и восстанавливается исходный запрос при [pi]. Ground-свойство образа
@@ -180,20 +182,23 @@ Proof.
   repeat split; auto.
 Qed.
 
-(** Для достижимой позиции общий список кадров и принципиальное решение
-    выбираются вместе с фактическими границами построенного layout.
-    Ground-свойство образа следует из данного чистого вывода запроса. *)
+(** Из сырой корректности, линейного происхождения и чтения в [alpha]
+    извлекаются общие кадры и их список ключей. Лемма не предполагает
+    достижимости отдельно: эти свойства поставляет инвариант позиции.
+    Ground-форма образа выражения выводится из данного чистого вывода
+    запроса, а не предполагается для исходного runtime-терма. *)
 Theorem hm_complete_reachable_principal_bounds :
-    forall e t root_old root_level root_alpha root_rho
-      B ctx (env : environment B) old level alpha rho
+    forall B ctx (env : environment B) old level alpha rho
       (expr ns typ : term B) n
       (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
       k bound hq rq rk,
-    RF.goal_wf root_old root_level (hm_query e t) ->
-    symbolic_canonical_shape root_old root_alpha ->
-    hm_indexed_family e t root_old root_level root_alpha root_rho
+    let position :=
       (Guided_indexed_goal B ctx env old level alpha rho
-        (RF.GRule (RF.GAtom hm_typeof (args3 expr ns typ)) n a d k)) ->
+        (RF.GRule (RF.GAtom hm_typeof (args3 expr ns typ)) n a d k)) in
+    hm_raw_position_wf position ->
+    symbolic_canonical_shape old alpha ->
+    hm_application_position_linear_origin position ->
+    hm_saved_origin position ->
     scoped_instance rho -> guided_absorbs rho alpha ->
     ranked_uniform hq rq bound level
       (marked_solution_context rho (marked_translate_context ctx)) B
@@ -237,17 +242,17 @@ Theorem hm_complete_reachable_principal_bounds :
         (marked_solution_goal pi
           (marked_translate_goal (RF.GAtom hm_typeof (args3 expr ns typ)))).
 Proof.
-  intros e t root_old root_level root_alpha root_rho B ctx env old level
-    alpha rho expr ns typ n a d k bound hq rq rk RootWF RootCanon Reach
-    Scoped Abs Source.
-  destruct (hm_application_reachable_common_frames _ _ _ _ _ _ _ Reach)
+  intros B ctx env old level alpha rho expr ns typ n a d k bound hq rq rk.
+  cbn zeta. intros Raw Canon LinearOrigin SavedOrigin Scoped Abs Source.
+  destruct (hm_application_origin_common_frames _ LinearOrigin)
     as (names & locals & frames & Context & Origin & Linear & Stacks).
   cbn [hm_family_position_context] in Context.
-  destruct (hm_saved_reachable_rule_typeof_capture e t root_old root_level
-    root_alpha root_rho B ctx env old level alpha rho (args3 expr ns typ)
-    n a d k RootCanon Reach)
-    as (savedNames & savedLocals & key & b & savedTyp & value & result &
-      SavedContext & SavedOrigin & Shape & Key & SavedHead & SavedGoal).
+  destruct SavedOrigin as (savedNames & savedLocals & SavedContext &
+    SavedOrigin & pending & Focus).
+  cbn [hm_saved_goal hm_saved_target hm_family_position_context] in
+    Focus, SavedContext.
+  destruct Focus as (key & b & savedTyp & Pending & Shape & Key & Query & Cont).
+  destruct (proj1 Query eq_refl) as (value & result & SavedHead).
   assert (Locals : locals = savedLocals).
   { apply app_inv_tail with (l := hm_context). congruence. }
   subst savedLocals.
@@ -261,13 +266,8 @@ Proof.
   subst savedNames.
   assert (Names : instance alpha (instantiate env ns) = hm_names names).
   { cbn [args3 instantiate instance] in SavedHead. now inversion SavedHead. }
-  pose proof (hm_raw_reachable_wf e t root_old root_level root_alpha root_rho
-    RootWF _ Reach) as Raw.
   cbn [hm_raw_position_wf RF.goal_wf] in Raw.
   destruct Raw as (RawContext & RawEnv & RawGoal & _).
-  pose proof (hm_family_reachable_input_canonical e t root_old root_level
-    root_alpha root_rho RootCanon _ Reach) as Canon.
-  cbn [hm_family_input_canonical] in Canon.
   assert (Ground : hm_ground_expression (instance rho (instantiate env expr))).
   { eapply hm_application_source_expression_ground; eauto.
     exact (proj2 (proj2 (Stacks rho))). }

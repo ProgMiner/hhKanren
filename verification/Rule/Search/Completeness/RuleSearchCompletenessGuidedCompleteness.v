@@ -43,8 +43,11 @@ Module RC := RuleSearchCompletenessRanked.
     относится к заданным решению и исполнению, а не к одному общему ответу
     или завершению потока. Однако предпосылки различны: вместо широкого
     локального контракта и прежнего символического инварианта здесь
-    предъявляются корень, замкнутость и соответствующий guided-инвариант.
-    Условие корректности matching остаётся необходимой предпосылкой.
+    предъявляются корень и направляющие условия семейства. В итоговой
+    индексированной форме условие задаётся протоколом: для [rule] достаточно
+    выбранной позиции запроса; полная замкнутость с локальным инвариантом
+    является лишь одним способом получить такой протокол. Корректность
+    сопоставления остаётся отдельной предпосылкой.
     Доказательства используют вспомогательные результаты широкой линии;
     это не устанавливает импликацию между её инвариантами и guided. *)
 
@@ -212,8 +215,9 @@ Qed.
 
 (** Взаимный lifting для полной грамматики. Граница помеченного вывода
     независима от счётчика поиска; в случае правила границы направляющего
-    и фактического выводов запроса также независимы. Единственный остаток
-    представляет исходное решение на всех старых уровнях.
+    и фактического выводов запроса также независимы. Одна остаточная
+    подстановка представляет исходное решение на всех старых уровнях;
+    её единственность не утверждается.
 
     Доказательство использует лексикографическую индукцию по рангу и высоте
     и символические переходы [guided_lexical_step]. *)
@@ -1023,6 +1027,8 @@ Qed.
     Канонический вход входит в позицию, и локальный контракт проверяется
     именно для него. Взаимная индукция использует символический MGU
     фактической унификации и канонический вход после ответа конъюнкции.
+    В случае [rule] принадлежность позиции запроса берётся из локального
+    выбора, а не из замкнутости семейства по всем таким запросам.
     Сравнение силы этих различных инвариантов здесь не доказывается. *)
 
 (** Прямое индуктивное утверждение с поточечно заданным каноническим входом. *)
@@ -1042,12 +1048,27 @@ Definition guided_indexed_goal_lifting (A : guided_indexed_family) rank h : Prop
   exists out, in_stream (RS.RAnswer out) tr /\
     represents_below (next_id s) rho out.
 
-(** Полное взаимное утверждение: канонический вход каждой позиции равен
-    поточечно нормальной подстановке её текущего состояния. Ограничения
-    идентификаторов в образах целевого решения и операционная продуктивность
-    инвариантом не требуются; условие [scoped_instance] остаётся в теореме. *)
+(** Обычное ребро сохраняет принадлежность позиции семейству.
+    Продолжение [rule] тоже подпадает под этот случай: добавленная
+    производная отличает его контекст от контекста исходной позиции. *)
+Local Ltac guided_follow_edge Closed Reach :=
+  eapply Closed; [exact Reach| |
+    cbn [guided_indexed_query_edge];
+    first [apply guided_indexed_context_push_neq|tauto]].
+
+(** Взаимный подъём по рангу и высоте. Канонический вход каждой позиции
+    поточечно совпадает с нормальной подстановкой текущего хранилища.
+    Протокол направляет индукцию, но не заменяет условия корректности
+    сопоставления, [scoped_instance] или заданное исполнение.
+
+    Подготовка [rule] берётся из операционного шага. Локальный выбор
+    даёт меньший ранговый вывод запроса; индукция даёт его представляющий
+    ответ. Из ответа извлекаются каноническая подстановка и остаток, после
+    чего локальный контракт даёт меньший ранговый вывод продолжения с
+    фактической производной. Справедливость поиска переносит ответ
+    продолжения в исходную трассу. *)
 Theorem guided_indexed_conditional_lifting_mutual :
-  forall A, guided_indexed_closed A -> guided_indexed_invariant A ->
+  forall A, guided_indexed_protocol A ->
   forall rank h,
   (forall B (ctx : RF.context) (env : environment B) level (g : RF.goal B)
     s (N : store_normalizes (store s)) alpha rho tr bound,
@@ -1080,7 +1101,7 @@ Theorem guided_indexed_conditional_lifting_mutual :
     exists out, in_stream (RS.RAnswer out) tr /\
       represents_below (next_id s) rho out).
 Proof.
-  intros A Closed Invariant rank.
+  intros A [Closed Invariant] rank.
   induction rank as [rank RankIH] using lt_wf_ind.
   intro h. induction h as [h HeightIH] using lt_wf_ind.
   split.
@@ -1113,7 +1134,7 @@ Proof.
           RF.closure_env := e |}).
         assert (ClauseReach : A (Guided_indexed_back C ctx e (next_id s) level
           alpha rho clause pred (instantiate env term))).
-        { eapply Closed; [exact Reach|]. eapply GI_select. exact Member. }
+        { guided_follow_edge Closed Reach. eapply GI_select. exact Member. }
         assert (BW : RS.backchain_wf ctx e level clause (instantiate env term) s).
         { destruct W as [SW [DW [EW TW]]].
           pose proof DW as CW. apply Forall_forall with (x := cl) in CW;
@@ -1191,7 +1212,7 @@ Proof.
         assert (MA : matching_well_formed (RS.RLeaf ctx env level a s)).
         { eapply matching_well_formed_product_left; eassumption. }
         assert (RA : A (Guided_indexed_goal B ctx env (next_id s) level alpha rho a)).
-        { eapply Closed; [exact Reach|apply GI_and_l]. }
+        { guided_follow_edge Closed Reach. apply GI_and_l. }
         destruct (RuleSearchScheduling.structural_execution_exists _ _
           (RuleSearchInvariants.leaf_structural_initial _ _ _ _ _ _ WA)) as [lt L].
         destruct (AIH _ ctx env level a s N alpha rho lt bound Alpha RA WA MA
@@ -1232,7 +1253,7 @@ Proof.
           WA L In) as [bmu [_ MuProof]].
         assert (RB : A (Guided_indexed_goal B ctx env (next_id mid) level
           mu residual b)).
-        { eapply Closed; [exact Reach|]. eapply GI_and_r; eauto. }
+        { guided_follow_edge Closed Reach. eapply GI_and_r; eauto. }
         assert (MB : matching_well_formed (RS.RLeaf ctx env level b mid)).
         { change (matching_well_formed (RS.resume kont mid)).
           eapply matching_well_formed_product_resume; eassumption. }
@@ -1268,9 +1289,9 @@ Proof.
         { eapply matching_well_formed_sum_right;
             [eapply RuleSearchInvariants.leaf_future_ready; exact WA|exact MSum]. }
         assert (RA : A (Guided_indexed_goal B ctx env (next_id s) level alpha rho a)).
-        { eapply Closed; [exact Reach|apply GI_or_l]. }
+        { guided_follow_edge Closed Reach. apply GI_or_l. }
         assert (RB : A (Guided_indexed_goal B ctx env (next_id s) level alpha rho b)).
-        { eapply Closed; [exact Reach|apply GI_or_r]. }
+        { guided_follow_edge Closed Reach. apply GI_or_r. }
         destruct (RuleSearchScheduling.structural_execution_exists _ _
           (RuleSearchInvariants.leaf_structural_initial _ _ _ _ _ _ WA)) as [lt L].
         destruct (RuleSearchScheduling.structural_execution_exists _ _
@@ -1347,7 +1368,7 @@ Proof.
         assert (Sub : A (Guided_indexed_goal _ ctx
           (extend_environment (LVar (next_id s, level)) env)
           (S (next_id s)) level alpha theta a)).
-        { eapply Closed; [exact Reach|]. apply GI_exists; try assumption.
+        { guided_follow_edge Closed Reach. apply GI_exists; try assumption.
           intros x X. unfold theta.
           destruct (variable_eq_dec x (next_id s, level)); congruence. }
         assert (Step : RS.step (RS.RLeaf ctx env level (RF.GExists a) s)
@@ -1386,7 +1407,7 @@ Proof.
         assert (Sub : A (Guided_indexed_goal _ ctx
           (extend_environment (EVar (next_id s, S level)) env)
           (S (next_id s)) (S level) alpha rho a)).
-        { eapply Closed; [exact Reach|apply GI_forall]. }
+        { guided_follow_edge Closed Reach. apply GI_forall. }
         assert (Step : RS.step (RS.RLeaf ctx env level (RF.GForall a) s)
           RS.RTick (RS.RRunning (RS.RLeaf ctx
             (extend_environment (EVar (next_id s, S level)) env) (S level) a
@@ -1419,7 +1440,7 @@ Proof.
           RF.closure_env := env |}).
         assert (Sub : A (Guided_indexed_goal B (cl :: ctx) env (next_id s)
           level alpha rho a)).
-        { unfold cl. eapply Closed; [exact Reach|apply GI_implies]. }
+        { unfold cl. guided_follow_edge Closed Reach. apply GI_implies. }
         assert (Step : RS.step (RS.RLeaf ctx env level (RF.GImplies d a) s)
           RS.RTick (RS.RRunning (RS.RLeaf (cl :: ctx) env level a s))).
         { unfold cl. constructor. }
@@ -1440,7 +1461,7 @@ Proof.
         cbn [marked_translate_goal marked_solution_goal] in U.
         pose proof (ranked_rule_observation _ _ _ _ _ _ _ _ _ _ U) as Obs.
         destruct Obs as [hc [rq [rk [Height [Rank [Rq [Rk [Query Cont]]]]]]]].
-        assert (Local : guided_indexed_local_rule n a d k g1 ctx env
+        assert (Local : guided_indexed_local_rule_for A n a d k g1 ctx env
           (next_id s) level alpha rho).
         { eapply Invariant; exact Reach. }
         pose proof ((proj1 ranked_uniform_erase) _ _ _ _ _ _ _ _ FullRank)
@@ -1492,7 +1513,7 @@ Proof.
           bound (S hc) hc rq rk Bound Scoped AbsRho Query Cont)
           as [pi [delta [bpi [hpi [rpi
             [PiScoped [DeltaScoped [PiBound [PiRank [PiAbs [RhoFactor
-              [PiQuery Guide]]]]]]]]]]]].
+               [PiQuery [PiReach Guide]]]]]]]]]]]]].
         assert (PiModel : store_model pi (store prepared)).
         { rewrite PreparedStore. apply (guided_selected_models_store _ N).
           intros x. rewrite <- Alpha. apply PiAbs. }
@@ -1530,8 +1551,7 @@ Proof.
           exact ((proj1 bounded_uniform_forget) _ _ _ _ _ _ _ UP). }
         assert (QueryReach : A
           (Guided_indexed_goal q ctx env (next_id prepared) level alpha pi n)).
-        { rewrite PreparedNext. eapply Closed; [exact Reach|].
-          eapply GI_rule_query; eauto. }
+        { rewrite PreparedNext. exact PiReach. }
         destruct (RuleSearchScheduling.structural_execution_exists _ _
           (RuleSearchInvariants.leaf_structural_initial _ _ _ _ _ _
             PreparedQueryW)) as [qt QueryExec].
@@ -1639,7 +1659,7 @@ Proof.
         { unfold dc. rewrite <-
             RulePreparationSymbolicGeneralization.symbolic_derived_derive_ctx.
           unfold beta in *.
-          eapply Closed; [exact Reach|].
+          guided_follow_edge Closed Reach.
           eapply GI_rule_continue with (pi := pi) (q := n) (n := a)
             (a := d) (d := k) (vs := vs) (a' := a') (d' := d')
             (matching := sigma) (bound := bmu) (bpi := bpi); eauto; lia. }
@@ -1735,7 +1755,7 @@ Proof.
         { intros x X. rewrite Abs. symmetry. now apply Same. }
         assert (Sub : A (Guided_indexed_goal B ctx env (next_id mid) level
           mu residual body)).
-        { eapply Closed; [exact Reach|].
+        { guided_follow_edge Closed Reach.
           eapply GI_back_body; eauto. }
         assert (Step : RS.step (RS.RBackchain ctx env level
           (RF.DImplies body pred head) pred target s) RS.RTick
@@ -1803,7 +1823,7 @@ Proof.
         assert (Sub : A (Guided_indexed_back _ ctx
           (extend_environment (LVar (next_id s, level)) env)
           (S (next_id s)) level alpha theta body p target)).
-        { eapply Closed; [exact Reach|]. apply GI_back_forall; try assumption.
+        { guided_follow_edge Closed Reach. apply GI_back_forall; try assumption.
           intros x X. unfold theta.
           destruct (variable_eq_dec x (next_id s, level)); congruence. }
         assert (W : RS.backchain_wf ctx env level (RF.DForall body) target s).
@@ -1858,10 +1878,10 @@ Proof.
             [eapply RuleSearchInvariants.structural_future_ready; exact SA|exact MSum]. }
         assert (RA : A (Guided_indexed_back B ctx env (next_id s) level alpha rho
           a p target)).
-        { eapply Closed; [exact Reach|apply GI_back_and_l]. }
+        { guided_follow_edge Closed Reach. apply GI_back_and_l. }
         assert (RB : A (Guided_indexed_back B ctx env (next_id s) level alpha rho
           b p target)).
-        { eapply Closed; [exact Reach|apply GI_back_and_r]. }
+        { guided_follow_edge Closed Reach. apply GI_back_and_r. }
         destruct (RuleSearchScheduling.structural_execution_exists _ _ SA) as [lt L].
         destruct (RuleSearchScheduling.structural_execution_exists _ _ SB) as [rt R].
         pose proof (RC.ranked_back_and_view_valid _ _ _ _ _ _ _ _ _ _ U) as Obs.
@@ -1900,7 +1920,7 @@ Proof.
 Qed.
 
 (** Семантическая полнота при индексированном корне. Заданы нормализуемость
-    входного хранилища, замкнутое семейство с его инвариантом и корнем при
+    входного хранилища, протокол семейства и его корень при
     нормальной подстановке хранилища, корректность листа и matching.
     Для заданной scoped-модели [rho] входного хранилища открытая
     общезначимость переведённой секвенции влечёт: в каждом заданном
@@ -1910,7 +1930,7 @@ Qed.
 Theorem guided_indexed_kripke_completeness :
   forall A B (ctx : RF.context) (env : environment B) level
     (g : RF.goal B) s (N : store_normalizes (store s)) rho tr,
-  guided_indexed_closed A -> guided_indexed_invariant A ->
+  guided_indexed_protocol A ->
   guided_indexed_root A B ctx env (next_id s) level
     (normal_substitution (store s) N) rho g ->
   RS.leaf_wf ctx env level g s ->
@@ -1923,12 +1943,12 @@ Theorem guided_indexed_kripke_completeness :
   exists out, in_stream (RS.RAnswer out) tr /\
     represents_below (next_id s) rho out.
 Proof.
-  intros A B ctx env level g s N rho tr Closed Invariant Root W Match Model
+  intros A B ctx env level g s N rho tr Protocol Root W Match Model
     Scoped Valid Exec.
   destruct (ranked_wide_semantic_source B ctx env level g s rho W Scoped Valid)
     as [bound [h [rank [Bound U]]]].
   eapply (proj1 (guided_indexed_conditional_lifting_mutual
-    A Closed Invariant rank h)).
+    A Protocol rank h)).
   - reflexivity.
   - exact Root.
   - exact W.

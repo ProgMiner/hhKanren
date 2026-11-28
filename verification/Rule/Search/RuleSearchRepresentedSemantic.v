@@ -34,7 +34,8 @@ Module ME := RuleSearchCompletenessMatchingEligibility.
     Сначала корректность фактического представляющего ответа даёт открытую
     общезначимость без guided-инварианта. Затем это направление соединяется
     с индексированной условной полнотой: она получает представляющий ответ
-    из общезначимости при отдельно заданных условиях семейства и поиска. *)
+    из общезначимости при заданных протоколе, корне и корректности
+    сопоставления. Представляемая подстановка фиксируется до трассы. *)
 
 Section SubstitutionForcing.
   Context (M : kripke_model).
@@ -281,12 +282,13 @@ Proof.
   exact RhoGoal.
 Qed.
 
-(** При явном индексированном guiding-инварианте открытая общезначимость
-    равносильна наличию представляющего ответа в каждом исполнении. Точнее,
-    предполагаются нормализуемость входного хранилища, замкнутость и
-    инвариант семейства, его корень с нормальной подстановкой хранилища,
-    корректность листа и [matching_well_formed]; фиксированная оценка [rho]
-    должна быть scoped-моделью входного хранилища.
+(** Открытая общезначимость равносильна наличию представляющего ответа
+    в каждом исполнении при явном индексированном протоколе. Он требует
+    замкнутости по обычным переходам и предъявления выбранной позиции
+    запроса для [rule], а не замкнутости по всем его возможным выборам.
+    Предъявляются также корень с нормальной подстановкой хранилища,
+    корректность листа и [matching_well_formed]. Фиксированная синтаксическая
+    подстановка [rho] должна быть scoped-моделью входного хранилища.
 
     Прямое направление использует индексированную guided-полноту. Обратное
     выбирает структурное исполнение, существующее для корректного листа,
@@ -296,13 +298,12 @@ Qed.
 
     В применении к HM отдельные результаты устанавливают необходимые
     свойства индексированного семейства и matching для HM-запроса. Это
-    применение не устраняет предпосылки данной теоремы для произвольной
-    Rule-секвенции и само по себе не утверждает общей безусловной полноты
-    Rule-поиска. *)
+    применение заменяет гипотезу протокола его доказательством для HM,
+    но не устраняет её для произвольной Rule-секвенции. *)
 Theorem rule_guided_open_valid_iff_represented_answer :
     forall A B (ctx : RF.context) (env : environment B) level g s
       (N : store_normalizes (store s)) rho,
-    guided_indexed_closed A -> guided_indexed_invariant A ->
+    guided_indexed_protocol A ->
     guided_indexed_root A B ctx env (next_id s) level
       (normal_substitution (store s) N) rho g ->
     RS.leaf_wf ctx env level g s ->
@@ -314,7 +315,7 @@ Theorem rule_guided_open_valid_iff_represented_answer :
        exists out, in_stream (RS.RAnswer out) tr /\
          represents_below (next_id s) rho out).
 Proof.
-  intros A B ctx env level g s N rho Closed Invariant Root WF Match Model Scoped.
+  intros A B ctx env level g s N rho Protocol Root WF Match Model Scoped.
   split.
   - intros Valid tr Exec.
     eapply guided_indexed_kripke_completeness; eauto.

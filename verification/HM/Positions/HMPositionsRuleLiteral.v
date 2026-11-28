@@ -10,7 +10,13 @@ Require Rule.RuleFormulas.
 
 Module RF := RuleFormulas.
 
-(** * Буквальный синтаксис достижимого правила *)
+(** * Буквальный синтаксис достижимого правила
+
+    Форма статической клаузы [type_let] сохраняется по индексированным
+    переходам. Это позволяет проверять локальный направляющий контракт
+    на одной буквальной форме правила. Сам контракт для HM доказывается
+    в [HMInvariantFinal] и, для открытого аргумента среды, в
+    [HMInvariantOpenEnv]. *)
 
 (** Точное тело статического правила после шести открытий. *)
 Definition hm_complete_literal_rule (B : Type) :
@@ -248,36 +254,32 @@ Definition hm_complete_position_local (p : guided_indexed_position) : Prop :=
   | _ => True
   end.
 
-(** Для полного индексированного инварианта достаточно доказать локальный
-    контракт на буквальной позиции [type_let]. Сведение не предполагает
-    никакого успешного вывода и не обращается к незавершённому инварианту. *)
+(** Для индексированного инварианта достаточно доказать локальный контракт
+    на буквальной позиции [type_let]. Здесь используется только транспорт
+    позиции по равенству; существование успешного ответа не предполагается. *)
 Theorem hm_complete_literal_local_suffices :
-    forall e t root_old root_level root_alpha root_rho,
+    forall (A : guided_indexed_family),
+    (forall p, A p -> hm_complete_literal_position p) ->
     (forall base ctx
       (env : environment
         (option (option (option (option (option (option base)))))))
       old level alpha rho,
-      hm_indexed_family e t root_old root_level root_alpha root_rho
+      A
         (Guided_indexed_goal _ ctx env old level alpha rho
           (hm_complete_literal_rule base)) ->
       hm_complete_position_local
         (Guided_indexed_goal _ ctx env old level alpha rho
           (hm_complete_literal_rule base))) ->
-    guided_indexed_invariant
-      (hm_indexed_family e t root_old root_level root_alpha root_rho).
+    guided_indexed_invariant A.
 Proof.
-  intros e t root_old root_level root_alpha root_rho LiteralLocal.
+  intros A Shape LiteralLocal.
   unfold guided_indexed_invariant.
   intros B ctx env old level alpha rho q n a d k Reach.
-  destruct (hm_complete_reachable_literal_rule_position
-    e t root_old root_level root_alpha root_rho B ctx env old level alpha rho
-    q n a d k Reach) as (base & env' & Position).
-  assert (LiteralReach :
-    hm_indexed_family e t root_old root_level root_alpha root_rho
-      (Guided_indexed_goal _ ctx env' old level alpha rho
-        (hm_complete_literal_rule base))).
-  { now rewrite <- Position. }
-  pose proof (LiteralLocal base ctx env' old level alpha rho LiteralReach)
+  pose proof (Shape _ Reach) as [_ [_ Package]].
+  destruct (hm_complete_literal_position_unpack B ctx env old level alpha rho
+    _ Package) as (base & env' & Position).
+  rewrite Position in Reach.
+  pose proof (LiteralLocal base ctx env' old level alpha rho Reach)
     as Local.
   rewrite <- Position in Local. exact Local.
 Qed.

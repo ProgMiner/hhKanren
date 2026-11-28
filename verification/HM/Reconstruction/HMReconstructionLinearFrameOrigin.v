@@ -23,7 +23,9 @@ Module RD := RulePreparationDerive.
     она не зависит от выбора последующей оценки запроса. Линейность здесь
     относится к форме фактной программной формулы, а не к числу
     использований переменной в выражении. Список имён задаёт позиции
-    лексического стека и не является синтаксической опорой контекста. *)
+    лексического стека и не является синтаксической опорой контекста.
+    Предоставленные схемы уже находятся в исходном стеке; происхождение
+    кадров λ и [let] отслеживается отдельно. *)
 
 (** Кадр λ мономорфен, а заключение каждого кадра [let] является
     конкретным атомом связывания, а не произвольным деревом фактов. *)
@@ -46,7 +48,12 @@ Inductive hm_application_linear_origin : list variable -> RF.context -> Prop :=
       ({| RF.closure_binders := B;
           RF.closure_clause := SG.symbolic_derived theta matching env q a
             (binding_fact (BVar b) typ) vs (locals ++ hm_context);
-          RF.closure_env := env |} :: locals).
+           RF.closure_env := env |} :: locals)
+| hm_application_linear_origin_supplied : forall names locals key c,
+    hm_application_linear_origin names locals ->
+    ~ In key names ->
+    hm_supplied_binding key (RF.closure_clause c) ->
+    hm_application_linear_origin (key :: names) (c :: locals).
 
 (** Усиленная грамматика забывается в ранее установленное происхождение. *)
 Lemma hm_application_linear_origin_origin :
@@ -57,6 +64,18 @@ Proof.
   - constructor.
   - eapply hm_family_origin_lambda; eauto.
   - eapply hm_family_origin_let; eauto using hm_binding_fact_is_binder_tree.
+  - now apply hm_family_origin_supplied.
+Qed.
+
+(** История предоставленного префикса не постулирует промежуточных
+    исполнений: все его начальные кадры даются как исходные схемы. *)
+Lemma hm_application_linear_origin_of_supplied :
+    forall keys local, hm_supplied_stack keys local ->
+    hm_application_linear_origin keys local.
+Proof.
+  intros keys local Stack. induction Stack.
+  - constructor.
+  - now apply hm_application_linear_origin_supplied.
 Qed.
 
 (** Точное происхождение локального префикса индексированной позиции. *)
@@ -133,6 +152,20 @@ Proof.
   - intros w. apply IHc with (b := Some b); simpl; auto.
 Qed.
 
+(** Буквальный eigen-ключ, в отличие от связанного, не читается из
+    окружения замыкания. Обе формы дают один и тот же линейный факт. *)
+Lemma hm_application_supplied_linear_translate :
+    forall B (c : RF.clause B) key (env : environment B),
+    hm_supplied_binding key c ->
+    hm_layout_linear_fact key env (marked_translate_clause c).
+Proof.
+  intros B c. induction c; intros key env Shape; simpl in *;
+    try contradiction.
+  - destruct Shape as [-> [typ ->]]. split; [reflexivity|].
+    eexists. reflexivity.
+  - intros w. now apply IHc.
+Qed.
+
 (** Символическая производная конкретного заключения [binding_fact]
     линейна уже до применения произвольной целевой оценки. *)
 Lemma hm_application_derived_raw_linear :
@@ -190,6 +223,16 @@ Proof.
           marked_solution_context beta (marked_translate_context locals))).
       apply hm_cs_fact; [apply All|exact H|].
       now apply hm_layout_linear_is_fact.
+  - destruct IHOrigin as [frames [Linear All]].
+    set (raw := marked_translate_closure c).
+    assert (Fact : hm_layout_linear_fact key (marked_env raw) (marked_body raw)).
+    { destruct c. simpl in *. now apply hm_application_supplied_linear_translate. }
+    exists (hm_cfact key raw :: frames). split.
+    + intros selected c' [Equal|Member].
+      * inversion Equal; subst. exact Fact.
+      * eapply Linear; eauto.
+    + intro theta. simpl. apply hm_cs_fact; [apply All|exact H|].
+      now apply hm_layout_linear_is_fact.
 Qed.
 
 (** Точное соответствие кадров автоматически даёт строгий лексический
@@ -212,9 +255,37 @@ Proof.
     eapply hm_lexical_law_at_lexical; eauto.
 Qed.
 
-(** На достижимой позиции один список кадров подходит для любой оценки:
+(** Из линейного происхождения позиции один список кадров подходит
+    для любой оценки:
     одновременно получаются точный решённый префикс, строгий лексический
     стек, наблюдательный стек и линейность всех схем. *)
+Theorem hm_application_origin_common_frames :
+    forall p, hm_application_position_linear_origin p ->
+    exists names locals frames,
+      hm_family_position_context p = locals ++ hm_context /\
+      hm_application_linear_origin names locals /\
+      hm_layout_stack_linear frames /\
+      forall theta,
+        hm_constraint_stack theta names frames
+          (marked_solution_context theta (marked_translate_context locals)) /\
+        hm_observed_stack theta names frames
+          (marked_solution_context theta (marked_translate_context locals)) /\
+        hm_lexical_stack names
+          (marked_solution_context theta (marked_translate_context locals)).
+Proof.
+  intros p (names & locals & Context & Origin).
+  destruct (hm_application_linear_origin_frames names locals Origin)
+    as (frames & Linear & All).
+  exists names, locals, frames. split; [exact Context|].
+  split; [exact Origin|]. split; [exact Linear|].
+  intro theta. pose proof (All theta) as Stack.
+  split; [exact Stack|]. split.
+  - now apply hm_constraint_stack_observed.
+  - now apply hm_application_constraint_stack_lexical with (theta := theta)
+      (frames := frames).
+Qed.
+
+(** Корень без внешних схем получает общие кадры из сырой истории. *)
 Theorem hm_application_reachable_common_frames :
     forall e t old level alpha rho p,
     hm_indexed_family e t old level alpha rho p ->
@@ -230,18 +301,8 @@ Theorem hm_application_reachable_common_frames :
         hm_lexical_stack names
           (marked_solution_context theta (marked_translate_context locals)).
 Proof.
-  intros e t old level alpha rho p Reach.
-  destruct (hm_application_reachable_linear_origin _ _ _ _ _ _ _ Reach)
-    as (names & locals & Context & Origin).
-  destruct (hm_application_linear_origin_frames names locals Origin)
-    as (frames & Linear & All).
-  exists names, locals, frames. split; [exact Context|].
-  split; [exact Origin|]. split; [exact Linear|].
-  intro theta. pose proof (All theta) as Stack.
-  split; [exact Stack|]. split.
-  - now apply hm_constraint_stack_observed.
-  - now apply hm_application_constraint_stack_lexical with (theta := theta)
-      (frames := frames).
+  intros. apply hm_application_origin_common_frames.
+  eapply hm_application_reachable_linear_origin; eauto.
 Qed.
 
 (** Один фактный телескоп не может одновременно иметь два различных
@@ -279,10 +340,13 @@ Proof.
   - simpl. constructor; [apply IHStack|].
     simpl. eapply hm_binder_fact_tree_translate_solution; eauto.
     now apply hm_environment_key_solution.
+  - simpl. constructor; [apply IHStack|].
+    destruct c. simpl in *. now apply hm_family_supplied_after_solution.
 Qed.
 
-(** Ключи одного и того же фактного контекста определены однозначно,
-    включая порядок и повторные вхождения. *)
+(** В одном и том же упорядоченном фактном контексте список ключей
+    однозначен. Поэтому список для общих кадров можно отождествить
+    со списком, полученным из целевого чтения, не меняя порядок кадров. *)
 Lemma hm_application_fact_stack_names_unique :
     forall names local, hm_application_fact_stack names local ->
     forall names', hm_application_fact_stack names' local -> names = names'.

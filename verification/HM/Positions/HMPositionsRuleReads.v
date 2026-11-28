@@ -2,6 +2,7 @@ From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram
   HM.Positions.HMPositionsIndexed HM.Positions.HMPositionsFamily
+  HM.Positions.HMPositionsFresh HM.Positions.HMPositionsRawContext
   HM.Lexical.HMLexicalStack HM.Lexical.HMLexicalTelescope
   HM.Positions.HMPositionsRulePayload HM.Positions.HMPositionsRulePhase
   HM.Positions.HMPositionsRuleLiteral
@@ -11,18 +12,22 @@ Require Rule.RuleFormulas.
 
 Module RF := RuleFormulas.
 
-(** * Чтение запроса до выделения типового слота *)
+(** * Чтение запроса до выделения типового слота
 
-(** Наблюдаются только выражение и типовой аргумент атома типизации;
-    тип связанных имён не входит в результат наблюдения. *)
+    Выражение и список имён читаются из прежнего окружения, а типовой
+    аргумент — из нового слота. Это разделение нужно и при открытой
+    среде: входное хранилище не обязано раскрывать её исходный терм. *)
+
+(** Наблюдаются три аргумента атома типизации; тип связанных имён не
+    входит в результат наблюдения. *)
 Definition hm_complete_read_query {B} (env : environment B) (q : RF.goal B) :
-    option (runtime_term * runtime_term) :=
+    option (runtime_term * runtime_term * runtime_term) :=
   match q in RF.goal C return environment C ->
-      option (runtime_term * runtime_term) with
+      option (runtime_term * runtime_term * runtime_term) with
   | RF.GAtom p t => fun env' =>
       if Nat.eqb p hm_typeof then
         match instantiate env' t with
-        | Con expr (Con _ typ) => Some (expr, typ)
+         | Con expr (Con ns typ) => Some (expr, ns, typ)
         | _ => None
         end
       else None
@@ -31,16 +36,16 @@ Definition hm_complete_read_query {B} (env : environment B) (q : RF.goal B) :
 
 (** Чтение запроса непосредственно вложенного правила. *)
 Definition hm_complete_read_rule {B} (env : environment B) (g : RF.goal B) :
-    option (runtime_term * runtime_term) :=
+    option (runtime_term * runtime_term * runtime_term) :=
   match g in RF.goal C return environment C ->
-      option (runtime_term * runtime_term) with
+      option (runtime_term * runtime_term * runtime_term) with
   | RF.GRule q _ _ _ _ => fun env' => hm_complete_read_query env' q
   | _ => fun _ => None
   end env.
 
 (** Наблюдение позиции не зависит от её типа окружения. *)
 Definition hm_complete_read_position (p : guided_indexed_position) :
-    option (runtime_term * runtime_term) :=
+    option (runtime_term * runtime_term * runtime_term) :=
   match p with
   | Guided_indexed_goal _ _ env _ _ _ _ g => hm_complete_read_rule env g
   | _ => None
@@ -51,11 +56,12 @@ Definition hm_complete_is_rule_goal {B} (g : RF.goal B) : Prop :=
   match g with RF.GRule _ _ _ _ _ => True | _ => False end.
 
 (** Если [exists] непосредственно открывает правило, его запрос читает
-    старое имя из предшествующего окружения и новую ячейку из [None]. *)
+    выражение и список имён из предшествующего окружения, а тип из [None]. *)
 Definition hm_complete_allocation_reads {B} (g : RF.goal (option B)) : Prop :=
   hm_complete_is_rule_goal g ->
-  exists b : B, forall (env : environment B) w,
-    hm_complete_read_rule (extend_environment w env) g = Some (env b, w).
+  exists b ns : B, forall (env : environment B) w,
+    hm_complete_read_rule (extend_environment w env) g =
+      Some (env b, env ns, w).
 
 (** Рекурсивное свойство всех синтаксических фаз и полей правила. *)
 Fixpoint hm_complete_reads_goal {B} (g : RF.goal B) : Prop :=
@@ -161,12 +167,12 @@ Proof.
   - eapply hm_complete_reads_step; eauto.
 Qed.
 
-(** Буквальный запрос читает именно выражение [v5] и слот [v0]. *)
+(** Буквальный запрос читает выражение [v5], среду [v3] и слот [v0]. *)
 Lemma hm_complete_literal_read :
     forall B (env : environment
       (option (option (option (option (option (option B))))))),
     hm_complete_read_rule env (hm_complete_literal_rule B) =
-      Some (instantiate env v5, instantiate env v0).
+      Some (instantiate env v5, instantiate env v3, instantiate env v0).
 Proof. reflexivity. Qed.
 
 (** Сырая граница записана для позиции независимо от типа её окружения. *)
@@ -186,47 +192,60 @@ Definition hm_complete_read_boundary (p : guided_indexed_position)
     и свежую ячейку с одной и той же границей до выделения. Разбор ребра
     выполняется до специализации типа окружения. *)
 Theorem hm_complete_reachable_rule_read_boundary :
-    forall e t old level alpha rho p,
-    RF.goal_wf old level (hm_query e t) ->
-    symbolic_canonical_shape old alpha ->
-    hm_indexed_family e t old level alpha rho p ->
+    forall root p,
+    ~ hm_complete_position_is_rule root ->
+    (forall parent, hm_indexed_reachable root parent ->
+      hm_complete_phase_position parent /\
+      hm_raw_position_wf parent /\ hm_family_input_canonical parent /\
+      hm_complete_reads_position parent) ->
+    hm_indexed_reachable root p ->
     hm_complete_position_is_rule p ->
-    exists slot expr,
-      hm_complete_read_position p = Some (expr, LVar slot) /\
-      ids_below (fst slot) expr /\ hm_complete_read_boundary p slot.
+    exists slot expr ns,
+      hm_complete_read_position p = Some (expr, ns, LVar slot) /\
+      ids_below (fst slot) expr /\ ids_below (fst slot) ns /\
+      hm_complete_read_boundary p slot.
 Proof.
-  intros e t old level alpha rho p RootWF RootCanon Reach Rule.
-  destruct (hm_complete_reachable_rule_bounded_edge
-    e t old level alpha rho p RootWF RootCanon Reach Rule)
-    as (parent & Parent & Edge).
-  destruct Edge as [B ctx env slot lev input target target' g
-    Context Env Canon Fixed Avoid Scoped Same Frame].
-  pose proof (hm_complete_reachable_reads e t old level alpha rho _ Parent)
-    as [_ [Allocation Shape]].
+  intros root p NotRule Path Reach Rule.
+  destruct Reach as [|parent p Parent Step]; [contradiction|].
+  destruct (Path parent Parent) as (Phase & Raw & Input & Reads).
+  assert (Exists : hm_complete_position_is_exists parent).
+  { eapply hm_complete_rule_step_from_exists; eauto. }
+  destruct (hm_complete_exists_parent_edge _ _ Step Exists)
+    as [B ctx env slot lev input target target' g Scoped Same Frame].
+  cbn [hm_raw_position_wf hm_family_input_canonical] in Raw, Input.
+  destruct Raw as (Context & Env & Goal).
+  destruct (hm_canonical_exists_fresh slot lev input Input)
+    as [Fixed [Avoid _]].
+  destruct Reads as [_ [Allocation Shape]].
   cbn [hm_complete_position_is_rule] in Rule.
   assert (IsRule : hm_complete_is_rule_goal g).
   { exact Rule. }
-  destruct (Allocation IsRule) as [b Read].
-  exists (slot, lev), (env b). split.
+  destruct (Allocation IsRule) as [b [ns Read]].
+  exists (slot, lev), (env b), (env ns). split.
   - exact (Read env (LVar (slot, lev))).
-  - split; [exact (proj1 (Env b))|].
+  - split; [exact (proj1 (Env b))|]. split; [exact (proj1 (Env ns))|].
     cbn [hm_complete_read_boundary]. split; [reflexivity|].
     split; [reflexivity|]. split; [exact Context|].
-    split; [exact Canon|]. split; [exact Fixed|].
+    split; [exact Input|]. split; [exact Fixed|].
     intros x Below Occ. apply (Avoid x Below).
     now apply occurs_id_in_term_ids in Occ.
 Qed.
 
-(** Для буквального правила семантическое чтение даёт точные равенства
-    окружения и сырого выражения, требуемые контрактом покрытия. *)
+(** Для буквального правила синтаксическое чтение связывает [v0]
+    со свежим слотом, а [v5] и [v3] — со старыми термами. Это даёт
+    границу, на которой открытый контракт специализирует аргумент
+    среды, не затрагивая только что выделенный типовой слот. *)
 Theorem hm_complete_reachable_literal_environment_boundary :
-    forall e t root_old root_level root_alpha root_rho base ctx
+    forall root base ctx
       (env : environment
         (option (option (option (option (option (option base)))))))
       old level alpha rho,
-    RF.goal_wf root_old root_level (hm_query e t) ->
-    symbolic_canonical_shape root_old root_alpha ->
-    hm_indexed_family e t root_old root_level root_alpha root_rho
+    ~ hm_complete_position_is_rule root ->
+    (forall parent, hm_indexed_reachable root parent ->
+      hm_complete_phase_position parent /\
+      hm_raw_position_wf parent /\ hm_family_input_canonical parent /\
+      hm_complete_reads_position parent) ->
+    hm_indexed_reachable root
       (Guided_indexed_goal _ ctx env old level alpha rho
         (hm_complete_literal_rule base)) ->
     exists slot,
@@ -236,19 +255,19 @@ Theorem hm_complete_reachable_literal_environment_boundary :
       alpha slot = LVar slot /\
       (forall x, fst x < fst slot -> ~ occurs slot (alpha x)) /\
       instantiate env v0 = LVar slot /\
-      ids_below (fst slot) (instantiate env v5).
+      ids_below (fst slot) (instantiate env v5) /\
+      ids_below (fst slot) (instantiate env v3).
 Proof.
-  intros e t root_old root_level root_alpha root_rho base ctx env old level
-    alpha rho RootWF RootCanon Reach.
+  intros root base ctx env old level alpha rho NotRule Path Reach.
   destruct (hm_complete_reachable_rule_read_boundary
-    e t root_old root_level root_alpha root_rho _ RootWF RootCanon Reach I)
-    as (slot & expr & Read & Below & Boundary).
+    root _ NotRule Path Reach I)
+    as (slot & expr & ns & Read & Below & NsBelow & Boundary).
   cbn [hm_complete_read_position] in Read.
   rewrite hm_complete_literal_read in Read.
-  inversion Read; subst expr.
+  inversion Read; subst expr ns.
   cbn [hm_complete_read_boundary] in Boundary.
   destruct Boundary as (Old & Level & Context & Canon & Fixed & Avoid).
   exists slot. split; [exact Old|]. split; [exact Level|].
   split; [exact Context|]. split; [exact Canon|]. split; [exact Fixed|].
-  split; [exact Avoid|]. split; assumption.
+  split; [exact Avoid|]. split; [assumption|]. now split.
 Qed.

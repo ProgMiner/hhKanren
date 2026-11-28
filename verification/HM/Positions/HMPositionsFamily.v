@@ -13,6 +13,27 @@ Require Rule.RuleFormulas Rule.Preparation.RulePreparationSymbolicGeneralization
 Module RF := RuleFormulas.
 Module SG := RulePreparationSymbolicGeneralization.
 
+(** * Форма фаз и происхождение лексического стека
+
+    Прямой и обратный фокусы контролируются вместе с локальными кадрами.
+    Предоставленные кадры входят в исходный префикс, а созданные поиском
+    кадры происходят из λ или [let]; эти два источника не смешиваются. *)
+
+(** Реальная производная сохраняет форму фактного связывания. *)
+Lemma hm_family_raw_derived_fact :
+    forall B (q a : RF.goal B) (d : RF.clause B) b
+      theta matching (env : environment B) vs ctx,
+    hm_binder_fact_tree b d ->
+    hm_binder_fact_tree b
+      (SG.symbolic_derived theta matching env q a d vs ctx).
+Proof.
+  intros B q a d b theta matching env vs ctx Fact.
+  unfold SG.symbolic_derived.
+  apply hm_binder_fact_tree_close_many.
+  apply hm_binder_fact_tree_substitution.
+  now apply hm_binder_fact_tree_substitution.
+Qed.
+
 (** Синтаксическая форма прямого фокуса. Локальная импликация вводит
     мономорфный факт [binding], а заключение [rule] содержит внешний
     связанный ключ независимо от количества открываемых имён. *)
@@ -52,6 +73,15 @@ Proof.
   - destruct Fact. split; eauto.
 Qed.
 
+(** Внешняя схема также никогда не открывает программную цель. *)
+Lemma hm_family_supplied_clause_control :
+    forall B (d : RF.clause B) key,
+    hm_supplied_binding key d -> hm_family_clause_control d.
+Proof.
+  intros B d. induction d; intros key Shape; simpl in *;
+    try contradiction; eauto.
+Qed.
+
 (** Инвариант совмещает форму всего контекста с формой активного прямого
     либо обратного фокуса. Значения окружений и оценок не ограничиваются. *)
 Definition hm_family_position_control (p : guided_indexed_position) : Prop :=
@@ -76,12 +106,45 @@ Proof.
     repeat split; try exact I; repeat eexists; reflexivity.
 Qed.
 
+(** Одноатомный внешний стек удовлетворяет контролю всего контекста. *)
+Lemma hm_family_supplied_stack_control :
+    forall keys local, hm_supplied_stack keys local ->
+    Forall (fun c => hm_family_clause_control (RF.closure_clause c)) local.
+Proof.
+  intros keys local Stack. induction Stack; constructor; eauto
+    using hm_family_supplied_clause_control.
+Qed.
+
+(** Каждый шаг сохраняет синтаксическую форму контекста и фокуса. *)
+Theorem hm_family_step_position_control :
+    forall parent child, guided_indexed_step parent child ->
+    hm_family_position_control parent -> hm_family_position_control child.
+Proof.
+  intros parent child Step. destruct Step; cbn [hm_family_position_control];
+    intros [Context Focus]; simpl in *; try tauto.
+  - destruct Focus as [[b [typ Shape]] Goal]. subst d.
+    split; [constructor; simpl; auto|exact Goal].
+  - split; [exact Context|].
+    apply Forall_forall with
+      (x := {| RF.closure_binders := C; RF.closure_clause := d;
+               RF.closure_env := ce |}) in Context; auto.
+  - destruct Focus as [Query [Continue [b [typ Shape]]]]. subst d.
+    destruct (hm_prepare_open_binding B env old l alpha q n a b typ
+      vs a' d' matching H0) as [typ' Prepared].
+    subst d'. split; [|exact Continue].
+    constructor; [|exact Context].
+    simpl. apply hm_family_binder_fact_control with (b := b).
+    apply hm_family_raw_derived_fact.
+    apply hm_binding_fact_is_binder_tree.
+Qed.
+
 (** * Происхождение локальных формул индексированного семейства
 
-    Здесь доказываются структурные переходы для конкретных локальных формул.
-    Принадлежность всех достижимых позиций этой грамматике и локальный
-    guiding-контракт рассматриваются отдельно и доказываются в последующих
-    модулях. *)
+    Ниже контроль формы, ограниченность ключей и свежесть дают грамматику
+    кадров для всех позиций семейства с пустым исходным префиксом.
+    Леммы для отдельных переходов применимы и к предоставленному
+    префиксу. Эта грамматика нужна для локального направляющего контракта,
+    но не включает его. *)
 
 (** Каноничность именно входной оценки позиции, независимо от целевой
     оценки и типа фокуса. *)
@@ -113,9 +176,18 @@ Proof.
     end.
 Qed.
 
-(** Все входные оценки минимального HM-семейства каноничны, если
-    каноничен вход корня. Это утверждение охватывает все переходы, включая
-    произвольные допустимые [pi] и канонические ответы [mu]. *)
+(** Канонический вход наследуется от любого корня, включая переходы
+    с произвольными допустимыми [pi] и каноническими ответами [mu]. *)
+Lemma hm_family_path_input_canonical :
+    forall root, hm_family_input_canonical root ->
+    forall p, hm_indexed_reachable root p -> hm_family_input_canonical p.
+Proof.
+  intros root Canon p Reach. induction Reach.
+  - exact Canon.
+  - eapply hm_family_step_input_canonical; eauto.
+Qed.
+
+(** В частности, каноничность сохраняется в корневом запросе без схем. *)
 Theorem hm_family_reachable_input_canonical :
     forall e t old level alpha rho,
     symbolic_canonical_shape old alpha ->
@@ -123,9 +195,7 @@ Theorem hm_family_reachable_input_canonical :
       hm_family_input_canonical p.
 Proof.
   intros e t old level alpha rho Canon p Reach.
-  unfold hm_indexed_family in Reach. induction Reach.
-  - exact Canon.
-  - eapply hm_family_step_input_canonical; eauto.
+  eapply hm_family_path_input_canonical; [|exact Reach]. exact Canon.
 Qed.
 
 (** Граница логических идентификаторов и уровень позиции доступны в обеих
@@ -174,11 +244,40 @@ Definition hm_family_env_eigen_bounded {B} (env : environment B)
     old level : Prop :=
   forall b key, env b = EVar key -> fst key < old /\ snd key <= level.
 
-(** Каждое замыкание проверяется в собственном окружении. *)
+(** Ключ замыкания может храниться в его окружении или буквально в
+    голове предоставленной схемы. *)
+Definition hm_family_closure_key (c : RF.closure) (key : variable) : Prop :=
+  (exists b, RF.closure_env c b = EVar key) \/
+  hm_supplied_binding key (RF.closure_clause c).
+
+(** Ограничение охватывает как динамические, так и предоставленные кадры. *)
 Definition hm_family_context_eigen_bounded (ctx : RF.context)
     old level : Prop :=
-  Forall (fun c => hm_family_env_eigen_bounded (RF.closure_env c) old level)
-    ctx.
+  Forall (fun c => forall key, hm_family_closure_key c key ->
+    fst key < old /\ snd key <= level) ctx.
+
+(** Ключ в корректном терме окружения ограничен текущим миром. *)
+Lemma hm_family_env_eigen_bounded_of_wf :
+    forall B (env : environment B) old level,
+    environment_wf old level env -> hm_family_env_eigen_bounded env old level.
+Proof.
+  intros B env old level WF b key Eq.
+  pose proof (WF b) as [Bound Level].
+  rewrite Eq in Bound, Level. split; [|exact Level].
+  apply Bound. simpl. auto.
+Qed.
+
+(** Сырая корректность корневого контекста ограничивает оба вида ключа. *)
+Lemma hm_family_context_eigen_bounded_of_wf :
+    forall ctx old level, RF.context_wf old level ctx ->
+    hm_family_context_eigen_bounded ctx old level.
+Proof.
+  intros ctx old level WF. induction WF as [|c cs [Env Clause] Tail IH];
+    constructor; auto.
+  intros key [[b At]|Shape].
+  - eapply hm_family_env_eigen_bounded_of_wf; eauto.
+  - eapply hm_supplied_binding_wf; eauto.
+Qed.
 
 (** Увеличение границы и уровня сохраняет ограниченность ключей. *)
 Lemma hm_family_env_eigen_bound_mono :
@@ -200,7 +299,8 @@ Lemma hm_family_context_eigen_bound_mono :
     hm_family_context_eigen_bounded ctx old' level'.
 Proof.
   intros ctx old level old' level' Old Level Bound.
-  induction Bound; constructor; eauto using hm_family_env_eigen_bound_mono.
+  induction Bound; constructor; auto.
+  intros key K. destruct (H _ K). split; lia.
 Qed.
 
 (** Совместная ограниченность контекста и окружения активной позиции. *)
@@ -220,8 +320,40 @@ Lemma hm_family_program_eigen_bounded : forall old level,
 Proof.
   intros old level. unfold hm_family_context_eigen_bounded, hm_context.
   apply Forall_forall. intros c Member.
-  apply in_map_iff in Member. destruct Member as [d [Equal _]]. subst c.
-  unfold hm_family_env_eigen_bounded. intros [].
+  apply in_map_iff in Member. destruct Member as [d [Equal Program]]. subst c.
+  intros key [[[] _]|Shape]. simpl in Shape.
+  unfold hm_program in Program. simpl in Program.
+  repeat destruct Program as [Equal|Program]; try contradiction; subst d;
+    cbn [hm_supplied_binding lookup_zero lookup_succ type_int type_bool
+      type_var type_lam type_app type_pair type_let hm_binding hm_lookup
+      hm_typeof] in Shape; intuition discriminate.
+Qed.
+
+(** Факт со связанной головой не имеет буквального eigen-ключа. *)
+Lemma hm_family_binder_not_supplied :
+    forall B (d : RF.clause B) b,
+    hm_binder_fact_tree b d -> forall key, ~ hm_supplied_binding key d.
+Proof.
+  intros B d. induction d; intros b Fact key Shape;
+    cbn [hm_binder_fact_tree hm_supplied_binding] in *; try contradiction.
+  - destruct Fact as [_ [u U]]. destruct Shape as [_ [v V]].
+    congruence.
+  - eapply IHd; eauto.
+Qed.
+
+(** В динамическом кадре фактические ключи ограничены его окружением. *)
+Lemma hm_family_binder_closure_key_bounded :
+    forall B (env : environment B) (d : RF.clause B) key b old level,
+    hm_binder_fact_tree b d ->
+    hm_family_env_eigen_bounded env old level ->
+    hm_family_closure_key
+      {| RF.closure_binders := B; RF.closure_clause := d;
+         RF.closure_env := env |} key ->
+    fst key < old /\ snd key <= level.
+Proof.
+  intros B env d key b old level Fact Bound [[x At]|Shape].
+  - eapply Bound. exact At.
+  - exfalso. eapply hm_family_binder_not_supplied; eauto.
 Qed.
 
 (** Специализация логическим именем не создаёт eigen-ключей; введённое
@@ -250,34 +382,46 @@ Qed.
 
 (** Каждый индексированный переход сохраняет ограниченность ключей.
     При смене канонической или целевой оценки сырые окружения замыканий
-    не изменяются; при выборе клаузы используется её собственная оценка. *)
+    не изменяются; при выборе клаузы используется её собственное
+    лексическое окружение. *)
 Theorem hm_family_step_eigen_bounded :
     forall parent child, guided_indexed_step parent child ->
+    hm_family_position_control parent ->
     hm_family_position_eigen_bounded parent ->
     hm_family_position_eigen_bounded child.
 Proof.
   intros parent child Step.
   pose proof (hm_family_step_bounds_mono _ _ Step) as [Old Level].
-  destruct Step; cbn [hm_family_position_eigen_bounded
+  destruct Step; cbn [hm_family_position_eigen_bounded hm_family_position_control
     hm_family_position_bounds] in *;
-    intros [Context Env]; try solve [split;
+    intros [_ Focus] [Context Env]; try solve [split;
       eauto using hm_family_env_eigen_bound_mono,
         hm_family_context_eigen_bound_mono].
   - split; [eapply hm_family_context_eigen_bound_mono; eauto|].
     now apply hm_family_extend_logical_bounded.
   - split; [eapply hm_family_context_eigen_bound_mono; eauto|].
     now apply hm_family_extend_eigen_bounded.
-  - split; [constructor; assumption|assumption].
+  - destruct Focus as [[b [typ ->]] _].
+    split; [|exact Env]. constructor; [|exact Context].
+    intros key K. eapply hm_family_binder_closure_key_bounded;
+      [apply hm_binding_fact_is_binder_tree|exact Env|exact K].
   - split; [exact Context|].
     unfold hm_family_context_eigen_bounded in Context.
     apply Forall_forall with
       (x := {| RF.closure_binders := C; RF.closure_clause := d;
-               RF.closure_env := ce |}) in Context; auto.
+                RF.closure_env := ce |}) in Context; auto.
+    intros b key At. apply Context. now left; exists b.
   - split; [eapply hm_family_context_eigen_bound_mono; eauto|].
     now apply hm_family_extend_logical_bounded.
   - split; [|eapply hm_family_env_eigen_bound_mono; eauto].
     constructor.
-    + eapply hm_family_env_eigen_bound_mono; eauto.
+    + destruct Focus as [_ [_ [b [typ ->]]]].
+      destruct (hm_prepare_open_binding B env old l alpha q n a b typ
+        vs a' d' matching H0) as [typ' ->].
+      intros key K. eapply hm_family_binder_closure_key_bounded;
+        [|eapply hm_family_env_eigen_bound_mono; eauto|exact K].
+      apply hm_family_raw_derived_fact.
+      apply hm_binding_fact_is_binder_tree.
     + eapply hm_family_context_eigen_bound_mono; eauto.
 Qed.
 
@@ -289,10 +433,16 @@ Theorem hm_family_reachable_eigen_bounded :
     hm_family_position_eigen_bounded p.
 Proof.
   intros e t old level alpha rho p Reach.
-  unfold hm_indexed_family in Reach. induction Reach.
-  - split; [apply hm_family_program_eigen_bounded|].
-    unfold hm_family_env_eigen_bounded. intros [].
-  - eapply hm_family_step_eigen_bounded; eauto.
+  unfold hm_indexed_family in Reach.
+  assert (Shape : hm_family_position_control p /\
+    hm_family_position_eigen_bounded p).
+  { induction Reach as [|parent child Path [Control Bounded] Step].
+    - split; [split; [apply hm_family_program_control|exact I]|].
+      split; [apply hm_family_program_eigen_bounded|intros []].
+    - split.
+      + eapply hm_family_step_position_control; eauto.
+      + eapply hm_family_step_eigen_bounded; eauto. }
+  exact (proj2 Shape).
 Qed.
 
 (** В любой достижимой позиции новый eigen-ключ [forall] отличается от
@@ -314,7 +464,7 @@ Proof.
     as [Context _].
   unfold hm_family_context_eigen_bounded in Context.
   apply Forall_forall with (x := c) in Context; [|exact Member].
-  destruct (Context b key Key) as [Bound _].
+  destruct (Context key (or_introl (ex_intro _ b Key))) as [Bound _].
   subst key. simpl in Bound. lia.
 Qed.
 
@@ -454,8 +604,8 @@ Proof.
 Qed.
 
 (** Сырой стек фактных связываний не зависит от выбираемой оценки.
-    Каждый кадр хранит своё собственное связанное имя, а не имя другого
-    кадра; ключи перечисляются в порядке добавления к контексту. *)
+    Динамический кадр читает ключ из собственного окружения; внешний
+    кадр содержит его в голове. В обоих случаях ключи попарно различны. *)
 Inductive hm_family_raw_fact_stack : list variable -> RF.context -> Prop :=
 | hm_family_raw_empty : hm_family_raw_fact_stack [] []
 | hm_family_raw_push : forall names locals B (env : environment B)
@@ -466,11 +616,16 @@ Inductive hm_family_raw_fact_stack : list variable -> RF.context -> Prop :=
     hm_binder_fact_tree b d ->
     hm_family_raw_fact_stack (key :: names)
       ({| RF.closure_binders := B; RF.closure_clause := d;
-          RF.closure_env := env |} :: locals).
+          RF.closure_env := env |} :: locals)
+| hm_family_raw_supplied : forall names locals key c,
+    hm_family_raw_fact_stack names locals ->
+    ~ In key names ->
+    hm_supplied_binding key (RF.closure_clause c) ->
+    hm_family_raw_fact_stack (key :: names) (c :: locals).
 
-(** Все ключи сырого стека ограничены, если ограничены собственные
-    окружения его замыканий. Это связывает список ключей со свойством
-    полного контекста, доказанным по достижимости. *)
+(** Ограниченность ключей замыканий влечёт ограниченность списка ключей.
+    Для динамического кадра используется окружение, для предоставленного
+    — буквальная голова схемы. *)
 Lemma hm_family_raw_stack_eigen_bounded :
     forall names locals, hm_family_raw_fact_stack names locals ->
     forall old level,
@@ -481,7 +636,11 @@ Proof.
   - constructor.
   - inversion Context as [|c cs Head Tail]; subst.
     constructor.
-    + apply (Head b key). exact H0.
+    + apply Head. now left; exists b.
+    + now apply IHStack.
+  - inversion Context as [|c' cs Head Tail]; subst.
+    constructor.
+    + apply Head. now right.
     + now apply IHStack.
 Qed.
 
@@ -511,6 +670,20 @@ Proof.
   simpl in Names. lia.
 Qed.
 
+(** Буквальный ключ сохраняется в помеченной голове после любой оценки. *)
+Lemma hm_family_supplied_after_solution :
+    forall B (d : RF.clause B) key,
+    hm_supplied_binding key d -> forall rho (env : environment B),
+    hm_lexical_fact_tree key env
+      (marked_solution_clause rho (marked_translate_clause d)).
+Proof.
+  intros B d. induction d; intros key Shape rho env;
+    cbn [hm_supplied_binding] in Shape; try contradiction.
+  - destruct Shape as [-> [typ ->]]. split; [reflexivity|].
+    eexists. reflexivity.
+  - intro w. eapply IHd; exact Shape.
+Qed.
+
 (** Любая оценка, в том числе произвольная цель запроса [rule], сохраняет
     фактную грамматику и порядок ключей такого сырого стека. Это не требует
     ни scoped-свойства оценки, ни выводимости какой-либо цели. *)
@@ -529,23 +702,9 @@ Proof.
     apply hm_lexical_incl_push_fact; auto.
     simpl. eapply hm_binder_fact_tree_translate_solution; eauto.
     now apply hm_environment_key_solution.
-Qed.
-
-(** Реальная производная [rule] сохраняет сырую фактную форму заключения.
-    В вычисление обобщения передаётся именно полный исходный контекст;
-    последующие оценки здесь вообще не выбираются. *)
-Lemma hm_family_raw_derived_fact :
-    forall B (q a : RF.goal B) (d : RF.clause B) b
-      theta matching (env : environment B) vs ctx,
-    hm_binder_fact_tree b d ->
-    hm_binder_fact_tree b
-      (SG.symbolic_derived theta matching env q a d vs ctx).
-Proof.
-  intros B q a d b theta matching env vs ctx Fact.
-  unfold SG.symbolic_derived.
-  apply hm_binder_fact_tree_close_many.
-  apply hm_binder_fact_tree_substitution.
-  now apply hm_binder_fact_tree_substitution.
+  - destruct c as [B d env]. simpl in H0 |- *.
+    apply hm_lexical_incl_push_fact; auto.
+    simpl. now apply hm_family_supplied_after_solution.
 Qed.
 
 (** Свежий eigen-ключ действительной производной добавляется к сырому
@@ -566,10 +725,9 @@ Proof.
   eapply hm_family_raw_push; eauto using hm_family_raw_derived_fact.
 Qed.
 
-(** Грамматика происхождения локальных кадров. Кадр λ хранит исходную
-    мономорфную формулу. Кадр [let] хранит буквально результат
-    [symbolic_derived], вычисленный с полным старым контекстом; этот
-    контекст не подменяется последующей подсредой или оценкой. *)
+(** Грамматика происхождения локальных кадров. Кадр λ хранит
+    мономорфную формулу, кадр [let] — буквальный результат обобщения с
+    полным старым контекстом, внешний кадр — предоставленное замыкание. *)
 Inductive hm_family_origin_stack : list variable -> RF.context -> Prop :=
 | hm_family_origin_empty : hm_family_origin_stack [] []
 | hm_family_origin_lambda : forall names locals B (env : environment B)
@@ -589,7 +747,12 @@ Inductive hm_family_origin_stack : list variable -> RF.context -> Prop :=
           RF.closure_clause :=
             SG.symbolic_derived theta matching env q a d vs
               (locals ++ hm_context);
-          RF.closure_env := env |} :: locals).
+           RF.closure_env := env |} :: locals)
+| hm_family_origin_supplied : forall names locals key c,
+    hm_family_origin_stack names locals ->
+    ~ In key names ->
+    hm_supplied_binding key (RF.closure_clause c) ->
+    hm_family_origin_stack (key :: names) (c :: locals).
 
 (** Грамматика происхождения влечёт сырой упорядоченный стек, поэтому
     допустима при любой последующей целевой оценке и не смешивает ключи. *)
@@ -601,6 +764,7 @@ Proof.
   - constructor.
   - eapply hm_family_raw_push; eauto using hm_binding_fact_is_binder_tree.
   - eapply hm_family_raw_push_derived; eauto.
+  - now apply hm_family_raw_supplied.
 Qed.
 
 (** Ключи в грамматике происхождения попарно различны. *)
@@ -729,32 +893,6 @@ Proof.
     now rewrite Context.
   - apply hm_lexical_incl_push_fact; [exact Stack|exact Fresh|].
     simpl. eapply hm_symbolic_derived_lexical_fact; eauto.
-Qed.
-
-(** Каждый переход сохраняет синтаксическую форму контроля, в том числе
-    при произвольном выборе формулы и произвольных допустимых оценках.
-    В случае [rule] используется фактическое открытие телескопа, а не
-    предположение о форме подготовленного заключения. *)
-Theorem hm_family_step_position_control :
-    forall parent child, guided_indexed_step parent child ->
-    hm_family_position_control parent -> hm_family_position_control child.
-Proof.
-  intros parent child Step. destruct Step; cbn [hm_family_position_control];
-    intros [Context Focus]; simpl in *; try tauto.
-  - destruct Focus as [[b [typ Shape]] Goal]. subst d.
-    split; [constructor; simpl; auto|exact Goal].
-  - split; [exact Context|].
-    apply Forall_forall with
-      (x := {| RF.closure_binders := C; RF.closure_clause := d;
-               RF.closure_env := ce |}) in Context; auto.
-  - destruct Focus as [Query [Continue [b [typ Shape]]]]. subst d.
-    destruct (hm_prepare_open_binding B env old l alpha q n a b typ
-      vs a' d' matching H0) as [typ' Prepared].
-    subst d'. split; [|exact Continue].
-    constructor; [|exact Context].
-    simpl. apply hm_family_binder_fact_control with (b := b).
-    apply hm_family_raw_derived_fact.
-    apply hm_binding_fact_is_binder_tree.
 Qed.
 
 (** Корень и все индексированно достижимые позиции имеют форму контроля.
@@ -1011,9 +1149,9 @@ Proof.
 Qed.
 
 (** Ключ отсутствует среди непосредственных eigen-значений окружений
-    полного контекста, включая все локальные кадры и статическую программу. *)
+    полного контекста и среди буквальных голов предоставленных схем. *)
 Definition hm_family_context_key_fresh (ctx : RF.context) (key : variable) : Prop :=
-  forall c, In c ctx -> forall b, RF.closure_env c b <> EVar key.
+  forall c, In c ctx -> ~ hm_family_closure_key c key.
 
 (** Ограниченный контекст не содержит eigen-ключа следующего [forall]. *)
 Lemma hm_family_bounded_context_key_fresh :
@@ -1021,10 +1159,10 @@ Lemma hm_family_bounded_context_key_fresh :
     hm_family_context_eigen_bounded ctx old level ->
     hm_family_context_key_fresh ctx (old, S level).
 Proof.
-  intros ctx old level Bound c Member b Equal.
+  intros ctx old level Bound c Member K.
   unfold hm_family_context_eigen_bounded in Bound.
   apply Forall_forall with (x := c) in Bound; [|exact Member].
-  destruct (Bound b (old, S level) Equal) as [Old _].
+  destruct (Bound (old, S level) K) as [Old _].
   simpl in Old. lia.
 Qed.
 
@@ -1078,6 +1216,26 @@ Proof.
   - contradiction.
   - intros w. apply IHd with (b := Some b). exact Fact.
   - destruct Fact. split; eauto.
+Qed.
+
+(** Внешний телескоп не вводит локальных ключей в обратном фокусе. *)
+Lemma hm_family_supplied_clause_fresh :
+    forall B (d : RF.clause B) key,
+    hm_supplied_binding key d ->
+    forall ctx env, hm_family_clause_fresh ctx env d.
+Proof.
+  intros B d. induction d; intros key Shape ctx env; simpl in *;
+    try contradiction; eauto.
+Qed.
+
+(** Всякая предоставленная схема удовлетворяет проверке свежести. *)
+Lemma hm_family_supplied_stack_fresh :
+    forall keys local, hm_supplied_stack keys local ->
+    Forall (fun c => forall ctx, hm_family_clause_fresh ctx
+      (RF.closure_env c) (RF.closure_clause c)) local.
+Proof.
+  intros keys local Stack. induction Stack; constructor; eauto
+    using hm_family_supplied_clause_fresh.
 Qed.
 
 (** Статическая клауза или локальный факт остаётся корректным при любом
@@ -1158,9 +1316,10 @@ Proof.
     eapply hm_family_reachable_eigen_bounded. exact Reach.
 Qed.
 
-(** Каждый достижимый кадр импликации имеет eigen-ключ, отсутствующий среди
-    непосредственных значений окружений замыканий полного контекста перед
-    вставкой. Это не утверждение об отсутствии ключа внутри любых термов. *)
+(** Ключ кадра импликации свеж относительно ключей замыканий перед
+    вставкой: учитываются непосредственные значения окружений
+    и буквальные головы предоставленных схем. Вложенные в произвольные
+    термы вхождения ключа здесь не проверяются. *)
 Corollary hm_family_reachable_implies_fresh :
     forall e t root_old root_level root_alpha root_rho
       B ctx (env : environment B) old level alpha rho d k,
@@ -1176,9 +1335,9 @@ Proof.
   exact Shape.
 Qed.
 
-(** Ключ заключения каждого достижимого [rule] также отсутствует среди
-    непосредственных значений окружений текущего контекста. Это свойство
-    сырой позиции, а не утверждение о произвольных образах оценки запроса. *)
+(** Ключ заключения достижимого [rule] также свеж относительно ключей
+    замыканий. Это свойство сырой позиции, а не утверждение об образах
+    целевой подстановки запроса. *)
 Corollary hm_family_reachable_rule_fresh :
     forall e t root_old root_level root_alpha root_rho
       B ctx (env : environment B) old level alpha rho
@@ -1196,20 +1355,23 @@ Proof.
   exact Shape.
 Qed.
 
-(** Каждый ключ сырого стека непосредственно хранится в окружении одного
-    из его замыканий. *)
+(** Каждый ключ сырого стека хранится в одном из его замыканий:
+    либо в окружении, либо в буквальной голове. *)
 Lemma hm_family_raw_key_has_closure :
     forall names locals, hm_family_raw_fact_stack names locals ->
     forall key, In key names ->
-    exists c, In c locals /\
-      exists b, RF.closure_env c b = EVar key.
+    exists c, In c locals /\ hm_family_closure_key c key.
 Proof.
   intros names locals Stack. induction Stack; intros sought Member.
   - contradiction.
   - simpl in Member. destruct Member as [Equal|Member].
-    + subst sought. eexists. split; [now left|]. exists b. exact H0.
-    + destruct (IHStack sought Member) as [c [InC [x Key]]].
-      exists c. split; [now right|]. now exists x.
+    + subst sought. eexists. split; [now left|]. now left; exists b.
+    + destruct (IHStack sought Member) as [c [InC Key]].
+      exists c. split; [now right|exact Key].
+  - simpl in Member. destruct Member as [Equal|Member].
+    + subst sought. exists c. split; [now left|now right].
+    + destruct (IHStack sought Member) as [c' [InC Key]].
+      exists c'. split; [now right|exact Key].
 Qed.
 
 (** Свежесть относительно полного контекста влечёт свежесть относительно
@@ -1223,12 +1385,12 @@ Lemma hm_family_context_fresh_raw_stack :
 Proof.
   intros names locals ctx key Stack Context Fresh Member.
   destruct (hm_family_raw_key_has_closure names locals Stack key Member)
-    as [c [InC [b Key]]].
+    as [c [InC Key]].
   eapply (Fresh c); [rewrite Context; apply in_or_app; now left|exact Key].
 Qed.
 
-(** Позиция имеет упорядоченную историю мономорфных λ-фактов и точных
-    производных [let] поверх исходной программы. *)
+(** Позиция хранит упорядоченный префикс над статической программой:
+    мономорфные λ-факты, точные производные [let] и предоставленные кадры. *)
 Definition hm_family_position_origin (p : guided_indexed_position) : Prop :=
   exists names locals,
     hm_family_position_context p = locals ++ hm_context /\

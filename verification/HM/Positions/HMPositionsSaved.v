@@ -10,7 +10,11 @@ Require Rule.RuleFormulas.
 
 Module RF := RuleFormulas.
 
-(** * Сохранённая среда в индексированных фазах HM *)
+(** * Сохранённая среда в индексированных фазах HM
+
+    Условия чтения параметризованы подстановкой. Для открытой среды
+    [HMInvariantTargetNames] применяет их к целевому решению и к оценкам,
+    совпадающим с ним ниже границы позиции. *)
 
 (** Для типизации требуется весь активный стек имён. Поиск индекса может
     рекурсивно рассматривать любой суффикс этого стека. Остальные атомы
@@ -150,17 +154,33 @@ Proof.
   - destruct Fact. split; eauto.
 Qed.
 
+(** Во внешней схеме после специализации кванторов нет цели. *)
+Lemma hm_saved_supplied_back :
+    forall B (d : RF.clause B) key,
+    hm_supplied_binding key d ->
+    forall names old level env alpha pred target,
+      hm_saved_back names old level env alpha d pred target.
+Proof.
+  intros B d. induction d; intros key Shape names old level env alpha pred
+    target; cbn [hm_supplied_binding hm_saved_back] in *;
+    try contradiction; eauto.
+Qed.
+
 (** Любая локальная клауза сырого стека имеет фактную схему с собственным
-    внешним связанным ключом; статический хвост здесь не рассматривается. *)
+    ключом; статический хвост здесь не рассматривается. *)
 Lemma hm_saved_raw_member_fact :
     forall names locals, hm_family_raw_fact_stack names locals ->
     forall c, In c locals ->
-    exists b, hm_binder_fact_tree b (RF.closure_clause c).
+    (exists b, hm_binder_fact_tree b (RF.closure_clause c)) \/
+    (exists key, hm_supplied_binding key (RF.closure_clause c)).
 Proof.
-  intros names locals Stack. induction Stack; intros c Member.
+  intros names locals Stack. induction Stack; intros selected Member.
   - contradiction.
   - simpl in Member. destruct Member as [Equal|Member].
-    + subst c. simpl. now exists b.
+    + subst selected. simpl. now left; exists b.
+    + now apply IHStack.
+  - simpl in Member. destruct Member as [<-|Member].
+    + now right; exists key.
     + now apply IHStack.
 Qed.
 
@@ -365,18 +385,19 @@ Proof.
   - intros E. unfold hm_lookup, hm_typeof in E. discriminate.
 Qed.
 
-(** Совместная индукция по всем реальным индексированным переходам.
-    Утверждение не предполагает успешного поиска, готового replay
-    или существования ответа. *)
-Theorem hm_saved_origin_reachable :
-    forall e t old level alpha rho,
-    symbolic_canonical_shape old alpha ->
-    forall p, hm_indexed_family e t old level alpha rho p ->
-      hm_saved_origin p.
+(** Чтение в каноническом входе сохраняется, если оно уже выполнено
+    в корне и на пути поддерживается свежесть кадров. В частности,
+    переход к запросу [rule] не меняет [alpha], даже когда меняет цель.
+    Для сырой среды, читаемой только при [rho], нужен отдельный
+    результат о целевом чтении. *)
+Theorem hm_saved_origin_path :
+    forall root, hm_family_input_canonical root ->
+    hm_saved_origin root ->
+    (forall p, hm_indexed_reachable root p -> hm_family_position_fresh p) ->
+    forall p, hm_indexed_reachable root p -> hm_saved_origin p.
 Proof.
-  intros e t old level alpha rho Canon p Reach.
-  unfold hm_indexed_family in Reach. induction Reach.
-  - apply hm_saved_origin_root.
+  intros root Canon Root FreshPath p Reach. induction Reach.
+  - exact Root.
   - destruct H.
     + destruct IHReach as [names [locals [Context [Origin [pending Goal]]]]].
       cbn [hm_saved_focus hm_saved_goal] in Goal |- *.
@@ -385,8 +406,7 @@ Proof.
     + destruct IHReach as [names [locals [Context [Origin [pending Goal]]]]].
       cbn [hm_saved_focus hm_saved_goal] in Goal |- *.
       destruct Goal as [Left Right].
-      pose proof (hm_family_reachable_input_canonical e t old level alpha rho
-        Canon _ Reach) as Input.
+      pose proof (hm_family_path_input_canonical root Canon _ Reach) as Input.
       cbn [hm_family_input_canonical] in Input.
       exists names, locals. split; [exact Context|].
       split; [exact Origin|]. exists pending.
@@ -406,12 +426,11 @@ Proof.
     + destruct IHReach as [names [locals [Context [Origin [pending Goal]]]]].
       cbn [hm_saved_focus hm_saved_goal] in Goal |- *.
       exists names, locals. repeat split; auto.
-      exists (Some (old0, S l)). apply Goal.
+      exists (Some (old, S l)). apply Goal.
     + destruct IHReach as [names [locals [Context [Origin [pending Goal]]]]].
       cbn [hm_saved_goal] in Goal.
       destruct Goal as [key [b [typ [Pending [Shape [Key Body]]]]]].
-      pose proof (hm_family_reachable_position_fresh e t old level alpha rho
-        _ Reach) as Fresh.
+      pose proof (FreshPath _ Reach) as Fresh.
       cbn [hm_family_position_fresh hm_family_goal_fresh] in Fresh.
       destruct Fresh as [_ [[b' [typ' [key' [Shape' [Key' Fresh]]]]] _]].
       rewrite Shape in Shape'. unfold binding_fact in Shape'.
@@ -435,19 +454,21 @@ Proof.
       * exists names, locals. split; [exact Context|]. split; [exact Origin|].
         cbn [hm_saved_focus]. split; [exact Goal|].
         pose proof (hm_family_origin_is_raw names locals Origin) as Raw.
-        destruct (hm_saved_raw_member_fact names locals Raw _ Local) as [b Fact].
-        eapply hm_saved_fact_back. exact Fact.
+        destruct (hm_saved_raw_member_fact names locals Raw _ Local)
+          as [[b Fact]|[key Scheme]].
+        -- eapply hm_saved_fact_back. exact Fact.
+        -- eapply hm_saved_supplied_back. exact Scheme.
       * unfold hm_context in Static.
         apply in_map_iff in Static.
         destruct Static as [program_clause [Equal Program]].
         exists names, locals. split; [exact Context|]. split; [exact Origin|].
         cbn [hm_saved_focus]. split; [exact Goal|].
-        change (hm_saved_back names old0 l
+        change (hm_saved_back names old l
           (RF.closure_env {| RF.closure_binders := C;
-            RF.closure_clause := d; RF.closure_env := ce |}) alpha0
+            RF.closure_clause := d; RF.closure_env := ce |}) alpha
           (RF.closure_clause {| RF.closure_binders := C;
             RF.closure_clause := d; RF.closure_env := ce |})
-          p (instantiate env t0)).
+          p (instantiate env t)).
         rewrite <- Equal. simpl.
         apply hm_saved_program_back; assumption.
     + destruct IHReach as [names [locals [Context [Origin [Target Back]]]]].
@@ -474,8 +495,7 @@ Proof.
     + destruct IHReach as [names [locals [Context [Origin [pending Goal]]]]].
       cbn [hm_saved_goal] in Goal.
       destruct Goal as [key [b [typ [Pending [Shape [Key [Query Body]]]]]]].
-      pose proof (hm_family_reachable_position_fresh e t old level alpha rho
-        _ Reach) as Fresh.
+      pose proof (FreshPath _ Reach) as Fresh.
       cbn [hm_family_position_fresh hm_family_goal_fresh] in Fresh.
       destruct Fresh as
         [_ [_ [_ [b' [typ' [key' [Shape' [Key' Fresh]]]]]]]].
@@ -488,7 +508,7 @@ Proof.
       { eapply (hm_family_context_fresh_raw_stack names locals ctx key);
           [exact (hm_family_origin_is_raw names locals Origin)|exact Context|exact Fresh]. }
       subst d.
-      destruct (hm_prepare_open_binding B env old0 l alpha0 q n a b typ
+      destruct (hm_prepare_open_binding B env old l alpha q n a b typ
         vs a' d' matching H0) as [opened Prepared].
       subst d'. cbn [hm_family_position_context] in Context.
       exists (key :: names),
@@ -504,6 +524,21 @@ Proof.
       * cbn [hm_saved_focus]. exists None.
         eapply hm_saved_goal_absorption; [|exact Body].
         eapply hm_family_refinement_absorbs_input; eauto.
+Qed.
+
+(** Пустой исходный стек — частный случай сохранения среды по пути. *)
+Theorem hm_saved_origin_reachable :
+    forall e t old level alpha rho,
+    symbolic_canonical_shape old alpha ->
+    forall p, hm_indexed_family e t old level alpha rho p ->
+      hm_saved_origin p.
+Proof.
+  intros e t old level alpha rho Canon p Reach.
+  eapply hm_saved_origin_path with
+    (root := Guided_indexed_goal Empty_set hm_context closed_environment
+      old level alpha rho (hm_query e t)); [exact Canon| | |exact Reach].
+  - apply hm_saved_origin_root.
+  - apply hm_family_reachable_position_fresh.
 Qed.
 
 (** В каждом достижимом атоме типизации список имён в каноническом входе

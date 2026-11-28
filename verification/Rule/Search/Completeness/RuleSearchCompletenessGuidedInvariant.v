@@ -1,8 +1,8 @@
-From Stdlib Require Import List Arith Lia.
+From Stdlib Require Import List Arith Lia Sorting.Permutation.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Pure.PureSolution
-  Pure.Uniform.PureUniform
+   Pure.Uniform.PureUniform Pure.Uniform.PureUniformTransport
   Rule.Search.Completeness.RuleSearchCompleteness
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU.
@@ -32,7 +32,14 @@ Module RS := RuleSearch.
     выбираются направляющее решение и его факторизация, а затем
     рассматриваются совместимые с этим выбором канонические результаты.
     Различаются также условия на вход и свежесть. Само это сравнение
-    определений не устанавливает импликацию между инвариантами. *)
+    определений не устанавливает импликацию между инвариантами.
+
+    В индексированных позициях вход и целевое решение разделены. Для
+    полноты достаточно протокола, который сохраняет принадлежность
+    семейству на обычных рёбрах и предъявляет нужное ребро запроса в
+    локальном контракте. Полная замкнутость с локальным инвариантом даёт
+    такой протокол, но для его построения не нужно принимать все
+    произвольные направляющие выборы. *)
 
 (** Поточечное поглощение без равенства функций. *)
 Definition guided_absorbs (rho alpha : variable -> runtime_term) : Prop :=
@@ -334,13 +341,27 @@ Qed.
     также различаются; из одного лишь сравнения определений не следует
     заявлять общую импликацию между их инвариантами. *)
 
+(** Типизированная позиция хранит отдельно канонический вход и цель.
+    Обратный фокус хранит уже инстанцированный в окружении вызывающего
+    атома runtime-терм; повторное инстанцирование не выполняется. *)
+Inductive guided_indexed_position : Type :=
+| Guided_indexed_goal : forall B, RF.context -> environment B -> nat -> nat ->
+    (variable -> runtime_term) -> (variable -> runtime_term) ->
+    RF.goal B -> guided_indexed_position
+| Guided_indexed_back : forall B, RF.context -> environment B -> nat -> nat ->
+    (variable -> runtime_term) -> (variable -> runtime_term) ->
+    RF.clause B -> nat -> runtime_term -> guided_indexed_position.
+
 (** Локальный контракт при фиксированном входе [alpha] и фиксированной
     целевой оценке [rho]. Квантор по [alpha] здесь отсутствует, но по
-    результатам подготовки и исходным выводам он сохраняется. Выбор [pi]
-    и [delta] по-прежнему предшествует универсальной квантификации по
-    совместимым [mu] и [gamma]. Инвариант семейства требует этот контракт
-    для каждой принадлежащей семейству позиции правила со своим входом. *)
-Definition guided_indexed_local_rule {B} (q : RF.goal B) n
+    результатам подготовки и исходным выводам он сохраняется. Один выбор
+    [pi] и [delta] даёт и принадлежность позиции запроса [selected],
+    и вывод меньшего ранга. Этот же выбор должен обслужить все [mu] и
+    [gamma], удовлетворяющие условиям продолжения; их существование здесь
+    не предполагается. При переходе к запросу входом остаётся [alpha],
+    тогда как новой целью становится [pi]. *)
+Definition guided_indexed_local_rule_for (selected : guided_indexed_position -> Prop)
+    {B} (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
     (k : RF.goal B) (ctx : RF.context) (env : environment B)
     old level (alpha rho : variable -> runtime_term) : Prop :=
@@ -372,6 +393,7 @@ Definition guided_indexed_local_rule {B} (q : RF.goal B) n
       (marked_solution_context pi (marked_translate_context ctx)) B
       (solution_environment pi env)
       (marked_solution_goal pi (marked_translate_goal q)) /\
+    selected (Guided_indexed_goal B ctx env (old + n) level alpha pi q) /\
     forall m mu p gamma bmu hmu rmu,
     old + n <= m -> symbolic_canonical_shape m mu ->
     SI.symbolic_factor old mu alpha mu ->
@@ -396,16 +418,11 @@ Definition guided_indexed_local_rule {B} (q : RF.goal B) n
         (marked_solution_goal beta
           (marked_solution_goal mu (marked_translate_goal k))).
 
-(** Типизированная позиция хранит отдельно канонический вход и цель.
-    Обратный фокус хранит уже инстанцированный в окружении вызывающего
-    атома runtime-терм; повторное инстанцирование не выполняется. *)
-Inductive guided_indexed_position : Type :=
-| Guided_indexed_goal : forall B, RF.context -> environment B -> nat -> nat ->
-    (variable -> runtime_term) -> (variable -> runtime_term) ->
-    RF.goal B -> guided_indexed_position
-| Guided_indexed_back : forall B, RF.context -> environment B -> nat -> nat ->
-    (variable -> runtime_term) -> (variable -> runtime_term) ->
-    RF.clause B -> nat -> runtime_term -> guided_indexed_position.
+(** Эта версия локального контракта не проверяет принадлежность позиции
+    выбранного запроса. Если семейство полностью замкнуто, принадлежность
+    можно затем вывести из соответствующего индексированного ребра. *)
+Definition guided_indexed_local_rule {B} :=
+  @guided_indexed_local_rule_for (fun _ => True) B.
 
 (** Чистое символическое уточнение без упоминания хранилищ или исполнения:
     выходная каноническая подстановка продолжает вход, а одна scoped-оценка
@@ -562,3 +579,233 @@ Definition guided_indexed_invariant (A : guided_indexed_family) : Prop :=
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B)) k,
   A (Guided_indexed_goal B ctx env old level alpha rho (RF.GRule q n a d k)) ->
   guided_indexed_local_rule q n a d k ctx env old level alpha rho.
+
+(** Среди индексированных рёбер из [GRule] приход в тот же контекст
+    отличает запрос от продолжения: продолжение добавляет производную. *)
+Definition guided_indexed_query_edge
+    (parent child : guided_indexed_position) : Prop :=
+  match parent, child with
+  | Guided_indexed_goal _ ctx _ _ _ _ _ (RF.GRule _ _ _ _ _),
+    Guided_indexed_goal _ ctx' _ _ _ _ _ _ => ctx = ctx'
+  | _, _ => False
+  end.
+
+(** Лексический стек действительно вырастает при добавлении производной. *)
+Lemma guided_indexed_context_push_neq :
+    forall (c : RF.closure) ctx, ctx <> c :: ctx.
+Proof.
+  intros c ctx E. apply (f_equal (@length RF.closure)) in E. simpl in E. lia.
+Qed.
+
+(** Семейство замкнуто по всем рёбрам, кроме произвольного выбора [pi]
+    для запроса [rule]. Локальный контракт предъявляет принадлежащую
+    семейству позицию для своей конкретной направляющей оценки. *)
+Record guided_indexed_protocol (A : guided_indexed_family) : Prop := {
+  guided_indexed_follow : forall parent child, A parent ->
+    guided_indexed_step parent child ->
+    ~ guided_indexed_query_edge parent child -> A child;
+  guided_indexed_choose :
+    forall B ctx (env : environment B) old level alpha rho q n
+      (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B)) k,
+    A (Guided_indexed_goal B ctx env old level alpha rho (RF.GRule q n a d k)) ->
+    guided_indexed_local_rule_for A q n a d k ctx env old level alpha rho
+}.
+
+(** Прежние условия полного замыкания остаются достаточными: выбранный
+    чистый вывод запроса образует одно из разрешённых рёбер. *)
+Lemma guided_indexed_protocol_from_closed :
+    forall A, guided_indexed_closed A -> guided_indexed_invariant A ->
+    guided_indexed_protocol A.
+Proof.
+  intros A Closed Invariant. constructor.
+  - intros parent child Parent Step _. exact (Closed _ _ Parent Step).
+  - intros B ctx env old level alpha rho q n a d k Parent.
+    unfold guided_indexed_local_rule_for.
+    intros Ctx Env Goal Canon vs a' d' matching Prepare bound hq hk rq rk
+      Bound Scoped Abs Query Cont.
+    destruct (Invariant B ctx env old level alpha rho q n a d k Parent
+      Ctx Env Goal Canon vs a' d' matching Prepare bound hq hk rq rk
+      Bound Scoped Abs Query Cont) as
+      (pi & delta & bpi & hpi & rpi & Pi & Delta & Bpi & Rpi & PiAbs &
+       Factor & PiQuery & _ & Continue).
+    exists pi, delta, bpi, hpi, rpi. split; [exact Pi|].
+    split; [exact Delta|]. split; [exact Bpi|]. split; [exact Rpi|].
+    split; [exact PiAbs|]. split; [exact Factor|]. split; [exact PiQuery|].
+    split; [|exact Continue].
+    eapply Closed; [exact Parent|]. eapply GI_rule_query; eauto.
+    pose proof ((proj1 ranked_uniform_erase) _ _ _ _ _ _ _ _ PiQuery) as U.
+    rewrite erase_solution_context, erase_marked_translate_context,
+      (proj1 erase_marked_solution), (proj1 erase_marked_translate) in U.
+    exact ((proj1 bounded_uniform_forget) _ _ _ _ _ _ _ U).
+Qed.
+
+(** * Перестановка контекста в символическом протоколе
+
+    Перенос относится к чистым выводам и индексированным переходам.
+    Он не сравнивает трассы или порядок перечисления ответов. *)
+
+(** Выбранное замыкание остаётся доступным после перестановки в обычном
+    равномерном выводе; окружение и формула не меняются. *)
+Local Lemma guided_uniform_context_permutation :
+  forall n l ctx ctx' B (env : environment B) g,
+  Permutation ctx ctx' ->
+  uniform n l ctx B env g -> uniform n l ctx' B env g.
+Proof.
+  intros n l ctx ctx' B env g Perm U.
+  eapply (proj1 lifting_uniform_pointwise_mutual); [exact U| |reflexivity].
+  split; intros [C d ce] Member; eexists; split;
+    [eapply Permutation_in; [exact Perm|exact Member]|constructor; reflexivity|
+     eapply Permutation_in; [apply Permutation_sym; exact Perm|exact Member]|
+     constructor; reflexivity].
+Qed.
+
+(** Тот же перенос в помеченном выводе сохраняет и высоту, и ранг. *)
+Local Lemma guided_ranked_context_permutation :
+  forall h r n l ctx ctx' B (env : environment B) g,
+  Permutation ctx ctx' ->
+  ranked_uniform h r n l ctx B env g -> ranked_uniform h r n l ctx' B env g.
+Proof.
+  intros h r n l ctx ctx' B env g Perm U.
+  eapply (proj1 ranked_uniform_pointwise_mutual); [exact U| |reflexivity].
+  split; intros [C d ce] Member; eexists; split;
+    [eapply Permutation_in; [exact Perm|exact Member]|constructor; reflexivity|
+     eapply Permutation_in; [apply Permutation_sym; exact Perm|exact Member]|
+     constructor; reflexivity].
+Qed.
+
+(** Контекст индексированной позиции, без остальных полей. *)
+Local Definition guided_indexed_context (p : guided_indexed_position) :=
+  match p with
+  | Guided_indexed_goal _ ctx _ _ _ _ _ _
+  | Guided_indexed_back _ ctx _ _ _ _ _ _ _ _ => ctx
+  end.
+
+(** Замена контекста сохраняет все остальные поля, включая обе оценки. *)
+Local Definition guided_indexed_with_context
+    (p : guided_indexed_position) (ctx' : RF.context) :=
+  match p with
+  | Guided_indexed_goal B _ env old l alpha rho g =>
+      Guided_indexed_goal B ctx' env old l alpha rho g
+  | Guided_indexed_back B _ env old l alpha rho d pred t =>
+      Guided_indexed_back B ctx' env old l alpha rho d pred t
+  end.
+
+(** В переставленном контексте воспроизводится каждое ненаправляющее
+    ребро. При добавлении кадра в обеих позициях добавляется буквально
+    одно и то же замыкание, в том числе для производной [rule]. *)
+Local Lemma guided_indexed_follow_permutation :
+  forall parent child, guided_indexed_step parent child ->
+  ~ guided_indexed_query_edge parent child ->
+  forall ctx', Permutation (guided_indexed_context parent) ctx' ->
+  exists child_ctx',
+    Permutation (guided_indexed_context child) child_ctx' /\
+    guided_indexed_step (guided_indexed_with_context parent ctx')
+      (guided_indexed_with_context child child_ctx') /\
+    ~ guided_indexed_query_edge (guided_indexed_with_context parent ctx')
+      (guided_indexed_with_context child child_ctx').
+Proof.
+  intros parent child Step. destruct Step; intros NotQuery ctx' Perm;
+    cbn [guided_indexed_context guided_indexed_with_context
+      guided_indexed_query_edge] in *;
+    try solve [contradiction];
+    try solve [exists ctx'; split; [exact Perm|]; split;
+      [now constructor|tauto]].
+  - exists ctx'. split; [exact Perm|]. split; [|tauto].
+    eapply GI_and_r; [eassumption|].
+    eapply guided_uniform_context_permutation; [|eassumption].
+    now apply Permutation_map, Permutation_map.
+  - eexists. split; [apply perm_skip; exact Perm|].
+    split; [apply GI_implies|tauto].
+  - exists ctx'. split; [exact Perm|]. split; [|tauto].
+    apply GI_select. eapply Permutation_in; eassumption.
+  - eexists. split; [apply perm_skip; exact Perm|].
+    rewrite (SG.symbolic_derived_context_permutation _ _ _ _ _ _ _ _ _ _ Perm).
+    split; [|apply guided_indexed_context_push_neq].
+    assert (Transport : forall theta b,
+      uniform b l (solution_context theta (RuleSearchBridge.translate_context ctx))
+        B (solution_environment theta env)
+        (solution_goal theta (RuleTranslation.translate_goal q)) ->
+      uniform b l (solution_context theta (RuleSearchBridge.translate_context ctx'))
+        B (solution_environment theta env)
+        (solution_goal theta (RuleTranslation.translate_goal q))).
+    { intros theta b U. eapply guided_uniform_context_permutation; [|exact U].
+      now apply Permutation_map, Permutation_map. }
+    exact (GI_rule_continue B ctx' env old l alpha rho pi delta gamma
+      q n a d k vs a' d' matching m mu bound bpi H H0 H1 H2 H3 H4 H5 H6 H7
+      (Transport pi bpi H8) H9 H10 H11 (Transport mu bound H12)).
+Qed.
+
+(** Символическое семейство, проверяемое в перестановке контекста позиции.
+    Это перестановка только в свидетельстве принадлежности семейству;
+    исходная позиция подаётся в интерфейс полноты без изменений. *)
+Definition guided_indexed_permuted (A : guided_indexed_family)
+    (p : guided_indexed_position) : Prop :=
+  exists ctx', Permutation (guided_indexed_context p) ctx' /\
+    A (guided_indexed_with_context p ctx').
+
+(** Полный направляемый протокол переносится на фактический порядок клауз.
+    В частности, на выбранном ребре [rule] та же оценка остаётся
+    направляющей, а контракт продолжения сохраняет реальную производную. *)
+Theorem guided_indexed_protocol_permuted :
+  forall A, guided_indexed_protocol A ->
+  guided_indexed_protocol (guided_indexed_permuted A).
+Proof.
+  intros A [Follow Choose]. constructor.
+  - intros parent child [ctx' [Perm Parent]] Step NotQuery.
+    destruct (guided_indexed_follow_permutation _ _ Step NotQuery ctx' Perm)
+      as (child_ctx' & ChildPerm & Step' & NotQuery').
+    exists child_ctx'. split; [exact ChildPerm|].
+    eapply Follow; eassumption.
+  - intros B ctx env old l alpha rho q n a d k [ctx' [Perm Parent]].
+    cbn [guided_indexed_context guided_indexed_with_context] in Perm, Parent.
+    unfold guided_indexed_local_rule_for in *.
+    intros Ctx Env Goal Canon vs a' d' matching Prep bound hq hk rq rk
+      Bound Scope Abs Query Cont.
+    assert (Ctx' : RF.context_wf old l ctx').
+    { eapply Permutation_Forall; eassumption. }
+    assert (RankedPerm : forall theta,
+      Permutation (marked_solution_context theta (marked_translate_context ctx))
+        (marked_solution_context theta (marked_translate_context ctx'))).
+    { intro theta. now apply Permutation_map, Permutation_map. }
+    assert (Query' : ranked_uniform hq rq bound l
+      (marked_solution_context rho (marked_translate_context ctx')) B
+      (solution_environment rho env)
+      (marked_solution_goal rho (marked_translate_goal q))).
+    { eapply guided_ranked_context_permutation; [apply RankedPerm|exact Query]. }
+    assert (Cont' : let law := {| marked_binders := B;
+        marked_body := marked_law n (marked_translate_goal a)
+          (marked_translate_clause d); marked_env := env |} in
+      ranked_uniform hk rk bound l
+        (marked_solution_context rho (law :: marked_translate_context ctx')) B
+        (solution_environment rho env)
+        (marked_solution_goal rho (marked_translate_goal k))).
+    { cbn zeta. eapply guided_ranked_context_permutation; [|exact Cont].
+      apply Permutation_map, perm_skip. now apply Permutation_map. }
+    destruct (Choose B ctx' env old l alpha rho q n a d k Parent Ctx'
+      Env Goal Canon vs a' d' matching Prep bound hq hk rq rk Bound Scope
+      Abs Query' Cont') as
+      (pi & delta & bp & hp & rp & Pi & Delta & BP & RP & PiAbs &
+        Factor & PiQuery & Selected & Continue).
+    exists pi, delta, bp, hp, rp.
+    split; [exact Pi|]. split; [exact Delta|]. split; [exact BP|].
+    split; [exact RP|]. split; [exact PiAbs|]. split; [exact Factor|].
+    split.
+    { eapply guided_ranked_context_permutation; [|exact PiQuery].
+      apply Permutation_sym, RankedPerm. }
+    split; [now exists ctx'|].
+    intros m mu p gamma bmu hmu rmu M MuCanon MuFactor P Gamma GammaFactor
+      GammaAbs Fresh MuQuery.
+    assert (MuQuery' : ranked_uniform hmu rmu bmu l
+      (marked_solution_context mu (marked_translate_context ctx')) B
+      (solution_environment mu env)
+      (marked_solution_goal mu (marked_translate_goal q))).
+    { eapply guided_ranked_context_permutation; [apply RankedPerm|exact MuQuery]. }
+    destruct (Continue m mu p gamma bmu hmu rmu M MuCanon MuFactor P
+      Gamma GammaFactor GammaAbs Fresh MuQuery') as (bc & hc & rc & Bc & Mc &
+        Rank & Ranked).
+    exists bc, hc, rc. split; [exact Bc|]. split; [exact Mc|].
+    split; [exact Rank|].
+    rewrite (SG.symbolic_derived_context_permutation _ _ _ _ _ _ _ _ _ _ Perm).
+    eapply guided_ranked_context_permutation; [|exact Ranked].
+    apply Permutation_map, perm_skip, Permutation_sym, RankedPerm.
+Qed.

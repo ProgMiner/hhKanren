@@ -1,4 +1,4 @@
-From Stdlib Require Import List.
+From Stdlib Require Import List Sorting.Permutation.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Rule.RuleFormulas
@@ -31,7 +31,9 @@ Module RD := RulePreparationDerive.
     символическая свежесть не возникает автоматически из их произвольного
     выбора. [LVar] обозначает логическую, [EVar] — eigen-переменную,
     [BVar] — связанную переменную; значения окружения и образы подстановок
-    являются runtime-термами. *)
+    являются runtime-термами. Поддержка контекста учитывает его клаузы
+    и их окружения; для обобщения имеет значение принадлежность имени
+    этой поддержке, а не порядок выбора клауз при исполнении. *)
 
 (** Список свободных логических имён образа терма при [theta] и
     лексическом окружении: [LVar] раскрывается подстановкой, [BVar] —
@@ -102,8 +104,10 @@ Definition symbolic_context_support (theta : variable -> runtime_term)
     К заключению сначала применяется образ [matching], затем [theta].
 
     Это определение не предполагает ни состояния, ни исполнения и само
-    не устанавливает истинность или выводимость производной. Достаточность
-    её для продолжения — отдельная гипотеза символического интерфейса. *)
+    не устанавливает истинность или выводимость производной. Использование
+    этой клаузы в выводе продолжения требует отдельного контракта: для
+    общего Rule он предъявляется в теореме полноты, а для HM доказывается
+    на достижимых позициях. *)
 Definition symbolic_derived {B} (theta : variable -> runtime_term)
     (matching : variable -> option runtime_term)
     (env : environment B) (q a : RF.goal B) (d : RF.clause B)
@@ -121,6 +125,34 @@ Definition symbolic_derived {B} (theta : variable -> runtime_term)
     | None => LVar x | Some t => t end in
   RD.close_many quantified
     (RD.sigma_subst_clause theta (RD.sigma_subst_clause image d)).
+
+(** Перестановка старых клауз меняет лишь порядок перечисления их
+    поддержки. Вычитание проверяет принадлежность, поэтому список
+    обобщаемых имён и закрытая производная буквально те же. *)
+Lemma symbolic_derived_context_permutation :
+  forall B theta matching (env : environment B) q a d vs ctx ctx',
+  Permutation ctx ctx' ->
+  symbolic_derived theta matching env q a d vs ctx =
+  symbolic_derived theta matching env q a d vs ctx'.
+Proof.
+  intros B theta matching env q a d vs ctx ctx' Perm.
+  assert (Same : forall x,
+    In x (symbolic_context_support theta ctx) <->
+    In x (symbolic_context_support theta ctx')).
+  { intros x. unfold symbolic_context_support. rewrite !in_flat_map.
+    split; intros (c & Member & Support); exists c; split; try exact Support.
+    - exact (Permutation_in _ Perm Member).
+    - exact (Permutation_in _ (Permutation_sym Perm) Member). }
+  assert (Minus : forall xs,
+    RD.list_minus xs (symbolic_context_support theta ctx) =
+    RD.list_minus xs (symbolic_context_support theta ctx')).
+  { intro xs. unfold RD.list_minus. apply filter_ext. intro x.
+    specialize (Same x).
+    destruct (in_dec variable_eq_dec x (symbolic_context_support theta ctx)),
+      (in_dec variable_eq_dec x (symbolic_context_support theta ctx'));
+      [reflexivity|tauto|tauto|reflexivity]. }
+  unfold symbolic_derived. now rewrite Minus.
+Qed.
 
 (** Список имён символического терма совпадает со списком реализации, в том
     числе по порядку и кратности. *)
@@ -167,7 +199,8 @@ Qed.
 
 (** Мост к конкретному [derive_ctx]: [theta] берётся как каноническая
     нормальная подстановка нормализуемого промежуточного хранилища, а
-    [matching] — как функция его аргумента [sigma] по видимым записям.
+    [matching] — как чтение записей отдельного хранилища [sigma],
+    передаваемого как результат сопоставления.
     Доказательство переписывает списки имён и использует совпадение
     нормализации с подстановкой в программную формулу.
 

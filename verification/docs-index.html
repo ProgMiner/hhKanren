@@ -10,10 +10,10 @@
 <main style="max-width: 65em; margin: 2em auto; padding: 0 1em; line-height: 1.55">
 <h1>Путеводитель по формализации FOHH</h1>
 
-<p>Путеводитель группирует производственные модули формализации по каталогам; каждый пункт соответствует одному файлу. Тесты не включены. Семантическая корректность Rule и условная полнота — разные направления; формализация не объявляет достигнутой полную цель об эквивалентности вывода типов Хиндли — Милнера.</p>
+<p>Путеводитель группирует модули формализации по каталогам; каждый пункт соответствует одному файлу. Для общей конструкции Rule корректность ответа и условная полнота поиска — разные результаты. Для программы Хиндли — Милнера доказана эквивалентность декларативной типизации, общезначимости и представления фиксированного решения в поиске в точной области, описанной в главе Declarative.</p>
 <p>Группировка сохраняет структуру каталогов, а не изображает линейный порядок импортов: между разделами есть перекрёстные зависимости. Для математического чтения после оснований Pure и определений Rule полезно познакомиться с RuleSearch.v и RuleSearchBridge.v, затем с синтаксическим сведением и производными правилами, перейти к RuleSearchSoundness.v и завершить основную линию разделом Completeness. Остальные вспомогательные результаты Reduction и Search можно читать по мере необходимости.</p>
 
-<h2>Основания</h2>
+<h2>Корневой каталог — основания</h2>
 <ol>
 <li><a href="Terms.html">Terms.v</a> — термы, переменные и операции над ними.</li>
 <li><a href="Renaming.html">Renaming.v</a> — переименование eigen-переменных и его свойства.</li>
@@ -70,6 +70,7 @@
 <li><a href="Pure.Uniform.PureUniformCut.html">PureUniformCut.v</a> — сечение равномерных выводов.</li>
 <li><a href="Pure.Uniform.PureUniformLemmaReuse.html">PureUniformLemmaReuse.v</a> — повторное использование выводов как лемм.</li>
 <li><a href="Pure.Uniform.PureUniformBoundedCut.html">PureUniformBoundedCut.v</a> — сечение с ограничениями на имена.</li>
+<li><a href="Pure.Uniform.PureUniformKripke.html">PureUniformKripke.v</a> — корректность прямого и обратного равномерного вывода в моделях Крипке без построения поискового ответа.</li>
 </ol>
 
 <h3>Herbrand — модель Эрбрана и логическая полнота</h3>
@@ -171,7 +172,7 @@
 
 <h4>Ranked — ранговые выводы и ограничения</h4>
 <ol>
-<li><a href="Rule.Reduction.Ranked.RuleReductionRankedConcrete.html">RuleReductionRankedConcrete.v</a> — общие оценки высоты факта с административными кванторами; конкретный пример находится в тестах.</li>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedConcrete.html">RuleReductionRankedConcrete.v</a> — общие оценки высоты факта с административными кванторами.</li>
 <li><a href="Rule.Reduction.Ranked.RuleReductionRankedAdministrativeCut.html">RuleReductionRankedAdministrativeCut.v</a> — Устранение кванторов конкретного факта чистым разрезом без оценки высоты.</li>
 <li><a href="Rule.Reduction.Ranked.RuleReductionRankedStructural.html">RuleReductionRankedStructural.v</a> — Граница наивной синтаксической меры числа конструкций rule.</li>
 <li><a href="Rule.Reduction.Ranked.RuleReductionRankedSyntax.html">RuleReductionRankedSyntax.v</a> — Помеченный язык и ранговые выводы для отслеживания происхождения Rule.</li>
@@ -215,13 +216,13 @@
 </ol>
 
 <h3>Search — поиск и условная полнота</h3>
-<p>RuleSearchBridge.v содержит перевод контекстов и сохранение корректности листа. Симуляция фрагмента без <code>GRule</code> вынесена в тесты. Корректность фактического Rule-ответа в RuleSearchSoundness.v использует также отдельное равномерное сведение и полноту чистого поиска; она не означает полноты Rule-поиска.</p>
-<p>Семантическая полнота ranked_wide предполагает корректность листа, <code>symbolic_invariant</code>, отдельный <code>ranked_symbolic_invariant_wide</code> и операционное <code>matching_well_formed</code>. Для каждого scoped-решения, моделирующего исходное хранилище и делающего переведённую секвенцию истинной во всех моделях Крипке при допустимых оценках, в каждом заданном исполнении имеется представляющий его ответ. Ответ может зависеть от решения и исполнения; ни общий ответ для всех решений, ни завершение потока не утверждаются.</p>
+<p>Перевод контекста сохраняет корректность листа. Корректность фактического Rule-ответа использует равномерное сведение и полноту чистого поиска, но не означает полноты Rule-поиска.</p>
+<p>Широкая ранговая теорема полноты предполагает корректность листа, символический инвариант, широкий ранговый контракт и операционную допустимость сопоставления. Для каждого scoped-решения, моделирующего исходное хранилище и делающего переведённую секвенцию общезначимой, в каждом заданном исполнении имеется представляющий его ответ. Ответ может зависеть от решения и исполнения; ни общий ответ для всех решений, ни завершение потока не утверждаются.</p>
 <ol>
 <li><a href="Rule.Search.RuleSearch.html">RuleSearch.v</a> — операционный поиск для формул с rule.</li>
 <li><a href="Rule.Search.RuleSearchBridge.html">RuleSearchBridge.v</a> — перевод замыканий и контекстов и сохранение корректности листа.</li>
 <li><a href="Rule.Search.RuleSearchSoundness.html">RuleSearchSoundness.v</a> — семантическая корректность фактического Rule-ответа в модели Крипке при условиях теоремы.</li>
-<li><a href="Rule.Search.RuleSearchRepresentedSemantic.html">RuleSearchRepresentedSemantic.v</a> — открытая общезначимость из фактического представляющего ответа и её связь с условной индексированной guided-полнотой для произвольной Rule-секвенции.</li>
+<li><a href="Rule.Search.RuleSearchRepresentedSemantic.html">RuleSearchRepresentedSemantic.v</a> — один представляющий ответ даёт общезначимость без guided-инварианта; в сформулированной здесь эквивалентности обратное направление опирается на направляющий протокол.</li>
 </ol>
 
 <h4>Freshness — свежесть имён</h4>
@@ -254,16 +255,16 @@
 <li><a href="Rule.Search.Completeness.RuleSearchCompletenessWideLifting.html">RuleSearchCompletenessWideLifting.v</a> — Широкий ранговый контракт и взаимный lifting с независимыми границами.</li>
 <li><a href="Rule.Search.Completeness.RuleSearchCompletenessWide.html">RuleSearchCompletenessWide.v</a> — Условная семантическая полнота для каждого допустимого решения и заданного исполнения.</li>
 <li><a href="Rule.Search.Completeness.RuleSearchCompletenessGuidedFactor.html">RuleSearchCompletenessGuidedFactor.v</a> — поточечная алгебра факторизации направляющих решений; существование ответа или подходящего выбора само по себе не выводится.</li>
-<li><a href="Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.html">RuleSearchCompletenessGuidedInvariant.v</a> — направляющий символический контракт и индексированное семейство позиций; отличие от широкого контракта не устанавливает импликации между ними.</li>
-<li><a href="Rule.Search.Completeness.RuleSearchCompletenessGuidedCompleteness.html">RuleSearchCompletenessGuidedCompleteness.v</a> — условная полнота для заданных решения и исполнения при корне, замкнутости, guided-инварианте и корректности сопоставления.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.html">RuleSearchCompletenessGuidedInvariant.v</a> — локальный направляющий контракт, индексированные позиции и протокол их переноса.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessGuidedCompleteness.html">RuleSearchCompletenessGuidedCompleteness.v</a> — условная полнота по направляющему протоколу и корректности сопоставления для заданных решения и исполнения.</li>
 </ol>
 
 <h2>HM — программа и направляемый инвариант</h2>
-<p>Математическую нить удобно читать через Program, Lexical и Positions, затем основы Constraints до HMConstraintsInduction включительно, после них Focus и остальные Constraints, далее Reconstruction, Cover, Invariant и Theorem. Разделы сгруппированы по каталогам, а не по порядку импортов; есть перекрёстные зависимости, в том числе от Focus и Constraints к отдельным результатам Lexical.</p>
+<p>Для операционной линии начните с Program, Lexical и Positions. Затем читайте построение ограничений вместе с разбором выводов в Focus, реконструкцию и покрытие продолжения let, после них — Invariant и Theorem. Разделы отражают математические задачи, а не порядок импортов: например, анализ Focus используется и в лексическом отражении. Декларативную линию можно начать независимо с синтаксиса и правил типизации в Declarative.</p>
 
 <h3>Program — программа и сопоставление</h3>
 <ol>
-<li><a href="HM.Program.HMProgram.html">HMProgram.v</a> — first-order представление программы HM: индексы де Брейна, мономорфные связывания λ и обобщение при let. Запрос принимает произвольные runtime-термы: принадлежность предполагаемым сортам выражений и типов не проверяется. Формального моста к Python или декларативной HM-типизации здесь нет.</li>
+<li><a href="HM.Program.HMProgram.html">HMProgram.v</a> — программа первого порядка с индексами де Брейна, мономорфным связыванием λ и обобщением при let. Запрос не проверяет сорт входных термов.</li>
 <li><a href="HM.Program.HMProgramMatching.html">HMProgramMatching.v</a> — локальное сопоставление атома HM и его успешность при условиях свежести; форма достижимых узлов остаётся отдельной предпосылкой.</li>
 <li><a href="HM.Program.HMProgramMatchingControl.html">HMProgramMatchingControl.v</a> — сохранение синтаксического инварианта всех программных ветвей и вывод операционной корректности подготовки сопоставления.</li>
 </ol>
@@ -285,7 +286,7 @@
 <h3>Positions — семейства и позиции</h3>
 <ol>
 <li><a href="HM.Positions.HMPositionsFresh.html">HMPositionsFresh.v</a> — свежесть ячейки exists относительно канонического входа до выбора ответа.</li>
-<li><a href="HM.Positions.HMPositionsIndexed.html">HMPositionsIndexed.v</a> — индексированные позиции с отдельными входом и целевой оценкой, включая переход от exists к rule и свежесть.</li>
+<li><a href="HM.Positions.HMPositionsIndexed.html">HMPositionsIndexed.v</a> — позиции с отдельными входом и целевой оценкой; предоставленные кадры допускают доказательное упорядочение без перестановки программы при исполнении.</li>
 <li><a href="HM.Positions.HMPositionsFamily.html">HMPositionsFamily.v</a> — синтаксический контроль прямых и обратных позиций и формы локальных связываний.</li>
 <li><a href="HM.Positions.HMPositionsRawContext.html">HMPositionsRawContext.v</a> — сохранение сырой корректности контекста, окружения и активной формулы достижимых позиций.</li>
 <li><a href="HM.Positions.HMPositionsSaved.html">HMPositionsSaved.v</a> — сохранённый стек имён в индексированных фазах типизации и поиска.</li>
@@ -389,15 +390,86 @@
 <li><a href="HM.Invariant.HMInvariantFrameSupport.html">HMInvariantFrameSupport.v</a> — ограничение сырой поддержки общих наблюдаемых кадров исходным локальным контекстом.</li>
 <li><a href="HM.Invariant.HMInvariantMatcher.html">HMInvariantMatcher.v</a> — точное значение одноарного matcher в позиции let при заданной успешной подготовке.</li>
 <li><a href="HM.Invariant.HMInvariantPrincipal.html">HMInvariantPrincipal.v</a> — локальное принципиальное решение расширенной системы и реконструкция запроса для достижимой позиции.</li>
-<li><a href="HM.Invariant.HMInvariantFinal.html">HMInvariantFinal.v</a> — соединение свежести, сопоставления, принципиального решения и покрытия в guided-инвариант минимального индексированного семейства.</li>
+<li><a href="HM.Invariant.HMInvariantFinal.html">HMInvariantFinal.v</a> — общий инвариант сырой формы позиции и направляющий контракт, когда канонический вход уже раскрывает список ключей.</li>
+<li><a href="HM.Invariant.HMInvariantTargetNames.html">HMInvariantTargetNames.v</a> — чтение ключей лексического стека целевой подстановкой, а не обязательно исходным хранилищем.</li>
+<li><a href="HM.Invariant.HMInvariantOpenEnvGround.html">HMInvariantOpenEnvGround.v</a> — жёсткое заполнение логических дыр среды let и устойчивость фактической производной.</li>
+<li><a href="HM.Invariant.HMInvariantOpenEnv.html">HMInvariantOpenEnv.v</a> — направляющий протокол для открытого аргумента среды; жёсткая специализация нужна только в доказательстве.</li>
 </ol>
 
 <h3>Theorem — семантический результат</h3>
-<p>Итоговая эквивалентность фиксирует scoped синтаксическую подстановку <code>rho</code>, моделирующую исходное хранилище. Открытая общезначимость означает, что после её применения истинность переведённого контекста в любой модели Крипке, мире и допустимой семантической оценке влечёт истинность переведённого HM-запроса. Она равносильна тому, что для каждого исполнения <code>tr</code> существует ответ, представляющий <code>rho</code> ниже исходной границы. Ответ может зависеть от подстановки и исполнения. При структурной корректности листа и нормализуемости хранилища отдельная гипотеза guided-инварианта не требуется. Это не завершение потока, не единственность главного типа и не эквивалентность декларативной системе HM.</p>
+<p>Здесь связываются семантика и исполнение самой программы HM. Для структурно корректного листа с нормализуемым хранилищем, предоставленными кадрами требуемой формы и фиксированной scoped-моделью хранилища, раскрывающей список ключей, направляющий протокол выводится, а не принимается как гипотеза. Отражение в декларативную типизацию требует ещё представимости окружения и типа; этот шаг относится к Declarative.</p>
 <ol>
-<li><a href="HM.Theorem.HMTheoremProgramKripke.html">HMTheoremProgramKripke.v</a> — условная guided-полнота HM в моделях Крипке и отдельная корректность фактического ответа без guided-инварианта.</li>
+<li><a href="HM.Theorem.HMTheoremProgramKripke.html">HMTheoremProgramKripke.v</a> — условная guided-полнота HM-запроса с пустым списком ключей и отдельная корректность ответа без guided-инварианта.</li>
 <li><a href="HM.Theorem.HMTheoremProgramKripkeBridge.html">HMTheoremProgramKripkeBridge.v</a> — вспомогательные семантические факты для связи ответов и открытой общезначимости, включая поточечное сравнение окружений.</li>
-<li><a href="HM.Theorem.HMTheoremProgramCompleteness.html">HMTheoremProgramCompleteness.v</a> — итоговая эквивалентность открытой общезначимости и существования представляющего ответа в каждом исполнении для фиксированной scoped-подстановки.</li>
+<li><a href="HM.Theorem.HMTheoremProgramCompleteness.html">HMTheoremProgramCompleteness.v</a> — общезначимость открытого запроса к предоставленным кадрам равносильна представлению фиксированного решения в каждом исполнении.</li>
+</ol>
+
+<h3>Declarative — декларативная типизация и её эквивалентность поиску</h3>
+<p>Главный результат относится к атомарному запросу с произвольными исходными runtime-термами <code>env</code>, <code>e</code> и <code>t</code>: ни один из них не обязан быть ground или заранее закодированным. Кадры <code>local</code>, их ключи и декларативное окружение Γ — отдельные параметры. В теореме об эквивалентности нужны предоставленные одноатомные кадры с различными ключами, корректный корневой лист и нормализуемое исходное хранилище. Одна фиксированная scoped-подстановка <code>rho</code> моделирует это хранилище; экземпляр <code>env</code> должен кодировать список ключей, а решённые кадры — представлять Γ. Поиск не обязан заранее считывать ключи и не создаёт предоставленные схемы.</p>
+<p>В итоговой форме не заданы ни декларативное выражение, ни монотип. Существование типизируемого в Γ экземпляра равносильно сортированности экземпляра <code>t</code> и наличию в каждом исполнении ответа, представляющего <code>rho</code> на всех уровнях логических имён с идентификаторами ниже исходной границы. Промежуточное семантическое условие — сортированность результата и общезначимость решённой секвенции во всех моделях Крипке, мирах и допустимых оценках. Ответ может зависеть от исполнения. Отдельная теорема восстанавливает типизацию уже из одного фактического представляющего ответа при тех же условиях представимости и сорта, но без предпосылок полноты поиска. Эквивалентность не утверждается для несортированных результатов; завершение поиска не доказано. Формализация не верифицирует исполнение, диагностику или порядок ответов Python-программы.</p>
+<p>Маршрут чтения: синтаксис, типизация и представление схем; затем Soundness для построения чистого вывода и Completeness для обратного отражения через ограничения, декодирование и сертификат. После кодированного случая с пустым Γ идут открытые шаблоны, жёсткие параметры и семантический мост для предоставленного Γ. Главный результат соединяет семантику и поиск для исходного атомарного запроса. Внешний forall читается после него как дополнительный результат для другой формы цели, а не как шаг его доказательства.</p>
+<ol>
+<li><a href="HM.Declarative.HMDeclarativeSyntax.html">HMDeclarativeSyntax.v</a> — выражения, монотипы, схемы первого ранга, обобщение и инстанцирование.</li>
+<li><a href="HM.Declarative.HMDeclarativeTyping.html">HMDeclarativeTyping.v</a> — независимые правила типизации HM, включая мономорфное связывание λ и обобщение при let.</li>
+<li><a href="HM.Declarative.HMDeclarativeTypeEncoding.html">HMDeclarativeTypeEncoding.v</a> — грамматика сортированных runtime-кодов типов с явной политикой eigen-листьев.</li>
+<li><a href="HM.Declarative.HMDeclarativeSubstitution.html">HMDeclarativeSubstitution.v</a> — свободные имена, конечные подстановки и перенос типизации при замене окружения.</li>
+<li><a href="HM.Declarative.HMDeclarativeEncoding.html">HMDeclarativeEncoding.v</a> — кодирование выражений, монотипов и подстановок в термы FOHH.</li>
+<li><a href="HM.Declarative.HMDeclarativeContext.html">HMDeclarativeContext.v</a> — представление схем фактными кадрами и поддержка мономорфного стека.</li>
+<li><a href="HM.Declarative.HMDeclarativeContextPoly.html">HMDeclarativeContextPoly.v</a> — поддержка полиморфных кадров: связанные кванторами имена не попадают в свободную поддержку.</li>
+<li><a href="HM.Declarative.HMDeclarativeLetBridge.html">HMDeclarativeLetBridge.v</a> — точный список кванторов фактической производной let при указанных условиях.</li>
+<li><a href="HM.Declarative.HMDeclarativeSubstitutionBridge.html">HMDeclarativeSubstitutionBridge.v</a> — связь экземпляров обобщения с подстановками на кодах, фиксирующими свободные имена окружения.</li>
+</ol>
+
+<h4>Soundness — от декларативного вывода к равномерному</h4>
+<ol>
+<li><a href="HM.Declarative.Soundness.HMDeclarativeSoundnessSemantic.html">HMDeclarativeSoundnessSemantic.v</a> — интерпретация имён типов runtime-термами и допустимость полученных свидетелей.</li>
+<li><a href="HM.Declarative.Soundness.HMDeclarativeSoundness.html">HMDeclarativeSoundness.v</a> — построение помеченного равномерного вывода из типизации и представленных кадров.</li>
+</ol>
+
+<h4>Completeness — от равномерного вывода к декларативному</h4>
+<p>Из заданного вывода извлекаются конечные уравнения. Их сортированная модель сохраняет нужные наблюдения; затем общее декодирование позволяет восстановить вывод HM, причём для всех использований одного let нужна одна обобщённая схема.</p>
+
+<h5>Constraints — сортировка и принципиальность ограничений</h5>
+<ol>
+<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRepair.html">HMDeclarativeCompletenessConstraintsRepair.v</a> — сортирующее стирание образов модели, сохраняющее типовые уравнения.</li>
+<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout.html">HMDeclarativeCompletenessConstraintsLayout.v</a> — типовые шаблоны и сортировка уравнений раскладки HM.</li>
+<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsPrincipal.html">HMDeclarativeCompletenessConstraintsPrincipal.v</a> — сортированность принципиального решения на заданной границе через факторизацию исправленной модели.</li>
+<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative.html">HMDeclarativeCompletenessConstraintsRelative.v</a> — относительная принципиальность при фиксированных портах.</li>
+<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsContext.html">HMDeclarativeCompletenessConstraintsContext.v</a> — свободные имена Γ как захваченные порты, определяющие поддержку кадров.</li>
+<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsObserved.html">HMDeclarativeCompletenessConstraintsObserved.v</a> — извлечение из рангового вывода сортированной модели, сохраняющей заданные типовые наблюдения.</li>
+<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsUnification.html">HMDeclarativeCompletenessConstraintsUnification.v</a> — принципиальная унификация конечных уравнений HM; этот параграф удобно читать после Decode.</li>
+</ol>
+
+<h5>Decode — декодирование типовых свидетелей</h5>
+<ol>
+<li><a href="HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecode.html">HMDeclarativeCompletenessDecode.v</a> — декодирование сортированного монотипа по прообразам его логических листьев.</li>
+<li><a href="HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance.html">HMDeclarativeCompletenessDecodeInstance.v</a> — восстановление конечной подстановки и экземпляра схемы с фиксированными свободными именами.</li>
+<li><a href="HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeReindex.html">HMDeclarativeCompletenessDecodeReindex.v</a> — расширение кодирования имён на конечную поддержку с сохранением защищённых кодов.</li>
+<li><a href="HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeFinite.html">HMDeclarativeCompletenessDecodeFinite.v</a> — единое декодирование слотов с буквальным сохранением кодов Γ и результата.</li>
+</ol>
+
+<p>После Constraints и Decode можно перейти к общей схеме, сертификату и отражению.</p>
+<ol>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessNormalization.html">HMDeclarativeCompletenessNormalization.v</a> — вспомогательные факты о сорте подставленных уравнений и неподвижности целевого кода.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessLawUse.html">HMDeclarativeCompletenessLawUse.v</a> — вспомогательные факты о сохранении типовых тегов при декодировании временных констант.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessSchemeTransfer.html">HMDeclarativeCompletenessSchemeTransfer.v</a> — перенос типизации продолжения на схему, допускающую все экземпляры прежней.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessCommon.html">HMDeclarativeCompletenessCommon.v</a> — принципиальные декларативные типы и общая схема для семейства использований.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessCertificate.html">HMDeclarativeCompletenessCertificate.v</a> — конечное типовое свидетельство и восстановление типизации по структуре ограничений.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompleteness.html">HMDeclarativeCompleteness.v</a> — обратное отражение помеченного вывода с кодированным результатом и представленным окружением.</li>
+</ol>
+
+<p>Далее применяем оба направления к кодированному запросу в пустом окружении.</p>
+<ol>
+<li><a href="HM.Declarative.HMDeclarativeClosedEquivalence.html">HMDeclarativeClosedEquivalence.v</a> — семантический мост от рангового вывода и тройная эквивалентность для кодированного запроса при фиксации свободных имён типа.</li>
+</ol>
+
+<h4>Open — открытые шаблоны, жёсткие параметры и произвольный атомарный запрос</h4>
+<ol>
+<li><a href="HM.Declarative.Open.HMDeclarativeOpen.html">HMDeclarativeOpen.v</a> — экземпляры произвольных шаблонов выражения и типа при пустом Γ.</li>
+<li><a href="HM.Declarative.Open.HMDeclarativeOpenEigen.html">HMDeclarativeOpenEigen.v</a> — декодирование типов с логическими и жёсткими листьями без смешения двух сортов имён.</li>
+<li><a href="HM.Declarative.Open.HMDeclarativeOpenContextKripke.html">HMDeclarativeOpenContextKripke.v</a> — эквивалентность общезначимости и декларативной типизации при представленном полиморфном Γ.</li>
+<li><a href="HM.Declarative.Open.HMDeclarativeOpenEquivalence.html">HMDeclarativeOpenEquivalence.v</a> — корректность отдельного фактического представляющего ответа и итоговая эквивалентность <code>hm_open_context_instance_iff_answer</code> для произвольных <code>env</code>, <code>e</code>, <code>t</code> с предоставленным Γ, без заранее заданного монотипа.</li>
+<li><a href="HM.Declarative.Open.HMDeclarativeOpenForall.html">HMDeclarativeOpenForall.v</a> — дополнительный результат для цели с внешним <code>forall</code>: связанные имена шаблона типа раскрываются свежими eigen-переменными, без изменения хранилища или выбора новой подстановки; ответ представляет её на исходной границе.</li>
 </ol>
 
 </main>

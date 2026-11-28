@@ -13,13 +13,15 @@ Module RS := RuleSearch.
 Module RB := RuleSearchBridge.
 Module RT := RuleTranslation.
 
-(** * Поиск HM и общезначимость в моделях Крипке
+(** * Условный семантический мост для пустого лексического префикса
 
     Направление полноты ниже условно: оно принимает индексированный
     guiding-инвариант HM как явную предпосылку. Семантическая корректность
     фактических ответов этого инварианта не предполагает. Эти утверждения
-    сами по себе не формулируют итоговую эквивалентность и не утверждают
-    завершения поиска. *)
+    относятся к [hm_query] с пустым списком ключей, а не к произвольному
+    аргументу среды. Общую эквивалентность с предоставленными кадрами
+    устанавливает [HMTheoremProgramCompleteness]. Пустой список ключей
+    не означает, что термы выражения и типа не содержат логических имён. *)
 
 (** При индексированном guiding-инварианте всякая трасса исполнения
     содержит ответ, представляющий заданное допустимое решение на всей
@@ -42,8 +44,10 @@ Theorem hm_program_guided_kripke_completeness :
 Proof.
   intros e t level s N rho tr Invariant WF Model Scoped Valid Exec.
   eapply guided_indexed_kripke_completeness; eauto using
-    hm_indexed_family_closed, hm_indexed_family_root,
-    hm_matching_root_well_formed.
+    guided_indexed_protocol_from_closed, hm_indexed_family_closed,
+    hm_indexed_family_root.
+  unfold hm_query in *.
+  apply hm_matching_root_well_formed; [apply hm_matching_program_safe|exact WF].
 Qed.
 
 (** Каждый уже выданный ответ семантически корректен во всех моделях

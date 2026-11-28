@@ -1,7 +1,8 @@
 From Stdlib Require Import List Arith.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNormal
-  HM.Program.HMProgram HM.Program.HMProgramMatching.
+  HM.Program.HMProgram HM.Program.HMProgramMatching
+  HM.Positions.HMPositionsIndexed.
 Require Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariants
@@ -18,10 +19,11 @@ Module ME := RuleSearchCompletenessMatchingEligibility.
 (** * Синтаксический контроль операционного поиска HM
 
     Инвариант рассматривает все программные ветви, а не только выбранный
-    чистый вывод. Сохранение переходами даёт недостающую предпосылку
-    предыдущего параграфа для структурно корректного корневого листа.
-    Это свойство подготовки сопоставления, а не утверждение о завершении,
-    существовании ответа или эквивалентности декларативной типизации. *)
+    чистый вывод. Сохранение переходами обеспечивает операционную
+    предпосылку сопоставления для структурно корректного корневого листа.
+    Предоставленные одноатомные схемы безопасны и при произвольном порядке
+    клауз. Это свойство подготовки сопоставления, а не существования
+    ответа; направляющий протокол HM доказывается отдельно. *)
 
 (** Фактная клауза не содержит тел правил; конъюнкция сохраняется,
     поскольку её ветви могут быть отдельно выбраны при обратном поиске. *)
@@ -291,31 +293,45 @@ Proof.
   repeat constructor; simpl; try exact I; repeat split; try exact I.
 Qed.
 
-(** Полная статическая программа HM и произвольный исходный запрос
-    типизации безопасны независимо от свободных переменных выражения. *)
-Lemma hm_matching_root_safe :
-    forall e t level s,
-    hm_matching_safe_tree
-      (RS.RLeaf hm_context closed_environment level (hm_query e t) s).
+(** Телескоп предоставленного связывания не содержит тел правил. *)
+Lemma hm_matching_supplied_fact :
+    forall B (d : RF.clause B) key,
+    hm_supplied_binding key d -> hm_matching_fact_clause d.
 Proof.
-  intros. simpl. split; [apply hm_matching_program_safe|exact I].
+  intros B d. induction d; intros key Shape; simpl in *;
+    try contradiction; eauto.
 Qed.
 
-(** Для любого структурно корректного корневого листа HM все реально
-    достижимые активные вызовы подготовки удовлетворяют глобальному
-    [matching_well_formed]. Вывод охватывает произвольные generative
-    запросы, состояния и допустимые оценки; продуктивность не требуется. *)
-Theorem hm_matching_root_well_formed :
-    forall e t level s,
-    RS.leaf_wf hm_context closed_environment level (hm_query e t) s ->
-    ME.matching_well_formed
-      (RS.RLeaf hm_context closed_environment level (hm_query e t) s).
+(** Добавление предоставленных схем не меняет безопасность программы. *)
+Lemma hm_matching_supplied_safe :
+    forall keys local, hm_supplied_stack keys local ->
+    hm_matching_safe_context (local ++ hm_context).
 Proof.
-  intros e t level s LeafWF.
+  intros keys local Stack.
+  unfold hm_matching_safe_context. apply Forall_app.
+  split; [|apply hm_matching_program_safe].
+  induction Stack; constructor; auto.
+  apply hm_matching_fact_safe. eapply hm_matching_supplied_fact; eauto.
+Qed.
+
+(** Синтаксическая безопасность контекста и структурная корректность
+    атомарного листа вместе дают [matching_well_formed] для всего
+    достижимого дерева. Три аргумента [typeof] могут быть открытыми
+    runtime-термами; ни типизация экземпляра, ни наличие ответа
+    не требуются. *)
+Theorem hm_matching_root_well_formed :
+    forall ctx e ns t level s,
+    hm_matching_safe_context ctx ->
+    RS.leaf_wf ctx closed_environment level (typeof e ns t) s ->
+    ME.matching_well_formed
+      (RS.RLeaf ctx closed_environment level (typeof e ns t) s).
+Proof.
+  intros ctx e ns t level s Safe LeafWF.
   eapply hm_matching_well_formed_from_operational_shape
     with (bound := next_id s).
   - simpl. split; [exact LeafWF|apply Nat.le_refl].
-  - intros u B ctx env world q n a d k state Reach Active.
+  - intros u B current env world q n a d k state Reach Active.
     eapply hm_matching_safe_active_prepare; [exact Active| |reflexivity].
-    eapply hm_matching_safe_reachable; [exact Reach|apply hm_matching_root_safe].
+    eapply hm_matching_safe_reachable; [exact Reach|].
+    split; [exact Safe|exact I].
 Qed.
