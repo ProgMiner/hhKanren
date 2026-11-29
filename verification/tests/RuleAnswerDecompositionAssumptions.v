@@ -1,0 +1,39 @@
+From Stdlib Require Import List Arith Lia.
+Require Import Terms Store Substitution.Substitution
+  Substitution.SubstitutionNormal Substitution.SubstitutionWalk
+  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Reduction.Syntactic.RuleReductionSyntacticTrace.
+Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition.
+Require Import tests.RuleSyntacticStreamExamples.
+
+Require Import tests.RuleAnswerDecompositionExamples.
+
+(** Проверка аксиоматических зависимостей результатов модуля. *)
+Print Assumptions emits_sum_factor.
+Print Assumptions emits_product_factor.
+Print Assumptions emits_rule_product_factor.
+Print Assumptions product_continuation_store_extends.
+Print Assumptions rule_product_continuation_store_extends.
+Require Import tests.RuleSyntacticPhaseDecomposition.
+
+Print Assumptions sum_phase_decomposition.
+Print Assumptions product_phase_decomposition.
+Print Assumptions rule_product_phase_decomposition.
+Print Assumptions emits_product_factor_aux.
+Print Assumptions emits_sum_back_ready.
+Print Assumptions emits_sum_front_ready.
+Print Assumptions emits_product_of_answer_stop.
+Print Assumptions emits_product_of_answer_more_ready.
+Print Assumptions emits_product_of_answer_more_immediate.
+Print Assumptions emits_rule_product_of_answer_stop.
+Print Assumptions emits_rule_product_of_answer_more_ready.
+Print Assumptions self_no_normal.
+Print Assumptions blocked_no_step.
+Print Assumptions blocked_front_sum_stuck.
+Print Assumptions witness_pair_sum_after_step_stuck.
+Print Assumptions composition_example_succeeds.
+Print Assumptions witness_pair_ready.
+Print Assumptions sum_right_lift_undecided.
+Print Assumptions sum_left_lift_undecided.
+Print Assumptions naive_sum_right_lift_fails.
+Print Assumptions naive_sum_left_lift_fails.

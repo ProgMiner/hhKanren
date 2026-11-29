@@ -1,0 +1,14 @@
+Require Import tests.RuleLexicalSaturation.
+
+Print Assumptions lexical_inner_prepare.
+Print Assumptions lexical_outer_prepare.
+Print Assumptions lexical_scoped_factor.
+Print Assumptions lexical_inner_derived.
+Print Assumptions lexical_inner_local.
+Print Assumptions lexical_outer_local.
+Print Assumptions lexical_rules_reachable.
+Print Assumptions lexical_inner_selected_source.
+Print Assumptions lexical_outer_selected_source.
+Print Assumptions lexical_pushed_context_wf.
+Print Assumptions lexical_pushed_right_impossible.
+Print Assumptions lexical_pushed_continuation.

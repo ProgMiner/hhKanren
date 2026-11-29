@@ -1,0 +1,12 @@
+Require Import tests.PureOpenResearch.
+
+(** Отрицательные результаты и условные альтернативы остаются публичными. *)
+Check open_semantic_generalization_property_false.
+Check open_shared_state_no_joint_representation.
+Check open_exists_equal_no_uniform.
+Check open_naive_witness_counterexample.
+Check open_search_complete_if_counter_simulation.
+Check open_ground_solution_uniform.
+Check open_solution_encoded_uniform.
+Print Assumptions open_semantic_generalization_property_false.
+Print Assumptions open_search_complete_if_counter_simulation.

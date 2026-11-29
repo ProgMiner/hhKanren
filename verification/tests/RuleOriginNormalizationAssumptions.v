@@ -1,0 +1,5 @@
+Require Import tests.RuleOriginNormalization.
+
+Print Assumptions origin_source_right_demand.
+Print Assumptions origin_derived_right_impossible.
+Print Assumptions origin_derived_left_demand.

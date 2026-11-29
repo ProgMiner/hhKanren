@@ -1,0 +1,48 @@
+Require Import Terms Substitution.SubstitutionLower
+  Unification.Unification Unification.UnificationSoundness
+  Unification.UnificationCompleteness
+  Unification.UnificationTermination
+  Matching.Matching Matching.MatchingSoundness
+  Matching.MatchingCompleteness tests.MatchingSpecializations.
+
+Print Assumptions match_term_sound.
+Print Assumptions match_term_model_sound.
+Print Assumptions match_term_extends.
+Print Assumptions match_term_domain.
+Print Assumptions match_term_binds_head.
+Print Assumptions match_term_preserves_scoped_store.
+Print Assumptions match_term_complete.
+Print Assumptions match_term_model_complete.
+Print Assumptions match_term_model_complete_empty.
+Print Assumptions match_term_none_not_refutation.
+Print Assumptions unify_model_sound.
+Print Assumptions unify_solution_extension.
+Print Assumptions unify_scoped_solution_iff.
+Print Assumptions unify_factorization.
+Print Assumptions unify_none_excludes_scoped_solution.
+Print Assumptions unify_preserves_store_normalization.
+Print Assumptions bind_preserves_search_invariants.
+Print Assumptions walked_equation_search_bounds.
+Print Assumptions walked_bind_preserves_search_invariants.
+Print Assumptions unify_terminates.
+Print Assumptions unify_normal_scoped_mgu.
+Print Assumptions unify_scoped_mgu.
+Print Assumptions relational_scoped_mgu.
+Print Assumptions normal_form_correct.
+Print Assumptions normal_substitution_correct.
+Print Assumptions normal_deterministic.
+Print Assumptions normal_substitution_model.
+Print Assumptions normal_substitution_is_model.
+Print Assumptions normal_substitution_instance_independent.
+Print Assumptions normal_con_inv.
+Print Assumptions normal_ids_below.
+Print Assumptions occurs_id_in_term_ids.
+Print Assumptions lower_structure.
+Print Assumptions lower_terminates.
+Print Assumptions search_lower.
+Print Assumptions Unification.store_normalizes_normal_work.
+Print Assumptions Unification.unify_iff_unify_work.
+Print Assumptions unify_result_correct.
+Print Assumptions unify_iff_unify_result.
+Print Assumptions lower_iff_search_lower.
+Print Assumptions normal_iff_normal_form.

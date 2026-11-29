@@ -1,0 +1,14 @@
+
+*.vo
+*.vos
+*.vok
+*.glob
+.*.aux
+.Makefile.coq.d
+Makefile.coq
+Makefile.coq.conf
+
+*.log
+/docs/
+/.extracted/
+/.extracted-build.*/

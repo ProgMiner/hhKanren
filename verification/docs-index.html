@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Путеводитель по формализации FOHH</title>
+  <link rel="stylesheet" href="coqdoc.css">
+  <style>.subdirectory { margin-inline-start: 1.25em; }</style>
+</head>
+<body>
+<main style="max-width: 65em; margin: 2em auto; padding: 0 1em; line-height: 1.55">
+<h1>Путеводитель по формализации FOHH</h1>
+
+<p>Как связать ответ поиска с логическим смыслом запроса? Сначала отвечаем для чистого FOHH: сопоставляем исполнение с равномерным выводом и истинностью в моделях Крипке. Затем добавляем <code>rule</code>: доказываем корректность наблюдённого ответа, а для обратного направления выделяем условие на выбор подзадач. Для программы Хиндли — Милнера устанавливаем это условие и связываем фиксированный экземпляр открытого запроса с независимой декларативной типизацией. В конце вычисляем главный тип алгоритмом W и сравниваем его с тем, что действительно выдаёт поиск на запросе вывода типа.</p>
+<p>В этих результатах важно, что фиксируется первым. В корректности исходным данным служит уже наблюдённый ответ; в полноте — решение и исполнение, в котором ищется представляющий ответ. В последней главе тип заранее не задаётся: сравниваются результаты двух способов его вывести.</p>
+<p>Порядок разделов задаёт порядок чтения. Списки сохраняют структуру каталогов; перекрёстная ссылка отмечает место, где аргумент пользуется результатом другой главы.</p>
+
+<h2>Корневой каталог — основания</h2>
+<p>Терм различает логическое имя, которое может заменить подстановка, жёсткое eigen-имя и связанное имя, раскрываемое через окружение. У свободного имени есть идентификатор и уровень: первый используется для свежести, второй — для видимости. Ни то ни другое не следует смешивать с высотой или рангом вывода. Подстановка в термы и оценка в элементы модели Крипке — разные операции; семантический мост связывает их вычислением подставленных термов.</p>
+<ol>
+<li><a href="Terms.html">Terms.v</a> — термы, поддержки имён и констант, уровни и операции подстановки.</li>
+<li><a href="TermBinders.html">TermBinders.v</a> — корректность термов, переименование, открытие и подстановка связанных имён.</li>
+<li><a href="TermGroundCoding.html">TermGroundCoding.v</a> — раздельные коды логических и eigen-имён, кодирование и декодирование термов.</li>
+<li><a href="TermWorldBounds.html">TermWorldBounds.v</a> — сжатие границ, перенос новых eigen-имён по глубине и ограничение свидетеля по ID и уровню.</li>
+<li><a href="Renaming.html">Renaming.v</a> — переименование eigen-имён и обоих свободных пространств имён; предподстановка при фиксированных eigen-именах.</li>
+<li><a href="Kripke.html">Kripke.v</a> — модели Крипке, оценки и интерпретация термов.</li>
+<li><a href="Store.html">Store.v</a> — видимые связи хранилища, их границы, обновление и переименование.</li>
+<li><a href="Streams.html">Streams.v</a> — конечные и бесконечные потоки наблюдений.</li>
+</ol>
+
+<h2>Substitution — подстановки</h2>
+<p>Хранилище задаёт конечный набор связей, но значение имени может зависеть от цепочки связей. Нормальная подстановка раскрывает эту цепочку. Чтобы сравнить ответ с исходным решением, не требуем равенства хранилищ: допускаем остаточную подстановку и проверяем согласие только на наблюдаемых именах.</p>
+<ol>
+<li><a href="Substitution.Substitution.html">Substitution.v</a> — подстановки, модели хранилища и сырая связь состояний при переименовании.</li>
+<li><a href="Substitution.SubstitutionWalk.html">SubstitutionWalk.v</a> — разыменование головы и его перенос при переименовании.</li>
+<li><a href="Substitution.SubstitutionNormal.html">SubstitutionNormal.v</a> — нормальные подстановки, корректность состояния и полная связь переименованных состояний.</li>
+<li><a href="Substitution.SubstitutionCanonical.html">SubstitutionCanonical.v</a> — каноническая форма оценки и её свойства на границе идентификаторов.</li>
+<li><a href="Substitution.SubstitutionLower.html">SubstitutionLower.v</a> — понижение уровней, его свойства и эквивариантность.</li>
+<li><a href="Substitution.SubstitutionProjection.html">SubstitutionProjection.v</a> — синтаксическая проекция хранилища на наблюдаемые переменные.</li>
+<li><a href="Substitution.SubstitutionWorldBounds.html">SubstitutionWorldBounds.v</a> — сжатие модели ограниченного хранилища.</li>
+<li><a href="Substitution.SubstitutionSemantics.html">SubstitutionSemantics.v</a> — семантика подстановок и хранилищ в моделях Крипке.</li>
+</ol>
+
+<h2>Unification — унификация</h2>
+<p>Уравнение можно решить, уточнив логические имена с учётом их уровней. Нас интересует не только сохранение решений при каждом шаге, но и возможность восстановить любое допустимое решение через нормальную подстановку результата. Доказательство конечности позволяет использовать тот же унификатор как вычислитель.</p>
+<ol>
+<li><a href="Unification.UnificationEquations.html">UnificationEquations.v</a> — системы уравнений, их решения, подстановка, границы и переименование имён.</li>
+<li><a href="Unification.Unification.html">Unification.v</a> — алгоритм унификации термов.</li>
+<li><a href="Unification.UnificationSoundness.html">UnificationSoundness.v</a> — корректность унификации.</li>
+<li><a href="Unification.UnificationRenaming.html">UnificationRenaming.v</a> — перенос успеха и конечного отказа унификации при переименовании; полная связь для ограниченного уравнения.</li>
+<li><a href="Unification.UnificationCompleteness.html">UnificationCompleteness.v</a> — полнота конечного отказа унификации при условиях теорем.</li>
+<li><a href="Unification.UnificationTermination.html">UnificationTermination.v</a> — завершение унификации.</li>
+<li><a href="Unification.UnificationPrincipalSolution.html">UnificationPrincipalSolution.v</a> — наиболее общее допустимое по уровням решение конечной системы и хранилища при условиях свежести и существования модели.</li>
+</ol>
+
+<h2>Matching — сопоставление термов</h2>
+<p>Сопоставление несимметрично: оно меняет только выделенные имена шаблона. Это отличает подготовку закона <code>rule</code> от унификации двух термов, где уточнение может затрагивать обе стороны.</p>
+<ol>
+<li><a href="Matching.Matching.html">Matching.v</a> — алгоритм однонаправленного сопоставления термов.</li>
+<li><a href="Matching.MatchingSoundness.html">MatchingSoundness.v</a> — корректность сопоставления.</li>
+<li><a href="Matching.MatchingCompleteness.html">MatchingCompleteness.v</a> — полнота однонаправленного сопоставления при условиях на подстановку и хранилище.</li>
+</ol>
+
+<section>
+<h2>Pure — чистый язык и семантика</h2>
+<p>Чистая секвенция состоит из цели, окружения её связанных имён и контекста программных замыканий. Сначала определяем её общезначимость, затем — равномерный вывод без планировщика. Корректность вывода даёт истинность во всякой модели Крипке, а логическая полнота Эрбрана восстанавливает вывод из общезначимости. Ни одно из этих утверждений ещё не говорит о выдаче ответа.</p>
+<p>Для полноты поиска из общезначимости фиксированного экземпляра получаем равномерный вывод на границе, достаточной для имён в этом экземпляре. Поднимаем счётчик входного состояния, получаем ответ в поднятом исполнении и переносим его обратно в заданное исходное исполнение. Условия разреза и сжатие модели хранилища — отдельные ветви: сжатие вправе заменить исходное решение и не используется для его сохранения в этом маршруте.</p>
+<ol>
+<li><a href="Pure.PureFormulas.html">PureFormulas.v</a> — синтаксис целей и программных формул чистого фрагмента.</li>
+<li><a href="Pure.PureBinding.html">PureBinding.v</a> — переименование и открытие связанных имён чистых формул.</li>
+<li><a href="Pure.PureSolution.html">PureSolution.v</a> — применение решений к чистым формулам и корректность на расширенной границе.</li>
+<li><a href="Pure.PureFormulaBounds.html">PureFormulaBounds.v</a> — сжатие границ имён в формулах, окружениях и контекстах, согласованное с подстановкой.</li>
+<li><a href="Pure.PureRenaming.html">PureRenaming.v</a> — переименование в чистых формулах.</li>
+<li><a href="Pure.PureGroundCoding.html">PureGroundCoding.v</a> — ground-подстановка и обратимое кодирование целей, окружений и контекстов без обращения к моделям и выводам.</li>
+<li><a href="Pure.PureSemanticsCore.html">PureSemanticsCore.v</a> — оценка истинности чистых формул в моделях Крипке.</li>
+<li><a href="Pure.PureSemanticsSupport.html">PureSemanticsSupport.v</a> — зависимость истинности от встречающихся имён и перенос при поточечном согласии оценок.</li>
+<li><a href="Pure.PureSemanticsContext.html">PureSemanticsContext.v</a> — семантика контекстов и окружений.</li>
+<li><a href="Pure.PureSemanticsBounded.html">PureSemanticsBounded.v</a> — перенос истинности при согласии оценок ниже границы.</li>
+<li><a href="Pure.PureSemanticsSolution.html">PureSemanticsSolution.v</a> — истинность после применения решения и общезначимость экземпляра секвенции.</li>
+<li><a href="Pure.PureSemantics.html">PureSemantics.v</a> — семантические результаты для чистого фрагмента.</li>
+<li><a href="Pure.PureStoreSemantics.html">PureStoreSemantics.v</a> — связь хранилищ и семантики чистых формул.</li>
+<li><a href="Pure.PureUnificationSemantics.html">PureUnificationSemantics.v</a> — семантические свойства унификации в чистом фрагменте.</li>
+</ol>
+
+<section class="subdirectory">
+<h3>Uniform — равномерные выводы</h3>
+<p>Цель разбирается по её внешнему конструктору; для атома выбирается программное замыкание и строится обратный вывод. Это логический вывод без хранилища и порядка обхода ветвей. Высота нужна для индукции, а не для определения истинности.</p>
+<ol>
+<li><a href="Pure.Uniform.PureUniform.html">PureUniform.v</a> — равномерные выводы чистых секвенций.</li>
+<li><a href="Pure.Uniform.PureUniformObservations.html">PureUniformObservations.v</a> — наблюдения и свойства равномерных выводов.</li>
+<li><a href="Pure.Uniform.PureUniformTransport.html">PureUniformTransport.v</a> — перенос равномерных выводов.</li>
+<li><a href="Pure.Uniform.PureUniformRenaming.html">PureUniformRenaming.v</a> — переименование в равномерных выводах.</li>
+<li><a href="Pure.Uniform.PureUniformStructural.html">PureUniformStructural.v</a> — структурные свойства равномерных выводов.</li>
+<li><a href="Pure.Uniform.PureUniformWorldBounds.html">PureUniformWorldBounds.v</a> — перенос чистых выводов к сжатой модели хранилища на старой границе.</li>
+<li><a href="Pure.Uniform.PureUniformCut.html">PureUniformCut.v</a> — подстановка, специализация и контракция в равномерных выводах.</li>
+<li><a href="Pure.Uniform.PureUniformLemmaReuse.html">PureUniformLemmaReuse.v</a> — что можно восстановить о голове и контексте из вывода атома или факта.</li>
+<li><a href="Pure.Uniform.PureUniformBoundedCut.html">PureUniformBoundedCut.v</a> — разрез и замена замыкания в корректной секвенции.</li>
+<li><a href="Pure.Uniform.PureUniformKripke.html">PureUniformKripke.v</a> — корректность прямого и обратного равномерного вывода в моделях Крипке без построения поискового ответа.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Herbrand — модель Эрбрана и логическая полнота</h3>
+<p>Чтобы вывести секвенцию из общезначимости, достаточно подобрать одну модель, в которой истинность отражается в синтаксис. Строим такую модель из термов и миров с программными контекстами, а затем переносим отражение обратно к исходной секвенции.</p>
+<ol>
+<li><a href="Pure.Herbrand.PureHerbrandSyntax.html">PureHerbrandSyntax.v</a> — синтаксические конструкции модели Эрбрана.</li>
+<li><a href="Pure.Herbrand.PureHerbrandWorlds.html">PureHerbrandWorlds.v</a> — миры модели Эрбрана и их отношения.</li>
+<li><a href="Pure.Herbrand.PureHerbrandModel.html">PureHerbrandModel.v</a> — построение модели Эрбрана.</li>
+<li><a href="Pure.Herbrand.PureHerbrandValuations.html">PureHerbrandValuations.v</a> — оценки переменных в модели Эрбрана.</li>
+<li><a href="Pure.Herbrand.PureHerbrandReflection.html">PureHerbrandReflection.v</a> — связь истинности в модели Эрбрана с выводимостью.</li>
+<li><a href="Pure.Herbrand.PureHerbrandCompleteness.html">PureHerbrandCompleteness.v</a> — сохранение общезначимости при кодировании, отражение в модели Эрбрана и декодирование выводов.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Search — чистый операционный поиск</h3>
+<p>Переходы строят дерево из листьев, выбора и последовательного продолжения. Корректность начального листа даёт структурный инвариант дерева, сохраняемый шагом. Семантическая корректность относится к уже наблюдённому ответу. При проекции оценку, согласную с видимой частью ответа, можно дополнить до модели полного выходного хранилища. В дополненной оценке истинность исходного контекста влечёт истинность цели. Вернуться к исходной оценке можно, если она допустима, делает контекст истинным и проекция охватывает логические имена, используемые целью, окружением и контекстом.</p>
+<p>В обратном направлении общезначимость даёт представляющий ответ для заданных решения и исполнения. Представление ниже исходной границы означает, что одна допустимая по уровням остаточная подстановка моделирует выходное хранилище и восстанавливает исходные значения из нормальных форм всех логических имён со старыми идентификаторами, независимо от их уровня.</p>
+<ol>
+<li><a href="Pure.Search.PureSearch.html">PureSearch.v</a> — операционная система переходов чистого поиска.</li>
+<li><a href="Pure.Search.PureSearchInvariants.html">PureSearchInvariants.v</a> — инварианты состояний и деревьев поиска; достижимость шага, выдавшего ответ.</li>
+<li><a href="Pure.Search.PureSearchSoundness.html">PureSearchSoundness.v</a> — корректность ответов чистого поиска.</li>
+<li><a href="Pure.Search.PureSearchProjection.html">PureSearchProjection.v</a> — корректность проекции ответов на наблюдаемые логические переменные.</li>
+<li><a href="Pure.Search.PureSearchProgress.html">PureSearchProgress.v</a> — продвижение чистого поиска.</li>
+<li><a href="Pure.Search.PureSearchStepDeterminism.html">PureSearchStepDeterminism.v</a> — детерминированность шага поиска.</li>
+<li><a href="Pure.Search.PureSearchFairness.html">PureSearchFairness.v</a> — справедливость планирования и потоки поиска.</li>
+<li><a href="Pure.Search.PureSearchPreparation.html">PureSearchPreparation.v</a> — подготовительные результаты для полноты поиска.</li>
+<li><a href="Pure.Search.PureSearchLifting.html">PureSearchLifting.v</a> — поднятие чистого поиска.</li>
+<li><a href="Pure.Search.PureSearchRenaming.html">PureSearchRenaming.v</a> — симуляция конфигураций, шагов и трасс чистого поиска при переименовании.</li>
+<li><a href="Pure.Search.PureSearchFactorization.html">PureSearchFactorization.v</a> — факторизация решений и ответов поиска.</li>
+<li><a href="Pure.Search.PureSearchAnswerUniform.html">PureSearchAnswerUniform.v</a> — свойства чистых ответов и нормальных подстановок для синтаксического сведения Rule.</li>
+<li><a href="Pure.Search.PureSearchCompleteness.html">PureSearchCompleteness.v</a> — полнота чистого поиска для открытых секвенций в любом заданном исходном исполнении.</li>
+</ol>
+
+</section>
+</section>
+
+<section>
+<h2>Rule — поиск с локальными правилами</h2>
+<p>Как самостоятельный поиск с локальными правилами связан с чистой секвенцией? Для корректности идём от уже наблюдённого Rule-ответа к истинности. Для полноты идём в обратном направлении: от общезначимости фиксированного экземпляра к представляющему ответу, но только при условиях на индексированный протокол и сопоставление.</p>
+<p><strong>Синтаксис.</strong> От формул и операций над связанными именами — к компиляции закона и открытию его чистого образа.</p>
+<ol>
+<li><a href="Rule.RuleFormulas.html">RuleFormulas.v</a> — синтаксис формул с конструкцией rule.</li>
+<li><a href="Rule.RuleInstantiation.html">RuleInstantiation.v</a> — открытие формул и телескопов, подстановка окружений и логических имён.</li>
+<li><a href="Rule.RuleClosing.html">RuleClosing.v</a> — захватобезопасное закрытие логических имён.</li>
+<li><a href="Rule.RuleClosingOpening.html">RuleClosingOpening.v</a> — открытие закрытой формулы как подстановка.</li>
+<li><a href="Rule.RuleGuard.html">RuleGuard.v</a> — компиляция условия в чистую программную формулу.</li>
+<li><a href="Rule.RuleTranslationSyntax.html">RuleTranslationSyntax.v</a> — перевод формул и контекстов Rule в чистый фрагмент и сохранение корректности.</li>
+<li><a href="Rule.RuleTranslationOpening.html">RuleTranslationOpening.v</a> — согласование синтаксического перевода с открытием.</li>
+</ol>
+<p><strong>Семантика.</strong> У конструкции <code>rule</code> появятся два продолжения чтения: истинность перевода сравнивается с прямой семантикой, а операционный шаг после запроса строит производное замыкание. Истинность охраняемой формулы объясняет первое, но сама по себе ничего не говорит о результате второго.</p>
+<ol>
+<li><a href="Rule.RuleGuardSemantics.html">RuleGuardSemantics.v</a> — истинность охраняемой формулы при согласованных оценках.</li>
+<li><a href="Rule.RuleTranslation.html">RuleTranslation.v</a> — прямая семантика Rule и её эквивалентность семантике чистого перевода.</li>
+<li><a href="Rule.RuleTranslationContext.html">RuleTranslationContext.v</a> — сохранение истинности контекстов при переводе.</li>
+</ol>
+
+<section class="subdirectory">
+<h3>MatchingSyntax — сопоставление формул</h3>
+<ol>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntax.html">RuleMatchingSyntax.v</a> — синтаксическое представление для сопоставления формул.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxProjections.html">RuleMatchingSyntaxProjections.v</a> — проекции синтаксического представления.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxProjectionProof.html">RuleMatchingSyntaxProjectionProof.v</a> — свойства проекций синтаксического представления.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxSoundness.html">RuleMatchingSyntaxSoundness.v</a> — корректность синтаксического сопоставления.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxExtends.html">RuleMatchingSyntaxExtends.v</a> — свойства расширения при синтаксическом сопоставлении.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxFormulas.html">RuleMatchingSyntaxFormulas.v</a> — синтаксическое сопоставление целей и программных формул.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxFullSpec.html">RuleMatchingSyntaxFullSpec.v</a> — спецификация полного синтаксического сопоставления и свойства его результатов.</li>
+<li><a href="Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant.html">RuleMatchingSyntaxFullInvariant.v</a> — сохранение инвариантов хранилища при полном сопоставлении.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Preparation — подготовка и символический интерфейс</h3>
+<p>Перед поиском запроса нужно открыть закон, выделить свежие имена и сопоставить шаблон с запросом. Успешная подготовка и минимальность носителя её подстановки — локальные утверждения о сопоставлении. Для полноты всего поиска дополнительно понадобится связь с фактическим ответом подзапроса.</p>
+<ol>
+<li><a href="Rule.Preparation.RulePreparation.html">RulePreparation.v</a> — подготовка rule к поиску и сопоставлению.</li>
+<li><a href="Rule.Preparation.RulePreparationDerive.html">RulePreparationDerive.v</a> — построение производной программной формулы.</li>
+<li><a href="Rule.Preparation.RulePreparationSymbolic.html">RulePreparationSymbolic.v</a> — подготовка по числовой границе и начальной оценке без запуска поиска.</li>
+<li><a href="Rule.Preparation.RulePreparationFullSpec.html">RulePreparationFullSpec.v</a> — полнота подготовки и минимальность носителя при условиях свежести; читать после определения переходов в <a href="Rule.Search.RuleSearch.html">RuleSearch</a>.</li>
+<li><a href="Rule.Preparation.RulePreparationMatchingSemantics.html">RulePreparationMatchingSemantics.v</a> — семантика сопоставления формул Rule.</li>
+<li><a href="Rule.Preparation.RulePreparationSymbolicInterface.html">RulePreparationSymbolicInterface.v</a> — Символический локальный контракт продолжения как предпосылка полноты.</li>
+<li><a href="Rule.Preparation.RulePreparationSymbolicGeneralization.html">RulePreparationSymbolicGeneralization.v</a> — Символическая производная, её поддержка и связь с фактической подготовкой.</li>
+<li><a href="Rule.Preparation.RulePreparationSymbolicInstantiation.html">RulePreparationSymbolicInstantiation.v</a> — свойства инстанцирования символических формул и производных; используются перенос по телескопу, подстановка окружения и синтаксический мост к производной формуле, описанные ниже в Derived и Reduction.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Derived — вывод производного правила</h3>
+<p>В доказательстве корректности разбираем продолжение, в котором уже использовалась фактическая производная. Восстанавливаем допустимые свидетели исходного закона, после чего разрез для корректных секвенций позволяет заменить производное замыкание этим законом.</p>
+<ol>
+<li><a href="Rule.Derived.RuleDerivedCut.html">RuleDerivedCut.v</a> — сечение для производной программной формулы.</li>
+<li><a href="Rule.Derived.RuleDerivedGeneralization.html">RuleDerivedGeneralization.v</a> — обобщение в выводах производной программной формулы.</li>
+<li><a href="Rule.Derived.RuleDerivedWitnesses.html">RuleDerivedWitnesses.v</a> — свидетели для выводов производной программной формулы.</li>
+<li><a href="Rule.Derived.RuleDerivedOpening.html">RuleDerivedOpening.v</a> — открытие связанных имён в производных выводах.</li>
+<li><a href="Rule.Derived.RuleDerivedTelescope.html">RuleDerivedTelescope.v</a> — перенос выводов по телескопу связанных имён.</li>
+<li><a href="Rule.Derived.RuleDerivedActualWitnesses.html">RuleDerivedActualWitnesses.v</a> — корректность фактических свидетелей и остаточных подстановок.</li>
+<li><a href="Rule.Derived.RuleDerivedEnvironment.html">RuleDerivedEnvironment.v</a> — подстановка окружений в формулы и её свойства.</li>
+<li><a href="Rule.Derived.RuleDerivedEnvironmentUniform.html">RuleDerivedEnvironmentUniform.v</a> — перенос равномерных выводов при подстановке окружений.</li>
+<li><a href="Rule.Derived.RuleDerivedMatchingBridge.html">RuleDerivedMatchingBridge.v</a> — связь подстановки окружений с переводом и сопоставлением.</li>
+<li><a href="Rule.Derived.RuleDerivedUniform.html">RuleDerivedUniform.v</a> — доказательство локального равномерного обязательства для фактического шага rule.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Reduction — сведение и ранговые выводы</h3>
+<p>Под шагом поиска понимаем переход, который выдаёт метку и либо оставляет следующее дерево, либо останавливается; исполнение наблюдает последовательность этих меток. Формальные переходы приведены в <a href="Rule.Search.RuleSearch.html">RuleSearch.v</a>. Зафиксируем ответ корректного исходного листа. Конечная цепочка выделяет шаги до ответа, а локальное сведение заменяет фактическую производную исходным законом в доказательстве продолжения. Получаем чистый вывод и покрытие: один чистый ответ в заданном чистом исполнении представляет все допустимые по уровням модели хранилища этого Rule-ответа.</p>
+<p>Для обратного направления помеченный вывод сохраняет происхождение конъюнкций из <code>rule</code>. Он доказывает логическую секвенцию, но ещё не указывает фактического ответа запроса. Направляющий протокол нужен именно там, где от закона переходят к производной, построенной по такому ответу.</p>
+<ol>
+<li><a href="Rule.Reduction.RuleReductionSmallWorld.html">RuleReductionSmallWorld.v</a> — малая модель для чистого перевода листа Rule.</li>
+</ol>
+
+<section class="subdirectory">
+<h4>Syntactic — синтаксический мост и ответы</h4>
+<ol>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticBridge.html">RuleReductionSyntacticBridge.v</a> — алгебра перевода и условные свойства производной программной формулы.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticMatching.html">RuleReductionSyntacticMatching.v</a> — синтаксические свойства сопоставления для моста.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport.html">RuleReductionSyntacticMatchTransport.v</a> — перенос результатов сопоставления.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticTrace.html">RuleReductionSyntacticTrace.v</a> — конечные цепочки шагов и индуктивные ответы.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition.html">RuleReductionSyntacticAnswerDecomposition.v</a> — атрибуция и сборка ответов составных узлов.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge.html">RuleReductionSyntacticStreamBridge.v</a> — связь конечных ответов с наблюдениями при заданном исполнении.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.html">RuleReductionSyntacticAnswerCoverage.v</a> — покрытие моделей хранилища Rule-ответа ниже границы по равномерному выводу.</li>
+<li><a href="Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.html">RuleReductionSyntacticUniformReduction.v</a> — условное сведение конечных ответов к равномерным выводам и покрытию.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h4>Ranked — ранговые выводы и ограничения</h4>
+<ol>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedSyntax.html">RuleReductionRankedSyntax.v</a> — Помеченный язык и ранговые выводы для отслеживания происхождения Rule.</li>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedTranslation.html">RuleReductionRankedTranslation.v</a> — Помеченный перевод Rule и его стирание.</li>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedUniform.html">RuleReductionRankedUniform.v</a> — переносы помеченных выводов с контролем ранга.</li>
+<li><a href="Rule.Reduction.Ranked.RuleReductionRankedKripke.html">RuleReductionRankedKripke.v</a> — общезначимость экземпляра секвенции Rule по помеченному ранговому выводу.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h4>Symbolic — символические подстановки и раскрытие</h4>
+<ol>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicMGU.html">RuleReductionSymbolicMGU.v</a> — Символические свойства наиболее общего унификатора.</li>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicSupport.html">RuleReductionSymbolicSupport.v</a> — поддержка композиции подстановок вычисляется по поддержкам образов живых имён.</li>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicOpening.html">RuleReductionSymbolicOpening.v</a> — Символическое раскрытие связанных переменных.</li>
+<li><a href="Rule.Reduction.Symbolic.RuleReductionSymbolicMGUFrame.html">RuleReductionSymbolicMGUFrame.v</a> — факторизация переносится на ограниченные термы; взаимная факторизация сохраняет и отражает их равенства.</li>
+</ol>
+
+</section>
+</section>
+<section class="subdirectory">
+<h3>Search — поиск и условная полнота</h3>
+<p>Перевод контекста сохраняет корректность листа. При доказательстве корректности Rule-ответа равномерное сведение уже даёт чистый вывод. Поднятие вывода в поиск и факторизация дают покрывающий чистый ответ; его корректность переносится на исходную цель Rule. Наблюдённый Rule-ответ здесь — посылка, а не следствие.</p>
+<p>Итоговая полнота предполагает нормализуемость входного хранилища, корректность листа, операционную допустимость сопоставления и индексированный протокол. Корень этого протокола использует нормальную подстановку входного хранилища и фиксированное решение <code>rho</code>. Если <code>rho</code> допустимо по уровням, моделирует вход и делает экземпляр переведённой секвенции общезначимым, в каждом заданном исполнении имеется ответ, представляющий то же <code>rho</code> ниже исходной границы. Теорема не выделяет единственного ответа и не утверждает завершения потока. Согласованность исполнений по множеству состояний ответа доказана отдельно.</p>
+<ol>
+<li><a href="Rule.Search.RuleSearch.html">RuleSearch.v</a> — операционный поиск для формул с rule.</li>
+<li><a href="Rule.Search.RuleSearchExecution.html">RuleSearchExecution.v</a> — ограниченное исполнение того же поиска: точный префикс шагов с различением остановки и исчерпания бюджета.</li>
+<li><a href="Rule.Search.RuleSearchAnswerMultiplicity.html">RuleSearchAnswerMultiplicity.v</a> — верхние границы числа выдач в конечных префиксах, без требования завершения; одинаковые состояния могут учитываться несколько раз.</li>
+<li><a href="Rule.Search.RuleSearchBridge.html">RuleSearchBridge.v</a> — сохранение корректности состояния и листа при переводе.</li>
+<li><a href="Rule.Search.RuleSearchSoundness.html">RuleSearchSoundness.v</a> — семантическая корректность фактического Rule-ответа в модели Крипке при условиях теоремы.</li>
+<li><a href="Rule.Search.RuleSearchRepresentedSemantic.html">RuleSearchRepresentedSemantic.v</a> — один представляющий ответ даёт общезначимость без guided-инварианта; в сформулированной здесь эквивалентности обратное направление опирается на направляющий протокол.</li>
+</ol>
+
+<section class="subdirectory">
+<h4>Freshness — свежесть имён</h4>
+<ol>
+<li><a href="Rule.Search.Freshness.RuleSearchFreshness.html">RuleSearchFreshness.v</a> — условия свежести имён в Rule-поиске.</li>
+<li><a href="Rule.Search.Freshness.RuleSearchFreshnessSupport.html">RuleSearchFreshnessSupport.v</a> — вспомогательные результаты о свежести формул и трасс.</li>
+<li><a href="Rule.Search.Freshness.RuleSearchFreshnessProof.html">RuleSearchFreshnessProof.v</a> — доказательство сохранения свежести в поиске.</li>
+<li><a href="Rule.Search.Freshness.RuleSearchFreshnessConnection.html">RuleSearchFreshnessConnection.v</a> — связь условий свежести с данными поиска.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h4>Invariants — структурные инварианты и хранилище</h4>
+<ol>
+<li><a href="Rule.Search.Invariants.RuleSearchInvariantsStore.html">RuleSearchInvariantsStore.v</a> — инварианты хранилища в Rule-поиске.</li>
+<li><a href="Rule.Search.Invariants.RuleSearchInvariantsSupport.html">RuleSearchInvariantsSupport.v</a> — вспомогательные результаты для инвариантов поиска.</li>
+<li><a href="Rule.Search.Invariants.RuleSearchInvariants.html">RuleSearchInvariants.v</a> — сохранение инвариантов Rule-поиска.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h4>Scheduling — планирование и справедливость</h4>
+<ol>
+<li><a href="Rule.Search.Scheduling.RuleSearchSchedulingFairness.html">RuleSearchSchedulingFairness.v</a> — справедливость Rule-поиска.</li>
+<li><a href="Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism.html">RuleSearchSchedulingStepDeterminism.v</a> — детерминированность шага Rule-поиска.</li>
+<li><a href="Rule.Search.Scheduling.RuleSearchScheduling.html">RuleSearchScheduling.v</a> — планирование ветвей Rule-поиска.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h4>Completeness — условная полнота</h4>
+<p>Из общезначимости строим помеченный вывод. Для шага Rule индексированный протокол предъявляет выбранную позицию запроса, а на остальных рёбрах, в том числе на ребре продолжения, сохраняет принадлежность семейству. Локальный контракт позволяет перейти от закона к производной с убыванием ранговой меры; планирование доставляет найденный ответ в заданное исполнение. Малая модель нужна только для применения условия сопоставления: итоговый ответ по-прежнему представляет первоначально заданное решение.</p>
+<ol>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessMatchingEligibility.html">RuleSearchCompletenessMatchingEligibility.v</a> — Операционная допустимость сопоставления в достижимых деревьях поиска.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessSymbolic.html">RuleSearchCompletenessSymbolic.v</a> — символическая достижимость, локальный контракт и связь с фактическими шагами поиска.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessRankedTransport.html">RuleSearchCompletenessRankedTransport.v</a> — Семантический источник рангового вывода, готовность подготовки и переносы с сохранением ранга и высоты.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessGuidedFactor.html">RuleSearchCompletenessGuidedFactor.v</a> — поточечная алгебра факторизации направляющих решений; существование ответа или подходящего выбора само по себе не выводится.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.html">RuleSearchCompletenessGuidedInvariant.v</a> — локальный направляющий контракт и индексированные переходы: границы, монотонность и достижимость.</li>
+<li><a href="Rule.Search.Completeness.RuleSearchCompleteness.html">RuleSearchCompleteness.v</a> — условная полнота по индексированному направляющему протоколу и корректности сопоставления для заданных решения и исполнения.</li>
+</ol>
+
+</section>
+</section>
+</section>
+
+<section>
+<h2>HM — программа типизации и направляющий инвариант</h2>
+<p>В общем результате Rule направляющий протокол был предпосылкой. Для программы Хиндли — Милнера нужно его построить. Сначала вводим программу, лексические кадры и символические позиции. В случае <code>let</code> из логического вывода извлекаем ограничения на тип правой части. Их модель позволяет реконструировать вывод запроса, а покрытие переносит продолжение на производную. Вместе эти два шага дают требуемый локальный выбор. После сборки протокола сравниваем смысл программы с независимой декларативной типизацией.</p>
+
+<section class="subdirectory">
+<h3>Program — программа и сопоставление</h3>
+<p>Запрос <code>typeof e env t</code> связывает выражение, список ключей и тип. Список ключей в аргументе <code>env</code> не является ни окружением раскрытия связанных имён в замыкании, ни декларативным Γ со схемами. В случае <code>let</code> запрос правой части пользуется новым логическим слотом, а лексический ключ для продолжения жёсткий. Сначала проверяем, что подготовка сопоставления корректна на достижимых операционных узлах; сама эта проверка не даёт ответа или направляющего протокола.</p>
+<p>Сквозной пример — <code>let id = λx.x in (id int, id bool)</code>, где <code>int</code> и <code>bool</code> обозначают литералы двух типов. Оба применения читают один ключ, но используют разные экземпляры схемы тождества. Для запроса с пустым списком ключей и открытой переменной результата <code>hm_poly_query_stream_answer</code> (в <code>tests/HMProgramPolyExecution.v</code>) предъявляет исполнение с ответом, в котором нормальная форма результата — <code>int × bool</code>. Завершение оставшегося поиска не требуется. Напротив, в <code>λf.(f int, f bool)</code> правило типизации λ требует одного монотипа для <code>f</code>, а применения требуют разных типов аргумента. Это иллюстрация декларативного ограничения, не утверждение об операционном отказе. При переносе продолжения нужно учитывать разные употребления одного закона, а при обратном переходе к типизации — восстановить одну схему для всех этих употреблений.</p>
+<ol>
+<li><a href="HM.Program.HMProgram.html">HMProgram.v</a> — программа первого порядка с индексами де Брейна, мономорфным связыванием λ и обобщением при let. Запрос не проверяет сорт входных термов.</li>
+<li><a href="HM.Program.HMProgramExecution.html">HMProgramExecution.v</a> — ограниченный запрос по декларативному выражению в пустом окружении; ответы наблюдаются на типовом порте.</li>
+<li><a href="HM.Program.HMProgramMatching.html">HMProgramMatching.v</a> — локальное сопоставление атома HM и его успешность при условиях свежести; форма достижимых узлов остаётся отдельной предпосылкой.</li>
+<li><a href="HM.Program.HMProgramMatchingControl.html">HMProgramMatchingControl.v</a> — сохранение синтаксического инварианта всех программных ветвей и вывод операционной корректности подготовки сопоставления.</li>
+<li><a href="HM.Program.HMProgramAnswerHeads.html">HMProgramAnswerHeads.v</a> — контракты выбора статических и лексических голов и оценка кратности поиска ключа.</li>
+<li><a href="HM.Program.HMProgramAnswerMultiplicity.html">HMProgramAnswerMultiplicity.v</a> — для корректного листа с наблюдаемыми кодами выражения и списка ключей и линейным стеком бюджет событий не превышает одного. Для синтаксического запроса с предоставленными фактными кадрами и различными eigen-ключами состояния ответа равны даже в разных исполнениях.</li>
+<li><a href="HM.Program.HMProgramCompleteness.html">HMProgramCompleteness.v</a> — общезначимость открытого запроса к предоставленным кадрам равносильна представлению фиксированного решения в каждом исполнении; читать после сборки инварианта.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Lexical — лексические окружения</h3>
+<p>Факт для параметра λ и предоставленный кадр — исходные связывания; чистый закон <code>let</code> сохраняет правую часть и захваченное окружение; производная для продолжения строится из конкретных данных подготовки и ответа запроса. Это три роли, а не три названия одной клаузы. Повтор вывода в расширении и удаление поздних связываний имеют разные предпосылки. Синтаксическое отражение ground-формы в последнем пункте можно читать после разбора заданных выводов в Focus.</p>
+<ol>
+<li><a href="HM.Lexical.HMLexical.html">HMLexical.v</a> — кодирование имён, поиск индекса и локальные связывания жёстких eigen-имён с типами.</li>
+<li><a href="HM.Lexical.HMLexicalEnvironment.html">HMLexicalEnvironment.v</a> — жёсткий ключ связывания, раскрываемый из окружения замыкания, и его сохранение в обратном выводе.</li>
+<li><a href="HM.Lexical.HMLexicalHeads.html">HMLexicalHeads.v</a> — грамматика жёстких голов локальных клауз и её сохранение подстановкой.</li>
+<li><a href="HM.Lexical.HMLexicalSuppliedFrames.html">HMLexicalSuppliedFrames.v</a> — схемы внешних связываний и их упорядочение без перестановки программы при исполнении.</li>
+<li><a href="HM.Lexical.HMLexicalLookup.html">HMLexicalLookup.v</a> — связь существующего вывода поиска имени с синтаксическим lookup и выбором по индексу.</li>
+<li><a href="HM.Lexical.HMLexicalLookupReplay.html">HMLexicalLookupReplay.v</a> — перенос вывода lookup в старый контекст с сохранением точных высоты и ранга при условиях на клаузы.</li>
+<li><a href="HM.Lexical.HMLexicalReplay.html">HMLexicalReplay.v</a> — перенос рангового вывода в корректное расширение контекста без изменения высоты и ранга; сохранение выбора старой клаузы при свежих ключах.</li>
+<li><a href="HM.Lexical.HMLexicalStack.html">HMLexicalStack.v</a> — упорядоченный стек фактов и законов let с сохранёнными окружениями для повторного вывода.</li>
+<li><a href="HM.Lexical.HMLexicalTelescope.html">HMLexicalTelescope.v</a> — открытие заключения binding под телескопом rule с сохранением внешнего ключа.</li>
+<li><a href="HM.Lexical.HMLexicalDerived.html">HMLexicalDerived.v</a> — сохранение жёсткого ключа головы при подстановке и закрытии в фактической символической производной HM.</li>
+<li><a href="HM.Lexical.HMLexicalGroundReflection.html">HMLexicalGroundReflection.v</a> — восстановление ground-формы выражения из заданного рангового вывода при условиях на локальные головы; использует расположенные ниже Focus и Constraints.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Positions — семейства и позиции</h3>
+<p>В <a href="Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.html">индексированном исчислении Rule</a> прямая позиция содержит активную цель, а обратная — выбранную программную формулу и целевой атом. Обе несут границу идентификаторов <code>old</code>, уровень <code>level</code>, канонический вход <code>alpha</code> и целевую подстановку <code>rho</code>. Путь по этим рёбрам не является трассой операционного поиска. В HM сначала доказываем свежесть слота до выбора ответа, затем разбираем форму достижимых позиций <code>let</code>.</p>
+<ol>
+<li><a href="HM.Positions.HMPositionsFresh.html">HMPositionsFresh.v</a> — свежесть ячейки exists относительно канонического входа до выбора ответа.</li>
+<li><a href="HM.Positions.HMPositionsFamily.html">HMPositionsFamily.v</a> — монотонность границ вдоль пути, синтаксический контроль фаз и локальных связываний.</li>
+<li><a href="HM.Positions.HMPositionsRawContext.html">HMPositionsRawContext.v</a> — сохранение сырой корректности контекста, окружения и активной формулы достижимых позиций.</li>
+<li><a href="HM.Positions.HMPositionsSaved.html">HMPositionsSaved.v</a> — сохранённый стек имён в индексированных фазах типизации и поиска.</li>
+<li><a href="HM.Positions.HMPositionsRulePayload.html">HMPositionsRulePayload.v</a> — синхронизация выражения, среды, типового слота и ключа в полях достижимого let-правила.</li>
+<li><a href="HM.Positions.HMPositionsRulePhase.html">HMPositionsRulePhase.v</a> — фазовые ограничения непосредственного входа в rule через exists.</li>
+<li><a href="HM.Positions.HMPositionsRuleLiteral.html">HMPositionsRuleLiteral.v</a> — буквальная форма открытого статического let-правила и её сохранение в позициях.</li>
+<li><a href="HM.Positions.HMPositionsRuleReads.html">HMPositionsRuleReads.v</a> — чтение выражения и типового аргумента запроса до выделения типового слота.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Constraints — системы ограничений</h3>
+<p>Раскладка (layout) связывает кадры, порты и слоты с конечной системой уравнений. На основном маршруте сначала читаем <a href="HM.Constraints.HMConstraintsExtraction.html">определение деревьев ограничений</a> и <a href="HM.Constraints.HMConstraintsLayout.html">линейную раскладку</a>, затем <a href="HM.Constraints.HMConstraintsInduction.html">структурную индукцию</a>, устанавливающую связность. Принципиальное решение совместной системы — общий инструмент, а не утверждение, что всякий вывод уже имеет модель требуемой раскладки.</p>
+<ol>
+<li><a href="HM.Constraints.HMConstraintsExtraction.html">HMConstraintsExtraction.v</a> — конечные деревья ограничений для выражений HM и выбор ветви факта; само определение не гарантирует дерева для каждого вывода.</li>
+<li><a href="HM.Constraints.HMConstraintsWitness.html">HMConstraintsWitness.v</a> — конечная трасса свидетелей выбранной ветви фактной схемы.</li>
+<li><a href="HM.Constraints.HMConstraintsLayout.html">HMConstraintsLayout.v</a> — расположение слотов и вычисление линейного телескопа фактной схемы.</li>
+<li><a href="HM.Constraints.HMConstraintsLinear.html">HMConstraintsLinear.v</a> — линейная форма реально создаваемых фактных схем и её сохранение символическими преобразованиями.</li>
+<li><a href="HM.Constraints.HMConstraintsCanonical.html">HMConstraintsCanonical.v</a> — однозначность синтаксических данных layout и структурная лексическая связность.</li>
+<li><a href="HM.Constraints.HMConstraintsBinding.html">HMConstraintsBinding.v</a> — происхождение выбранного выводом связывания из согласованных позиций имён, кадров и замыканий.</li>
+<li><a href="HM.Constraints.HMConstraintsScope.html">HMConstraintsScope.v</a> — перенос структурной связности между совместимыми стеками при изменении мономорфных типов.</li>
+<li><a href="HM.Constraints.HMConstraintsObservation.html">HMConstraintsObservation.v</a> — наблюдательное соответствие фактных замыканий по поддержке связанных имён и перенос обратной цепочки.</li>
+<li><a href="HM.Constraints.HMConstraintsInduction.html">HMConstraintsInduction.v</a> — индукция по заданному чистому выводу, устанавливающая структурную связность layout при условиях на стек.</li>
+<li><a href="HM.Constraints.HMConstraintsComposition.html">HMConstraintsComposition.v</a> — композиция конечных назначений независимых ветвей и перенос модели по конечной поддержке уравнений.</li>
+<li><a href="HM.Constraints.HMConstraintsObservedComposition.html">HMConstraintsObservedComposition.v</a> — последовательное объединение таблиц моделей с сохранением наблюдаемого стека и общих портов.</li>
+<li><a href="HM.Constraints.HMConstraintsModelInduction.html">HMConstraintsModelInduction.v</a> — построение таблицы свидетелей уравнений канонической системы по заданному ранговому выводу и согласованному layout.</li>
+<li><a href="HM.Constraints.HMConstraintsLocalPrincipal.html">HMConstraintsLocalPrincipal.v</a> — условная принципиальность входа после нормализации конечных уравнений канонической подстановкой.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Focus — анализ заданных выводов</h3>
+<p>Фокусировки разбирают уже заданную обратную цепочку, не строят её. Из разбора получаем свидетелей, дочерние выводы и их оценки высоты и ранга. Это исходные данные для <a href="HM.Constraints.HMConstraintsModelInduction.html">построения модели уравнений</a> уже заданной раскладки. Структурная связность, извлечение свидетелей и построение модели — три разных утверждения; их порядок чтения: Constraints до структурной индукции → Focus → индукция по модели.</p>
+<ol>
+<li><a href="HM.Focus.HMFocusVariable.html">HMFocusVariable.v</a> — фокусирование клаузы переменной на поиске имени и связывании с общим свидетелем.</li>
+<li><a href="HM.Focus.HMFocusApplication.html">HMFocusApplication.v</a> — разбор обратной цепочки приложения с типом аргумента и обоими подвыводами.</li>
+<li><a href="HM.Focus.HMFocusPair.html">HMFocusPair.v</a> — разбор пары с двумя свидетелями, равенством типа, высотами и рангами.</li>
+<li><a href="HM.Focus.HMFocusLambda.html">HMFocusLambda.v</a> — разбор λ-клаузы с eigen-именем, локальным фактом связывания и зависимым окружением.</li>
+<li><a href="HM.Focus.HMFocusLet.html">HMFocusLet.v</a> — разбор let с исходным правилом, свидетелем типа правой части и чистым помеченным законом продолжения.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Reconstruction — обратная реконструкция</h3>
+<p>Когда модель уравнений построена, сравниваем исходный и целевой контексты и реконструируем нужный подвывод с контролем ранга. Здесь существенны исходный вывод, сопоставление раскладок и факторизация. Отдельный шаг строит подходящую принципиальную модель; его вспомогательная система с пустым хранилищем не является состоянием запуска запроса.</p>
+<ol>
+<li><a href="HM.Reconstruction.HMReconstructionBounds.html">HMReconstructionBounds.v</a> — общая граница корректности решённого контекста, окружения и цели и свойства факторизации.</li>
+<li><a href="HM.Reconstruction.HMReconstructionConstraints.html">HMReconstructionConstraints.v</a> — подготовительные леммы реконструкции по кадрам и уравнениям layout; корневая реконструкция доказывается далее в HMReconstructionRootResult.</li>
+<li><a href="HM.Reconstruction.HMReconstructionCost.html">HMReconstructionCost.v</a> — структурная стоимость layout и её связь с рангами исходного и реконструированного выводов.</li>
+<li><a href="HM.Reconstruction.HMReconstructionRoot.html">HMReconstructionRoot.v</a> — позиционное поточечное сравнение контекстов при факторизации исходного решения.</li>
+<li><a href="HM.Reconstruction.HMReconstructionRootResult.html">HMReconstructionRootResult.v</a> — корневая реконструкция с поточечным сравнением статической программы при заданных модели, факторизации и исходном выводе.</li>
+<li><a href="HM.Reconstruction.HMReconstructionLinearFrameOrigin.html">HMReconstructionLinearFrameOrigin.v</a> — происхождение линейных локальных кадров λ и let из реального стека.</li>
+<li><a href="HM.Reconstruction.HMReconstructionConditionalPrincipalInput.html">HMReconstructionConditionalPrincipalInput.v</a> — связь сохранённой головы с условным принципиальным входом и расширенной системой уравнений.</li>
+<li><a href="HM.Reconstruction.HMReconstructionConditionalPrincipalInputCombined.html">HMReconstructionConditionalPrincipalInputCombined.v</a> — построение принципиального входа расширенной системы с вспомогательным пустым хранилищем при заданном выводе.</li>
+</ol>
+
+</section>
+<section class="subdirectory">
+<h3>Cover — покрытие продолжения</h3>
+<p>Сначала заменяем одно использование исходного закона, затем переносим весь вывод продолжения, включая сохранённые выводы правых частей. Корневой результат собирает покрытие для буквальной <code>symbolic_derived</code>, построенной из результата <code>symbolic_prepare</code> и заданного решения, при условиях на расширенную систему, реконструированный вывод и свежие имена. В применении к трассе это решение получается из нормальной подстановки ответа; само покрытие не требует наблюдённого ответа.</p>
+<ol>
+<li><a href="HM.Cover.HMCoverReplacement.html">HMCoverReplacement.v</a> — структурная замена локального закона в ранговом выводе при условии переноса каждого его фокуса.</li>
+<li><a href="HM.Cover.HMCoverEncoding.html">HMCoverEncoding.v</a> — конечное обратимое кодирование выбранных молодых логических и eigen-имён константами.</li>
+<li><a href="HM.Cover.HMCoverLayoutLift.html">HMCoverLayoutLift.v</a> — копирование слотов layout в более поздний мир с сохранением контекстных портов при условиях свежести.</li>
+<li><a href="HM.Cover.HMCoverLayoutSupport.html">HMCoverLayoutSupport.v</a> — происхождение логических и eigen-имён layout из термов, окружений и наблюдаемых кадров.</li>
+<li><a href="HM.Cover.HMCoverEncodedModel.html">HMCoverEncodedModel.v</a> — конечное кодированное расширение старой модели с сохранением канонического входа.</li>
+<li><a href="HM.Cover.HMCoverObservedWF.html">HMCoverObservedWF.v</a> — корректность образов портов, действительно читаемых наблюдательным стеком.</li>
+<li><a href="HM.Cover.HMCover.html">HMCover.v</a> — алгебра общего остатка и форма локального правила let; для переноса закона нужны дополнительные результаты.</li>
+<li><a href="HM.Cover.HMCoverGeneralization.html">HMCoverGeneralization.v</a> — точная поддержка захваченных и обобщаемых имён фактической символической производной.</li>
+<li><a href="HM.Cover.HMCoverWitness.html">HMCoverWitness.v</a> — допустимые индивидуальные свидетели кванторов и препятствие глобальной подстановке молодого eigen-имени в старый слот.</li>
+<li><a href="HM.Cover.HMCoverResidual.html">HMCoverResidual.v</a> — локальный остаток из принципиальности кодированной модели и декодирование типа выбранного использования.</li>
+<li><a href="HM.Cover.HMCoverCaptured.html">HMCoverCaptured.v</a> — пустота захваченной поддержки открытого закона let при указанных ground- и freshness-условиях.</li>
+<li><a href="HM.Cover.HMCoverPerUse.html">HMCoverPerUse.v</a> — построение старой scoped-модели для конкретного использования по поздней модели копии layout.</li>
+<li><a href="HM.Cover.HMCoverLawUse.html">HMCoverLawUse.v</a> — извлечение свидетеля и повторный вывод правой части из фактического фокуса сохранённого закона.</li>
+<li><a href="HM.Cover.HMCoverContextReads.html">HMCoverContextReads.v</a> — конечные сырые чтения полного старого контекста для согласования локального декодирования с общим остатком.</li>
+<li><a href="HM.Cover.HMCoverDerivedHead.html">HMCoverDerivedHead.v</a> — восстановление типа головы производной из декодированных значений и локальных свидетелей телескопа.</li>
+<li><a href="HM.Cover.HMCoverOpening.html">HMCoverOpening.v</a> — связь синтаксического раскрытия фактической производной с помеченной обратной цепочкой и вектором свидетелей.</li>
+<li><a href="HM.Cover.HMCoverRebound.html">HMCoverRebound.v</a> — перенос фактной обратной цепочки на меньшую границу очисткой несущественных листьев свидетелей.</li>
+<li><a href="HM.Cover.HMCoverActualRebound.html">HMCoverActualRebound.v</a> — применение переноса границы к фактной форме фактической производной подготовленного let.</li>
+<li><a href="HM.Cover.HMCoverRealUse.html">HMCoverRealUse.v</a> — условная замена одного реального использования закона обратным выводом буквальной производной ранга ноль.</li>
+<li><a href="HM.Cover.HMCoverRealUseBound.html">HMCoverRealUseBound.v</a> — перенос замены конкретного использования обратно на исходную границу вывода.</li>
+<li><a href="HM.Cover.HMCoverGroundBridge.html">HMCoverGroundBridge.v</a> — устойчивость ground-образа выражения между оценками из заданного чистого вывода и факторизации.</li>
+<li><a href="HM.Cover.HMCoverPrefix.html">HMCoverPrefix.v</a> — лексический префикс новых фактов и законов с сохранением захваченных подсред.</li>
+</ol>
+
+<section class="subdirectory">
+<h4>Paired — парный перенос</h4>
+<ol>
+<li><a href="HM.Cover.Paired.HMCoverPairedLaw.html">HMCoverPairedLaw.v</a> — условный перенос сохранённого позднего закона через рекурсивную типизацию его правой части.</li>
+<li><a href="HM.Cover.Paired.HMCoverPairedBinding.html">HMCoverPairedBinding.v</a> — индукционный случай связывания: разбор сохранённых кадров и отдельная замена выбранного закона.</li>
+<li><a href="HM.Cover.Paired.HMCoverPairedRealBinding.html">HMCoverPairedRealBinding.v</a> — заполнение локальной предпосылки замены связывания конструкцией для действительного использования.</li>
+<li><a href="HM.Cover.Paired.HMCoverPairedTyping.html">HMCoverPairedTyping.v</a> — отдельные ранговые шаги переноса типизации для парной индукции с невозрастающим рангом.</li>
+<li><a href="HM.Cover.Paired.HMCoverPairedInduction.html">HMCoverPairedInduction.v</a> — индукция по высоте заданного HM-вывода при замене закона фактической производной и условиях принципиальности.</li>
+</ol>
+</section>
+
+<ol>
+<li><a href="HM.Cover.HMCoverFinalBounds.html">HMCoverFinalBounds.v</a> — общая конечная граница корректности исходного контекста и фактической производной.</li>
+<li><a href="HM.Cover.HMCoverFinalRoot.html">HMCoverFinalRoot.v</a> — связь исходного окружения корневого let с продолжением и старым законом для парной индукции.</li>
+<li><a href="HM.Cover.HMCoverFinal.html">HMCoverFinal.v</a> — условное корневое покрытие продолжения let: символическая подготовка, ограничения и парный перенос на буквальную производную.</li>
+</ol>
+</section>
+
+<section class="subdirectory">
+<h3>Invariant — сборка инварианта</h3>
+<p>Сырая форма сохраняется вдоль путей, но сама по себе не даёт протокола. Для корня, не являющегося целью <code>rule</code>, сборка предъявляет одну позицию запроса и перенос для всех допустимых поздних уточнений. Жёсткое заполнение открытого <code>env</code> — шаг доказательства, а не дополнительное условие на вход.</p>
+<ol>
+<li><a href="HM.Invariant.HMInvariantCompose.html">HMInvariantCompose.v</a> — поточечный перенос модели, вывода и принципиальности между представителем и буквальной композицией подстановок.</li>
+<li><a href="HM.Invariant.HMInvariantFrameSupport.html">HMInvariantFrameSupport.v</a> — ограничение сырой поддержки общих наблюдаемых кадров исходным локальным контекстом.</li>
+<li><a href="HM.Invariant.HMInvariantMatcher.html">HMInvariantMatcher.v</a> — точное значение одноарного matcher в позиции let при заданной успешной подготовке.</li>
+<li><a href="HM.Invariant.HMInvariantPrincipal.html">HMInvariantPrincipal.v</a> — локальное принципиальное решение расширенной системы и реконструкция запроса для достижимой позиции.</li>
+<li><a href="HM.Invariant.HMInvariantFinal.html">HMInvariantFinal.v</a> — общий инвариант сырой формы корня с предоставленными кадрами и его перенос по путям.</li>
+<li><a href="HM.Invariant.HMInvariantTargetNames.html">HMInvariantTargetNames.v</a> — чтение ключей лексического стека целевой подстановкой, а не обязательно исходным хранилищем.</li>
+<li><a href="HM.Invariant.HMInvariantOpenEnvGround.html">HMInvariantOpenEnvGround.v</a> — жёсткое заполнение логических дыр среды let и устойчивость фактической производной.</li>
+<li><a href="HM.Invariant.HMInvariantOpenEnv.html">HMInvariantOpenEnv.v</a> — направляющий протокол для открытого аргумента среды; жёсткая специализация нужна только в доказательстве.</li>
+</ol>
+<p>Теперь можно применить условную эквивалентность Rule к <a href="HM.Program.HMProgramCompleteness.html">программе HM</a>: построенный протокол и доказанная допустимость сопоставления заменяют две общие предпосылки. Тем самым каждому общезначимому решению соответствует ответ в любом исполнении, а представляющий ответ подтверждает общезначимость.</p>
+
+</section>
+<section class="subdirectory">
+<h3>Declarative — декларативная типизация и её эквивалентность поиску</h3>
+<p>В <code>HMProgramCompleteness</code> уже связаны семантика и исполнение самой программы HM. Для структурно корректного листа с нормализуемым хранилищем, предоставленными кадрами требуемой формы и фиксированной scoped-моделью хранилища, раскрывающей список ключей, направляющий протокол выводится, а не принимается как гипотеза. Отражение в декларативную типизацию требует ещё представимости окружения и типа.</p>
+<p>Главный результат относится к атомарному запросу с произвольными исходными runtime-термами <code>env</code>, <code>e</code> и <code>t</code>: ни один из них не обязан быть ground или заранее закодированным. Кадры <code>local</code>, их ключи и декларативное окружение Γ — отдельные параметры. В теореме об эквивалентности нужны предоставленные одноатомные кадры с различными ключами, корректный корневой лист и нормализуемое исходное хранилище. Одна фиксированная scoped-подстановка <code>rho</code> моделирует это хранилище; экземпляр <code>env</code> должен кодировать список ключей, а решённые кадры — представлять Γ. Поиск не обязан заранее считывать ключи и не создаёт предоставленные схемы.</p>
+<p>В итоговой форме не заданы ни декларативное выражение, ни монотип. Существование типизируемого в Γ экземпляра равносильно сортированности экземпляра <code>t</code> и наличию в каждом исполнении ответа, представляющего фиксированное <code>rho</code> на исходной границе. Промежуточное условие — сортированность результата и общезначимость решённой секвенции. Для направления корректности достаточно одного фактического представляющего ответа и условий представимости и сорта.</p>
+<p>Что можно прочитать из фактического ответа, если сорт сырой нормальной формы заранее не известен? Для корректного листа с закодированным выражением и явным списком ключей предположим, что кадры представляют одно и то же Γ при каждой допустимой по уровням подстановке. Тогда тип даёт сортирующий ремонт: нетиповые подтермы заменяются, а гибкие и жёсткие листья сохраняют свои сорта. Ремонт относится только к чтению результата, не меняет хранилище и оставляет уже сортированный терм без изменения. В главе W для фиксированного запроса будет доказано, когда ремонт при чтении не нужен.</p>
+<p>Маршрут чтения: независимые правила типизации, код типов и представление Γ; затем построение чистого вывода и обратное отражение через ограничения, декодирование и сертификат. В атомарном финале соединяем два моста: <code>hm_open_context_kripke_iff_declarative_instance</code> связывает типизацию с общезначимостью, а <code>hm_kripke_valid_iff_represented_answer</code> — общезначимость с поиском. Корректность отдельного ответа использует только направление от ответа к истинности и семантический мост к типизации. Внешний <code>forall</code> — отдельное приложение этих мостов после префикса раскрытия, не шаг атомарного доказательства.</p>
+<ol>
+<li><a href="HM.Declarative.HMDeclarativeSyntax.html">HMDeclarativeSyntax.v</a> — выражения, монотипы, схемы первого ранга, обобщение и инстанцирование.</li>
+<li><a href="HM.Declarative.HMDeclarativeTyping.html">HMDeclarativeTyping.v</a> — независимые правила типизации HM и определение главного типа.</li>
+<li><a href="HM.Declarative.HMDeclarativeTypeEncoding.html">HMDeclarativeTypeEncoding.v</a> — грамматика сортированных runtime-кодов типов с явной политикой eigen-листьев.</li>
+<li><a href="HM.Declarative.HMDeclarativeSubstitution.html">HMDeclarativeSubstitution.v</a> — конечные подстановки, обратимое переименование типов и перенос типизации при замене окружения.</li>
+<li><a href="HM.Declarative.HMDeclarativeEncoding.html">HMDeclarativeEncoding.v</a> — кодирование выражений, монотипов и подстановок в термы FOHH.</li>
+<li><a href="HM.Declarative.HMDeclarativeTypeCodec.html">HMDeclarativeTypeCodec.v</a> — кодек обоих сортов имён, восстановление экземпляра схемы, компактная нумерация гибких листьев и отдельный кодек монотипов нулевого уровня.</li>
+<li><a href="HM.Declarative.HMDeclarativeTypeInterpretation.html">HMDeclarativeTypeInterpretation.v</a> — интерпретация типов и схем runtime-термами, инстанцирование и допустимость свидетелей.</li>
+<li><a href="HM.Declarative.HMDeclarativeContext.html">HMDeclarativeContext.v</a> — представление схем фактными кадрами и поддержка мономорфного стека.</li>
+<li><a href="HM.Declarative.HMDeclarativeContextPoly.html">HMDeclarativeContextPoly.v</a> — поддержка полиморфных кадров: связанные кванторами имена не попадают в свободную поддержку.</li>
+<li><a href="HM.Declarative.HMDeclarativeContextRepresentation.html">HMDeclarativeContextRepresentation.v</a> — соответствие решённых локальных кадров декларативному окружению с заданными ключами, без требования к порядку кадров.</li>
+<li><a href="HM.Declarative.HMDeclarativeSubstitutionBridge.html">HMDeclarativeSubstitutionBridge.v</a> — связь экземпляров обобщения с подстановками на кодах, фиксирующими свободные имена окружения.</li>
+</ol>
+
+<section class="subdirectory">
+<h4>Soundness — от декларативного вывода к равномерному</h4>
+<ol>
+<li><a href="HM.Declarative.Soundness.HMDeclarativeSoundnessSemantic.html">HMDeclarativeSoundnessSemantic.v</a> — ранговый вывод связывания из открытого фактного кадра и перенос декларативной типизации.</li>
+<li><a href="HM.Declarative.Soundness.HMDeclarativeSoundness.html">HMDeclarativeSoundness.v</a> — построение помеченного равномерного вывода из типизации и представленных кадров.</li>
+</ol>
+</section>
+
+<section class="subdirectory">
+<h4>Completeness — от равномерного вывода к декларативному</h4>
+<p>Из заданного вывода извлекаются конечные уравнения; сортирующий ремонт сохраняет их модель. При свёртке сертификата для <code>let</code> индукция сначала даёт непустое конечное семейство типизаций одной правой части. Затем <code>hm_decl_finite_common_generalization</code> покрывает их одной схемой, используя полноту и принципиальность <a href="HM.W.HMWExecution.html">вычислимого W</a>. Это ссылка вперёд только на типовой алгоритм: он не опирается на сертификат, Крипке или поиск Rule.</p>
+
+<section class="subdirectory">
+<h5>Constraints — сортировка ограничений и ремонт их модели</h5>
+<ol>
+<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRepair.html">HMDeclarativeCompletenessConstraintsRepair.v</a> — сортирующее стирание образов модели, сохраняющее типовые уравнения.</li>
+<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout.html">HMDeclarativeCompletenessConstraintsLayout.v</a> — типовые шаблоны и сортировка уравнений раскладки HM.</li>
+</ol>
+</section>
+
+<ol>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessSchemeTransfer.html">HMDeclarativeCompletenessSchemeTransfer.v</a> — перенос типизации продолжения на схему, допускающую все экземпляры прежней.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessCommon.html">HMDeclarativeCompletenessCommon.v</a> — алгебра подстановок, обобщения и переноса типизации.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessPrincipal.html">HMDeclarativeCompletenessPrincipal.v</a> — существование главного типа через W и одна схема для непустого семейства типизаций.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessCertificate.html">HMDeclarativeCompletenessCertificate.v</a> — извлечение конечного типового свидетельства из стоимостного вывода и его свёртка в типизацию HM.</li>
+</ol>
+</section>
+
+<ol>
+<li><a href="HM.Declarative.HMDeclarativeKripke.html">HMDeclarativeKripke.v</a> — эквивалентность общезначимости и декларативной типизации при представленном полиморфном Γ.</li>
+<li><a href="HM.Declarative.HMDeclarativeEquivalence.html">HMDeclarativeEquivalence.v</a> — итоговая эквивалентность <code>hm_open_context_instance_iff_answer</code> для произвольных <code>env</code>, <code>e</code>, <code>t</code> с представленным Γ. Отдельный односторонний мост получает типизацию из исправленного чтения фактического ответа при устойчивом представлении Γ, не предполагая сорт неисправленного чтения.</li>
+<li><a href="HM.Declarative.HMDeclarativeForallEquivalence.html">HMDeclarativeForallEquivalence.v</a> — эквивалентность типизации и наличия представляющего ответа в каждом исполнении цели с внешним <code>forall</code>. Связанные имена доступны только в шаблоне типа; <code>e</code> и <code>env</code> от них не зависят. Шаблон раскрывается свежими eigen-переменными без изменения хранилища или выбора новой подстановки; ответ представляет её на исходной границе.</li>
+</ol>
+</section>
+
+<section class="subdirectory">
+<h3>W — вычисление главного типа и сравнение с поиском</h3>
+<p>Как получить главный тип, а не только доказать его существование? Отношение успеха W сначала задаётся для решателя с абстрактным контрактом. Конкретный решатель переиспользует унификатор термов через отдельный кодек нулевого уровня. Вычислитель W возвращает главный монотип либо <code>None</code> ровно при отсутствии декларативного типа в данном Γ; свободные имена Γ остаются неподвижными. Этот результат можно читать до свёртки сертификата. Для сравнения с FOHH, напротив, уже нужны обе стороны декларативного моста.</p>
+<p>Сначала сравниваем типизацию отдельным экземпляром с ответом, представляющим заданную подстановку, в том числе после раскрытия внешнего <code>forall</code>. Затем фиксируем корректный корневой лист: код выражения, пустое входное хранилище, порт результата ниже исходной границы и предоставленные кадры, представляющие одно и то же Γ при любой подстановке. Бюджет событий из Rule и его доказательство для <code>typeof</code> дают единственность целого сырого состояния, а не только равенство прочитанных типов. При отказе W в этом классе запросов ответов нет. В ветви успеха отдельно требуется, чтобы свободные имена Γ кодировались жёсткими листьями на уровне порта или ниже. Тогда единственный ответ даёт нормальный тип без ремонта; он совпадает с типом W после взаимно обратного на поддержках переименования, фиксирующего FV(Γ). Это не утверждение об остановке поиска.</p>
+<ol>
+<li><a href="HM.W.HMWSolver.html">HMWSolver.v</a> — отношение успешной унификации монотипов и законы решателя с закреплёнными именами.</li>
+<li><a href="HM.W.HMWAlgorithm.html">HMWAlgorithm.v</a> — реляционный W, корректность запуска и полнота относительно моделей уточнённого окружения.</li>
+<li><a href="HM.W.HMWUnification.html">HMWUnification.v</a> — кодирование уравнений, общий унификатор термов и чтение конечной таблицы из выходного хранилища.</li>
+<li><a href="HM.W.HMWExecution.html">HMWExecution.v</a> — вычислимый W: спецификация исполнения, корректность, полнота, главность и точный отказ в фиксированном Γ.</li>
+<li><a href="HM.W.HMWSearch.html">HMWSearch.v</a> — экземпляры главного типа и представляющие ответы атомарного запроса и цели с внешним <code>forall</code>.</li>
+<li><a href="HM.W.HMWPrincipalAnswer.html">HMWPrincipalAnswer.v</a> — пустое или одноэлементное множество сырых состояний для фиксированного запроса, чтение главного типа и сравнение с W.</li>
+</ol>
+<p><strong>Итог.</strong> Для чистого поиска из общезначимости фиксированного решения получаем представляющий ответ. Для Rule тот же переход требует направляющего протокола. В программе HM этот протокол строится для описанного класса корневых запросов, а общезначимость связывается с декларативной типизацией. Алгоритм W добавляет к этой поточечной характеристике результат о выводе типа: для фиксированного запроса отказ W означает отсутствие ответов; при успехе в условиях теоремы единственный ответ даёт главный тип W с точностью до переименования. Отсутствие или единственность ответа не означает остановки потока.</p>
+</section>
+
+</section>
+</main>
+</body>
+</html>

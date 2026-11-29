@@ -1,0 +1,9 @@
+Require Import tests.RuleContextProgress.
+
+Print Assumptions progress_prepare.
+Print Assumptions progress_support_prepare.
+Print Assumptions progress_support_derived.
+Print Assumptions progress_context_extension_changes_derived.
+Print Assumptions progress_query_uniform.
+Print Assumptions progress_before_proves_constant.
+Print Assumptions progress_after_cannot_prove_constant.

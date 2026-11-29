@@ -1,0 +1,12 @@
+Require Import tests.RuleQuantitativeProgress.
+
+Print Assumptions progress_choice_support_empty.
+Print Assumptions progress_choice_context_membership.
+Print Assumptions progress_choice_bounded_atom.
+Print Assumptions progress_choice_bounded_query.
+Print Assumptions progress_choice_same_view.
+Print Assumptions progress_choice_rule_reachable.
+Print Assumptions progress_choice_derived_reachable.
+Print Assumptions progress_choice_context_reachable.
+Print Assumptions progress_no_extensional_view_rank.
+Print Assumptions progress_reachable_fixed_resource_obstruction.

@@ -1,0 +1,17 @@
+Require Import tests.RuleQuantitativeDerived.
+Require Import tests.RuleReductionDemandQuantitativeCut.
+
+Print Assumptions quant_symbolic_prepare.
+Print Assumptions quant_actual_prepare.
+Print Assumptions quant_actual_query_answer.
+Print Assumptions quant_actual_derived.
+Print Assumptions quant_local_invariant.
+Print Assumptions quant_query_uniform.
+Print Assumptions quant_bad_context_not_wf.
+Print Assumptions quant_forall_requires_context_wf.
+Print Assumptions quant_query_bad_context.
+Print Assumptions quant_derived_back_in_bad_context.
+Print Assumptions quant_atom_bad_context.
+Print Assumptions quant_actual_realizer_requires_wf.
+Print Assumptions quant_actual_wf_atomic_service.
+Print Assumptions quant_actual_wf_cut.

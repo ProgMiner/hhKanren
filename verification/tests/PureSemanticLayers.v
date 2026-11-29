@@ -1,0 +1,48 @@
+Require Import Substitution.SubstitutionProjection.
+Require Import Substitution.SubstitutionSemantics Pure.PureSemantics Pure.PureStoreSemantics
+  Pure.PureUnificationSemantics.
+
+(** Ранние семантические слои доступны без импорта переходов поиска. *)
+Check projected_answer.
+Check projection_represents_store.
+Check normalizing_store_has_admissible_realization.
+Check environment_cons_goal.
+Check forces_context_components.
+Check supported_context_agrees.
+Check lifted_context.
+Check scoped_fresh_eigen_generalization_typed.
+Check unify_realizes.
+Check equality_answer_sound.
+
+Print Assumptions projection_represents_store.
+Print Assumptions projected_answer_project.
+Print Assumptions projected_answer_exists.
+Print Assumptions projected_answer_scoped.
+Print Assumptions walk_realizes.
+Print Assumptions normal_realizes.
+Print Assumptions normalized_valuation_agrees.
+Print Assumptions normalized_realizes.
+Print Assumptions normalized_admissible.
+Print Assumptions normalizing_store_has_admissible_realization.
+Print Assumptions environment_cons_goal.
+Print Assumptions environment_cons_clause.
+Print Assumptions forces_context_components.
+Print Assumptions supported_environment_values.
+Print Assumptions supported_context_agrees.
+Print Assumptions realizes_environment_valuation.
+Print Assumptions supported_store_realizes.
+Print Assumptions lifted_valuation_realizes.
+Print Assumptions lifted_valuation_in.
+Print Assumptions lifted_valuation_low.
+Print Assumptions lifted_runtime_low.
+Print Assumptions lifted_environment_agrees.
+Print Assumptions lifted_term_agrees.
+Print Assumptions lifted_formula_agrees.
+Print Assumptions lifted_context.
+Print Assumptions scoped_fresh_eigen_generalization_typed.
+Print Assumptions scoped_fresh_eigen_generalization.
+Print Assumptions realizes_eigen_update_below.
+Print Assumptions fresh_eigen_generalization.
+Print Assumptions unify_realizes.
+Print Assumptions equality_answer_sound.
+Print Assumptions backchain_fact_answer_sound.
