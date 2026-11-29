@@ -4,8 +4,9 @@ Require Import Terms Store Kripke
   Substitution.SubstitutionSemantics
   Pure.PureFormulas Pure.PureSemantics
   Rule.RuleFormulas Rule.RuleTranslation Rule.RuleInstantiation
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Preparation.RulePreparationForwardSound.
-Require Import Rule.Preparation.RulePreparationCloseSemantics.
+  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
+  tests.RulePreparationForwardSound.
+Require Import tests.RulePreparationCloseSemantics.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions term_eval_supp_agrees.

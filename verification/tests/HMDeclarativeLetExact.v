@@ -4,7 +4,7 @@ Require Import Terms Store Pure.PureFormulas HM.Program.HMProgram
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Reduction.Symbolic.RuleReductionSymbolicSupport
-  Rule.Reduction.Symbolic.RuleReductionSymbolicSupportOpening
+  tests.RuleReductionSymbolicSupportOpening
   Rule.Search.Freshness.RuleSearchFreshness
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant HM.Lexical.HMLexical

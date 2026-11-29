@@ -13,8 +13,8 @@ Require Import Terms Store Streams Substitution.Substitution
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite
-  Rule.Reduction.Certificate.RuleReductionCertificateConstructors
+  tests.RuleReductionCertificateFinite
+  tests.RuleReductionCertificateConstructors
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   HM.Program.HMProgram HM.Lexical.HMLexical
    HM.Positions.HMPositionsRawContext HM.Positions.HMPositionsSaved

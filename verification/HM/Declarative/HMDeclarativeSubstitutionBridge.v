@@ -6,7 +6,7 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram
   HM.Declarative.HMDeclarativeSubstitution
   HM.Declarative.HMDeclarativeContext
   HM.Declarative.HMDeclarativeContextPoly
-  HM.Declarative.HMDeclarativeLetBridge
+  HM.Cover.HMCoverOpening
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   Rule.Reduction.Symbolic.RuleReductionSymbolicOpening
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
@@ -257,7 +257,7 @@ Proof.
   destruct (hm_decl_instance_witness_vector names decode s t rho n level
     Decode Inst Valid) as [ws [Length [Well Equal]]].
   exists ws. repeat split; try assumption.
-  pose proof (hm_declarative_let_instantiate
+  pose proof (hm_cover_close_many_atomic_back
     (map names (scheme_bound s)) ws n level ctx Empty_set closed_environment
     (Con (Terms.EVar key) (lift_runtime (encode_type names (scheme_body s))))
     hm_binding rho) as Back.
@@ -507,7 +507,7 @@ Theorem hm_decl_Gen_open_back_preserves_context :
   ranked_uniform_back (length ws) 0 n level proof_ctx B env
     (marked_solution_clause rho
       (marked_translate_clause
-        (RD.close_many xs (HMDeclarativeLetBridge.RF.DAtom pred head))))
+        (RD.close_many xs (RuleFormulas.DAtom pred head))))
     pred (Terms.instantiate env (solution_term opened head)).
 Proof.
   intros names g t keys local rho ws n level proof_ctx B env head pred
@@ -519,7 +519,7 @@ Proof.
   split; [exact Fixed|]. split.
   - rewrite !hm_decl_context_with_base_support.
     apply (hm_decl_context_support_agree names g keys local); auto.
-  - apply hm_declarative_let_instantiate.
+  - apply hm_cover_close_many_atomic_back.
     + apply (hm_decl_bound_codes_nodup names
         (hm_decl_decode_finite names (gen_vars g t))).
       * intros x X. now apply hm_decl_decode_finite_spec.

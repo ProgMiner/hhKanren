@@ -10,7 +10,7 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
   Rule.Preparation.RulePreparationSymbolicInstantiation
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
-Require Export HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecode.
+Require Export tests.HMDeclarativeCompletenessDecode.
 Require Import HM.Declarative.Completeness.HMDeclarativeCompletenessCertificate
   tests.HMDeclarativeLiteralCertificate.
 Require Import Substitution.SubstitutionCanonical.

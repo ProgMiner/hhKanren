@@ -8,7 +8,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
-  Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut.
+  tests.RuleReductionDemandQuantitativeCut.
 
 Require Import tests.PureSearchUnboundedLifting.
 Require Import Rule.Preparation.RulePreparationSymbolic.

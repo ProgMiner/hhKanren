@@ -8,7 +8,7 @@ Require Import Terms Store Streams Kripke Substitution.SubstitutionNormal
   Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatching HM.Program.HMProgram
   HM.Lexical.HMLexical
-  HM.Theorem.HMTheoremProgramCompleteness HM.Declarative.HMDeclarativeSyntax
+  HM.Program.HMProgramCompleteness HM.Declarative.HMDeclarativeSyntax
   HM.Declarative.HMDeclarativeTyping HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeTypeCodec
   HM.Declarative.HMDeclarativeKripke HM.Declarative.HMDeclarativeForallEquivalence.

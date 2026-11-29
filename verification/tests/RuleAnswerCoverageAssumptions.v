@@ -5,6 +5,7 @@ Require Import Terms Streams Substitution.Substitution Substitution.Substitution
   Pure.Search.PureSearchFairness Pure.Search.PureSearchLifting
   Pure.Search.PureSearchFactorization.
 Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.
+Require Import tests.RuleOpenAnswerCoverage.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions SubstitutionNormal.answer_coverage_below.

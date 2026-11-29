@@ -8,13 +8,13 @@ Require Export Pure.PureStoreSemantics.
 
 (** * Корректность чистого поиска
 
-    После определения переходов в [PureSearch] спросим, что означает ответ
-    в заданном исполнении. Достижимость шага, выдавшего ответ, установлена
-    в [PureSearchInvariants]. Здесь интерпретируем выходное хранилище
-    в модели Крипке и переносим денотацию назад к запросу.
-    Проекция на наблюдаемые переменные рассматривается отдельно в
-    [PureSearchProjection].
-    Корректность не утверждает полноты, завершения поиска или существования ответа. *)
+    Что гарантирует уже наблюдённый ответ корректного начального листа?
+    Зафиксируем модель Крипке и интерпретируем ответ целиком: допустимая
+    оценка должна реализовывать всё выходное хранилище. От шага,
+    выдавшего ответ, переносим это семантическое обязательство назад
+    по конечному префиксу к исходному запросу. Утверждение не требует
+    завершения исполнения и не обещает появления ответа. Случай, когда
+    видна лишь проекция хранилища, рассматривается отдельно. *)
 
 Section RelationalSemantics.
   Context (M : kripke_model).
@@ -218,11 +218,12 @@ Section RelationalSemantics.
 
   (** ** Структурная денотация и шаги
 
-      Обычной денотации недостаточно для индукции по исполнению произведения:
-      её промежуточный свидетель не обязан быть достижимым ответом. Поэтому
-      усилим её, потребовав корректности промежуточного состояния и продолжения
-      на его границе. Эти свидетельства затем можно забыть, но при обратном
-      переносе денотации они позволяют применить индукционное предположение. *)
+      При обратном переносе через произведение нужно применить
+      индукционное предположение к промежуточному состоянию. Обычная
+      денотация не гарантирует его корректности. В структурной денотации
+      свидетель произведения — корректное состояние, на счётчике которого
+      корректно продолжение. Структурный инвариант дерева позволяет
+      установить эти условия, когда свидетель получен шагом левой ветви. *)
   Fixpoint structural_denotation (tree : search_tree) (out : state) : Prop :=
     match tree with
     | Leaf d env _ g s => leaf_denotation d env g s out
@@ -384,87 +385,6 @@ Section RelationalSemantics.
       split; [exact RS|intros C; simpl; auto|exact RS|intros C; simpl; auto].
   Qed.
 
-  (** Неусиленная семантика шага переносит будущие денотации назад и отдельно
-      удостоверяет непосредственный ответ, без структурных ограничений. *)
-  Definition semantic_step (t : search_tree) (l : label)
-      (next : configuration) : Prop :=
-    (match next with
-     | Stop => True
-     | Running u => forall out, tree_denotation u out -> tree_denotation t out
-     end) /\
-    (match l with Tick => True | Answer out => tree_denotation t out end).
-
-  (** Непосредственный ответ истинной цели семантически корректен по её
-      денотации. *)
-  Lemma semantic_true_transition : forall B d (env : environment B) level s,
-      semantic_step (Leaf d env level GTrue s) (Answer s) Stop.
-  Proof. intros; simpl; split; [exact I|apply true_answer_denotation]. Qed.
-
-  (** Успешный переход равенства семантически корректен, если результат
-      унификации нормализуем; используется денотация шага равенства. *)
-  Lemma semantic_equality_transition :
-    forall B d (env : environment B) level a b s out,
-      unify [(instantiate env a, instantiate env b)] s (Some out) ->
-      store_normalizes (store out) ->
-      semantic_step (Leaf d env level (GEq a b) s) (Answer out) Stop.
-  Proof.
-    intros; simpl; split; [exact I|]. eapply equality_step_denotation; eauto.
-  Qed.
-
-  (** Успешный переход по факту корректен при нормализуемом результате
-      унификации, непосредственно по денотации обратной цепочки. *)
-  Lemma semantic_backchain_fact_transition :
-    forall B d (env : environment B) level p head target s out,
-      unify [(instantiate env head, target)] s (Some out) ->
-      store_normalizes (store out) ->
-      semantic_step (Backchain d env level (DAtom p head) p target s)
-        (Answer out) Stop.
-  Proof.
-    intros; simpl; split; [exact I|].
-    eapply backchain_fact_step_denotation; eauto.
-  Qed.
-
-  (** Обычная семантическая корректность шага распространяется с левой ветви
-      на сумму; случаи остановки и перестановки разбираются по правилу шага. *)
-  Lemma semantic_sum_step : forall lhs rhs l next,
-      (forall a result, step lhs a result -> semantic_step lhs a result) ->
-      step (Sum lhs rhs) l next -> semantic_step (Sum lhs rhs) l next.
-  Proof.
-    intros lhs rhs l next IH S; inversion S; subst; unfold semantic_step in *.
-    - match goal with H : step lhs l Stop |- _ =>
-        destruct (IH l Stop H) as [_ A] end.
-      simpl in *; split; [intros; auto|].
-      destruct l; simpl in *; auto.
-    - match goal with H : step lhs l (Running left') |- _ =>
-        destruct (IH l (Running left') H) as [P A] end.
-      simpl in *; split.
-      + intros out [R|L]; [right; exact R|left; now apply P].
-      + destruct l; simpl in *; auto.
-  Qed.
-
-  (** Обычная корректность шага левого множителя поднимается на произведение:
-      ответ запускает продолжение, а продолжение поиска отображается назад. *)
-  Lemma semantic_product_step : forall lhs k l next,
-      (forall a result, step lhs a result -> semantic_step lhs a result) ->
-      step (Product lhs k) l next -> semantic_step (Product lhs k) l next.
-  Proof.
-    intros lhs k l next IH S; inversion S; subst; unfold semantic_step in *;
-      simpl; split; try exact I.
-    - intros out R. eapply product_denotation_resume; [|exact R].
-      match goal with H : step lhs (Answer s) Stop |- _ =>
-        exact (proj2 (IH (Answer s) Stop H)) end.
-    - intros out R. eapply product_denotation_map; [|exact R].
-      match goal with H : step lhs Tick (Running left') |- _ =>
-        exact (proj1 (IH Tick (Running left') H)) end.
-    - intros out [R|R].
-      + eapply product_denotation_resume; [|exact R].
-        match goal with H : step lhs (Answer s) (Running left') |- _ =>
-          exact (proj2 (IH (Answer s) (Running left') H)) end.
-      + eapply product_denotation_map; [|exact R].
-        match goal with H : step lhs (Answer s) (Running left') |- _ =>
-          exact (proj1 (IH (Answer s) (Running left') H)) end.
-  Qed.
-
   (** Решение тела с новой логической переменной даёт экзистенциальную цель:
       значение свежего терма служит свидетелем, а расширения окружения и
       оценки семантически согласованы. *)
@@ -564,10 +484,12 @@ Section RelationalSemantics.
     - eapply forces_context_future; eauto.
   Qed.
 
-  (** Шаг универсальной цели корректен при нормализуемом и корректно
-      ограниченном выходе и корректности контекста, окружения и тела. Для
-      произвольного будущего элемента поднятая оценка реализует выход,
-      сохраняет низкие данные и придаёт свежей eigen-переменной этот элемент. *)
+  (** Шаг всеобщей цели. Выходное хранилище должно быть нормализуемым
+      и соблюдать области видимости, а контекст, окружение и тело —
+      быть корректными при входной границе и уровне. Для произвольного
+      элемента будущего домена поднятая оценка реализует выход,
+      сохраняет значения старых данных цели и контекста и присваивает
+      свежей eigen-переменной этот элемент. *)
   Lemma forall_step_denotation : forall B d (env : environment B) level g s out
       (N : store_normalizes (store out)),
       scoped_store (store out) -> context_wf (next_id s) level d ->
@@ -750,28 +672,13 @@ Section RelationalSemantics.
       out next (leaf_structural_initial d env level g s W) R S).
   Qed.
 
-  (** При допустимой реализации достигнутого выхода и истинном контексте
-      исходное хранилище реализовано и исходная цель истинна. Следует из
-      денотации листа для произвольного мира и оценки. *)
-  Corollary answer_sound : forall B d (env : environment B) level g s
-      u out next w (rho : valuation M Empty_set),
-      leaf_wf d env level g s ->
-      tree_reaches (Leaf d env level g s) u ->
-      step u (Answer out) next -> valuation_in M w rho ->
-      realizes rho (store out) -> forces_context w rho d ->
-      realizes rho (store s) /\
-      forces_goal M w (environment_valuation rho env) g.
-  Proof.
-    intros B d env level g s u out next w rho W R S V Real C.
-    destruct (leaf_answer_sound B d env level g s u out next W R S)
-      as [_ Den].
-    destruct (Den w rho V Real) as [Old Goal]. auto.
-  Qed.
-
-
-  (** Корректность сырого ответа потока: при допустимой реализации выходного
-      хранилища и истинности контекста выход корректен, вход реализован, цель
-      истинна. Принадлежность потоку сначала сводится к достижимому шагу. *)
+  (** Корректность полного ответа потока. Пусть ответ наблюдён в заданном
+      исполнении корректного начального листа. Если допустимая оценка
+      реализует выходное хранилище и удовлетворяет исходному контексту,
+      то она реализует также входное хранилище и удовлетворяет цели
+      в исходном окружении; состояние ответа корректно. Доказательство
+      извлекает из позиции в потоке конечный префикс и использует
+      денотацию листа для достигнутого ответа. *)
   Theorem executes_answer_sound : forall B d (env : environment B) level g s
       trace out w (rho : valuation M Empty_set),
       leaf_wf d env level g s ->
@@ -784,9 +691,10 @@ Section RelationalSemantics.
     intros B d env level g s trace out w rho W Ex In V Real C.
     destruct (executes_answer_reaches trace out In _ Ex)
       as [u [next [R S]]].
-    split.
-    - exact (proj1 (leaf_answer_sound B d env level g s u out next W R S)).
-    - eapply answer_sound; eauto.
+    destruct (leaf_answer_sound B d env level g s u out next W R S)
+      as [Out Den].
+    destruct (Den w rho V Real) as [Old Goal].
+    exact (conj Out (conj Old (Goal C))).
   Qed.
 
 

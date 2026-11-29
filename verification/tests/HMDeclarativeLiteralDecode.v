@@ -2,7 +2,7 @@ From Stdlib Require Import List Arith Lia.
 Require Import Terms Unification.Unification HM.Program.HMProgram
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeSubstitution
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecode
+  tests.HMDeclarativeCompletenessDecode
   tests.HMDeclarativeCompletenessConstraintsRelative
   HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeContext
   HM.Declarative.HMDeclarativeTypeCodec

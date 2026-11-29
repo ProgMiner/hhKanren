@@ -5,7 +5,7 @@ Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Rule.RuleTranslation Rule.RuleTranslationContext
   Substitution.SubstitutionNormal
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations.
+  tests.RuleReductionDemandAnnotations.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
@@ -2006,7 +2006,7 @@ Require Import Streams Substitution.Substitution
   Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariants
   Rule.Search.Scheduling.RuleSearchScheduling
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite.
+  tests.RuleReductionCertificateFinite.
 Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module DGRS := RuleSearch.

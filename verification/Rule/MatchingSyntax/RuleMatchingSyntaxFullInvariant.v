@@ -44,13 +44,13 @@ Proof.
   inversion Conv; subst. destruct Good. split; eauto.
 Qed.
 
-(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+(** Сохранение корректности при замене связанных листьев терма. *)
 Notation lift_term_env_wf :=
   TermBinders.lift_term_env_wf (only parsing).
 Notation subst_binders_term_wf :=
   TermBinders.subst_binders_term_wf (only parsing).
 
-(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+(** Сохранение корректности при подстановке окружения под телескопом. *)
 Notation binders_term_env_wf :=
   RuleInstantiation.binders_term_env_wf (only parsing).
 Notation subst_binders_formulas_wf :=

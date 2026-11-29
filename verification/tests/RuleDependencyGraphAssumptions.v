@@ -1,4 +1,4 @@
-Require Import Rule.Reduction.Lexical.RuleReductionLexicalDependencyGraph
+Require Import tests.RuleReductionLexicalDependencyGraph
   tests.RuleDependencyGraphExamples.
 
 Print Assumptions dependency_rule_reachable.

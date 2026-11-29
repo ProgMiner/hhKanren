@@ -5,7 +5,7 @@ Require Import Terms Store Streams
   Rule.Search.RuleSearchRepresentedSemantic
   HM.Program.HMProgram HM.Declarative.HMDeclarativeEncoding
   HM.Lexical.HMLexical
-  HM.Theorem.HMTheoremProgramCompleteness
+  HM.Program.HMProgramCompleteness
   HM.Declarative.HMDeclarativeTyping
   HM.Declarative.HMDeclarativeKripke
   HM.Declarative.HMDeclarativeTypeCodec
@@ -23,12 +23,11 @@ Require Import HM.Lexical.HMLexicalSuppliedFrames.
     Экземпляры списка и кадров должны представлять [gamma]; теоремы
     не утверждают, что поиск сам строит это окружение.
 
-    Корректность отдельного представляющего ответа использует общую
-    семантическую корректность Rule. Для полноты и итоговых эквивалентностей
-    соединяем [hm_open_context_kripke_iff_declarative_instance] и
-    [hm_kripke_valid_iff_represented_answer] через общезначимость
-    решённой секвенции и условие сорта результата. Исходная цель атомарна;
-    внешний телескоп [forall] разбирается в отдельном модуле. *)
+    Общезначимость решённой секвенции — общий член двух эквивалентностей:
+    [HMProgramCompleteness] связывает её с поиском, а
+    [HMDeclarativeKripke] — при сортированном результате — с типизацией.
+    Сначала выделим следствия для одного фактического ответа, затем
+    соединим обе эквивалентности для атомарной цели. *)
 
 (** Одного фактического ответа достаточно для типизации представляемого
     экземпляра запроса. Применяется общая корректность Rule, поэтому не
@@ -79,9 +78,14 @@ Proof.
   now exists E, T.
 Qed.
 
-(** Нормальная подстановка именно этого выданного состояния допустима
-    по уровням. Для любого свидетельства нормализуемости ремонт чтения
-    даёт декларативный тип; сорт сырого результата не предполагается. *)
+(** Если кадры представляют одно Γ при любой допустимой по уровням
+    подстановке, корректный лист с закодированным [E] и явным списком
+    ключей позволяет типизировать исправленное чтение фактического ответа.
+    Его хранилище нормализуемо, и при любом свидетельстве нормализуемости
+    его нормальная подстановка допустима по уровням. Исправляется только
+    чтение типового терма: ни само состояние ответа, ни трасса
+    не меняются. Сорт неисправленного чтения не предполагается
+    и здесь не доказывается. *)
 Lemma hm_open_context_actual_answer_repaired :
   forall local E t gamma keys level s out tr,
   (forall rho, scoped_instance rho ->
@@ -109,14 +113,19 @@ Proof.
     (encode_expr E) t rho gamma E keys level s); try eassumption.
   - now apply Stable.
   - apply hm_ground_expression_instance, encode_expr_ground.
-  - eapply rule_represented_normal_answer_open_valid; try eassumption.
+  - eapply rule_represented_answer_open_valid; try eassumption.
     apply model_represents_itself; [exact Scoped|].
     apply normal_substitution_is_model.
 Qed.
 
-(** Итоговая форма не требует заранее задать ни декларативное выражение,
-    ни HM-тип: они существуют ровно тогда, когда экземпляр результата
-    сортирован и в каждом исполнении есть представляющий [rho] ответ. *)
+(** Для корректного атомарного листа с предоставленными кадрами
+    и нормализуемым хранилищем фиксируем его допустимую модель [rho],
+    при которой ключи и кадры представляют Γ. Экземпляры [e] и [t]
+    кодируют некоторую пару [E], [T] с типизацией в Γ в точности тогда,
+    когда экземпляр [t] сортирован и в каждой трассе встречается ответ,
+    представляющий ту же [rho] ниже [next_id s]. Тип и выражение
+    заранее не заданы; сорт относится к экземпляру, не к сырой
+    нормальной форме ответа. *)
 Theorem hm_open_context_instance_iff_answer :
   forall local (env e t : runtime_term) gamma keys level s
     (N : store_normalizes (store s)) rho,

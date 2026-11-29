@@ -6,7 +6,7 @@ Require TermBinders Pure.PureBinding.
     Под квантором старые связанные имена отображаются через [Some]; новое
     имя [None] при этом не захватывает переменные исходного условия. *)
 
-(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+(** Переименование листьев охраны выполняется на уровне термов. *)
 Notation guard_lift :=
   TermBinders.guard_lift (only parsing).
 Notation guard_rename_term :=
@@ -14,7 +14,7 @@ Notation guard_rename_term :=
 Notation guard_rename_term_wf :=
   TermBinders.guard_rename_term_wf (only parsing).
 
-(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+(** Для чистых формул используется то же переименование под связующими. *)
 Notation guard_rename_goal :=
   PureBinding.guard_rename_goal (only parsing).
 Notation guard_rename_clause :=

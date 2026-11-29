@@ -1,3 +1,4 @@
+Require Import tests.PureUniformAllBoundCut.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Streams Pure.PureFormulas Pure.PureSolution
@@ -25,7 +26,8 @@ Require Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 
-Require Export Rule.Reduction.Symbolic.RuleReductionSymbolicSupportOpening.
+Require Export tests.RuleReductionSymbolicSupportOpening.
+Require Import tests.RuleSymbolicStrongFrame.
 Require Import Rule.Preparation.RulePreparationSymbolic.
 Require Import Substitution.SubstitutionCanonical.
 

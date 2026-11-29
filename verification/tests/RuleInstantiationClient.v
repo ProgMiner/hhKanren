@@ -1,4 +1,4 @@
-Require Import Rule.RuleInstantiationSemantics.
+Require Import tests.RuleInstantiationSemantics.
 From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Kripke Pure.PureFormulas.

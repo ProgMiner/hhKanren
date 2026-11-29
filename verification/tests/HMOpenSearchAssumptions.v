@@ -5,7 +5,7 @@ Require Import
   HM.Invariant.HMInvariantTargetNames
   HM.Invariant.HMInvariantOpenEnv
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
-  HM.Theorem.HMTheoremProgramCompleteness.
+  HM.Program.HMProgramCompleteness.
 
 Print Assumptions open_context_prepared_let_ground_names_quantified.
 Print Assumptions open_context_prepared_let_ground_names_derived.

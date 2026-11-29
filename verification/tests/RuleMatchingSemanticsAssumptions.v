@@ -6,7 +6,7 @@ Require Import Terms Store Kripke
   Matching.Matching Matching.MatchingSoundness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Search.Freshness.RuleSearchFreshness.
-Require Import Rule.Preparation.RulePreparationForwardSound.
+Require Import tests.RulePreparationForwardSound.
 Require Import Rule.Preparation.RulePreparationMatchingSemantics.
 
 Require Import tests.RuleMatchingSemanticsExamples.

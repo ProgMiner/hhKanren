@@ -3,7 +3,7 @@ Require Import Terms Store Streams Substitution.SubstitutionNormal
   Substitution.SubstitutionSemantics Rule.Search.RuleSearch
   Rule.Search.RuleSearchRepresentedSemantic HM.Program.HMProgram
   HM.Declarative.HMDeclarativeEncoding HM.Lexical.HMLexical
-  HM.Theorem.HMTheoremProgramCompleteness HM.Declarative.HMDeclarativeTyping
+  HM.Program.HMProgramCompleteness HM.Declarative.HMDeclarativeTyping
   HM.Declarative.HMDeclarativeKripke HM.Declarative.HMDeclarativeTypeCodec
   HM.Declarative.HMDeclarativeEquivalence
   HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeContext

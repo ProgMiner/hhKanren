@@ -22,6 +22,8 @@ Print Assumptions executes_answer_reaches.
 Print Assumptions executes_answer_chain.
 Print Assumptions executes_future_live.
 Print Assumptions stream_answer_store_extends.
+Require Import tests.RuleSyntacticPhaseDecomposition.
+
 Print Assumptions stream_sum_decomposition.
 Print Assumptions stream_product_decomposition.
 Print Assumptions stream_rule_product_decomposition.

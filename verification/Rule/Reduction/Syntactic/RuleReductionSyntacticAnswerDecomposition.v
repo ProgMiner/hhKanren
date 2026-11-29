@@ -10,33 +10,15 @@ Module RS := RuleSearch.
 
 (** * Разложение и композиция ответов Rule-поиска
 
-    Вторая часть синтаксического маршрута (см. [Rule.Reduction.Syntactic.RuleReductionSyntacticTrace]).
-    Здесь решаются три вопроса, которые нельзя обойти при индуктивном
-    сведении ответов Rule-LTS к чистому фрагменту:
+    Для сведения к чистому выводу разбираем конечный ответ составного
+    узла: в сумме его выдаёт одна из ветвей, а в произведении —
+    продолжение, запущенное на конкретном промежуточном ответе.
+    У [rule] именно этот промежуточный ответ определяет производную.
 
-    1. Атрибуция ответа: если ответ выдаётся составным узлом, то какая
-       именно часть его выдала и с каким состоянием хранилища?
-       ([emits_sum_factor], [emits_product_factor],
-       [emits_rule_product_factor]).
-    2. Точное разложение: ответ суммы/произведения равносилен конечной
-       цепочке шагов компонент с указанными промежуточными состояниями
-       ([sum_phase_decomposition], [product_phase_decomposition],
-       [rule_product_phase_decomposition]). Это и есть композиционный
-       интерфейс для последующего сведения; сам по себе он не задаёт
-       перевод и не доказывает его совместимость с каждым шагом.
-    3. Обратное разложение (сборка ответа составного узла из ответов
-       компонент) БЕЗ дополнительного условия неверно: сумма строго
-       чередует ветви, поэтому застрявшая соседняя ветвь блокирует
-       продвижение. Даны точные положительные формулировки
-       ([emits_sum_back_ready], [emits_sum_front_ready]); застрявшая
-       соседняя ветвь показывает необходимость условия готовности.
-
-    Все эти утверждения относятся к конечной выдаче ответа: они не требуют
-    остановки всей трассы и не превращают тупик ветви в семантическую
-    ложность. Общая семантическая корректность Rule-поиска здесь не
-    утверждается. Ни аксиом, ни
-    функциональной экстенсиональности, ни [Eqdep], ни [proof_irrelevance]
-    не используется. *)
+    В обратном направлении известную выдачу отдельной ветви надо
+    воспроизвести в составе дерева. При чередовании для этого требуется
+    готовность соседней ветви к её тактам, но не наличие ответа в ней.
+    Ни разложение, ни сборка не требуют остановки всего поиска. *)
 
 (** ** 1. Атрибуция ответа суммы
 
@@ -82,120 +64,10 @@ Proof.
   exact (emits_sum_factor_aux (RS.RSum l r) out E l r eq_refl).
 Qed.
 
-(** ** 2. Точное разложение составных ответов
+(** ** 2. Атрибуция ответа произведения
 
-    Следующие теорема-эквивалентности — форма композиционного интерфейса.
-    Правая сторона говорит: ответ получается ОДНИМ фактическим шагом
-    компоненты и переходом к остатку. Значит, ответ составного узла не
-    «постулируется» и не берётся из компоненты целиком: он всегда является
-    конечной цепочкой таких переходов. Индукция по этой цепочке (или
-    эквивалентно по [answer_chain]) и есть индукция сведения к чистому
-    фрагменту. *)
-
-Theorem sum_phase_decomposition : forall l r out,
-  emits (RS.RSum l r) out <->
-  (exists next, RS.step (RS.RSum l r) (RS.RAnswer out) next) \/
-  (exists lab l', RS.step l lab (RS.RRunning l') /\
-      emits (RS.RSum r l') out) \/
-  (exists lab, RS.step l lab RS.RStop /\ emits r out).
-Proof.
-  intros l r out; split.
-  - intro E. apply chain_complete in E.
-    destruct (chain_sum_inv l r out E) as
-      [[next Stp]|[[lab [l' [Sl C]]]|[lab [Sl C]]]].
-    + left. eexists. exact Stp.
-    + right; left. exists lab, l'. split; [exact Sl|].
-      apply chain_sound. exact C.
-    + right; right. exists lab. split; [exact Sl|].
-      apply chain_sound. exact C.
-  - intros [[next Stp]|[[lab [l' [Sl Sub]]]|[lab [Sl Sub]]]].
-    + eapply Emits_answer; eassumption.
-    + eapply Emits_step.
-      * eapply RS.Step_sum_more; exact Sl.
-      * exact Sub.
-    + eapply Emits_step; [apply RS.Step_sum_stop; exact Sl|].
-      exact Sub.
-Qed.
-
-(** Первый шаг левой ветви может не выдавать ответа; в остальных случаях
-    разложение предъявляет состояние ответа и продолжение. Существование
-    ответа левой ветви для ответа произведения доказывается далее в
-    [emits_product_factor]. *)
-Theorem product_phase_decomposition : forall left k out,
-  emits (RS.RProduct left k) out <->
-  (exists lab left', silent lab /\ RS.step left lab (RS.RRunning left') /\
-      emits (RS.RProduct left' k) out) \/
-  (exists s, RS.step left (RS.RAnswer s) RS.RStop /\
-      emits (RS.resume k s) out) \/
-  (exists s left', RS.step left (RS.RAnswer s) (RS.RRunning left') /\
-      emits (RS.RSum (RS.resume k s) (RS.RProduct left' k)) out).
-Proof.
-  intros left k out; split.
-  - intro E. apply chain_complete in E.
-    destruct (chain_product_inv left k out E) as
-      [[left' [lab [Hi [Sl C]]]]|[[s [Sl C]]|[s [left' [Sl C]]]]].
-    + left. exists lab, left'. split; [exact Hi|]. split; [exact Sl|].
-      apply chain_sound. exact C.
-    + right; left. exists s. split; [exact Sl|]. apply chain_sound. exact C.
-    + right; right. exists s, left'. split; [exact Sl|].
-      apply chain_sound. exact C.
-  - intros [[lab [left' [Hi [Sl Sub]]]]|[[s [Sl Sub]]|[s [left' [Sl Sub]]]]].
-    + eapply Emits_step.
-      * eapply RS.Step_product_nonanswer_more; [exact Hi|exact Sl].
-      * exact Sub.
-    + eapply Emits_step.
-      * eapply RS.Step_product_answer_stop; exact Sl.
-      * exact Sub.
-    + eapply Emits_step.
-      * eapply RS.Step_product_answer_more; exact Sl.
-      * exact Sub.
-Qed.
-
-(** Ответ произведения правила: то же разложение, но продолжение несёт
-    сертификат нормализуемости [store_normalizes (store s)] хранилища
-    АКТУАЛЬНОГО ответа query. Без этого сертификата узел [resume_rule] даже
-    не образовать: именно он фиксирует правильную последовательность
-    хранилищ (входное [s] определяет и производную программную формулу, и состояние
-    продолжения). *)
-Theorem rule_product_phase_decomposition : forall left k out,
-  emits (RS.RRuleProduct left k) out <->
-  (exists lab left', silent lab /\ RS.step left lab (RS.RRunning left') /\
-      emits (RS.RRuleProduct left' k) out) \/
-  (exists s (S : store_normalizes (store s)),
-      RS.step left (RS.RAnswer s) RS.RStop /\
-      emits (RS.resume_rule k s S) out) \/
-  (exists s (S : store_normalizes (store s)) left',
-      RS.step left (RS.RAnswer s) (RS.RRunning left') /\
-      emits (RS.RSum (RS.resume_rule k s S)
-        (RS.RRuleProduct left' k)) out).
-Proof.
-  intros left k out; split.
-  - intro E. apply chain_complete in E.
-    destruct (chain_rule_product_inv left k out E) as
-      [[left' [lab [Hi [Sl C]]]]|
-       [[s [S [Sl C]]]|[s [S [left' [Sl C]]]]]].
-    + left. exists lab, left'. split; [exact Hi|]. split; [exact Sl|].
-      apply chain_sound. exact C.
-    + right; left. exists s, S. split; [exact Sl|]. apply chain_sound. exact C.
-    + right; right. exists s, S, left'. split; [exact Sl|].
-      apply chain_sound. exact C.
-  - intros [[lab [left' [Hi [Sl Sub]]]]|[[s [S [Sl Sub]]]|
-             [s [S [left' [Sl Sub]]]]]].
-    + eapply Emits_step.
-      * eapply RS.Step_rule_product_nonanswer_more; [exact Hi|exact Sl].
-      * exact Sub.
-    + eapply Emits_step.
-      * eapply RS.Step_rule_product_answer_stop; exact Sl.
-      * exact Sub.
-    + eapply Emits_step.
-      * eapply RS.Step_rule_product_answer_more; exact Sl.
-      * exact Sub.
-Qed.
-
-(** ** 3. Атрибуция ответа произведения
-
-    Из точного разложения сразу следует, что ответ произведения обязан
-    пройти через ФАКТИЧЕСКИЙ ответ его левой ветви: произведение не может
+    Индукция по [emits] показывает, что ответ произведения обязан пройти
+    через фактический ответ его левой ветви: произведение не может
     ни выдать ответ само, ни обойти левую ветвь. Предъявляется достижимый
     узел левой ветви, на котором она отвечает, вместе с состоянием [s] этого
     ответа и продолжением. *)
@@ -326,7 +198,7 @@ Proof.
   intros x t L. exact L.
 Qed.
 
-(** ** 4. Сборка ответа суммы из ответа ветви: точное условие
+(** ** 3. Сборка ответа суммы из ответа ветви: точное условие
 
     Наивное обратное утверждение «ответ ветви даёт ответ суммы» неверно.
     Здесь даны две верные формулировки: чтобы продвинуть заднюю ветвь,
@@ -395,7 +267,7 @@ Proof.
       * exact E.
 Qed.
 
-(** ** 5. Сборка ответа произведения
+(** ** 4. Сборка ответа произведения
 
     Когда левая ветвь отвечает последним шагом, произведение возобновляет
     продолжение на этом состоянии; дальнейший ответ продолжения переносится

@@ -29,7 +29,7 @@ Require Export Rule.Derived.RuleDerivedWitnesses.
     требует представителей контекста в обоих направлениях и корректности
     обоих окружений. *)
 
-(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+(** Операции открытия чистых формул и их свойства. *)
 Notation pure_open_goal :=
   PureBinding.pure_open_goal (only parsing).
 Notation pure_open_clause :=
@@ -43,11 +43,11 @@ Notation pure_open_identity :=
 Notation pure_open_many :=
   PureBinding.pure_open_many (only parsing).
 
-(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+(** Термовое открытие заменяет выбранный связанный лист свидетелем. *)
 Notation pure_open_rename_term :=
   TermBinders.pure_open_rename_term (only parsing).
 
-(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+(** В переводе Rule открытие проходит через охрану и телескоп закона. *)
 Notation pure_open_guard_close :=
   RuleTranslationOpening.pure_open_guard_close (only parsing).
 Notation pure_open_law :=

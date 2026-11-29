@@ -3,8 +3,8 @@ Import ListNotations.
 Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal Unification.Unification
   Rule.RuleFormulas Rule.Search.RuleSearch
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite
-  Rule.Reduction.Certificate.RuleReductionCertificateConstructors
+  tests.RuleReductionCertificateFinite
+  tests.RuleReductionCertificateConstructors
   HM.Program.HMProgram.
 
 Module RF := RuleFormulas.

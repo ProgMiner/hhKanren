@@ -52,7 +52,8 @@ with reveal_clause {B} (op : S.opening B) (d : RF.clause B) : RF.clause B :=
        RF.DAnd (reveal_clause o d) (reveal_clause o e)
    end) op.
 
-(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+(** Подстановка сопоставления действует на логические, а не на связанные
+    листья раскрытой формулы. *)
 Notation sigma_subst_goal :=
   RuleInstantiation.sigma_subst_goal (only parsing).
 Notation sigma_subst_clause :=

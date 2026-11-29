@@ -2,7 +2,7 @@ From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformStructural
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations.
+  tests.RuleReductionDemandAnnotations.
 
 (** * Нулевая ветвь воспроизведения обращений
 

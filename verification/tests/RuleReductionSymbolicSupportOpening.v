@@ -1,3 +1,4 @@
+Require Import tests.PureUniformAllBoundCut.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Streams Pure.PureFormulas Pure.PureSolution
@@ -42,6 +43,8 @@ Module RSI := RuleSearchInvariants.
 Module Sched := RuleSearchScheduling.
 
 Require Export Rule.Reduction.Symbolic.RuleReductionSymbolicMGUFrame.
+Require Import tests.RuleSymbolicStrongFrame.
+Require tests.RuleSyntacticReductionAlternative.
 Require Rule.Preparation.RulePreparationSymbolic.
 Require Import Substitution.SubstitutionCanonical.
 
@@ -990,7 +993,8 @@ Proof.
     exists z, In z (term_logical_support t) /\
       In x (term_logical_support (sigma z))).
   { intros B t sigma x H.
-    destruct (Bridge.support_solution_term sigma B t x H) as [z [Z I]].
+    destruct (RuleSyntacticReductionAlternative.support_solution_term
+      sigma B t x H) as [z [Z I]].
     rewrite RuleSearchFreshness.lift_runtime_logical_support in I.
     now exists z. }
   apply PF.formula_mutual_ind; intros; simpl in *;

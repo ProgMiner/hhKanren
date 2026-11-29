@@ -3,7 +3,8 @@ Import ListNotations.
 Require Import Terms Pure.PureFormulas.
 Require TermBinders.
 
-(** Прежнее имя перехода от допустимого свидетеля к проверке терма. *)
+(** Обозначение для перевода условия допустимости свидетеля в условие
+    корректности терма формулы. *)
 Notation herbrand_runtime_formula_wf :=
   TermBinders.proof_term_to_formula_term_wf (only parsing).
 

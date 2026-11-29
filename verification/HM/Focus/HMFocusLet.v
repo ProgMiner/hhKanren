@@ -4,7 +4,9 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
-(** Наблюдение реального [let] сохраняет полное исходное правило [forall],
+(** * Фокусирование клаузы [let] *)
+
+(** Разбор заданного вывода [let] сохраняет полное исходное правило [forall],
     его зависимое окружение, eigen-имя и свидетель типа RHS. Продолжение
     использует чистый помеченный закон [marked_law] с исходным захваченным
     окружением, а не операционно построенную производную; ранг правила равен

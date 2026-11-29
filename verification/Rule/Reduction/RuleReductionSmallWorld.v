@@ -6,10 +6,12 @@ Require Rule.Search.RuleSearch Rule.RuleTranslationSyntax Rule.RuleFormulas.
 
 (** Для любого корректного исходного Rule-листа вывод чистого перевода на
     произвольной границе даёт малую scoped-модель того же хранилища и вывод
-    на [next_id]. В доказательстве полноты она нужна только для применения
-    [matching_well_formed]. Малая модель не обязана совпадать с [rho]:
-    помеченный вывод и утверждение о представлении сохраняют исходную
-    целевую подстановку. *)
+    на [next_id s]. Это инструмент условной полноты, а не шаг сведения
+    ответа к чистому выводу в доказательстве корректности. В
+    [ranked_wide_prepare_via_small_world] он позволяет применить
+    [matching_well_formed] на текущем [next_id s]. Малая модель не обязана
+    совпадать с [rho]: помеченный вывод и утверждение о представлении
+    сохраняют исходную целевую подстановку. *)
 Corollary small_world_rule_leaf : forall B
     (ctx : RuleFormulas.context) (env : environment B) level
     (g : RuleFormulas.goal B) s rho bound,

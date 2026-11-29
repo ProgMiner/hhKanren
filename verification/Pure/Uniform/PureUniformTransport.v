@@ -1,14 +1,17 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Export Pure.PureSolution Pure.Uniform.PureUniformRenaming.
+Require Export Pure.PureSolution Pure.PureRenaming Pure.Uniform.PureUniform.
 
 (** * Перенос ограниченных равномерных выводов
 
-    Кроме переименования нам понадобится сравнивать выводы после применения
-    разных решений и увеличивать границу имён. Для этого сначала снабдим
-    вывод верхней границей высоты и покажем, что всякий конечный вывод имеет
-    такую границу. Поточечное соответствие окружений сохраняет вывод без
-    обращения к функциональной экстенсиональности. *)
+    Как изменить данные секвенции, не увеличив оценку высоты вывода?
+    Введём числовую верхнюю границу высоты, отдельную от границы
+    идентификаторов. Сначала докажем перенос при поточечной замене
+    окружений и контекстов, затем — при сдвиге имён. Эти результаты
+    позволяют менять решение при неизменных старых образах и повышать
+    границу идентификаторов. Сохранение высоты понадобится при поднятии
+    равномерного вывода в поиск: перенесённый подвывод должен по-прежнему
+    укладываться в границу индукционного предположения. *)
 
 (** Поточечное равенство окружений сохраняет раскрытие терма. *)
 Lemma instantiate_environment_pointwise : forall B (t : term B) e e',
@@ -165,55 +168,6 @@ Proof.
   - destruct H as [ht A]. exists (S ht). eapply BUB_forall; eauto.
 Qed.
 
-(** Равномерный вывод переносится по поточечному соответствию окружений
-    и замыканий, без функциональной экстенсиональности. *)
-Lemma lifting_uniform_pointwise_mutual :
-  (forall n l d B (e : environment B) g, uniform n l d B e g ->
-    forall d' (e' : environment B), lifting_context_rel d d' ->
-      (forall x, e x = e' x) -> uniform n l d' B e' g) /\
-  (forall n l d B (e : environment B) c p t,
-    uniform_back n l d B e c p t ->
-    forall d' (e' : environment B), lifting_context_rel d d' ->
-      (forall x, e x = e' x) -> uniform_back n l d' B e' c p t).
-Proof.
-  apply lifting_uniform_mutind; intros.
-  - constructor.
-  - apply U_eq. rewrite <- (instantiate_environment_pointwise B a e e' H0).
-    rewrite <- (instantiate_environment_pointwise B b e e' H0). exact e0.
-  - apply U_and; [eapply H|eapply H0]; eauto.
-  - apply U_or_l. eapply H; eauto.
-  - apply U_or_r. eapply H; eauto.
-  - eapply U_exists; [exact p|]. eapply H; eauto.
-    intros [x|]; simpl; auto.
-  - apply U_forall.
-    + eapply lifting_context_rel_wf; eauto.
-    + intros x. rewrite <- H1. apply e0.
-    + exact g0.
-    + eapply H; eauto. intros [x|]; simpl; auto.
-  - apply U_implies. eapply H; eauto.
-    destruct H0 as [Forward Back]. split; intros c0 [<-|I].
-    + eexists; split; [left; reflexivity|constructor; exact H1].
-    + destruct (Forward c0 I) as [c' [I' R]].
-      exists c'; split; [right; exact I'|exact R].
-    + eexists; split; [left; reflexivity|constructor; exact H1].
-    + destruct (Back c0 I) as [c' [I' R]].
-      exists c'; split; [right; exact I'|exact R].
-  - destruct (proj1 H0 c i) as [c' [I R]]. destruct R.
-    eapply U_atom with (c := {| closure_binders := B0;
-      closure_clause := c; closure_env := e'0 |}); simpl; [exact I|].
-    rewrite <- (instantiate_environment_pointwise B t e e' H1).
-    eapply H; eauto.
-  - apply UB_fact. rewrite <- (instantiate_environment_pointwise B h e e' H0).
-    exact e0.
-  - apply UB_rule.
-    + rewrite <- (instantiate_environment_pointwise B h e e' H1). exact e0.
-    + eapply H; eauto.
-  - apply UB_and_l. eapply H; eauto.
-  - apply UB_and_r. eapply H; eauto.
-  - eapply UB_forall; [exact p0|]. eapply H; eauto.
-    intros [x|]; simpl; auto.
-Qed.
-
 (** Поточечная замена окружений и соответствующих замыканий сохраняет ту же
     числовую границу обоих выводов; равенство функций не используется. *)
 Lemma bounded_uniform_pointwise_mutual :
@@ -261,6 +215,30 @@ Proof.
   - apply BUB_and_r. eapply H; eauto.
   - eapply BUB_forall; [exact p0|]. eapply H; eauto.
     intros [x|]; simpl; auto.
+Qed.
+
+(** Перенос без аннотации высоты. Сначала выбирается числовая граница,
+    затем выполняется поточечный перенос с той же границей и аннотация
+    забывается. Равенство функций-окружений не требуется. *)
+Lemma lifting_uniform_pointwise_mutual :
+  (forall n l d B (e : environment B) g, uniform n l d B e g ->
+    forall d' (e' : environment B), lifting_context_rel d d' ->
+      (forall x, e x = e' x) -> uniform n l d' B e' g) /\
+  (forall n l d B (e : environment B) c p t,
+    uniform_back n l d B e c p t ->
+    forall d' (e' : environment B), lifting_context_rel d d' ->
+      (forall x, e x = e' x) -> uniform_back n l d' B e' c p t).
+Proof.
+  split.
+  - intros n l d B e g U d' e' R E.
+    destruct (proj1 uniform_has_bounded_height n l d B e g U) as [h H].
+    apply (proj1 bounded_uniform_forget h).
+    exact (proj1 bounded_uniform_pointwise_mutual h n l d B e g H d' e' R E).
+  - intros n l d B e c p t U d' e' R E.
+    destruct (proj2 uniform_has_bounded_height n l d B e c p t U) as [h H].
+    apply (proj2 bounded_uniform_forget h).
+    exact (proj2 bounded_uniform_pointwise_mutual
+      h n l d B e c p t H d' e' R E).
 Qed.
 
 (** Локальный сдвиг eigen-переменных сохраняет высоту взаимных выводов.
@@ -407,8 +385,12 @@ Proof.
   - eapply solution_environment_same_below; eauto.
 Qed.
 
-(** Совпадение решений на исходной границе сохраняет высоту прямого вывода
-    преобразованной секвенции; сами образы решений могут быть неограничены. *)
+(** ** Перенос между решениями на общей границе
+
+    Если решения совпадают на ключах с идентификаторами ниже [n],
+    прямой вывод преобразованной секвенции переносится с той же
+    оценкой высоты [h]. Проверки корректности относятся к исходным
+    данным; идентификаторы в образах решений не обязаны быть ниже [n]. *)
 Lemma bounded_solution_uniform_same_below : forall h B (g : goal B) d
     (e : environment B) n l rho q,
     context_wf n l d -> environment_wf n l e -> goal_wf n l g ->
@@ -425,8 +407,10 @@ Proof.
   - eapply solution_environment_same_below; eauto.
 Qed.
 
-(** То же свойство для обратного вывода: ограничена исходная программная формула,
-    окружение и исходный терм цели, но не их образы при решении. *)
+(** Для обратного вывода требуется корректность исходных контекста,
+    окружения и программной формулы, а также ограниченность
+    идентификаторов целевого терма. Образы решений, как и прежде,
+    не ограничиваются. *)
 Lemma bounded_solution_back_same_below : forall h B (c : clause B) d
     (e : environment B) n l p target rho q,
     context_wf n l d -> environment_wf n l e -> clause_wf n l c ->
@@ -446,89 +430,12 @@ Proof.
   - eapply solution_environment_same_below; eauto.
 Qed.
 
-(** Всеобщий узел локально ограничивает всю свою секвенцию. Поэтому сдвиг
-    применяется только к выводу тела: старые формула, контекст и окружение
-    остаются неподвижными, а eigen-переменная переносится на новую границу. *)
-Lemma lifting_uniform_forall_bound : forall n m level d B
-    (e : environment B) (g : goal (option B)),
-    n <= m -> context_wf n level d -> environment_wf n level e ->
-    goal_wf n level g ->
-    uniform (S n) (S level) d (option B)
-      (extend_environment (EVar (n, S level)) e) g ->
-    uniform (S m) (S level) d (option B)
-      (extend_environment (EVar (m, S level)) e) g.
-Proof.
-  intros n m level d B e g Bound D E G U.
-  pose proof (proj1 uniform_shift_mutual _ _ _ _ _ _ U
-    n m level level 1 d (extend_environment (EVar (m, S level)) e)) as H.
-  simpl in H.
-  assert (DS : context_wf (S n) (S level) d).
-  { eapply (context_wf_mono d n (S n) level (S level)); [lia|lia|exact D]. }
-  assert (ES : environment_wf (S n) (S level)
-      (extend_environment (EVar (n, S level)) e)).
-  { intros [x|]; simpl.
-    - eapply (runtime_wf_mono (e x) n (S n) level (S level));
-        [lia|lia|apply E].
-    - split; [unfold ids_below; simpl; intros i [<-|[]]; lia|simpl; lia]. }
-  assert (GS : goal_wf (S n) (S level) g).
-  { eapply (proj1 formulas_wf_mono _ g n (S n) level (S level));
-      [lia|lia|exact G]. }
-  assert (DM : context_wf (S m) (S level) d).
-  { eapply (context_wf_mono d n (S m) level (S level)); [lia|lia|exact D]. }
-  assert (R : rename_context_rel
-      (rename_shift_variable n m level level) d d).
-  { intros c Ic. exists c; split; [exact Ic|].
-    apply rename_shift_old_closure.
-    apply Forall_forall with (x := c) in D; assumption. }
-  assert (ER : rename_env_rel (rename_shift_variable n m level level)
-      (extend_environment (EVar (n, S level)) e)
-      (extend_environment (EVar (m, S level)) e)).
-  { intros [x|]; simpl.
-    - symmetry. apply rename_shift_old_runtime, E.
-    - rewrite rename_shift_variable_fresh by lia. reflexivity. }
-  rewrite !Nat.add_1_r in H.
-  specialize (H eq_refl eq_refl Bound (le_n _) DS ES GS DM R ER).
-  rewrite (proj1 rename_shift_old_formulas (option B) g n m level level G)
-    in H.
-  exact H.
-Qed.
+(** ** Повышение границы идентификаторов
 
-(** Границу идентификаторов можно увеличить, сохранив секвенцию буквально.
-    Для произвольных узлов корректность цели или контекста не требуется:
-    единственный всеобщный узел использует свои локальные предпосылки и
-    переименование только собственного подвывода. *)
-Lemma lifting_uniform_bound_mutual :
-  (forall n level d B (e : environment B) g,
-    uniform n level d B e g -> forall m, n <= m -> uniform m level d B e g) /\
-  (forall n level d B (e : environment B) c p t,
-    uniform_back n level d B e c p t -> forall m, n <= m ->
-    uniform_back m level d B e c p t).
-Proof.
-  apply lifting_uniform_mutind; intros.
-  - constructor.
-  - now apply U_eq.
-  - apply U_and; [eapply H|eapply H0]; eauto.
-  - apply U_or_l. eapply H; eauto.
-  - apply U_or_r. eapply H; eauto.
-  - eapply U_exists; [|eapply H; eauto].
-    destruct p as [Ids Scoped]. split; [eapply ids_below_mono; eauto|exact Scoped].
-  - apply U_forall.
-    + eapply context_wf_mono; [exact H0|apply le_n|exact c].
-    + intros x. eapply runtime_wf_mono; [exact H0|apply le_n|apply e0].
-    + eapply (proj1 formulas_wf_mono); [exact H0|apply le_n|exact g0].
-    + eapply lifting_uniform_forall_bound; eauto.
-  - apply U_implies. eapply H; eauto.
-  - eapply U_atom; [exact i|]. eapply H; eauto.
-  - now apply UB_fact.
-  - apply UB_rule; [exact e0|]. eapply H; eauto.
-  - apply UB_and_l. eapply H; eauto.
-  - apply UB_and_r. eapply H; eauto.
-  - eapply UB_forall; [|eapply H; eauto].
-    destruct p0 as [Ids Scoped]. split; [eapply ids_below_mono; eauto|exact Scoped].
-Qed.
-
-(** Локальный перенос eigen-переменной всеобщего правила не увеличивает
-    высоту подвывода, поскольку сдвиг применяется к нему поэлементно. *)
+    В теле всеобщей цели переносим свежую eigen-переменную с [n] на [m]
+    при том же уровне. Корректность старых контекста, окружения и тела
+    на границе [n] оставляет их неподвижными при сдвиге. Перенос вывода
+    тела сохраняет оценку высоты [h]. *)
 Lemma bounded_uniform_forall_bound : forall h n m level d B
     (e : environment B) (g : goal (option B)),
     n <= m -> context_wf n level d -> environment_wf n level e ->
@@ -572,8 +479,63 @@ Proof.
     in H. exact H.
 Qed.
 
-(** Увеличение границы идентификаторов сохраняет секвенцию и высоту
-    вывода. В случае всеобщности переименовывается только локальный подвывод. *)
+(** Всеобщий узел локально ограничивает всю свою секвенцию. Поэтому сдвиг
+    применяется только к выводу тела: старые формула, контекст и окружение
+    остаются неподвижными, а eigen-переменная переносится на новую границу. *)
+Lemma lifting_uniform_forall_bound : forall n m level d B
+    (e : environment B) (g : goal (option B)),
+    n <= m -> context_wf n level d -> environment_wf n level e ->
+    goal_wf n level g ->
+    uniform (S n) (S level) d (option B)
+      (extend_environment (EVar (n, S level)) e) g ->
+    uniform (S m) (S level) d (option B)
+      (extend_environment (EVar (m, S level)) e) g.
+Proof.
+  intros n m level d B e g Bound D E G U.
+  destruct (proj1 uniform_has_bounded_height _ _ _ _ _ _ U) as [h H].
+  apply (proj1 bounded_uniform_forget h).
+  exact (bounded_uniform_forall_bound h n m level d B e g Bound D E G H).
+Qed.
+
+(** Монотонность прямого и обратного выводов по границе идентификаторов.
+    Цель или программная формула, окружение, контекст и уровень остаются
+    прежними. Не нужна глобальная корректность всей секвенции: в каждом
+    применении [U_forall] используются проверки, входящие в само правило. *)
+Lemma lifting_uniform_bound_mutual :
+  (forall n level d B (e : environment B) g,
+    uniform n level d B e g -> forall m, n <= m -> uniform m level d B e g) /\
+  (forall n level d B (e : environment B) c p t,
+    uniform_back n level d B e c p t -> forall m, n <= m ->
+    uniform_back m level d B e c p t).
+Proof.
+  apply lifting_uniform_mutind; intros.
+  - constructor.
+  - now apply U_eq.
+  - apply U_and; [eapply H|eapply H0]; eauto.
+  - apply U_or_l. eapply H; eauto.
+  - apply U_or_r. eapply H; eauto.
+  - eapply U_exists; [|eapply H; eauto].
+    destruct p as [Ids Scoped]. split; [eapply ids_below_mono; eauto|exact Scoped].
+  - apply U_forall.
+    + eapply context_wf_mono; [exact H0|apply le_n|exact c].
+    + intros x. eapply runtime_wf_mono; [exact H0|apply le_n|apply e0].
+    + eapply (proj1 formulas_wf_mono); [exact H0|apply le_n|exact g0].
+    + eapply lifting_uniform_forall_bound; eauto.
+  - apply U_implies. eapply H; eauto.
+  - eapply U_atom; [exact i|]. eapply H; eauto.
+  - now apply UB_fact.
+  - apply UB_rule; [exact e0|]. eapply H; eauto.
+  - apply UB_and_l. eapply H; eauto.
+  - apply UB_and_r. eapply H; eauto.
+  - eapply UB_forall; [|eapply H; eauto].
+    destruct p0 as [Ids Scoped]. split; [eapply ids_below_mono; eauto|exact Scoped].
+Qed.
+
+(** Монотонность с сохранением оценки высоты [h]. При раскрытии всеобщей
+    цели используется локальный перенос её тела; допустимость свидетелей
+    существования и всеобщей программной формулы сохраняется при росте
+    границы. В поиске это даёт перенос на счётчик после промежуточного
+    ответа или выделения имени без изменения оценки высоты подвывода. *)
 Lemma bounded_uniform_bound_mutual :
   (forall h n level d B (e : environment B) g,
     bounded_uniform h n level d B e g -> forall m, n <= m ->

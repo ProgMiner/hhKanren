@@ -20,10 +20,27 @@ Require Import Terms Store Streams Substitution.Substitution
   HM.Declarative.HMDeclarativeContext tests.HMDeclarativeLiteralCompleteness
   Rule.Reduction.Ranked.RuleReductionRankedKripke HM.Lexical.HMLexicalStack
   HM.Declarative.HMDeclarativeTypeCodec
-  HM.Theorem.HMTheoremProgramCompleteness.
+  HM.Program.HMProgramCompleteness.
 Require Import
   tests.HMDeclarativeEmptyContext.
 Require Import HM.Lexical.HMLexicalSuppliedFrames.
+Require tests.HMDeclarativeSoundnessInduction.
+
+(** Корректность представленного ответа с явно заданной нормализуемостью. *)
+Lemma rule_represented_normal_answer_open_valid :
+  forall B (ctx : RuleFormulas.context) (env : environment B)
+    level g s out tr rho (Normal : store_normalizes (store out)),
+  RuleSearch.leaf_wf ctx env level g s ->
+  RuleSearch.executes (RuleSearch.RRunning (RuleSearch.RLeaf ctx env level g s)) tr ->
+  in_stream (RuleSearch.RAnswer out) tr ->
+  represents_below (next_id s) rho out ->
+  open_solution_valid (RuleTranslationContext.translate_context ctx)
+    env (RuleTranslation.translate_goal g) rho.
+Proof.
+  intros B ctx env level g s out tr rho _ WF Exec Answer Rep.
+  exact (rule_represented_answer_open_valid B ctx env level g s out tr
+    rho WF Exec Answer Rep).
+Qed.
 
 (** * Открытые шаблоны при пустом Γ
 
@@ -123,8 +140,9 @@ Proof.
     - rewrite erase_marked_translate_context.
       eapply PureFormulas.context_wf_mono; [|apply Nat.le_refl|exact CtxWF].
       unfold bound, open_rectangle_bound. apply Nat.le_max_l. }
-  destruct (hm_declarative_uniform_sound [] E T names [] [] theta bound level
-    Typ Inject (hm_decl_context_representation_nil names) Theta)
+  destruct (HMDeclarativeSoundnessInduction.hm_declarative_uniform_sound
+    [] E T names [] [] theta bound level Typ Inject
+    (hm_decl_context_representation_nil names) Theta)
     as [height [rank D]].
   - exact ThetaCtxWF.
   - unfold hm_names, hnil, proof_term, ids_below; simpl; firstorder.

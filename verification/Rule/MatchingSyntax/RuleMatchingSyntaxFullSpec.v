@@ -35,14 +35,16 @@ Definition admissible (xs : list variable) (s : StoreImpl.t)
   (forall x, ~ In x xs -> sigma x = LVar x) /\
   (forall x t, In x xs -> StoreImpl.lookup x s = Some t -> sigma x = t).
 
-(** Декларативное решение для произвольной типизированной цели. *)
+(** Решение сопоставления целей: раскрываем окружение в обеих формулах
+    и требуем, чтобы допустимая подстановка превратила левую в правую. *)
 Definition goal_solution {B} (env : environment B) xs s
     (g h : RF.goal B) (sigma : variable -> runtime_term) : Prop :=
   admissible xs s sigma /\
   F.sigma_subst_goal sigma (F.reveal_goal (S.env_opening env) g) =
     F.reveal_goal (S.env_opening env) h.
 
-(** Декларативное решение для произвольной программной формулы. *)
+(** Для программных формул действует то же требование, в том числе
+    для формул с кванторами и с вложенными целями. *)
 Definition clause_solution {B} (env : environment B) xs s
     (d e : RF.clause B) (sigma : variable -> runtime_term) : Prop :=
   admissible xs s sigma /\
@@ -937,11 +939,15 @@ Proof.
     destruct (in_dec variable_eq_dec x xs); [rewrite Lookup|]; reflexivity.
 Qed.
 
-(** При пустом входном хранилище и свежести разрешённых имён относительно
-    раскрытой правой цели считывающая подстановка успешного результата
-    является решением, а её носитель содержится в носителе любого другого
-    решения. Подстановки не обязаны быть идемпотентными; безусловная
-    минимальность числа записей хранилища здесь не утверждается. *)
+(** ** Минимальный носитель сопоставления целей
+
+    Пусть одностороннее сопоставление образца [g] с целью [h] началось
+    с пустого хранилища и завершилось успешно. Ни одно из разрешённых к
+    связыванию имён не должно встречаться в [h] после раскрытия окружения.
+    Тогда считываемая из результата подстановка решает задачу, а каждое
+    имя, которое она меняет, обязано менять любое другое решение. Это
+    минимальность по включению множеств изменяемых имён, без предположения
+    об идемпотентности сравниваемых подстановок. *)
 Theorem fresh_goal_match_minimal :
   forall B (env : environment B) beq xs g h out,
   S.match_goal_full env beq xs g h StoreImpl.empty = Some out ->

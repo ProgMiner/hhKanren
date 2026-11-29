@@ -1,8 +1,130 @@
+Require Import tests.PureUniformAllBoundCut.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Export Pure.Uniform.PureUniformCut.
 
 Require Import Pure.Uniform.PureUniformLemmaReuse tests.PureUniformStructuralExamples.
+
+(** ** Сечение контекста: схема
+
+    Здесь фиксируется, что требуется от программной формулы для её удаления
+    из контекста. Гипотеза [atom_redundant] говорит: в любом
+    контексте, при любом окружении и любой границе каждое атомарное следствие
+    контекста с добавленной программной формулой выводимо и без неё. Это не общая
+    корректность системы и не семантическая полнота — это свойство
+    избыточности одной конкретной программной формулы.
+
+    Обратите внимание: программная формула может стоять в произвольной
+    позиции [d1 ++ c :: d2]. Это не косметическое обобщение, а существенная
+    часть формулировки. При индукции по выводу правило [U_implies] добавляет
+    новое замыкание в голову контекста; если бы гипотеза говорила только о
+    головной позиции, индукция не прошла бы. Иначе говоря, для сечения нужна
+    наследственная по расширениям контекста сверху избыточность формулы —
+    именно тот промежуточный шаг, который в статье о конструкции [rule]
+    соответствует переносу доказательства тела правила в расширенный
+    контекст. Здесь эта наследственность входит в гипотезу, а не выдаётся за
+    доказанную.
+
+    Почему достаточно одного правила [U_atom]? Потому что контекст
+    используется только в атомарном правиле: остальные правила либо не
+    обращаются к контексту, либо добавляют замыкание в голову, либо
+    сохраняют его целиком. Поэтому индукция по прямому выводу проходит, а
+    обратная цепочка не требует отдельного индуктивного утверждения:
+    атомарный случай уже покрыт гипотезой.
+
+    Гипотеза не пуста: без неё утверждение ложно (контрпример
+    [unit_fact_absent] из [tests.PureUniformStructuralExamples] показывает это для
+    удаления факта из пустого контекста). *)
+
+(** Атомарная избыточность требует удаления указанного вхождения [c]
+    при любых границах и любом разложении контекста на префикс и суффикс. *)
+Definition atom_redundant (c : closure) : Prop :=
+  forall m k (d1 d2 : context) B (e : environment B) p (t : term B),
+    uniform m k (d1 ++ c :: d2) B e (GAtom p t) ->
+    uniform m k (d1 ++ d2) B e (GAtom p t).
+
+(** Ограниченный вариант схемы сечения. Замыкание может стоять в произвольной
+    позиции [d1 ++ c :: d2]; индукция ведётся по аннотации высоты
+    [bounded_uniform], поэтому не требует зависимой индукции по производному
+    объекту. Ограничена высота исходного вывода: заключение имеет тип
+    [uniform] и не обещает той же границы высоты результата. Вторая часть
+    взаимной формулировки утверждает только [True]. *)
+Lemma uniform_context_cut_bounded : forall (c : closure),
+    atom_redundant c ->
+    (forall h n l (d : context) B (e : environment B) g,
+       bounded_uniform h n l d B e g ->
+       forall d1 d2, d = d1 ++ c :: d2 -> uniform n l (d1 ++ d2) B e g) /\
+    (forall h n l (d : context) B (e : environment B)
+       (cl : clause B) p t,
+       bounded_uniform_back h n l d B e cl p t -> True).
+Proof.
+  intros c Hat.
+  apply bounded_uniform_mutind; intros.
+  - apply U_true.
+  - apply U_eq; assumption.
+  - apply U_and; [eapply H; eauto|eapply H0; eauto].
+  - apply U_or_l. eapply H; eauto.
+  - apply U_or_r. eapply H; eauto.
+  - eapply U_exists with (t := t).
+    + exact p.
+    + eapply H; eauto.
+  - apply U_forall.
+    + apply context_wf_of_keep with (d1 := d1) (c := c) (d2 := d2).
+      match goal with H : d = d1 ++ c :: d2 |- _ => rewrite <- H end.
+      assumption.
+    + assumption.
+    + assumption.
+    + eapply H; eauto.
+  - apply U_implies.
+    eapply H with (d1 := {| closure_binders := B; closure_clause := c0;
+                            closure_env := e |} :: d1) (d2 := d2).
+    match goal with H : d = d1 ++ c :: d2 |- _ => rewrite H end.
+    reflexivity.
+  - eapply Hat. eapply U_atom with (c := c0).
+    + match goal with H : d = d1 ++ c :: d2 |- _ => rewrite <- H end.
+      assumption.
+    + eapply (proj2 bounded_uniform_forget).
+      match goal with H : d = d1 ++ c :: d2 |- _ => rewrite <- H end.
+      match goal with
+      | H : bounded_uniform_back _ _ _ d _ _ _ _ _ |- _ => exact H
+      end.
+  - exact I.
+  - exact I.
+  - exact I.
+  - exact I.
+  - exact I.
+Qed.
+
+(** Схема сечения в неограниченной форме: избыточное по атомам замыкание
+    удаляется из головы контекста. *)
+Theorem uniform_context_cut : forall (c : closure),
+    atom_redundant c ->
+    forall n l (d : context) B (e : environment B) g,
+      uniform n l (c :: d) B e g -> uniform n l d B e g.
+Proof.
+  intros c Hat n l d B e g U.
+  destruct (proj1 uniform_has_bounded_height n l (c :: d) B e g U) as [h H].
+  exact (proj1 (uniform_context_cut_bounded c Hat) h n l (c :: d) B e g H
+           [] d eq_refl).
+Qed.
+
+(** ** Что даёт старая схема и почему её нужно локализовать
+
+    [atom_redundant] требует удаления [c] для атомов
+    при **всех** суффиксах [d2]. Формально это в точности «все суффиксы»
+    версии атомарного утверждения ниже. *)
+
+Lemma atom_redundant_all_suffixes : forall (c : closure),
+    atom_redundant c <->
+    (forall (d0 : context) n l (d1 : context) B (e : environment B)
+        p (t : term B),
+        uniform n l (d1 ++ c :: d0) B e (GAtom p t) ->
+        uniform n l (d1 ++ d0) B e (GAtom p t)).
+Proof.
+  intros c. split.
+  - intros H d0 n l d1 B e p t U. exact (H n l d1 d0 B e p t U).
+  - intros H n l d1 d2 B e p t U. exact (H d2 n l d1 B e p t U).
+Qed.
 
 (** ** Сравнение со старой схемой на конкретном примере
 
@@ -164,4 +286,3 @@ Proof.
     (instantiate closed_environment (Cst 0)) Bk) as Contra.
   discriminate Contra.
 Qed.
-

@@ -5,7 +5,7 @@ Require Import Terms Store Kripke
   Substitution.Substitution Substitution.SubstitutionNormal
   Pure.PureFormulas Pure.PureSemantics
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparationDerive
-  Rule.Preparation.RulePreparationForwardSound.
+  tests.RulePreparationForwardSound.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.

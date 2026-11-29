@@ -4,9 +4,9 @@ Require Import Terms Store Streams Substitution.Substitution Pure.PureFormulas
   Substitution.SubstitutionNormal
   Rule.RuleFormulas Rule.Search.RuleSearch
   Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Scheduling.RuleSearchScheduling
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite
-  Rule.Reduction.Certificate.RuleReductionCertificateConstructors
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations.
+  tests.RuleReductionCertificateFinite
+  tests.RuleReductionCertificateConstructors
+  tests.RuleReductionDemandAnnotations.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
@@ -128,14 +128,14 @@ Print Assumptions certificate_nested_forward.
 
 (** Проверка зависимостей перенесённых результатов. *)
 Require Import
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite
-  Rule.Reduction.Certificate.RuleReductionCertificateConstructors
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations
-  Rule.Reduction.Certificate.RuleReductionCertificateExtraction
-  Rule.Reduction.Certificate.RuleReductionCertificateForward
-  Rule.Reduction.Demand.RuleReductionDemandRaising
-  Rule.Reduction.Demand.RuleReductionDemandReplay
-  Rule.Reduction.Demand.RuleReductionDemandInnermost.
+  tests.RuleReductionCertificateFinite
+  tests.RuleReductionCertificateConstructors
+  tests.RuleReductionDemandAnnotations
+  tests.RuleReductionCertificateExtraction
+  tests.RuleReductionCertificateForward
+  tests.RuleReductionDemandRaising
+  tests.RuleReductionDemandReplay
+  tests.RuleReductionDemandInnermost.
 
 Print Assumptions RuleReductionCertificateFinite.finite_product_emits.
 Print Assumptions RuleReductionCertificateFinite.finite_rule_product_emits.

@@ -22,7 +22,7 @@ Print Assumptions canonical_context_wf.
 Print Assumptions eigen_swap_involution.
 Print Assumptions eigen_swap_levels.
 Print Assumptions eigen_swap_below.
-Print Assumptions eigen_swap_runtime_wf.
+Print Assumptions swap_runtime_wf.
 Print Assumptions eigen_swap_scoped_fixed.
 Print Assumptions swap_uniform_mutual.
 Print Assumptions swap_formulas_fixed.

@@ -1,3 +1,4 @@
+Require Import tests.PureUniformAllBoundCut.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
@@ -13,6 +14,7 @@ Require Rule.Search.Invariants.RuleSearchInvariants.
 Require Pure.Search.PureSearchCompleteness.
 Require Import Pure.Uniform.PureUniformObservations.
 Require Export Pure.Uniform.PureUniformBoundedCut.
+Require tests.PureUniformBoundedCutAssumptions.
 
 Module RF := RuleFormulas.
 Module RP := RulePreparation.
@@ -203,7 +205,8 @@ Corollary derived_example_replace :
     uniform n l [derived_example_law; derived_example_fact] B e g.
 Proof.
   intros n l N B e g U.
-  eapply uniform_replace_above; [| |exact U].
+  eapply PureUniformBoundedCutAssumptions.uniform_replace_above;
+    [| |exact U].
   - split.
     + intros [].
     + simpl. auto.

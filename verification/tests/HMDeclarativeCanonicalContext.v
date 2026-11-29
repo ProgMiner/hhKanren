@@ -24,7 +24,7 @@ Require Import Terms Unification.Unification Pure.PureFormulas Pure.PureSolution
   Streams Substitution.SubstitutionNormal Substitution.SubstitutionSemantics
   Rule.Search.RuleSearch Rule.Search.RuleSearchSoundness
   Rule.Search.RuleSearchRepresentedSemantic
-  HM.Theorem.HMTheoremProgramCompleteness
+  HM.Program.HMProgramCompleteness
   HM.Declarative.HMDeclarativeContextRepresentation.
 Require Import HM.Lexical.HMLexicalSuppliedFrames.
 Module SG := RulePreparationSymbolicGeneralization.

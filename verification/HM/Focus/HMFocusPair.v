@@ -4,7 +4,9 @@ Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
   HM.Lexical.HMLexicalStack
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
-(** Наблюдение фактической пары сохраняет двух свидетелей, обе высоты
+(** * Фокусирование клаузы пары *)
+
+(** Разбор вывода пары сохраняет двух свидетелей, обе высоты
     конъюнкций, их ранги и равенство типа. Голова и среда произвольны;
     наличие обратной цепочки выбранной программной клаузы предполагается. *)
 Lemma hm_ranked_pair_focus_observe :

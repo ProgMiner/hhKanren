@@ -14,8 +14,8 @@ Require Import Terms Store Streams Substitution.Substitution
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations.
+  tests.RuleReductionCertificateFinite
+  tests.RuleReductionDemandAnnotations.
 Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.

@@ -8,8 +8,8 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations
-  Rule.Reduction.Lexical.RuleReductionLexicalDependencyGraph.
+  tests.RuleReductionDemandAnnotations
+  tests.RuleReductionLexicalDependencyGraph.
 Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.

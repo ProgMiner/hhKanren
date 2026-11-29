@@ -6,7 +6,7 @@ Require Import Terms Store Streams Substitution.Substitution
   Pure.Search.PureSearchPreparation
   Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearch
   Rule.RuleTranslationContext
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite.
+  tests.RuleReductionCertificateFinite.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.

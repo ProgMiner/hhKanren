@@ -3,7 +3,7 @@ Require Import Terms Store Kripke
   Substitution.Substitution Substitution.SubstitutionNormal
   Pure.PureFormulas Pure.PureSemantics
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparationDerive
-  Rule.Preparation.RulePreparationForwardSound.
+  tests.RulePreparationForwardSound.
 Require Import tests.RuleMatchingSemanticsClosure.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)

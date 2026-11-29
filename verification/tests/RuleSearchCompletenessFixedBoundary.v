@@ -14,8 +14,7 @@ Require Pure.Herbrand.PureHerbrandCompleteness.
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
 
-Require Import Pure.PureSolution
-  Rule.Search.Completeness.RuleSearchCompletenessRankedViews.
+Require Import Pure.PureSolution.
 Require Rule.RuleTranslation Rule.Search.RuleSearchBridge
   Rule.Search.Invariants.RuleSearchInvariants
   Rule.Search.Scheduling.RuleSearchScheduling

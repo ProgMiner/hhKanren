@@ -19,14 +19,15 @@ Module RS := RuleSearch.
 Module RSound := RuleSearchBridge.
 Module PF := PureFormulas.
 
-(** * От конечной цепочки к равномерному интерфейсу
+(** * Равномерный вывод из конечного ответа
 
-    Сначала формулируется условный локальный контракт
-    [concrete_forward_uniform] для конкретных результатов подготовки и
-    построения производной программной формулы. Основное сведение и теоремы
-    покрытия в этом файле зависят от него как от явной гипотезы. Сам контракт
-    доказывается для фактических операций в [RuleDerivedUniform], где
-    получается конечный безусловный относительно этого контракта результат.
+    Конечная цепочка фиксирует, какой ответ запроса породил продолжение и
+    какая производная использовалась в нём. Чтобы собрать чистый вывод
+    из этих частей, нужно заменить производную исходным законом в выводе
+    продолжения. Это локальное свойство выделено как явная гипотеза
+    [concrete_forward_uniform] и доказано для фактических операций в
+    [concrete_forward_uniform_complete]. В семантической теореме оно
+    применяется как доказанная лемма, а не как предпосылка к поиску.
 
     Факторизация конечной цепочки различает промежуточное состояние ответа
     запроса и конечное состояние ответа продолжения. При корректности исходного
@@ -181,32 +182,6 @@ Proof.
   destruct (variable_eq_dec x b); assumption.
 Qed.
 
-(** Обмен eigen-переменных одного уровня сохраняет допустимость runtime-терма,
-    если оба их идентификатора лежат ниже границы. Неподвижность старых
-    термов при обмене имён более высокого уровня доказана отдельно ниже. *)
-Lemma eigen_swap_runtime_wf :
-  forall t n level a b,
-  fst a < n -> fst b < n -> snd a = snd b ->
-  PF.runtime_wf n level t ->
-  PF.runtime_wf n level (rename_full_term (eigen_swap a b) t).
-Proof.
-  intros t. induction t as [x|x|z|c|u IHu v IHv];
-    intros n level a b A B Same [Ids Scope]; simpl in *.
-  - split; assumption.
-  - split.
-    + unfold ids_below in *. simpl in *.
-      intros i [<-|[]].
-      apply eigen_swap_below; try assumption. apply Ids. left. reflexivity.
-    + change (snd (eigen_swap a b x) <= level).
-      rewrite (proj1 (eigen_swap_levels a b x Same)). exact Scope.
-  - destruct z.
-  - split; assumption.
-  - apply ids_below_pair in Ids as [Iu Iv]. destruct Scope as [Su Sv].
-    destruct (IHu n level a b A B Same (conj Iu Su)) as [Iu' Su'].
-    destruct (IHv n level a b A B Same (conj Iv Sv)) as [Iv' Sv'].
-    split; [apply ids_below_pair; auto|simpl; auto].
-Qed.
-
 (** Обмен eigen-переменных одного уровня выше [level] не меняет
     runtime-терм, все eigen-переменные которого ограничены уровнем [level].
     В частности, это применяется к образам исходных переменных после
@@ -232,14 +207,10 @@ Lemma swap_formula_term_wf :
   PF.formula_term_wf n level t ->
   PF.formula_term_wf n level (rename_full_term (eigen_swap a b) t).
 Proof.
-  intros B t. induction t as [x|x|z|c|u IHu v IHv];
-    intros n level a b A Bnd Same W; simpl in *; try exact I.
-  - exact W.
-  - destruct W as [I L]. split.
-    + apply eigen_swap_below; assumption.
-    + rewrite (proj1 (eigen_swap_levels a b x Same)). exact L.
-  - destruct W as [Wu Wv]. split;
-      [eapply IHu|eapply IHv]; eauto.
+  intros B t n level a b A Bnd Same W.
+  eapply rename_full_formula_term_wf; [apply le_n|apply le_n| |exact W].
+  intros x X L. split; [eapply eigen_swap_below; eassumption|].
+  now rewrite (proj1 (eigen_swap_levels a b x Same)).
 Qed.
 
 (** Обмен сохраняет корректность всех формул на заданной границе. *)
@@ -253,8 +224,15 @@ Lemma swap_formulas_wf :
     PF.clause_wf n level cl ->
     PF.clause_wf n level (rename_full_clause (eigen_swap a b) cl)).
 Proof.
-  apply PF.formula_mutual_ind; simpl; intros;
-    intuition eauto using swap_formula_term_wf.
+  split; intros B f n level a b A Bnd Same W.
+  - eapply (proj1 rename_full_formulas_wf);
+      [apply le_n|apply le_n| |exact W].
+    intros x X L. split; [eapply eigen_swap_below; eassumption|].
+    now rewrite (proj1 (eigen_swap_levels a b x Same)).
+  - eapply (proj2 rename_full_formulas_wf);
+      [apply le_n|apply le_n| |exact W].
+    intros x X L. split; [eapply eigen_swap_below; eassumption|].
+    now rewrite (proj1 (eigen_swap_levels a b x Same)).
 Qed.
 
 (** Обмен сохраняет допустимость runtime-терма; сохранение допустимости
@@ -266,18 +244,10 @@ Lemma swap_runtime_wf :
   PF.runtime_wf n level (rename_full_term (eigen_swap a b) t).
 Proof.
   intros t n level a b A Bnd Same W.
-  pose proof (swap_formula_term_wf Empty_set t n level a b A Bnd Same
-    (herbrand_runtime_formula_wf t n level W)) as H.
-  split.
-  - induction (rename_full_term (eigen_swap a b) t) as [x|x|z|c|u IHu v IHv];
-      simpl in *.
-    + unfold ids_below; simpl; intros i [<-|[]]. exact (proj1 H).
-    + unfold ids_below; simpl; intros i [<-|[]]. exact (proj1 H).
-    + destruct z.
-    + unfold ids_below; simpl; intros i [].
-    + destruct H as [Hu Hv]. apply ids_below_pair. split; auto.
-  - induction (rename_full_term (eigen_swap a b) t) as [x|x|z|c|u IHu v IHv];
-      simpl in *; try tauto.
+  eapply rename_full_proof_term;
+    [apply le_n|apply le_n| | |exact W].
+  - intros x X. eapply eigen_swap_below; eassumption.
+  - intro x. exact (proj1 (eigen_swap_levels a b x Same)).
 Qed.
 
 (** Обмен сохраняет оба вида равномерного вывода. Свежий параметр каждого
@@ -1716,7 +1686,7 @@ Proof.
 Qed.
 
 (** Форма через достижимость и фактический выдающий шаг следует из
-    эквивалентности трассы и цепочки; дополнительные аксиомы не вводятся. *)
+    эквивалентности наблюдения выдающего шага и конечной цепочки. *)
 Corollary rule_answer_reaches_uniform :
   concrete_forward_uniform ->
   forall B (ctx : RF.context) (env : environment B) level

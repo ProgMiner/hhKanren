@@ -5,7 +5,7 @@ Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeTypeInterpretation
   HM.Declarative.HMDeclarativeTyping
-  HM.Declarative.HMDeclarativeContext HM.Declarative.HMDeclarativeLetBridge
+  HM.Declarative.HMDeclarativeContext HM.Cover.HMCoverOpening
   HM.Declarative.HMDeclarativeSubstitutionBridge
   HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack
   HM.Cover.HMCoverReplacement HM.Reconstruction.HMReconstructionCost
@@ -50,7 +50,7 @@ Proof.
     apply in_map_iff in V as [x [<- X]].
     unfold f, decode. rewrite hm_decl_decode_finite_spec by assumption.
     now apply Valid. }
-  pose proof (hm_declarative_let_instantiate xs ws n level ctx
+  pose proof (hm_cover_close_many_atomic_back xs ws n level ctx
     Empty_set closed_environment
     (Con (Terms.EVar key) (lift_runtime (encode_type names (scheme_body s))))
     hm_binding rho Unique ltac:(unfold ws; now rewrite length_map) Witnesses)
@@ -477,12 +477,13 @@ Proof.
   - exact Derivation.
 Qed.
 
-(** Усиленная индукция по типизации строит чистый равномерный вывод
-    при допустимой runtime-оценке и заданном доступе к кадрам. Для [let]
-    индукционная гипотеза правой части используется дважды по смыслу:
-    для исходной проверки и для каждого обращения к охраняемому закону
-    после открытия обобщения. Старые схемы сохраняют доступ при этом
-    открытии; в корне доступ выводится из представления окружения. *)
+(** Теорема. Декларативный вывод в Γ даёт конечный помеченный равномерный
+    вывод [typeof] в корректном мире, если образы типовых имён при [nu]
+    допустимы, список ключей допустим и контекст предоставляет все
+    экземпляры схем Γ. При [let] индукционная гипотеза для правой части
+    обеспечивает исходную проверку и каждое обращение к охраняемому
+    закону после открытия обобщения. При этом сохраняется доступ
+    к старым схемам. Заключение — чистый вывод, не трасса исполнения. *)
 Theorem hm_sem_uniform_sound :
   forall g e t, hm_has_type g e t ->
   forall nu keys local rho bound level,

@@ -4,7 +4,9 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
-(** Реальная λ-клауза сохраняет зависимое окружение своих параметров,
+(** * Фокусирование клаузы λ *)
+
+(** Разбор λ-клаузы сохраняет зависимое окружение её параметров,
     оба допустимых свидетеля, точные высоты и ранг, исходное правило
     [forall], корректность контекста и окружения, а также тело под фактом
     связывания для eigen-переменной [(n, S level)]. Связанные переменные

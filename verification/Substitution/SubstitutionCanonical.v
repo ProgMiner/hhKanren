@@ -1,13 +1,18 @@
 From Stdlib Require Import Arith Lia.
 Require Import Terms Store Substitution.SubstitutionNormal.
 
-(** * Каноническая оценка на границе идентификаторов
+(** * Каноническая подстановка на границе идентификаторов
 
-    Форма оценки задаётся поточечно и не зависит от состояния поиска.
-    Ограниченное корректное хранилище даёт такую оценку нормализацией. *)
+    Иногда нужно охарактеризовать результат нормализации без обращения
+    к состоянию поиска. Для этого зададим каноническую форму самой
+    синтаксической подстановки относительно границы идентификаторов.
+    Нормальная подстановка ограниченного и допустимого по уровням
+    хранилища имеет такую форму. *)
 
-(** Допустимая оценка имеет ограниченные старые образы, фиксирует все новые
-    имена на каждом уровне и идемпотентна поточечно. *)
+(** Каноническая подстановка допустима по уровням; образы имён ниже
+    [old] сами используют только идентификаторы ниже [old]. Остальные
+    имена фиксируются при любом уровне. Повторное применение подстановки
+    не меняет её образы. *)
 Definition symbolic_canonical_shape (old : nat)
     (alpha : variable -> runtime_term) : Prop :=
   scoped_instance alpha /\
@@ -15,7 +20,7 @@ Definition symbolic_canonical_shape (old : nat)
   (forall x, old <= fst x -> alpha x = LVar x) /\
   (forall x, instance alpha (alpha x) = alpha x).
 
-(** Поглощение канонической оценки зависит только от совпадения модели
+(** Поглощение канонической подстановки зависит только от совпадения модели
     на старых именах. Образы самой модели ограничивать не требуется. *)
 Lemma symbolic_canonical_absorbs_same_below : forall bound alpha rho model,
   symbolic_canonical_shape bound alpha ->
@@ -32,14 +37,14 @@ Proof.
   - rewrite Fresh by lia. reflexivity.
 Qed.
 
-(** Тождественная оценка свободных имён. *)
+(** Тождественная подстановка на логических именах. *)
 Definition symbolic_identity (x : variable) : runtime_term := LVar x.
 
-(** Тождественная оценка соблюдает уровни. *)
+(** Тождественная подстановка соблюдает уровни. *)
 Lemma symbolic_identity_scoped : scoped_instance symbolic_identity.
 Proof. intros x. unfold symbolic_identity. simpl. lia. Qed.
 
-(** Тождественная оценка удовлетворяет форме при любой границе. *)
+(** Тождественная подстановка канонична при любой границе. *)
 Lemma symbolic_identity_canonical_shape :
   forall old, symbolic_canonical_shape old symbolic_identity.
 Proof.
@@ -51,7 +56,7 @@ Proof.
 Qed.
 
 (** Увеличение границы сохраняет каноническую форму: на новых старых именах
-    исходная оценка тождественна, а прежняя поддержка расширяется монотонно. *)
+    исходная подстановка тождественна, а прежние образы остаются в границе. *)
 Lemma symbolic_canonical_shape_bound_mono :
   forall old new alpha,
     old <= new -> symbolic_canonical_shape old alpha ->

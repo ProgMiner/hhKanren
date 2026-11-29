@@ -8,7 +8,7 @@ Require Import Terms Store Substitution.Substitution
   Pure.Search.PureSearchLifting
   Rule.Search.RuleSearch Rule.Derived.RuleDerivedActualWitnesses
   Rule.Derived.RuleDerivedEnvironmentUniform Rule.Derived.RuleDerivedMatchingBridge
-  Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut.
+  tests.RuleReductionDemandQuantitativeCut.
 
 Module Actual := RuleDerivedActualWitnesses.
 

@@ -1,4 +1,4 @@
-Require Import Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut.
+Require Import tests.RuleReductionDemandQuantitativeCut.
 
 Print Assumptions quantitative_cut_above_mutual.
 Print Assumptions quantitative_reverse_replace.

@@ -12,7 +12,8 @@ Module RT := RuleTranslation.
     Он сохраняет корректность замыканий и связывает семантику Rule
     с семантикой чистого контекста независимо от исполнения. *)
 
-(** Имена прежнего интерфейса; новые константы здесь не вводятся. *)
+(** Перевод контекста применяется к замыканиям, а не к формулам без
+    их сохранённых окружений. *)
 Notation translate_closure :=
   RuleTranslationSyntax.translate_closure (only parsing).
 Notation translate_context :=

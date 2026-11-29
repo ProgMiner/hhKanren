@@ -8,8 +8,8 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   Rule.Preparation.RulePreparationSymbolicInterface
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations
-  Rule.Reduction.Lexical.RuleReductionLexicalDependencyGraph
+  tests.RuleReductionDemandAnnotations
+  tests.RuleReductionLexicalDependencyGraph
   tests.RuleContextProgress.
 
 Module RF := RuleFormulas.
@@ -23,7 +23,7 @@ Module DG := RuleReductionLexicalDependencyGraph.
 Module RD := RulePreparationDerive.
 
 
-Require Import Rule.Reduction.Lexical.RuleReductionLexicalInduction.
+Require Import tests.RuleReductionLexicalInduction.
 Require Import Rule.Preparation.RulePreparationSymbolic.
 
 (** * Проверка support guard сильным локальным контрактом

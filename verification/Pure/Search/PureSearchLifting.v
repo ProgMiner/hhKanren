@@ -8,15 +8,17 @@ Require Import Terms Streams Substitution.SubstitutionNormal
 
 Require Export Pure.Search.PureSearchPreparation.
 
-(** * Lifting равномерного вывода в конкретный поиск
+(** * Поднятие равномерного вывода в конкретный поиск
 
     Продолжая подготовку, рассматриваем цели и обратный вывод программных
     формул совместно. Модель хранилища здесь — синтаксическое решение,
     удовлетворяющее [store_model] и [scoped_instance], а не модель Крипке.
-    При корректном узле и равномерном выводе преобразованной секвенции любое
-    заданное исполнение содержит ответ, представляющий решение ниже исходного
-    счётчика. Индукция по ограниченной высоте вывода сочетается со
-    справедливостью и переносом через остаточные модели. *)
+    Отдельно нужны корректность начального узла и конечный равномерный
+    вывод секвенции после применения решения при входной границе.
+    Индукция по высоте вывода строит представляющий ответ в любом
+    заданном исполнении. Справедливость сохраняет ответы выбранных
+    ветвей, а перенос через остаточную подстановку согласует подвыводы,
+    между которыми изменилось хранилище. *)
 
 (** Конечный ответ корректного листа сохраняет корректность состояния и не
     уменьшает счётчик: контракт структурного поиска применяется к достижимому
@@ -34,8 +36,11 @@ Proof.
     (@leaf_structural_initial B d env level g s W)); eauto.
 Qed.
 
-(** После ответа левой ветви остаточная модель переносит правый подвывод без
-    увеличения его высоты и сохраняет факторизацию на старой границе. *)
+(** Перенос правого подвывода конъюнкции. Ответ левой ветви задаёт
+    остаточную подстановку и, возможно, больший счётчик. Согласие решений
+    ниже старой границы и монотонность вывода по счётчику сохраняют одну
+    и ту же оценку высоты [h]. Представление остатка ответом правой ветви
+    затем даёт представление исходного решения на исходной границе. *)
 Lemma bounded_conjunction_transport : forall h B (a b : goal B)
     d (env : environment B) level s rho lt mid,
     leaf_wf d env level (GAnd a b) s ->
@@ -581,8 +586,10 @@ Proof.
       eapply select_member_fair with
         (c := {| closure_binders := C; closure_clause := selected_clause; closure_env := e |})
         (bt := bt); simpl; eauto using atom_select_wf.
-    + eapply uniform_equality_search_complete; try eassumption.
-      eapply (proj1 bounded_uniform_forget); exact U.
+    + pose proof ((proj1 bounded_uniform_forget) _ _ _ _ _ _ _ U) as UE.
+      pose proof (uniform_equality_observation _ _ _ _ _ _ UE) as Eq.
+      simpl in Eq. repeat rewrite instantiate_solution_term in Eq.
+      eapply equality_search_complete; eassumption.
     + eapply true_search_complete; eassumption.
     + exfalso. eapply (uniform_not_false _ _ _ _ _ _
         ((proj1 bounded_uniform_forget) _ _ _ _ _ _ _ U)).
@@ -727,8 +734,11 @@ Proof.
       end.
 Qed.
 
-(** Основная теорема lifting: конечный равномерный вывод имеет числовую
-    границу высоты, после чего применяется взаимная индукция по этой границе. *)
+(** Теорема о поднятии прямого вывода. Корректность начального листа,
+    допустимость решения и модель входного хранилища остаются явными
+    посылками. Равномерный вывод преобразованной секвенции на входной
+    границе даёт представляющий ответ в заданном исполнении; числовая
+    оценка высоты нужна только для применения взаимной теоремы. *)
 Theorem uniform_search_lifting : forall B d (env : environment B) level
     (g : goal B) s rho tr,
     leaf_wf d env level g s -> store_model rho (store s) ->
@@ -742,24 +752,4 @@ Proof.
   intros B d env level g s rho tr W M SC U Ex.
   destruct (proj1 uniform_has_bounded_height _ _ _ _ _ _ U) as [height Der].
   eapply (proj1 (bounded_uniform_search_lifting_mutual height)); eassumption.
-Qed.
-
-(** Обратная половина полноты: при [backchain_wf], [store_model] и
-    [scoped_instance] конечный равномерный обратный вывод преобразованной
-    программной формулы даёт представляющий ответ любого заданного исполнения
-    обратного поиска, на границе исходного счётчика. *)
-Theorem uniform_back_search_lifting : forall B d (env : environment B) level
-    (c : clause B) p target s rho tr,
-    backchain_wf d env level c target s -> store_model rho (store s) ->
-    scoped_instance rho ->
-    uniform_back (next_id s) level (solution_context rho d) B
-      (solution_environment rho env) (solution_clause rho c) p
-      (instance rho target) ->
-    executes (Running (Backchain d env level c p target s)) tr ->
-    exists out, in_stream (Answer out) tr /\
-      represents_below (next_id s) rho out.
-Proof.
-  intros B d env level c p target s rho tr W M SC U Ex.
-  destruct (proj2 uniform_has_bounded_height _ _ _ _ _ _ _ _ U) as [height Der].
-  eapply (proj2 (bounded_uniform_search_lifting_mutual height)); eassumption.
 Qed.

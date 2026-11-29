@@ -3,7 +3,7 @@ Import ListNotations.
 Require Export Terms Pure.PureFormulas.
 Require TermBinders.
 
-(** Прежнее имя леммы о корректности подстановки в терм. *)
+(** Обозначение для термовой леммы о корректности подстановки. *)
 Notation open_rectangle_solution_term_wf :=
   TermBinders.open_rectangle_solution_term_wf (only parsing).
 

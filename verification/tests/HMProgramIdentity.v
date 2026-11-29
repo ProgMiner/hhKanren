@@ -4,8 +4,8 @@ Require Import Terms Store Streams Substitution.Substitution
   Substitution.SubstitutionNormal Unification.Unification
   Pure.PureFormulas Rule.RuleFormulas Rule.Search.RuleSearch
   Rule.Search.Scheduling.RuleSearchSchedulingFairness
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite
-  Rule.Reduction.Certificate.RuleReductionCertificateConstructors
+  tests.RuleReductionCertificateFinite
+  tests.RuleReductionCertificateConstructors
   HM.Program.HMProgram.
 
 Module RF := RuleFormulas.

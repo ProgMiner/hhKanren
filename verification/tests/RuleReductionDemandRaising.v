@@ -1,7 +1,7 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Pure.PureRenaming Pure.Uniform.PureUniformTransport
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations.
+  tests.RuleReductionDemandAnnotations.
 
 (** * Подъём границы для аннотированных выводов
 

@@ -9,7 +9,7 @@ Require Import Terms Store Kripke Substitution.Substitution
   Pure.Search.PureSearchSoundness Pure.Search.PureSearchFairness
   Pure.Search.PureSearchCompleteness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
-  Rule.Search.RuleSearch Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.
+  Rule.Search.RuleSearch tests.RuleOpenAnswerCoverage.
 
 Require Import Rule.Search.RuleSearchBridge.
 Require Import Rule.RuleTranslationContext.
@@ -21,7 +21,7 @@ Require Import Rule.RuleTranslationContext.
     симуляция одного перехода, перенос достижимости и перенос ответа.
     Второй — семантический мост: перенос денотации ответа, подключение уже
     доказанного условного покрытия
-    [RuleReductionSyntacticAnswerCoverage.open_answer_coverage].
+    [RuleOpenAnswerCoverage.open_answer_coverage].
 
     Первый слой отделяет ту часть моста «Rule-поиск → чистый вывод», которая
     не зависит от [GRule] и от свойств производного шага
@@ -838,7 +838,7 @@ Qed.
 
 (** ** Подключение готового покрытия
 
-    [RuleReductionSyntacticAnswerCoverage.open_answer_coverage] уже доказано для чистой
+    [RuleOpenAnswerCoverage.open_answer_coverage] уже доказано для чистой
     секвенции: из общезначимости преобразованной секвенции в каноническом
     решении Rule-ответа и любого исполнения чистого листа оно даёт один
     чистый ответ, покрывающий все scoped-модели хранилища Rule-ответа на
@@ -871,7 +871,7 @@ Proof.
   intros B ctx env level g s rule_out S tr sigma W Scoped Esigma
     SC M Valid Ex.
   subst sigma.
-  exact (RuleReductionSyntacticAnswerCoverage.open_answer_coverage B (translate_context ctx)
+  exact (RuleOpenAnswerCoverage.open_answer_coverage B (translate_context ctx)
     env level (RT.translate_goal g) s rule_out S tr
     (rule_leaf_wf_translate B ctx env level g s W) Scoped SC M Valid Ex).
 Qed.

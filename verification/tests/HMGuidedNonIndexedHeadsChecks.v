@@ -3,7 +3,7 @@ Import ListNotations.
 Require Import Terms HM.Program.HMProgram
   HM.Lexical.HMLexicalHeads.
 Require Import HM.Lexical.HMLexicalDerived
-  HM.Positions.HMPositionsFrame.
+  tests.HMPositionsFrame.
 Require Import HM.Lexical.HMLexicalEnvironment.
 Require Import Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   tests.RuleSearchCompletenessNonIndexedInvariant.

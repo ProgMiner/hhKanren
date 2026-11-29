@@ -6,7 +6,7 @@ Require Import Terms Store Streams
   Rule.Search.RuleSearchRepresentedSemantic
   HM.Program.HMProgram HM.Declarative.HMDeclarativeEncoding
   HM.Lexical.HMLexical
-  HM.Theorem.HMTheoremProgramCompleteness
+  HM.Program.HMProgramCompleteness
   HM.Declarative.HMDeclarativeTyping
   HM.Declarative.HMDeclarativeKripke
   HM.Declarative.HMDeclarativeTypeCodec

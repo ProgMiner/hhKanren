@@ -10,7 +10,7 @@ Require Import Terms Store Kripke Streams Substitution.Substitution
   Pure.Search.PureSearchSoundness Pure.Search.PureSearchFairness
   Pure.Search.PureSearchCompleteness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearch
-  Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage Rule.Search.RuleSearchBridge
+  tests.RuleOpenAnswerCoverage Rule.Search.RuleSearchBridge
   Rule.Search.Invariants.RuleSearchInvariantsStore tests.RuleSearchAnswerBridge.
 
 (** * Покрытие обычного Rule-ответа без синтаксических гипотез
@@ -50,7 +50,7 @@ Require Import Terms Store Kripke Streams Substitution.Substitution
       ([normal_substitution_scoped]);
     - [leaf_denotation_open_solution_valid] превращает денотацию ответа в
       [open_solution_valid];
-    - [RuleReductionSyntacticAnswerCoverage.open_answer_coverage] собирает покрытие.
+    - [RuleOpenAnswerCoverage.open_answer_coverage] собирает покрытие.
 
     Итог: [lookup_extends] выведен, [open_solution_valid] выведен,
     нормализуемость и scoped-ность [store out] взяты из доказанного
@@ -120,7 +120,7 @@ Proof.
   assert (ScopedSigma : scoped_instance
       (normal_substitution (store out) Norm)).
   { now apply SubstitutionNormal.normal_substitution_scoped. }
-  exact (RuleReductionSyntacticAnswerCoverage.open_answer_coverage B
+  exact (RuleOpenAnswerCoverage.open_answer_coverage B
     (RuleTranslationContext.translate_context ctx) env level (RT.translate_goal g) s out Norm tr
     W' Scoped ScopedSigma ModelIn Valid Ex).
 Qed.

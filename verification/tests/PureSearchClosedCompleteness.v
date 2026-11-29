@@ -56,7 +56,6 @@ Proof. apply pure_closed_search_completeness, valid_closed_true. Qed.
 (** Полнота и корректность проверяются как независимые утверждения. *)
 Print Assumptions pure_closed_logical_completeness.
 Print Assumptions uniform_search_lifting.
-Print Assumptions uniform_back_search_lifting.
 Print Assumptions leaf_trace_executes.
 Print Assumptions pure_closed_search_completeness.
 Print Assumptions executes_answer_sound.

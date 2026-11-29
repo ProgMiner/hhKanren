@@ -17,7 +17,7 @@ Module RS := RuleSearch.
 Require Import tests.RuleSearchHistoricalObligation.
 Module RSnd := RuleSearchHistoricalObligation.
 
-Require Import Rule.Preparation.RulePreparationForwardSound.
+Require Import tests.RulePreparationForwardSound.
 (** ** Контрпример к [derive_forward_sound]
 
     Модель минимальна: один мир, носитель [nat], область — весь носитель,

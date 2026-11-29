@@ -3,9 +3,12 @@ Require Import Terms Store Streams Substitution.Substitution
   Pure.Search.PureSearch Rule.RuleFormulas Rule.RuleTranslation
   Rule.Search.RuleSearch Rule.RuleTranslationContext Rule.Derived.RuleDerivedUniform.
 
+Require Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
+
 (** Прямое применение полного покрытия без дополнительной гипотезы о
     равномерности производной клаузы. *)
-Check (RuleDerivedUniform.rule_execution_uniform_answer_coverage_complete :
+Check (RuleReductionSyntacticUniformReduction.rule_execution_uniform_answer_coverage
+  concrete_forward_uniform_complete :
   forall B (ctx : RuleFormulas.context) (env : environment B) level
     (g : RuleFormulas.goal B) s out
     (rule_trace : @stream RuleSearch.label)
@@ -24,6 +27,6 @@ Check (RuleDerivedUniform.rule_execution_uniform_answer_coverage_complete :
       represents_below (next_id s) rho pure_out).
 
 (** Проверка типа и аксиоматических зависимостей полного покрытия ответа. *)
-Check RuleDerivedUniform.rule_execution_uniform_answer_coverage_complete.
 Print Assumptions
-  RuleDerivedUniform.rule_execution_uniform_answer_coverage_complete.
+  RuleReductionSyntacticUniformReduction.rule_execution_uniform_answer_coverage.
+Print Assumptions concrete_forward_uniform_complete.

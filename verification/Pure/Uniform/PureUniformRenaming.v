@@ -1,13 +1,14 @@
 From Stdlib Require Import List Lia.
 Import ListNotations.
 Require Export Pure.PureRenaming Pure.Uniform.PureUniform.
+Require Pure.Uniform.PureUniformTransport.
 
 (** * Перенос равномерных выводов при переименовании
 
     Чтобы сравнивать выводы в мирах с разными сигнатурами, переносим их по
     сдвигу границ. Для свежей eigen-переменной сдвигается и её выбор в правиле
-    всеобщности; прежние корректные формулы и замыкания остаются неподвижны.
-    Ключевой инвариант доказывается одновременно для цели и обратного вывода. *)
+    всеобщности. Перед переносом уточним, какие проверки следуют из формы
+    вывода, а какие остаются отдельными предпосылками. *)
 
 (** Наличие вывода само по себе не гарантирует корректность всей цели:
     невыбранная правая альтернатива может содержать недопустимую eigen-переменную.
@@ -61,8 +62,12 @@ with uniform_back_renaming_ind := Induction for uniform_back Sort Prop.
 Combined Scheme uniform_renaming_mutind from
   uniform_renaming_ind, uniform_back_renaming_ind.
 
-(** Взаимный инвариант переноса: на глубине [r] обе границы растут на [r],
-    окружения и замыкания связаны поточечно, а корректность передаётся явно. *)
+(** Сдвиг прямого и обратного выводов без аннотации высоты. На глубине
+    [r] к начальным границам прибавляется [r]; исходные данные и целевой
+    контекст корректны на соответствующих границах, а окружения и
+    замыкания связаны переименованием. Доказательство выбирает числовую
+    границу высоты, применяет [bounded_uniform_shift_mutual] и забывает
+    аннотацию. *)
 Lemma uniform_shift_mutual :
   (forall n l d B (e : environment B) g,
     uniform n l d B e g ->
@@ -86,73 +91,17 @@ Lemma uniform_shift_mutual :
         (rename_full_clause (rename_shift_variable n0 m0 l0 k0) c)
         p (rename_full_term (rename_shift_variable n0 m0 l0 k0) t)).
 Proof.
-  apply uniform_renaming_mutind; intros; subst n; subst l; simpl in *.
-  - constructor.
-  - apply U_eq.
-    rewrite (rename_instantiate_rel B a e e' _ H8).
-    rewrite (rename_instantiate_rel B b e e' _ H8). now rewrite e0.
-  - apply U_and; [eapply H | eapply H0]; eauto; tauto.
-  - apply U_or_l. eapply H; eauto; tauto.
-  - apply U_or_r. eapply H; eauto; tauto.
-  - eapply U_exists with
-      (t := rename_full_term (rename_shift_variable n0 m0 l0 k0) t).
-    + exact (rename_shift_proof_term t n0 m0 l0 k0 r H2 H3 p).
-    + eapply (H n0 m0 l0 k0 r); eauto using rename_env_rel_extend.
-      intros [x|]; simpl; auto.
-  - apply U_forall.
-    + exact H7.
-    + intros x. rewrite (H9 x).
-      exact (rename_shift_proof_term (e x) n0 m0 l0 k0 r H2 H3 (H5 x)).
-    + exact (proj1 rename_shift_formulas_wf _ g n0 m0 l0 k0 r H2 H3 H6).
-    + replace (S (m0 + r)) with (m0 + S r) by lia.
-      replace (S (k0 + r)) with (k0 + S r) by lia.
-      eapply (H n0 m0 l0 k0 (S r)); try reflexivity; try lia; eauto.
-      * eapply (context_wf_mono d (n0 + r) _ (l0 + r)); [lia|lia|exact H4].
-      * intros [x|]; simpl.
-        -- eapply (runtime_wf_mono _ (n0 + r) _ (l0 + r));
-             [lia|lia|apply H5].
-        -- split; [unfold ids_below; simpl; intros i [<-|[]]; lia|simpl; lia].
-      * eapply (proj1 formulas_wf_mono _ g (n0 + r) _ (l0 + r));
-          [lia|lia|exact H6].
-      * eapply (context_wf_mono d' (m0 + r) _ (k0 + r));
-          [lia|lia|exact H7].
-      * intros [x|]; simpl; [apply H9|].
-        rewrite (rename_shift_variable_fresh_depth n0 m0 l0 k0 r H2 H3).
-        f_equal; f_equal; lia.
-  - apply U_implies. eapply (H n0 m0 l0 k0 r); eauto.
-    + constructor; [split; tauto|exact H4].
-    + tauto.
-    + constructor; [|exact H7]. unfold closure_wf; simpl. split.
-      * intros x. rewrite (H9 x).
-        exact (rename_shift_proof_term (e x) n0 m0 l0 k0 r H2 H3 (H5 x)).
-      * exact (proj2 rename_shift_formulas_wf _ c n0 m0 l0 k0 r H2 H3
-          (proj1 H6)).
-    + intros c0 [<-|InD].
-      * eexists; split; [left; reflexivity|constructor; exact H9].
-      * destruct (H8 c0 InD) as [c' [InD' R]].
-        exists c'; split; [right; exact InD'|exact R].
-  - destruct (H8 c i) as [c' [Ic R]].
-    pose proof H4 as W. apply Forall_forall with (x := c) in W; auto.
-    destruct R.
-    eapply U_atom with (c :=
-      {| closure_binders := B0;
-         closure_clause := rename_full_clause
-           (rename_shift_variable n0 m0 l0 k0) c;
-         closure_env := e'0 |}); simpl; [exact Ic|].
-    rewrite (rename_instantiate_rel B t e e' _ H9).
-    unfold closure_wf in W; simpl in W; destruct W as [WE WC].
-    eapply (H n0 m0 l0 k0 r); eauto.
-  - apply UB_fact. rewrite (rename_instantiate_rel B h e e' _ H8).
-    now rewrite e0.
-  - apply UB_rule.
-    + rewrite (rename_instantiate_rel B h e e' _ H9). now rewrite e0.
-    + eapply (H n0 m0 l0 k0 r); eauto; tauto.
-  - apply UB_and_l. eapply H; eauto; tauto.
-  - apply UB_and_r. eapply H; eauto; tauto.
-  - eapply UB_forall with
-      (witness := rename_full_term
-        (rename_shift_variable n0 m0 l0 k0) witness).
-    + exact (rename_shift_proof_term witness n0 m0 l0 k0 r H2 H3 p0).
-    + eapply (H n0 m0 l0 k0 r); eauto using rename_env_rel_extend.
-      intros [x|]; simpl; auto.
+  split.
+  - intros n l d B e g U n0 m0 l0 k0 r d' e' N L NM LK D E G D' R S.
+    destruct (proj1 PureUniformTransport.uniform_has_bounded_height
+      n l d B e g U) as [h H].
+    apply (proj1 PureUniformTransport.bounded_uniform_forget h).
+    exact (proj1 PureUniformTransport.bounded_uniform_shift_mutual
+      h n l d B e g H n0 m0 l0 k0 r d' e' N L NM LK D E G D' R S).
+  - intros n l d B e c p t U n0 m0 l0 k0 r d' e' N L NM LK D E C D' R S.
+    destruct (proj2 PureUniformTransport.uniform_has_bounded_height
+      n l d B e c p t U) as [h H].
+    apply (proj2 PureUniformTransport.bounded_uniform_forget h).
+    exact (proj2 PureUniformTransport.bounded_uniform_shift_mutual
+      h n l d B e c p t H n0 m0 l0 k0 r d' e' N L NM LK D E C D' R S).
 Qed.

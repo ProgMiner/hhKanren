@@ -24,6 +24,23 @@ Definition lifting_property {B} (g : goal B) : Prop :=
     exists out, in_stream (Answer out) tr /\
       represents_below (next_id s) rho out.
 
+(** Равномерный вывод преобразованного равенства даёт представляющий ответ
+    как частный случай lifting произвольной цели. *)
+Theorem uniform_equality_search_complete : forall B d (env : environment B)
+    level a b s rho tr,
+    leaf_wf d env level (GEq a b) s ->
+    store_model rho (store s) -> scoped_instance rho ->
+    uniform (next_id s) level (solution_context rho d) B
+      (solution_environment rho env) (solution_goal rho (GEq a b)) ->
+    executes (Running (Leaf d env level (GEq a b) s)) tr ->
+    exists out, in_stream (Answer out) tr /\
+      represents_below (next_id s) rho out.
+Proof.
+  intros B d env level a b s rho tr W M SC U Ex.
+  exact (uniform_search_lifting B d env level (GEq a b) s rho tr
+    W M SC U Ex).
+Qed.
+
 (** Полнота дизъюнкции следует из полноты обеих ветвей и справедливости
     чередования, даже при бесконечном исполнении другой ветви. *)
 Lemma lifting_or : forall B (a b : goal B),
@@ -217,6 +234,28 @@ Proof.
   destruct (IH d env level mid q rest WB MQ SQ UQ H1) as [out [In Rep]].
   exists out; split; [now constructor|now apply Preserve].
 Qed.
+
+(** Обратная половина полноты: при [backchain_wf], [store_model] и
+    [scoped_instance] конечный равномерный обратный вывод преобразованной
+    программной формулы даёт представляющий ответ любого заданного исполнения
+    обратного поиска, на границе исходного счётчика. *)
+Theorem uniform_back_search_lifting : forall B d (env : environment B) level
+    (c : clause B) p target s rho tr,
+    backchain_wf d env level c target s -> store_model rho (store s) ->
+    scoped_instance rho ->
+    uniform_back (next_id s) level (solution_context rho d) B
+      (solution_environment rho env) (solution_clause rho c) p
+      (instance rho target) ->
+    executes (Running (Backchain d env level c p target s)) tr ->
+    exists out, in_stream (Answer out) tr /\
+      represents_below (next_id s) rho out.
+Proof.
+  intros B d env level c p target s rho tr W M SC U Ex.
+  destruct (proj2 uniform_has_bounded_height _ _ _ _ _ _ _ _ U) as [height Der].
+  eapply (proj2 (bounded_uniform_search_lifting_mutual height)); eassumption.
+Qed.
+
+Print Assumptions uniform_back_search_lifting.
 
 (** Вывод программной конъюнкции выбирает один из компонентов; зависимый
     разбор сохраняет окружение без аксиомы единственности доказательств. *)

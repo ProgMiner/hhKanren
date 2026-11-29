@@ -1,4 +1,4 @@
-Require Import Rule.RuleInstantiationSemantics.
+Require Import tests.RuleInstantiationSemantics.
 From Stdlib Require Import List Arith Lia Bool.
 Import ListNotations.
 Require Import Terms Store Kripke Substitution.Substitution

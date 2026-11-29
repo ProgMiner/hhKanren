@@ -36,10 +36,8 @@ Module MS := Matching.MatchingSoundness.
     Здесь это равенство переносится на чистые формулы [PureFormulas]:
     вводится структурное чтение дерева как чистого фрагмента
     ([tree_to_goal]), поднятие нормализации термов на чистые формулы
-    ([goal_map_norm]), синтаксическое инстанцирование чистых формул
-    лексическим окружением ([inst_pure]) и доказывается, что успешному
-    [inst_tree] соответствует чтение его результата ([inst_tree_inst_pure]).
-    В результате
+    ([goal_map_norm]) и синтаксическое инстанцирование чистых формул
+    лексическим окружением ([inst_pure]). Из успешного частичного чтения
     получается удобная форма
 
       [solution_goal (match_image vs sigma) (goal_map_norm Ga)
@@ -62,7 +60,7 @@ Module MS := Matching.MatchingSoundness.
     - читать [sigma] как «обычную подстановку на всех переменных» можно лишь
       при доказанном доменном ограничении: [match_image] совпадает с обычным
       чтением хранилища на всех переменных, если домен [sigma] лежит в [vs]
-      ([match_image_reads_store], [prepare_match_image_store_read]);
+      ([match_image_reads_store]);
     - в свободном случае (сопоставление ничего не связало, [sigma = empty])
       подстановка не нужна: равенство сводится к [norm Ga = norm Gq]
       ([prepare_pure_match_empty_sigma]);
@@ -202,57 +200,6 @@ Fixpoint inst_pure {B} (env : environment B) (g : PureFormulas.goal B)
    | PureFormulas.GForall _ => fun _ => None
    | PureFormulas.GImplies _ _ => fun _ => None
    end) env.
-
-(** Если [inst_tree] вернул дерево [t], то [inst_pure] от перевода той же
-    цели в том же окружении возвращает [tree_to_goal t]. Вторая компонента
-    утверждения для программных формул есть [True]; она служит предикатом
-    совместной индукции и не утверждает соответствия для этих формул. *)
-Theorem inst_tree_inst_pure_both :
-  (forall B (g : RF.goal B) (env : environment B)
-      (t : RP.goal_tree Empty_set),
-     RP.inst_tree env g = Some t ->
-     inst_pure env (RT.translate_goal g) = Some (tree_to_goal t)) /\
-  (forall B (d : RF.clause B), True).
-Proof.
-  apply (RF.formula_mutual_ind
-    (fun B (g : RF.goal B) =>
-       forall (env : environment B) (t : RP.goal_tree Empty_set),
-         RP.inst_tree env g = Some t ->
-         inst_pure env (RT.translate_goal g) = Some (tree_to_goal t))
-    (fun B (d : RF.clause B) => True)).
-  - intros B0 n u env t I. simpl in I |- *. injection I as <-. reflexivity.
-  - intros B0 a b env t I. simpl in I |- *. injection I as <-. reflexivity.
-  - intros B0 env t I. simpl in I |- *. injection I as <-. reflexivity.
-  - intros B0 env t I. simpl in I |- *. injection I as <-. reflexivity.
-  - intros B0 a Ha b Hb env t I. simpl in I |- *.
-    destruct (RP.inst_tree env a) as [ta|] eqn:Ea; [|discriminate].
-    destruct (RP.inst_tree env b) as [tb|] eqn:Eb; [|discriminate].
-    injection I as <-.
-    rewrite (Ha env ta Ea), (Hb env tb Eb). reflexivity.
-  - intros B0 a Ha b Hb env t I. simpl in I |- *.
-    destruct (RP.inst_tree env a) as [ta|] eqn:Ea; [|discriminate].
-    destruct (RP.inst_tree env b) as [tb|] eqn:Eb; [|discriminate].
-    injection I as <-.
-    rewrite (Ha env ta Ea), (Hb env tb Eb). reflexivity.
-  - intros B0 a Ha env t I. simpl in I |- *. discriminate I.
-  - intros B0 a Ha env t I. simpl in I |- *. discriminate I.
-  - intros B0 d Hd a Ha env t I. simpl in I |- *. discriminate I.
-  - intros B0 q Hq n a Ha d Hd k Hk env t I. simpl in I |- *. discriminate I.
-  - intros; exact I.
-  - intros; exact I.
-  - intros; exact I.
-  - intros; exact I.
-Qed.
-
-(** Целевая компонента предыдущей теоремы: успешное построение дерева
-    определяет результат инстанцирования перевода цели. *)
-Corollary inst_tree_inst_pure : forall B (env : environment B)
-    (g : RF.goal B) (t : RP.goal_tree Empty_set),
-  RP.inst_tree env g = Some t ->
-  inst_pure env (RT.translate_goal g) = Some (tree_to_goal t).
-Proof.
-  intros B env g t I. exact (proj1 inst_tree_inst_pure_both B g env t I).
-Qed.
 
 (** Вложение дерева в полный синтаксис сохраняет все его листья. *)
 Fixpoint tree_to_rule (t : RP.goal_tree Empty_set) : RF.goal Empty_set :=
@@ -414,22 +361,6 @@ Proof.
   destruct (RP.prepare_spec B level s S env q n a d vs a' d' sigma s' H)
     as [_ [_ [_ [_ [Dom _]]]]].
   exact (Dom x t L).
-Qed.
-
-(** Итоговая форма чтения: для успешной подготовки [match_image vs sigma]
-    есть обычное чтение хранилища [sigma]. *)
-Corollary prepare_match_image_store_read : forall B (level : nat) (s : state)
-    (S : store_normalizes (store s)) (env : environment B)
-    (q : RF.goal B) (n : nat)
-    (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
-    (vs : list variable) (a' : RF.goal B) (d' : RF.clause B)
-    (sigma : StoreImpl.t) (s' : state),
-  RP.prepare level s S env q n a d = Some (vs, a', d', sigma, s') ->
-  forall x, M.match_image vs sigma x = store_read sigma x.
-Proof.
-  intros B level s S env q n a d vs a' d' sigma s' H x.
-  apply match_image_reads_store.
-  exact (prepare_sigma_domain B level s S env q n a d vs a' d' sigma s' H).
 Qed.
 
 (** ** 5. Равенство частично прочитанных чистых формул

@@ -1,4 +1,4 @@
-Require Import Rule.Reduction.Lexical.RuleReductionLexicalInduction.
+Require Import tests.RuleReductionLexicalInduction.
 
 Print Assumptions lexical_guarded_contract_bridge.
 Print Assumptions lexical_empty_support_strict_base_descent.

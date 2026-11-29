@@ -10,7 +10,7 @@ Require Import Terms Store Kripke Streams Substitution.Substitution
   Pure.Search.PureSearchSoundness Pure.Search.PureSearchFairness
   Pure.Search.PureSearchCompleteness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearch
-  Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage Rule.Search.RuleSearchBridge.
+  tests.RuleOpenAnswerCoverage Rule.Search.RuleSearchBridge.
 
 Module RT := RuleTranslation.
 Module RS := RuleSearch.
@@ -23,7 +23,7 @@ Module RF := RuleFormulas.
 
     Файл закрывает ту часть композиции «Rule-поиск → чистый вывод», которая
     до сих пор оставалась явной гипотезой [open_solution_valid] в
-    [RuleReductionSyntacticAnswerCoverage.open_answer_coverage] и в
+    [RuleOpenAnswerCoverage.open_answer_coverage] и в
     [RuleOrdinarySearchBridge.rule_ordinary_answer_coverage]. А именно: денотация
     фактического ответа обычного (свободного от [GRule]) листа уже содержит
     ровно ту семантическую информацию, которую требует открытая
@@ -186,7 +186,7 @@ Proof.
   assert (ScopedSigma : scoped_instance
       (normal_substitution (store out) Norm)).
   { apply normal_substitution_scoped; exact Scoped. }
-  exact (RuleReductionSyntacticAnswerCoverage.open_answer_coverage B
+  exact (RuleOpenAnswerCoverage.open_answer_coverage B
     (RuleTranslationContext.translate_context ctx) env level (RT.translate_goal g) s out Norm tr
     W' Scoped ScopedSigma ModelIn Valid Ex).
 Qed.

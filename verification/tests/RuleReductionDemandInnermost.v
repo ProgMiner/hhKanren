@@ -2,7 +2,7 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformTransport Pure.Uniform.PureUniformCut
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations.
+  tests.RuleReductionDemandAnnotations.
 
 (** * Внутреннее обращение к отмеченному вхождению
 

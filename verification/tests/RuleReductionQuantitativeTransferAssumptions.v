@@ -1,4 +1,4 @@
-Require Import Rule.Reduction.Demand.RuleReductionDemandQuantitativeTransfer.
+Require Import tests.RuleReductionDemandQuantitativeTransfer.
 
 Print Assumptions quantitative_substitute_mutual.
 Print Assumptions quantitative_bounded_parallel_residual.

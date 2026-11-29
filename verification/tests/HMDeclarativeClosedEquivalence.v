@@ -20,10 +20,11 @@ Require Import Terms Store Streams Substitution.Substitution
   HM.Declarative.Soundness.HMDeclarativeSoundness
   tests.HMDeclarativeLiteralCompleteness
   Rule.Reduction.Ranked.RuleReductionRankedKripke
-  HM.Theorem.HMTheoremProgramCompleteness.
+  HM.Program.HMProgramCompleteness.
 Require Import
   tests.HMDeclarativeEmptyContext.
 Require Import HM.Lexical.HMLexicalSuppliedFrames.
+Require tests.HMDeclarativeSoundnessInduction.
 
 (** * Кодированный запрос при пустом Γ: специализированные проверки
 
@@ -109,8 +110,9 @@ Proof.
       solution_term goal_wf formula_term_wf hnil] in SolvedGoal.
     rewrite !solution_term_runtime in SolvedGoal.
     apply open_runtime_formula_wf_reverse. tauto. }
-  destruct (hm_declarative_uniform_sound [] e t names [] [] rho bound level
-    Typ Inject (hm_decl_context_representation_nil names) Scoped)
+  destruct (HMDeclarativeSoundnessInduction.hm_declarative_uniform_sound
+    [] e t names [] [] rho bound level Typ Inject
+    (hm_decl_context_representation_nil names) Scoped)
     as [height [rank D]].
   - exact SolvedCtx.
   - unfold hm_names, hnil, proof_term, ids_below; simpl; firstorder.

@@ -37,13 +37,20 @@ Require Export HM.Declarative.HMDeclarativeContextRepresentation.
 
 Module SG := RulePreparationSymbolicGeneralization.
 
-(** * Семантическая эквивалентность с предоставленным окружением
+(** * Эквивалентность общезначимости в моделях Крипке и типизации HM
 
-    В обратном направлении исправляются образы ограничений, а не
-    программа или поиск. Оба сорта листьев сохраняются, чтобы одна
-    интерпретация обслуживала тип результата и свободные имена схем Γ.
-    Эквивалентность для атомарной цели используется и после раскрытия
-    внешнего телескопа [forall]. *)
+    Семантико-операционная полнота HM ещё ничего не говорит о сортах
+    термов. Свяжем её семантическую сторону с независимым суждением HM.
+    Из общезначимости получаем чистый вывод, из него — модель уравнений
+    раскладки. Сортирующий ремонт сохраняет распознанные конструкторы
+    типов и логические и eigen-листья в типовых позициях, а нетиповые
+    подтермы заменяет на [tint]. После ремонта образов модель по-прежнему
+    удовлетворяет уравнениям, и свёртка сертификата даёт декларативную
+    типизацию. Программа и поиск не меняются; уже сортированный результат
+    сохраняется буквально.
+
+    В другом направлении строим помеченный равномерный вывод из
+    типизации и применяем семантическую корректность чистого исчисления. *)
 
 (** Код типа удовлетворяет контракту сертификата и различает два сорта
     одноимённых runtime-листьев. *)
@@ -261,7 +268,7 @@ Proof.
   apply hm_open_eigen_encode_injective in Eq. now subst U.
 Qed.
 
-(** * Семантический мост для предоставленного лексического контекста
+(** ** Открытая секвенция с представленными кадрами
 
     Все три аргумента [typeof] могут быть открытыми термами. Один экземпляр
     секвенции одновременно подставляет их и предоставленные замыкания
@@ -396,9 +403,9 @@ Proof.
     { eapply lifting_context_rel_wf.
       - now apply erase_marked_context_pointwise, ContextRel.
       - now rewrite erase_solution_context, erase_marked_translate_context. }
-    destruct (hm_declarative_uniform_sound gamma E T Cantor.of_nat keys represented
+    destruct (hm_decl_uniform_from_semantic gamma E T Cantor.of_nat keys represented
       hm_open_eigen_leaf bound level Typing hm_open_names_injective Rep
-      hm_open_eigen_leaf_scoped CanonicalWF NamesWF
+      CanonicalWF NamesWF
       (proj1 (hm_decl_type_proof_term Cantor.of_nat hm_open_eigen_leaf
         T bound level) TypeWF))
       as [height [rank Marked]].
@@ -589,8 +596,12 @@ Proof.
     eapply formula_term_wf_mono; [| |exact GoalWF]; lia.
 Qed.
 
-(** Сорт результата достаточен для декодирования. Оба сорта листьев
-    получают различные имена, а выражение извлекается из общезначимости. *)
+(** При представленном Γ сортированность экземпляра [t] вместе
+    с общезначимостью экземпляра секвенции равносильна существованию
+    декларативных [E] и [T], коды которых получаются из [e] и [t] той же
+    подстановкой и для которых выполняется [hm_has_type gamma E T].
+    Кодек различает логические и eigen-листья;
+    декодирование типа не переименовывает ключи кадров. *)
 Theorem hm_open_context_kripke_iff_declarative_instance :
   forall local (env e t : runtime_term) rho gamma keys,
   hm_open_context_representation rho env local gamma keys ->

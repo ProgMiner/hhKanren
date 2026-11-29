@@ -6,7 +6,10 @@ Require Import Terms Kripke Pure.PureSolution Pure.PureSemanticsContext.
     её свободных логических имён. Согласие оценок формулируется
     поточечно; экстенсиональность не требуется. *)
 
-(** Общезначимость экземпляра открытой секвенции во всех моделях и оценках. *)
+(** Общезначимость экземпляра открытой секвенции: одно и то же решение
+    применяется к контексту, окружению и цели. Общезначимость проверяется
+    во всех моделях, мирах и допустимых оценках; допустимость самого
+    решения и реализация хранилища в это определение не входят. *)
 Definition open_solution_valid {B} (d : context) (e : environment B)
     (g : goal B) (rho : variable -> runtime_term) : Prop :=
   sequent_valid (solution_context rho d) (solution_environment rho e)

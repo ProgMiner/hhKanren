@@ -8,6 +8,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.Search.Freshness.RuleSearchFreshness
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatching.
 Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport.
+Require Import tests.RuleSyntacticMatchTransportExamples.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions solution_term_lift_runtime.

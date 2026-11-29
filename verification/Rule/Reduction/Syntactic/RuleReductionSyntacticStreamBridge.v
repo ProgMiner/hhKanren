@@ -13,11 +13,11 @@ Module RS := RuleSearch.
 Module RI := RuleSearchInvariants.
 Module RSD := RuleSearchSchedulingStepDeterminism.
 
-(** * Связь индуктивных ответов с коиндуктивными наблюдениями
+(** * Конечная выдача в заданном исполнении
 
-    Третья часть синтаксического маршрута (см. [Rule.Reduction.Syntactic.RuleReductionSyntacticTrace] и
-    [Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition]). Здесь закрывается разрыв между двумя
-    независимо введёнными понятиями ответа:
+    Разложение ответа по ветвям удобно формулировать для конечной цепочки,
+    а итоговые теоремы говорят о заданном потоке. Связь между ними
+    устанавливается для одних и тех же переходов:
 
     - [emits t out] (и эквивалентное [answer_chain t out]) — индуктивное
       свидетельство: конечная цепочка шагов [RS.step], оканчивающаяся
@@ -36,7 +36,7 @@ Module RSD := RuleSearchSchedulingStepDeterminism.
 
     Разбор направлений и роль функциональности шага:
 
-    - ([in_stream] -> [emits]) детерминизм НЕ нужен: индукция по позиции
+    - ([in_stream] -> [emits]) детерминизм не нужен: индукция по позиции
       метки в потоке показывает, что от [t] достижим узел, чей шаг помечен
       этой меткой ([in_stream_steps]); для метки [RAnswer out] это и есть
       [emits] по [emits_iff_reaches].
@@ -55,18 +55,17 @@ Module RSD := RuleSearchSchedulingStepDeterminism.
     - остановка: из [executes RStop tr] следует [tr = Nil]
       ([executes_stop_nil]), а [in_stream x Nil] невозможно
       ([not_in_stream_nil]); значит, «ответов после остановки» нет;
-    - метки [RTick], [RDeadEnd], [RPrepareReject] и ЛЮБЫЕ [RAnswer] до
+    - метки [RTick], [RDeadEnd], [RPrepareReject] и другие [RAnswer] до
       целевого ответа не мешают: [in_stream] индуктивен по позиции, а хвост
       потока разбирается независимо от головы;
     - ответ не обязан быть последним шагом: метка [RAnswer] может вести в
       [RRunning] ([RS.Step_sum_stop], [RS.Step_sum_more]), поэтому в [emits]
       есть шаг [Emits_step] с произвольной меткой; бесконечность потока не
       мешает, так как [emits] требует лишь конечного числа шагов;
-    - обратное включение «[emits] есть — значит, есть и поток» НЕ верно без
-      гипотезы [executes]: у дерева, которое выдаёт ответ, но после этого
-      застревает, потока не существует вовсе ([tests.RuleSyntacticStreamCounterexample.emits_without_stream]).
-      Поэтому основная теорема условна по фактическому исполнению, а не
-      постулирует его существование.
+    - конечная выдача сама по себе не строит исполнение: произвольное
+      дерево может застрять уже после отвечающего шага. Поэтому
+      существование потока для корректного листа доказывается отдельно
+      через готовность продолжений.
 
     Отдельно доказано [executes_future_live]: каждый достижимый узел дерева
     с таким потоком умеет шагнуть. Для произвольного достижимого узла это
@@ -336,67 +335,6 @@ Proof.
   intros init t out tr Inv Ex IN.
   exact (emits_store_extends init t out Inv
     (in_stream_answer_emits out tr t IN Ex)).
-Qed.
-
-(** При исполнении суммы наблюдаемый ответ равносилен одному из случаев:
-    текущий шаг суммы выдаёт ответ; передняя ветвь продолжает работу, а
-    ответ выдаёт сумма с переставленными ветвями; передняя ветвь
-    останавливается, а ответ выдаёт задняя. В двух последних случаях
-    метка шага передней ветви произвольна, в том числе может быть ответом. *)
-Corollary stream_sum_decomposition : forall (l r : RS.search_tree)
-    (out : state) (tr : @stream RS.label),
-  RS.executes (RS.RRunning (RS.RSum l r)) tr ->
-  (in_stream (RS.RAnswer out) tr <->
-   (exists next, RS.step (RS.RSum l r) (RS.RAnswer out) next) \/
-   (exists lab l', RS.step l lab (RS.RRunning l') /\
-       emits (RS.RSum r l') out) \/
-   (exists lab, RS.step l lab RS.RStop /\ emits r out)).
-Proof.
-  intros l r out tr Ex. rewrite (executes_answer_iff (RS.RSum l r) out tr Ex).
-  apply sum_phase_decomposition.
-Qed.
-
-(** Наблюдаемый ответ произведения равносилен одному из трёх случаев:
-    неответный продолжающий шаг левой ветви и ответ остатка произведения,
-    либо её ответ с остановкой и ответ возобновлённого продолжения, либо
-    её ответ с продолжением и ответ суммы «продолжение + остаток». *)
-Corollary stream_product_decomposition : forall (left : RS.search_tree)
-    (k : RS.continuation) (out : state) (tr : @stream RS.label),
-  RS.executes (RS.RRunning (RS.RProduct left k)) tr ->
-  (in_stream (RS.RAnswer out) tr <->
-   (exists lab left', silent lab /\ RS.step left lab (RS.RRunning left') /\
-       emits (RS.RProduct left' k) out) \/
-   (exists s, RS.step left (RS.RAnswer s) RS.RStop /\
-       emits (RS.resume k s) out) \/
-   (exists s left', RS.step left (RS.RAnswer s) (RS.RRunning left') /\
-       emits (RS.RSum (RS.resume k s) (RS.RProduct left' k)) out)).
-Proof.
-  intros left k out tr Ex.
-  rewrite (executes_answer_iff (RS.RProduct left k) out tr Ex).
-  apply product_phase_decomposition.
-Qed.
-
-(** Для произведения правила действует то же разложение. В двух случаях
-    ответа запроса [s] предъявляется сертификат нормализуемости его
-    хранилища [store_normalizes (store s)], необходимый для [resume_rule]
-    и построения производной программной формулы. *)
-Corollary stream_rule_product_decomposition : forall (left : RS.search_tree)
-    (k : RS.rule_continuation) (out : state) (tr : @stream RS.label),
-  RS.executes (RS.RRunning (RS.RRuleProduct left k)) tr ->
-  (in_stream (RS.RAnswer out) tr <->
-   (exists lab left', silent lab /\ RS.step left lab (RS.RRunning left') /\
-       emits (RS.RRuleProduct left' k) out) \/
-   (exists s (S : store_normalizes (store s)),
-       RS.step left (RS.RAnswer s) RS.RStop /\
-       emits (RS.resume_rule k s S) out) \/
-   (exists s (S : store_normalizes (store s)) left',
-       RS.step left (RS.RAnswer s) (RS.RRunning left') /\
-       emits (RS.RSum (RS.resume_rule k s S)
-         (RS.RRuleProduct left' k)) out)).
-Proof.
-  intros left k out tr Ex.
-  rewrite (executes_answer_iff (RS.RRuleProduct left k) out tr Ex).
-  apply rule_product_phase_decomposition.
 Qed.
 
 (** Наблюдаемый ответ суммы принадлежит передней ветви либо задней при

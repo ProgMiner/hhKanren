@@ -467,6 +467,34 @@ Proof.
       exists [(0, example_rigid 2 1)]. reflexivity.
 Qed.
 
+(** Сортированность результата и представимость предоставленных схем
+    связывают представляющий ответ с декларативной типизацией в [gamma]. *)
+Theorem hm_open_forall_declarative_instance_iff_trace :
+  forall k local e env t gamma keys level s (N : store_normalizes (store s))
+    rho tr,
+  hm_supplied_frames keys local ->
+  hm_open_context_representation rho env local gamma keys ->
+  RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
+    (hm_open_forall_query k e env t) s ->
+  store_model rho (store s) -> scoped_instance rho ->
+  RuleSearch.executes (RuleSearch.RRunning (RuleSearch.RLeaf
+    (local ++ hm_context) closed_environment level
+    (hm_open_forall_query k e env t) s)) tr ->
+  (hm_open_forall_declarative_instance k e t gamma level s rho <->
+   hm_type_code (fun _ => True)
+     (Terms.instance rho (hm_open_forall_type k level s t)) /\
+   exists out, in_stream (RuleSearch.RAnswer out) tr /\
+     represents_below (next_id s) rho out).
+Proof.
+  intros k local e env t gamma keys level s N rho tr Stack Rep W Model
+    Scoped Run.
+  rewrite (hm_open_forall_declarative_instance_iff_kripke _ _ _ _ _ _ _ _ _ _
+    Rep W Scoped).
+  exact (and_iff_compat_l _
+    (hm_open_forall_kripke_valid_iff_represented_trace k local e env t keys
+      level s N rho tr Stack (proj1 Rep) W Model Scoped Run)).
+Qed.
+
 Print Assumptions hm_open_forall_image_independent.
 Print Assumptions hm_open_forall_env_fresh.
 Print Assumptions hm_open_forall_env_injective.

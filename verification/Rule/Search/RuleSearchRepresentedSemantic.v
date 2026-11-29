@@ -24,19 +24,18 @@ Module RSI := RuleSearchInvariants.
 Module RSS := RuleSearchScheduling.
 Module ME := RuleSearchCompletenessMatchingEligibility.
 
-(** * Семантика представленного ответа
+(** * Общезначимость и представляющий ответ
 
     Все результаты относятся к произвольной Rule-секвенции. В частности,
     тип связанных имён и окружения замыканий не ограничиваются конечностью.
     Сравнение оценок остаётся поточечным.
 
-    Сначала корректность фактического представляющего ответа даёт открытую
-    общезначимость без guided-инварианта. Затем это направление соединяется
-    с индексированной условной полнотой: она получает представляющий ответ
-    из общезначимости при заданных протоколе, корне и корректности
-    сопоставления. Представляемая подстановка фиксируется до трассы.
-    Обратная стрелка начинается с извлечения помеченного вывода из
-    общезначимости; такой вывод здесь не заменяет операционный ответ. *)
+    Зафиксируем подстановку [rho] для открытой секвенции. Если фактический
+    ответ представляет её ниже исходной границы, соответствующий экземпляр
+    общезначим. Здесь не нужен направляющий протокол. Обратное направление
+    имеет другой характер: общезначимость даёт помеченный вывод, а
+    индексированный протокол и допустимость сопоставления позволяют
+    получить из него представляющий ответ в заданном исполнении. *)
 
 (** Любой фактический ответ корректного листа имеет корректное состояние;
     это следует из конечного префикса исполнения, а не из существования
@@ -52,21 +51,23 @@ Proof.
     WF Exec Answer)).
 Qed.
 
-(** Если нормализуемый выданный ответ представляет [rho] на исходной границе,
+(** Если выданный ответ представляет [rho] на исходной границе,
     то экземпляр исходной Rule-секвенции общезначим во всех моделях
     Крипке. Остаточная модель интерпретируется в произвольной допустимой
-    семантической оценке; совпадение используется на всех уровнях ниже
-    границы, без ограничений на идентификаторы в образах решений. *)
-Lemma rule_represented_normal_answer_open_valid :
-    forall B (ctx : RF.context) (env : environment B) level g s out tr rho
-      (Normal : store_normalizes (store out)),
+    семантической оценке; совпадение используется для старых
+    идентификаторов на всех уровнях, без ограничений на идентификаторы
+    в образах решений. *)
+Theorem rule_represented_answer_open_valid :
+    forall B (ctx : RF.context) (env : environment B) level g s out tr rho,
     RS.leaf_wf ctx env level g s ->
     RS.executes (RS.RRunning (RS.RLeaf ctx env level g s)) tr ->
     in_stream (RS.RAnswer out) tr ->
     represents_below (next_id s) rho out ->
     open_solution_valid (RuleTranslationContext.translate_context ctx) env (RT.translate_goal g) rho.
 Proof.
-  intros B ctx env level g s out tr rho Normal WF Exec Answer Represented.
+  intros B ctx env level g s out tr rho WF Exec Answer Represented.
+  pose proof (represented_answer_state_wf B ctx env level g s out tr
+    WF Exec Answer) as [_ [Normal _]].
   destruct (represents_below_residual (next_id s) rho out Normal Represented)
     as (beta & BetaScoped & BetaModel & Same).
   pose proof (RB.rule_leaf_wf_translate B ctx env level g s WF) as PureWF.
@@ -117,41 +118,29 @@ Proof.
   exact RhoGoal.
 Qed.
 
-(** Для фактически выданного ответа нормализуемость следует из
-    корректности исходного листа. *)
-Theorem rule_represented_answer_open_valid :
-    forall B (ctx : RF.context) (env : environment B) level g s out tr rho,
-    RS.leaf_wf ctx env level g s ->
-    RS.executes (RS.RRunning (RS.RLeaf ctx env level g s)) tr ->
-    in_stream (RS.RAnswer out) tr ->
-    represents_below (next_id s) rho out ->
-    open_solution_valid (RuleTranslationContext.translate_context ctx) env (RT.translate_goal g) rho.
-Proof.
-  intros B ctx env level g s out tr rho WF Exec Answer Represented.
-  pose proof (represented_answer_state_wf B ctx env level g s out tr
-    WF Exec Answer) as [_ [Normal _]].
-  exact (rule_represented_normal_answer_open_valid B ctx env level g s
-    out tr rho Normal WF Exec Answer Represented).
-Qed.
+(** ** Эквивалентность при индексированном протоколе
 
-(** Открытая общезначимость равносильна наличию представляющего ответа
+    Открытая общезначимость равносильна наличию представляющего ответа
     в каждом исполнении при явном индексированном протоколе. Он требует
-    замкнутости по обычным переходам и предъявления выбранной позиции
-    запроса для [rule], а не замкнутости по всем его возможным выборам.
+    замкнутости по всем рёбрам, кроме произвольного выбора позиции запроса
+    [rule], в частности по ребру продолжения. Для запроса нужно предъявить
+    одну выбранную позицию, а не замкнуться по всем возможным выборам.
     Предъявляются также корень с нормальной подстановкой хранилища,
     корректность листа и [matching_well_formed]. Фиксированная синтаксическая
     подстановка [rho] должна быть scoped-моделью входного хранилища.
 
-    Прямое направление использует индексированную guided-полноту. Обратное
-    выбирает структурное исполнение, существующее для корректного листа,
-    и применяет корректность к ответу в нём. Поэтому универсальное
-    утверждение о трассах не используется пустым образом. Ответ может
-    зависеть от исполнения; завершение потока не утверждается.
+    Направление от общезначимости к ответу использует теорему следующего
+    раздела об индексированной полноте. Для обратного направления берём
+    структурное исполнение корректного листа и применяем уже доказанную
+    корректность к ответу в нём. Поэтому квантор по исполнениям не пуст.
+    Эквивалентность не выделяет единственного ответа; принадлежность
+    конкретного ответа всем исполнениям одного дерева следует из
+    [stream_answer_membership_consistent]. Завершение не утверждается.
 
-    В применении к HM отдельные результаты устанавливают необходимые
-    свойства индексированного семейства и matching для HM-запроса. Это
-    применение заменяет гипотезу протокола его доказательством для HM,
-    но не устраняет её для произвольной Rule-секвенции. *)
+    Отдельное применение к программе Хиндли — Милнера должно построить
+    такое семейство и обосновать допустимость сопоставления на её
+    запросах. Для произвольной Rule-секвенции эти условия остаются
+    предпосылками. *)
 Theorem rule_guided_open_valid_iff_represented_answer :
     forall A B (ctx : RF.context) (env : environment B) level g s
       (N : store_normalizes (store s)) rho,

@@ -1,4 +1,4 @@
-Require Import Rule.RuleInstantiationSemantics.
+Require Import tests.RuleInstantiationSemantics.
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Kripke
@@ -6,7 +6,8 @@ Require Import Terms Store Kripke
   Substitution.SubstitutionSemantics
   Pure.PureFormulas Pure.PureSemantics
   Rule.RuleFormulas Rule.RuleTranslation Rule.RuleInstantiation
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Preparation.RulePreparationForwardSound.
+  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
+  tests.RulePreparationForwardSound.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.

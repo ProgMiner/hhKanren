@@ -11,7 +11,7 @@ Require Import Terms Store Streams Kripke Substitution.SubstitutionNormal
   Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatching
   HM.Program.HMProgram HM.Lexical.HMLexical
-  HM.Theorem.HMTheoremProgramCompleteness
+  HM.Program.HMProgramCompleteness
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeTyping
   HM.Declarative.HMDeclarativeEncoding HM.Declarative.HMDeclarativeTypeEncoding
   HM.Declarative.HMDeclarativeTypeCodec HM.Declarative.HMDeclarativeKripke.
@@ -32,14 +32,13 @@ Module RB := RuleSearchBridge.
     [RS.Step_forall]. Предоставленные клаузы остаются в контексте.
     Одна scoped-подстановка фиксируется до всех семантических оценок
     и исполнений. Общезначимость исходной секвенции со всеобщей
-    целью эквивалентна общезначимости открытого тела с жёсткими
+    целью эквивалентна общезначимости раскрытого тела с жёсткими
     параметрами; декларативный вывод относится к этому экземпляру.
     Для открытого тела используются семантическая эквивалентность с Γ
-    и семантико-операционная полнота. Итоговая декларативно-операционная
-    теорема для атомарного запроса не является предпосылкой расширения.
-    Итог имеет две формы: для данной трассы
-    ([hm_open_forall_declarative_instance_iff_trace]) и для всех
-    исполнений ([hm_open_forall_declarative_instance_iff_answer]). *)
+    и полнота из [HMProgramCompleteness]. Семантический результат сначала
+    формулируется для заданной трассы, затем для всех исполнений.
+    Декларативный итог связывает типизацию раскрытого экземпляра
+    с представляющим ответом в каждом исполнении исходного запроса. *)
 
 (** Тип имён тела: добавляем слои [option] снаружи внутрь. *)
 Fixpoint hm_open_forall_binders k (B : Type) : Type :=
@@ -364,13 +363,17 @@ Proof.
   apply Terms.instantiate_runtime.
 Qed.
 
-(** Полнота для данной трассы запроса с внешним телескопом и
-    предоставленными кадрами в фактическом порядке клауз.
-    После детерминированного префикса применима
-    атомная полнота: подстановка [rho] по-прежнему раскрывает [env] в
-    [hm_names keys]. Представление на увеличенной границе влечёт
-    представление на исходной. Обратное направление использует общую
-    корректность отдельного ответа для исходной цели. *)
+(** Для заданной трассы структурно корректного листа с внешним
+    телескопом и предоставленными кадрами общезначимость экземпляра
+    равносильна наличию в трассе ответа, представляющего [rho] ниже
+    исходной границы. [rho] — допустимая по уровням модель нормализуемого
+    начального хранилища; она раскрывает [env] в список [keys].
+    Детерминированный префикс выделяет свежие eigen-имена без изменения
+    хранилища или выбора новой модели. Полнота атома даёт представление
+    на увеличенной границе, откуда следует представление на исходной:
+    достаточно ограничить множество сравниваемых имён. Обратное
+    направление использует корректность ответа для исходной
+    квантифицированной цели. *)
 Theorem hm_open_forall_kripke_valid_iff_represented_trace :
   forall k local e env t keys level s (N : store_normalizes (store s)) rho tr,
   hm_supplied_frames keys local ->
@@ -443,35 +446,13 @@ Proof.
     apply (proj2 (Each _ Run)). now apply All.
 Qed.
 
-(** Сортированность результата и представимость предоставленных схем
-    связывают представляющий ответ с декларативной типизацией в [gamma]. *)
-Theorem hm_open_forall_declarative_instance_iff_trace :
-  forall k local e env t gamma keys level s (N : store_normalizes (store s))
-    rho tr,
-  hm_supplied_frames keys local ->
-  hm_open_context_representation rho env local gamma keys ->
-  RS.leaf_wf (local ++ hm_context) closed_environment level
-    (hm_open_forall_query k e env t) s ->
-  store_model rho (store s) -> scoped_instance rho ->
-  RS.executes (RS.RRunning (RS.RLeaf (local ++ hm_context)
-    closed_environment level (hm_open_forall_query k e env t) s)) tr ->
-  (hm_open_forall_declarative_instance k e t gamma level s rho <->
-   hm_type_code (fun _ => True)
-     (Terms.instance rho (hm_open_forall_type k level s t)) /\
-   exists out, in_stream (RS.RAnswer out) tr /\
-     represents_below (next_id s) rho out).
-Proof.
-  intros k local e env t gamma keys level s N rho tr Stack Rep W Model
-    Scoped Run.
-  rewrite (hm_open_forall_declarative_instance_iff_kripke _ _ _ _ _ _ _ _ _ _
-    Rep W Scoped).
-  exact (and_iff_compat_l _
-    (hm_open_forall_kripke_valid_iff_represented_trace k local e env t keys
-      level s N rho tr Stack (proj1 Rep) W Model Scoped Run)).
-Qed.
-
-(** Форма «во всякой трассе» не истинна вакуумно: для корректного
-    корня существует исполнение. Одна модель [rho] выбрана до трассы. *)
+(** При представлении Γ предоставленными кадрами, корректном корне
+    и фиксированной допустимой модели [rho] нормализуемого хранилища
+    декларативный экземпляр существует в точности тогда, когда
+    раскрытый типовой терм после [rho] сортирован и в каждой трассе
+    есть ответ, представляющий [rho] ниже исходной границы.
+    Свежие eigen-параметры относятся только к шаблону типа, а не
+    к выражению или среде. Завершение трассы не требуется. *)
 Corollary hm_open_forall_declarative_instance_iff_answer :
   forall k local e env t gamma keys level s (N : store_normalizes (store s)) rho,
   hm_supplied_frames keys local ->

@@ -1,4 +1,4 @@
-Require Import Rule.Reduction.Demand.RuleReductionDemandResidual.
+Require Import tests.RuleReductionDemandResidual.
 
 Print Assumptions residual_member_max.
 Print Assumptions residual_restrict_agree.

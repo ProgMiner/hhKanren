@@ -2,36 +2,16 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Export Pure.Uniform.PureUniformStructural.
 
-(** * Подстановка и сечение контекста
+(** * Подстановка, специализация и контракция
 
-    Продолжение [Pure.Uniform.PureUniformStructural]: здесь изучаются свойства, нужные
-    при добавлении производной программной формулы в контекст.
-
-    1. Подстановка («открытое всеобщее инстанцирование»). Свободные
-       логические переменные вывода можно заменить произвольными
-       runtime-термами, если образы укладываются в текущую границу и уровень.
-       Формулировка применяется сразу к цели, программным формулам, контексту
-       и окружению, поэтому описывает целое семейство инстанцирований —
-       именно так универсально замкнутая программная формула применяется к
-       конкретным
-       аргументам.
-
-    2. Сечение контекста (cut, переиспользование леммы). Здесь фиксируется
-       точная формулировка: удалить программную формулу из контекста можно, когда
-       её атомарные следствия не меняют выводимости. Гипотеза формулируется
-       явно и не выдаётся за уже доказанную полноту: её обоснование относится
-       к устройству конкретной процедуры вывода.
-
-    3. Всеобщее инстанцирование программной формулы («замкнутая» форма).
-
-    Следующий слой [PureUniformLemmaReuse] локализует разрез к фиксированной
-    программе; [PureUniformBoundedCut] добавляет нижние границы и проверку
-    корректности секвенции, необходимые для применения к [derive_ctx].
-
-    Все результаты получены синтаксически: индукцией по уже имеющимся
-    конечным выводам [uniform]/[uniform_back]. Модель Крипке, семантическая
-    полнота и аксиомы вида [functional_extensionality], [Eqdep] или
-    [proof_irrelevance] не используются. *)
+    После ослабления контекста рассмотрим ещё два способа изменить
+    секвенцию, сохранив выводимость. Допустимая подстановка заменяет свободные
+    логические переменные во всей секвенции; специализация всеобщей
+    программной формулы, напротив, подставляет свидетель в позицию одного
+    связанного имени. Контракция удаляет вхождение замыкания, если в
+    контексте остаётся его копия. Это частный случай удаления замыкания,
+    не требующий отдельного обоснования атомарных шагов. Условное сечение
+    без требования дубликата будет рассмотрено в [PureUniformBoundedCut]. *)
 
 (** ** Допустимые подстановки
 
@@ -259,44 +239,6 @@ Corollary uniform_back_substitute : forall n l d B (e : environment B)
         (instance rho t).
 Proof. exact (proj2 uniform_substitute_mutual). Qed.
 
-(** ** Сечение контекста: схема
-
-    Здесь фиксируется, что требуется от программной формулы для её удаления
-    из контекста. Гипотеза [atom_redundant] говорит: в любом
-    контексте, при любом окружении и любой границе каждое атомарное следствие
-    контекста с добавленной программной формулой выводимо и без неё. Это не общая
-    корректность системы и не семантическая полнота — это свойство
-    избыточности одной конкретной программной формулы.
-
-    Обратите внимание: программная формула может стоять в произвольной
-    позиции [d1 ++ c :: d2]. Это не косметическое обобщение, а существенная
-    часть формулировки. При индукции по выводу правило [U_implies] добавляет
-    новое замыкание в голову контекста; если бы гипотеза говорила только о
-    головной позиции, индукция не прошла бы. Иначе говоря, для сечения нужна
-    наследственная по расширениям контекста сверху избыточность формулы —
-    именно тот промежуточный шаг, который в статье о конструкции [rule]
-    соответствует переносу доказательства тела правила в расширенный
-    контекст. Здесь эта наследственность входит в гипотезу, а не выдаётся за
-    доказанную.
-
-    Почему достаточно одного правила [U_atom]? Потому что контекст
-    используется только в атомарном правиле: остальные правила либо не
-    обращаются к контексту, либо добавляют замыкание в голову, либо
-    сохраняют его целиком. Поэтому индукция по прямому выводу проходит, а
-    обратная цепочка не требует отдельного индуктивного утверждения:
-    атомарный случай уже покрыт гипотезой.
-
-    Гипотеза не пуста: без неё утверждение ложно (контрпример
-    [unit_fact_absent] из [tests.PureUniformStructuralExamples] показывает это для
-    удаления факта из пустого контекста). *)
-
-(** Атомарная избыточность требует удаления указанного вхождения [c]
-    при любых границах и любом разложении контекста на префикс и суффикс. *)
-Definition atom_redundant (c : closure) : Prop :=
-  forall m k (d1 d2 : context) B (e : environment B) p (t : term B),
-    uniform m k (d1 ++ c :: d2) B e (GAtom p t) ->
-    uniform m k (d1 ++ d2) B e (GAtom p t).
-
 (** Удаление замыкания из середины списка: элемент либо совпадает с удаляемым
     замыканием, либо остаётся в укороченном списке. *)
 Lemma in_append_cons_remove : forall (d1 : context) (c : closure)
@@ -330,71 +272,6 @@ Proof.
   apply Forall_forall with (x := x) in W;
     [|exact (in_append_cons_keep d1 c d2 x I)].
   exact W.
-Qed.
-
-(** Ограниченный вариант схемы сечения. Замыкание может стоять в произвольной
-    позиции [d1 ++ c :: d2]; индукция ведётся по аннотации высоты
-    [bounded_uniform], поэтому не требует зависимой индукции по производному
-    объекту. Ограничена высота исходного вывода: заключение имеет тип
-    [uniform] и не обещает той же границы высоты результата. Вторая часть
-    взаимной формулировки утверждает только [True]. *)
-Lemma uniform_context_cut_bounded : forall (c : closure),
-    atom_redundant c ->
-    (forall h n l (d : context) B (e : environment B) g,
-       bounded_uniform h n l d B e g ->
-       forall d1 d2, d = d1 ++ c :: d2 -> uniform n l (d1 ++ d2) B e g) /\
-    (forall h n l (d : context) B (e : environment B)
-       (cl : clause B) p t,
-       bounded_uniform_back h n l d B e cl p t -> True).
-Proof.
-  intros c Hat.
-  apply bounded_uniform_mutind; intros.
-  - apply U_true.
-  - apply U_eq; assumption.
-  - apply U_and; [eapply H; eauto|eapply H0; eauto].
-  - apply U_or_l. eapply H; eauto.
-  - apply U_or_r. eapply H; eauto.
-  - eapply U_exists with (t := t).
-    + exact p.
-    + eapply H; eauto.
-  - apply U_forall.
-    + apply context_wf_of_keep with (d1 := d1) (c := c) (d2 := d2).
-      match goal with H : d = d1 ++ c :: d2 |- _ => rewrite <- H end.
-      assumption.
-    + assumption.
-    + assumption.
-    + eapply H; eauto.
-  - apply U_implies.
-    eapply H with (d1 := {| closure_binders := B; closure_clause := c0;
-                            closure_env := e |} :: d1) (d2 := d2).
-    match goal with H : d = d1 ++ c :: d2 |- _ => rewrite H end.
-    reflexivity.
-  - eapply Hat. eapply U_atom with (c := c0).
-    + match goal with H : d = d1 ++ c :: d2 |- _ => rewrite <- H end.
-      assumption.
-    + eapply (proj2 bounded_uniform_forget).
-      match goal with H : d = d1 ++ c :: d2 |- _ => rewrite <- H end.
-      match goal with
-      | H : bounded_uniform_back _ _ _ d _ _ _ _ _ |- _ => exact H
-      end.
-  - exact I.
-  - exact I.
-  - exact I.
-  - exact I.
-  - exact I.
-Qed.
-
-(** Схема сечения в неограниченной форме: избыточное по атомам замыкание
-    удаляется из головы контекста. *)
-Theorem uniform_context_cut : forall (c : closure),
-    atom_redundant c ->
-    forall n l (d : context) B (e : environment B) g,
-      uniform n l (c :: d) B e g -> uniform n l d B e g.
-Proof.
-  intros c Hat n l d B e g U.
-  destruct (proj1 uniform_has_bounded_height n l (c :: d) B e g U) as [h H].
-  exact (proj1 (uniform_context_cut_bounded c Hat) h n l (c :: d) B e g H
-           [] d eq_refl).
 Qed.
 
 (** ** Всеобщее инстанцирование программной формулы
@@ -447,18 +324,11 @@ Qed.
 
 (** ** Контракция: удаление дубликата замыкания
 
-    Простейший непустой случай сечения, в котором гипотеза об избыточности
-    выполняется автоматически: удаляемое замыкание уже присутствует в контексте,
-    поэтому её атомарные следствия обслуживаются её же копией. Это
-    одновременно показывает, что техника сечения работает, и уточняет, какая
-    именно «наследственность» нужна: замыкание должно оставаться доступным в
-    укороченном контексте при всех расширениях сверху.
-
-    Индукция ведётся по высоте ограниченного вывода. Прямое утверждение
-    удаляет замыкание из позиции [d1 ++ c :: d2], обратное — переносит обратную
-    цепочку в укороченный контекст [d1 ++ d2] с сохранением высоты. Обратная
-    цепочка обращается к контексту только через тела правил, поэтому её
-    перенос не требует дополнительных гипотез. *)
+    Если [c] встречается также в [d1 ++ d2], удаление указанного вхождения
+    из [d1 ++ c :: d2] не меняет множества доступных замыканий. Это даёт
+    поточечное соответствие контекстов в обе стороны. Перенос по этому
+    соответствию сохраняет прямой и обратный выводы с той же числовой
+    границей высоты. *)
 
 Lemma uniform_context_contract_bounded : forall (c : closure),
     (forall h n l (d : context) B (e : environment B) g,
@@ -471,49 +341,21 @@ Lemma uniform_context_contract_bounded : forall (c : closure),
        bounded_uniform_back h n l (d1 ++ d2) B e cl p t).
 Proof.
   intros c.
-  apply bounded_uniform_mutind; intros.
-  - apply BU_true.
-  - apply BU_eq; assumption.
-  - apply BU_and; [eapply H; eauto|eapply H0; eauto].
-  - apply BU_or_l. eapply H; eauto.
-  - apply BU_or_r. eapply H; eauto.
-  - eapply BU_exists with (t := t).
-    + exact p.
-    + eapply H; eauto.
-  - apply BU_forall.
-    + apply context_wf_of_keep with (d1 := d1) (c := c) (d2 := d2).
-      match goal with H : d = d1 ++ c :: d2 |- _ => rewrite <- H end.
-      assumption.
-    + assumption.
-    + assumption.
-    + eapply H; eauto.
-  - apply BU_implies.
-    eapply H with (d1 := {| closure_binders := B; closure_clause := c0;
-                            closure_env := e |} :: d1) (d2 := d2).
-    + match goal with H : d = d1 ++ c :: d2 |- _ => rewrite H end.
-      reflexivity.
-    + apply in_cons. assumption.
-  - eapply BU_atom with (c := c0).
-    + match goal with
-      | E : d = d1 ++ c :: d2, I : In c0 d |- _ =>
-          rewrite E in I; apply in_append_cons_remove in I
-      end.
-      match goal with
-      | I : c0 = c \/ In c0 (d1 ++ d2) |- _ => destruct I as [Eq|J]
-      end.
-      * subst c0. assumption.
-      * exact J.
-    + match goal with E : d = d1 ++ c :: d2 |- _ => apply (H d1 d2 E) end.
-      assumption.
-  - apply BUB_fact. assumption.
-  - eapply BUB_rule.
-    + assumption.
-    + eapply H; eauto.
-  - eapply BUB_and_l. eapply H; eauto.
-  - eapply BUB_and_r. eapply H; eauto.
-  - eapply BUB_forall.
-    + exact p0.
-    + eapply H; eauto.
+  assert (Rel : forall d1 d2, In c (d1 ++ d2) ->
+      lifting_context_rel (d1 ++ c :: d2) (d1 ++ d2)).
+  { intros d1 d2 Keep. split; intros x Member; exists x; split.
+    - destruct (in_append_cons_remove d1 c d2 x Member) as [->|H];
+        assumption.
+    - destruct x; constructor; reflexivity.
+    - apply in_append_cons_keep; assumption.
+    - destruct x; constructor; reflexivity. }
+  split.
+  - intros h n l d B e g U d1 d2 -> Keep.
+    exact (proj1 bounded_uniform_pointwise_mutual
+      h n l _ B e g U _ e (Rel d1 d2 Keep) (fun _ => eq_refl)).
+  - intros h n l d B e cl p t U d1 d2 -> Keep.
+    exact (proj2 bounded_uniform_pointwise_mutual
+      h n l _ B e cl p t U _ e (Rel d1 d2 Keep) (fun _ => eq_refl)).
 Qed.
 
 (** Контракция в неограниченной форме: если замыкание уже есть в контексте,

@@ -7,7 +7,7 @@ Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Rule.Preparation.RulePreparationSymbolic
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   tests.RuleSymbolicAccessibility
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations.
+  tests.RuleReductionDemandAnnotations.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
@@ -17,7 +17,7 @@ Module SIE := RuleSymbolicInterfaceExamples.
 Module SI := RulePreparationSymbolicInterface.
 
 
-Require Import Rule.Reduction.Lexical.RuleReductionLexicalDependencyGraph
+Require Import tests.RuleReductionLexicalDependencyGraph
   tests.RuleLexicalSaturation tests.RuleOrdinarySearchBridge.
 
 Require Import Streams Substitution.Substitution
@@ -27,7 +27,7 @@ Require Import Streams Substitution.Substitution
   Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariants
   Rule.Search.Scheduling.RuleSearchScheduling
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite.
+  tests.RuleReductionCertificateFinite.
 
 Module DGRS := RuleSearch.
 Module DGRP := RulePreparation.
@@ -37,7 +37,8 @@ Module DGSI := RuleSearchInvariants.
 Module DGTrace := RuleReductionSyntacticTrace.
 
 Require tests.RuleReductionRankedStructural.
-Require Import Unification.Unification Rule.Reduction.Certificate.RuleReductionCertificateConstructors.
+Require Import Unification.Unification
+  tests.RuleReductionCertificateConstructors.
 
 Require Import tests.PureSearchUnboundedLifting.
 Module DGConstruct := RuleReductionCertificateConstructors.

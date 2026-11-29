@@ -20,8 +20,6 @@ Check (concrete_forward_uniform_complete :
   RuleReductionSyntacticUniformReduction.concrete_forward_uniform).
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
-Print Assumptions rule_answer_chain_uniform_complete.
-Print Assumptions rule_execution_uniform_answer_coverage_complete.
 Print Assumptions concrete_forward_uniform_complete.
 Print Assumptions RuleSearchInvariants.context_wf_mono.
 Print Assumptions PureSearchAnswerUniform.answer_goal_wf.

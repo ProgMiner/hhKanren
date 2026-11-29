@@ -3,7 +3,7 @@ Import ListNotations.
 Require Import Terms Unification.Unification HM.Program.HMProgram
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeSubstitution
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecode
+  tests.HMDeclarativeCompletenessDecode
   HM.Declarative.HMDeclarativeTypeCodec
   tests.HMDeclarativeCompletenessConstraintsRelative
   tests.HMDeclarativeCompletenessConstraintsPrincipal.

@@ -8,9 +8,9 @@ Require Import Terms Streams Substitution.SubstitutionNormal
 Require Export Pure.PureSolution Pure.Uniform.PureUniformObservations
   Pure.Uniform.PureUniformTransport.
 
-(** * Подготовка lifting поиска
+(** * От равномерного вывода к ответу: базовые случаи
 
-    Цель lifting — перейти от конечного равномерного вывода секвенции,
+    Задача поднятия — перейти от конечного равномерного вывода секвенции,
     преобразованной решением [rho], к ответу любого данного исполнения.
     По [represents_below bound rho out] существует подстановка [residual],
     удовлетворяющая [scoped_instance] и моделирующая [store out].
@@ -19,8 +19,8 @@ Require Export Pure.PureSolution Pure.Uniform.PureUniformObservations
     [rho x = instance residual u]. Остаток выбирается до [x] и [u],
     а не отдельно для каждого наблюдения. Граница здесь — входной
     счётчик [next_id s], а не счётчик ответа [next_id out].
-    Здесь выделены базовые случаи истины и равенства, а также перенос через
-    дизъюнкцию и гипотетическую цель. *)
+    Начнём с истины и равенства, затем покажем, как ответ выбранной ветви
+    дизъюнкции наследуется всем поиском. *)
 
 (** Истина немедленно выдаёт исходное состояние, представляющее решение. *)
 Theorem true_search_complete : forall B d (env : environment B) level s rho tr,
@@ -87,24 +87,6 @@ Proof.
       destruct (step_unique _ _ _ _ _ S H) as [L C]; subst
   end.
   exists out; split; [constructor|exact R].
-Qed.
-
-(** Равномерный вывод преобразованного равенства непосредственно даёт
-    равенство образов исходных термов, необходимое для унификации. *)
-Theorem uniform_equality_search_complete : forall B d (env : environment B)
-    level a b s rho tr,
-    leaf_wf d env level (GEq a b) s ->
-    store_model rho (store s) -> scoped_instance rho ->
-    uniform (next_id s) level (solution_context rho d) B
-      (solution_environment rho env) (solution_goal rho (GEq a b)) ->
-    executes (Running (Leaf d env level (GEq a b) s)) tr ->
-    exists out, in_stream (Answer out) tr /\
-      represents_below (next_id s) rho out.
-Proof.
-  intros B d env level a b s rho tr W M SC U Ex.
-  eapply equality_search_complete; try eassumption.
-  pose proof (uniform_equality_observation _ _ _ _ _ _ U) as E.
-  simpl in E. repeat rewrite instantiate_solution_term in E. exact E.
 Qed.
 
 (** Любое конечное наблюдение любой из двух ветвей дизъюнкции попадает

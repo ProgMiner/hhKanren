@@ -5,6 +5,7 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   Rule.RuleFormulas Rule.RuleTranslation Rule.RuleGuard Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Pure.Uniform.PureUniformLemmaReuse.
 Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticBridge.
+Require Import tests.RuleSyntacticReductionAlternative.
 
 Require Import tests.RuleSyntacticBridgeExamples.
 

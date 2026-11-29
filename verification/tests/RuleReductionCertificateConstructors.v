@@ -2,7 +2,8 @@ From Stdlib Require Import List Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution Pure.PureFormulas
   Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariants
-  Rule.Search.Scheduling.RuleSearchScheduling Rule.Reduction.Certificate.RuleReductionCertificateFinite
+  Rule.Search.Scheduling.RuleSearchScheduling
+  tests.RuleReductionCertificateFinite
   Unification.Unification.
 
 Module RF := RuleFormulas.

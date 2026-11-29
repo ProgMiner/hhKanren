@@ -61,15 +61,9 @@ Definition rule_continuation_wf (bound : nat)
 (** Явное обязательство для производной: на структурно корректных входных
     данных результат [derive_ctx] является корректной программной формулой.
     В нём нет предположения о наличии ответа, о готовности продолжения или
-    о полном ответе поиска.
-
-    В отличие от прежней формулировки, предпосылка
-    [rule_continuation_wf] теперь содержит корректность всех образов
-    [rr_match_store] и свежих имён [rr_fresh], поэтому обязательство
-    истинно; оно доказано ниже в [derive_clause_wf_obligation_holds]
-    выведением из уже доказанной [RulePreparationDerive.derive_wf]. Ложность прежней
-    формулировки зафиксирована в
-    [tests.RuleSearchInvariantsExamples.legacy_derive_clause_wf_obligation_false]. *)
+    о полном ответе поиска. Корректность сохранённых образов сопоставления
+    относится к продолжению, а нормализация и соблюдение уровней —
+    к хранилищу состояния. *)
 Definition derive_clause_wf_obligation : Prop :=
   forall (k : rule_continuation) (s : state)
     (S : store_normalizes (store s)),
@@ -79,10 +73,9 @@ Definition derive_clause_wf_obligation : Prop :=
         (rr_open_premise k) (rr_open_conclusion k)
         (rr_fresh k) (rr_match_store k) (rr_context k)).
 
-(** Новое обязательство выполнено: его даёт [RulePreparationDerive.derive_wf].
-    Предпосылки [derive_wf] в точности покрываются [state_wf] (ограниченность
-    и охваченность хранилища состояния) и усиленным [rule_continuation_wf]
-    (корректность образов [sigma] и открытого заключения). *)
+(** Корректность производной следует из инвариантов состояния и
+    продолжения: они дают условия [derive_wf] на хранилище состояния,
+    образы сопоставления и открытое заключение. *)
 Theorem derive_clause_wf_obligation_holds : derive_clause_wf_obligation.
 Proof.
   intros k s S SW [CW [EW [QW [AW [DW [KW [FW MW]]]]]]].
@@ -1051,7 +1044,6 @@ Proof.
   apply future_ready_progress. eapply leaf_future_ready; eauto.
 Qed.
 
-(** Проверка оснований. Структурные результаты опираются на доказанное
-    обязательство [derive_clause_wf_obligation_holds], а оно — на
-    [RulePreparationDerive.derive_wf]. Никаких аксиом о корректности [derive_ctx],
-    о существовании ответов или о будущей готовности не добавляется. *)
+(** Готовность всех достижимых продолжений позволяет строить поток из
+    корректного листа. Тем самым существование исполнения отделено от
+    вопроса, встречается ли в этом исполнении метка ответа. *)

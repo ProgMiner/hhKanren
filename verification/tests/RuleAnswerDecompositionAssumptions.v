@@ -14,6 +14,8 @@ Print Assumptions emits_product_factor.
 Print Assumptions emits_rule_product_factor.
 Print Assumptions product_continuation_store_extends.
 Print Assumptions rule_product_continuation_store_extends.
+Require Import tests.RuleSyntacticPhaseDecomposition.
+
 Print Assumptions sum_phase_decomposition.
 Print Assumptions product_phase_decomposition.
 Print Assumptions rule_product_phase_decomposition.

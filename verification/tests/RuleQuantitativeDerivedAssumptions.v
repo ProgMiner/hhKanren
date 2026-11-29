@@ -1,5 +1,5 @@
 Require Import tests.RuleQuantitativeDerived.
-Require Import Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut.
+Require Import tests.RuleReductionDemandQuantitativeCut.
 
 Print Assumptions quant_symbolic_prepare.
 Print Assumptions quant_actual_prepare.

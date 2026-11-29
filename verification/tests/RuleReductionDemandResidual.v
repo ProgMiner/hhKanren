@@ -4,16 +4,16 @@ Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Pure.PureFormulas Pure.PureSolution
   Pure.Uniform.PureUniformCut Rule.Derived.RuleDerivedActualWitnesses
   Rule.Derived.RuleDerivedGeneralization
-  Rule.Reduction.Demand.RuleReductionDemandQuantitativeTransfer
-  Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations
-  Rule.Reduction.Demand.RuleReductionDemandRaising
-  Rule.Reduction.Demand.RuleReductionDemandInnermost
-  Rule.Reduction.Certificate.RuleReductionCertificateForward.
+  tests.RuleReductionDemandQuantitativeTransfer
+  tests.RuleReductionDemandQuantitativeCut
+  tests.RuleReductionDemandAnnotations
+  tests.RuleReductionDemandRaising
+  tests.RuleReductionDemandInnermost
+  tests.RuleReductionCertificateForward.
 Require Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation
   Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch
   Rule.RuleTranslationContext Rule.Search.Completeness.RuleSearchCompletenessSymbolic
-  Rule.Reduction.Certificate.RuleReductionCertificateFinite Rule.Derived.RuleDerivedWitnesses
+  tests.RuleReductionCertificateFinite Rule.Derived.RuleDerivedWitnesses
   Rule.Derived.RuleDerivedTelescope
   Rule.Derived.RuleDerivedMatchingBridge
   Rule.Derived.RuleDerivedEnvironment

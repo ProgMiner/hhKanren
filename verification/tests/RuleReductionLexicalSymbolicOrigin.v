@@ -6,12 +6,12 @@ Require Import Terms Store Substitution.Substitution
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformTransport Pure.Search.PureSearchLifting
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation
-  Rule.Reduction.Demand.RuleReductionDemandAnnotations
+  tests.RuleReductionDemandAnnotations
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
-  Rule.Reduction.Demand.RuleReductionDemandResidual
-  Rule.Reduction.Demand.RuleReductionDemandQuantitativeCut
-  Rule.Reduction.Lexical.RuleReductionLexicalInduction.
+  tests.RuleReductionDemandResidual
+  tests.RuleReductionDemandQuantitativeCut
+  tests.RuleReductionLexicalInduction.
 Require Import Rule.Preparation.RulePreparationSymbolic.
 
 Module RF := RuleFormulas.

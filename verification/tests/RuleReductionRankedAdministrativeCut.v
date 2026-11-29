@@ -5,6 +5,7 @@ Require Import Terms Store Pure.PureFormulas Pure.Uniform.PureUniform
   Pure.Search.PureSearchLifting Rule.RuleTranslation
   Rule.Preparation.RulePreparationSymbolicGeneralization
   tests.RuleReductionRankedConcrete.
+Require tests.PureUniformBoundedCutAssumptions.
 
 (** * Устранение неиспользуемых кванторов чистым разрезом
 
@@ -77,7 +78,8 @@ Theorem administrative_uniform_replace :
   uniform bound level (administrative_closure count' :: base) B env goal.
 Proof.
   intros count count' bound level base B env goal U.
-  eapply (uniform_replace_above bound level (administrative_closure count)
+  eapply (PureUniformBoundedCutAssumptions.uniform_replace_above
+    bound level (administrative_closure count)
     (administrative_closure count') base).
   - apply administrative_closure_wf.
   - intros bound' level' _ _ prefix C e p t Back.

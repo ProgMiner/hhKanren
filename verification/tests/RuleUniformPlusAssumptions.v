@@ -1,5 +1,5 @@
 Require Import tests.RuleUniformPlus
-  Rule.Reduction.Lexical.RuleReductionLexicalSymbolicOrigin.
+  tests.RuleReductionLexicalSymbolicOrigin.
 
 Print Assumptions plus_prepare.
 Print Assumptions plus_actual_prepare.

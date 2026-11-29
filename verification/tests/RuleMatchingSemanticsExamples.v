@@ -16,7 +16,7 @@ Module RD := RulePreparationDerive.
 Module MS := MatchingSoundness.
 Module MF := RuleSearchFreshness.
 
-Require Import Rule.Preparation.RulePreparationForwardSound tests.RuleForwardSoundExamples.
+Require Import tests.RulePreparationForwardSound tests.RuleForwardSoundExamples.
 (** * Контрпример к [sigma_premise_link]
 
     Формулировка [sigma_premise_link] из [RuleForwardSoundCandidates] не связывает
@@ -28,7 +28,7 @@ Require Import Rule.Preparation.RulePreparationForwardSound tests.RuleForwardSou
     [derive_forward_sound] ([RuleForwardSoundExamples.counter_model]): один мир,
     носитель [nat], предикат истинен ровно на нуле. *)
 
-Require Import Rule.Preparation.RulePreparationForwardSound.
+Require Import tests.RulePreparationForwardSound.
 
 (** Пустое хранилище реализуется любой оценкой. *)
 Lemma realizes_empty_store : forall (M : kripke_model) B
