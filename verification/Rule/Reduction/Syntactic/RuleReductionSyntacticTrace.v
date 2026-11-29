@@ -2,10 +2,14 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal
-  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore.
+  Rule.RuleFormulas Rule.Search.RuleSearch
+  Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Search.Invariants.RuleSearchInvariants
+  Rule.Search.Scheduling.RuleSearchScheduling.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
+Module RI := RuleSearchInvariants.
 
 (** * Синтаксические свидетельства конечных ответов Rule-поиска
 
@@ -612,6 +616,34 @@ Corollary emits_rule_product_store_extends : forall init left k out,
   emits (RS.RRuleProduct left k) out -> lookup_extends init (store out).
 Proof.
   intros init left k out Inv E. eapply emits_store_extends; eauto.
+Qed.
+
+(** ** Инварианты фактического ответа начального листа *)
+
+(** Ответ корректного листа сохраняет корректность состояния и нижнюю
+    границу идентификаторов. *)
+Lemma leaf_emits_wf : forall B ctx (env : environment B) level g s out,
+  RS.leaf_wf ctx env level g s ->
+  emits (RS.RLeaf ctx env level g s) out ->
+  RS.state_wf out /\ next_id s <= next_id out.
+Proof.
+  intros B ctx env level g s out W E.
+  pose proof (RI.leaf_structural_initial _ _ _ _ _ _ W) as Init.
+  destruct (emits_reaches _ _ E) as (t & c & R & St).
+  pose proof (tree_structural_reaches _ _ _ Init R) as Next.
+  exact (proj2 (RI.structural_step _ _ _ _ Next St)).
+Qed.
+
+(** Наблюдения листа наследуются его ответом, включая конъюнкции и [rule]. *)
+Lemma leaf_emits_observes : forall B ctx (env : environment B) level g s out
+    t u,
+  emits (RS.RLeaf ctx env level g s) out ->
+  state_observes s t u -> state_observes out t u.
+Proof.
+  intros B ctx env level g s out t u E Obs.
+  destruct (emits_reaches _ _ E) as (v & c & R & St).
+  eapply state_observes_extend; [|exact Obs].
+  eapply leaf_answer_lookup_extends; eassumption.
 Qed.
 
 (** Конечная трасса даёт синтаксическое разложение фактического ответа.

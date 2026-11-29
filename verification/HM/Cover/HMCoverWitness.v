@@ -1,6 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms Pure.PureFormulas Pure.PureSolution HM.Constraints.HMConstraintsLocalPrincipal
+Require Import Terms Pure.PureFormulas Pure.PureSolution
   HM.Cover.HMCoverGeneralization
   Pure.Uniform.PureUniformStructural
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
@@ -58,7 +58,7 @@ Lemma hm_cover_witness_vector_bound :
 Proof.
   induction xs as [|x xs IH]; intros witness level base Scoped.
   - exists base. split; [lia|constructor].
-  - destruct (hm_local_runtime_has_bound (witness x)) as [limit Below].
+  - destruct (runtime_ids_have_bound (witness x)) as [limit Below].
     destruct (IH witness level (Nat.max base limit))
       as [bound [Bound Tail]].
     { intros y InTail. apply Scoped. now right. }

@@ -43,3 +43,18 @@ Proof.
   intros g e t D. induction D; simpl in *; auto.
   apply nth_error_Some. congruence.
 Qed.
+
+(** Вспомогательное отношение требует одного типизируемого тела, схема
+    обобщения которого покрывает все указанные типы. Это не предположение
+    об исходной FOHH-выводимости и не алгоритм вывода типов. *)
+Definition hm_decl_common_types (g : hm_env) (e : hm_expr)
+    (types : list hm_type) : Prop :=
+  exists principal, hm_has_type g e principal /\
+    forall t, In t types -> instance (Gen g principal) t.
+
+(** Принципиальный тип должен сам иметь вывод; его схема покрывает каждый
+    другой декларативный результат того же выражения. *)
+Definition hm_decl_principal_type (g : hm_env) (e : hm_expr)
+    (principal : hm_type) : Prop :=
+  hm_has_type g e principal /\
+  forall t, hm_has_type g e t -> instance (Gen g principal) t.

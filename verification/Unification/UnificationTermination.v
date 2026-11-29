@@ -758,8 +758,7 @@ Qed.
     Для этого опишем связывание как одношаговую подстановку: она отображает [x]
     в [u], а остальные переменные оставляет на месте. В отличие от
     [root_rename], образ [u] может быть произвольным термом. *)
-Definition bind_root (x : variable) (u : runtime_term) (y : variable) :=
-  if variable_eq_dec y x then u else LVar y.
+Definition bind_root := instance_single.
 
 (** Добавление связи свободного [x] заменяет в результате [walk] лишь головной
     корень [x] на [u], если [u] свободен в новом хранилище. Индукция по пути
@@ -771,7 +770,8 @@ Lemma walk_bind_root : forall s x u t h,
       (match h with LVar y => bind_root x u y | _ => h end).
 Proof.
   intros s x u t h Free U W; induction W; simpl.
-  - unfold bind_root. destruct (variable_eq_dec x0 x) as [E|E].
+  - unfold bind_root, instance_single.
+    destruct (variable_eq_dec x0 x) as [E|E].
     + subst. eapply Walk_bound; [apply StoreImpl.lookup_set_eq|].
       destruct u as [v|v|z|c|a b].
       * apply Walk_free, U, Occurs_variable.
@@ -797,7 +797,7 @@ Lemma normal_bind_root : forall s x u t v,
 Proof.
   intros s x u t v Free U N; induction N; simpl.
   - pose proof (walk_bind_root _ _ _ _ _ Free U H) as W.
-    simpl in W. unfold bind_root in *.
+    simpl in W. unfold bind_root, instance_single in *.
     destruct (variable_eq_dec x0 x).
     + eapply normal_prepend_walk; [exact W|].
       apply unbound_normal_self; exact U.
@@ -817,7 +817,8 @@ Lemma occurs_bind_root : forall t x u y,
     occurs y t \/ (occurs x t /\ occurs y u).
 Proof.
   induction t as [v|v|z|c|a IA b IB]; intros x u y O; simpl in O.
-  - unfold bind_root in O. destruct (variable_eq_dec v x) as [E|E].
+  - unfold bind_root, instance_single in O.
+    destruct (variable_eq_dec v x) as [E|E].
     + subst; right; split; [constructor|exact O].
     + inversion O; subst; left; constructor.
   - inversion O.

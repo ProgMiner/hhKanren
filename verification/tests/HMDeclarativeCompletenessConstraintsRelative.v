@@ -10,7 +10,7 @@ Require Import Terms HM.Declarative.HMDeclarativeTypeEncoding
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   HM.Constraints.HMConstraintsWitness
   Rule.Search.Freshness.RuleSearchFreshness
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsPrincipal.
+  tests.HMDeclarativeCompletenessConstraintsPrincipal.
 
 (** * Принципиальность относительно зафиксированных портов
 

@@ -13,7 +13,6 @@ Require Import Terms Pure.PureFormulas Unification.Unification HM.Program.HMProg
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
   HM.Declarative.Completeness.HMDeclarativeCompletenessCertificate
   tests.HMDeclarativeRankedConstraints tests.HMDeclarativeLiteralDecode
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
   HM.Declarative.Completeness.HMDeclarativeCompletenessCommon
   Rule.Reduction.Ranked.RuleReductionRankedUniform Rule.Derived.RuleDerivedTelescope
   Rule.Derived.RuleDerivedWitnesses.

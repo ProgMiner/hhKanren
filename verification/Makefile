@@ -11,7 +11,8 @@ PRODUCTION_GLOBS := $(PRODUCTION_TARGETS:.vo=.glob)
 COQ_TARGETS := clean cleanall archclean vos vok validate only html mlihtml \
   gallinahtml all.pdf all.ps install uninstall printenv
 MODULE_TARGETS := $(VO_TARGETS) $(VO_TARGETS:.vo=.vos) $(VO_TARGETS:.vo=.vok)
-.PHONY: all tests docs cleaner $(COQ_TARGETS) $(MODULE_TARGETS)
+.PHONY: all tests docs extraction extraction-smoke extraction-w differential cleaner \
+  $(COQ_TARGETS) $(MODULE_TARGETS)
 
 # Build both targets: an existing .vo alone does not guarantee a .glob exists.
 docs: Makefile.coq
@@ -29,6 +30,21 @@ all: Makefile.coq
 
 tests: Makefile.coq
 	+$(MAKE) -f Makefile.coq $(TEST_TARGETS)
+
+extraction-smoke: tests/HMWExamples.vo
+	sh tests/hmw_extraction_smoke.sh
+
+extraction-w: HM/W/HMWExecution.vo
+	sh extraction/build.sh w
+
+extraction: HM/Program/HMProgramExecution.vo HM/W/HMWExecution.vo
+	sh extraction/build.sh rule
+
+differential: extraction extraction-w
+	cd ../python && PYTHONDONTWRITEBYTECODE=1 \
+	  HHKANREN_EXTRACTED=../verification/.extracted/hhkanren \
+	  HHKANREN_EXTRACTED_W=../verification/.extracted/hmw \
+	  python3 -m unittest -v test_extracted_hm
 
 # Also remove Rocq artifacts left by modules no longer in _CoqProject.
 cleaner: cleanall

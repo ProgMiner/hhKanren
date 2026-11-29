@@ -404,7 +404,7 @@ Qed.
 Definition leaf_progress {B} ctx (env : environment B) level
     (g : RF.goal B) s (W : leaf_wf ctx env level g s) :
     {l : label & {next : configuration &
-      step (RLeaf ctx env level g s) l next *
+      step (RLeaf ctx env level g s) l next /\
       (match l with RAnswer out => state_wf out | _ => True end)}}.
 Proof.
   destruct W as [[FS [SN SC]] [CW [EW GW]]].
@@ -459,7 +459,7 @@ Definition backchain_progress {B} ctx (env : environment B) level
     (d : RF.clause B) p target s
     (W : backchain_wf ctx env level d target s) :
     {l : label & {next : configuration &
-      step (RBackchain ctx env level d p target s) l next *
+      step (RBackchain ctx env level d p target s) l next /\
       (match l with RAnswer out => state_wf out | _ => True end)}}.
 Proof.
   destruct W as [[FS [SN SC]] [CW [EW [DW TW]]]].
@@ -511,11 +511,13 @@ Proof.
 Defined.
 
 (** Каждый готовый узел дерева поиска имеет следующий такт или ответ.
+    Метка и преемник вычислимы, а сертификаты шага и ответа образуют
+    конъюнкцию в [Prop] и стираются при экстракции.
     Сумма шагает по левой ветви; произведение скрывает ответы и запускает
     продолжение; [RRuleProduct] отдельно обобщает каждый ответ query. *)
 Fixpoint tree_progress (tree : search_tree) : tree_ready tree ->
     {l : label & {next : configuration &
-      step tree l next *
+      step tree l next /\
       (match l with RAnswer out => state_wf out | _ => True end)}}.
 Proof.
   destruct tree as [B ctx env level g s|ctx rem level p target s|
@@ -626,7 +628,7 @@ Defined.
 Lemma future_ready_progress : forall t,
     future_ready t ->
     {l : label & {next : configuration &
-      step t l next *
+      step t l next /\
       (match l with RAnswer out => state_wf out | _ => True end)}}.
 Proof.
   intros t H. apply tree_progress. apply H. constructor.
@@ -652,9 +654,9 @@ CoFixpoint ready_trace (c : configuration)
   | RStop => fun _ => Nil
   | RRunning t => fun W =>
       match future_ready_progress t W with
-      | existT _ l (existT _ RStop (St, _)) =>
+      | existT _ l (existT _ RStop (conj _ _)) =>
           Cons l (ready_trace RStop I)
-      | existT _ l (existT _ (RRunning u) (St, _)) =>
+      | existT _ l (existT _ (RRunning u) (conj St _)) =>
           Cons l (ready_trace (RRunning u)
             (future_ready_after t l u W St))
       end

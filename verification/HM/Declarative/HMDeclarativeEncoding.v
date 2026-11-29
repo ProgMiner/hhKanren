@@ -1,6 +1,6 @@
 From Stdlib Require Import List Bool Arith.
 Import ListNotations.
-Require Import Terms HM.Program.HMProgram HM.Lexical.HMLexical
+Require Import Terms TermBinders HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeTypeEncoding.
 
 (** * Символическое кодирование декларативного синтаксиса
@@ -36,6 +36,14 @@ Fixpoint encode_type (names : nat -> variable) (t : hm_type) : runtime_term :=
 (** Все семь форм выражений дают ground-код, даже при свободных индексах. *)
 Lemma encode_expr_ground : forall e, hm_ground_expression (encode_expr e).
 Proof. induction e; simpl; constructor; assumption. Qed.
+
+(** Код выражения не требует выделения ни одного runtime-имени. *)
+Lemma encode_expr_wf : forall E n level,
+  formula_term_wf n level (encode_expr E).
+Proof.
+  intros E n level. induction E; simpl; auto.
+  induction n0; simpl; auto.
+Qed.
 
 (** Каждому ground-коду соответствует декларативное выражение. *)
 Lemma encode_expr_ground_complete : forall r,

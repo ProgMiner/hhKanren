@@ -1,6 +1,7 @@
 From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Rule.RuleFormulas.
+Require Pure.PureFormulas.
 
 (** * Программа HM в языке FOHH с [rule]
 
@@ -249,6 +250,25 @@ Definition hm_context : RF.context :=
     {| RF.closure_binders := Empty_set;
        RF.closure_clause := d;
        RF.closure_env := closed_environment |}) hm_program.
+
+(** Начальная программа корректна на любой границе и уровне: её свободные
+    термы отсутствуют, а все окружения замыканий пусты. *)
+Lemma hm_raw_program_wf : forall old level,
+    RF.context_wf old level hm_context.
+Proof.
+  intros old level.
+  unfold RF.context_wf, hm_context.
+  apply Forall_forall. intros c Member.
+  apply in_map_iff in Member. destruct Member as [d [Equal Member]].
+  subst c. split; [intros []|]. simpl.
+  unfold hm_program in Member. simpl in Member.
+  repeat destruct Member as [Equal|Member]; try contradiction; subst d;
+    cbn [type_int type_bool type_var type_lam type_app type_pair type_let
+      lookup_zero lookup_succ RF.goal_wf RF.clause_wf
+      PureFormulas.formula_term_wf lookup binding typeof binding_fact
+      args3 hzero hsucc hcons hint hbool hvar hlam happ hpair hlet
+      tint tbool tarrow tpair v0 v1 v2 v3 v4 v5 v6]; intuition.
+Qed.
 
 (** Начальная цель вывода типа в пустом окружении HM. Аргументы здесь —
     произвольные runtime-термы; их принадлежность предполагаемым сортам

@@ -4,9 +4,9 @@ Require Import Terms Unification.Unification HM.Program.HMProgram
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeSubstitution
   HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecode
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsPrincipal.
+  HM.Declarative.HMDeclarativeTypeCodec
+  tests.HMDeclarativeCompletenessConstraintsRelative
+  tests.HMDeclarativeCompletenessConstraintsPrincipal.
 
 (** * Принципиальные решения конечных уравнений HM
 
@@ -224,17 +224,15 @@ Qed.
 
 (** Конечная поддержка декларативной системы содержит свободные имена
     обеих сторон каждого уравнения. *)
-Definition hm_unify_work_fv (work : list (hm_type * hm_type)) : list nat :=
-  flat_map (fun ab => type_fv (fst ab) ++ type_fv (snd ab)) work.
+Definition hm_unify_work_fv := hm_equations_fv.
 
 (** Любое имя стороны любого уравнения входит в общую поддержку системы. *)
 Lemma hm_unify_work_fv_member : forall work a b x,
   In (a, b) work -> In x (type_fv a) \/ In x (type_fv b) ->
   In x (hm_unify_work_fv work).
 Proof.
-  intros work a b x Equation Side. unfold hm_unify_work_fv.
-  apply in_flat_map. exists (a, b). simpl. split; [exact Equation|].
-  apply in_or_app. exact Side.
+  intros work a b x Equation Side.
+  apply (hm_equations_fv_member work a b Equation), in_or_app, Side.
 Qed.
 
 (** Принципиальное решение конечной совместной системы уравнений HM.

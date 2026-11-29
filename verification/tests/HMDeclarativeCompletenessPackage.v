@@ -7,8 +7,7 @@ Require Import Terms Pure.PureFormulas Unification.Unification HM.Program.HMProg
   HM.Constraints.HMConstraintsObservation HM.Constraints.HMConstraintsModelInduction
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeContext HM.Declarative.HMDeclarativeTypeEncoding
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
+  tests.HMDeclarativeCompletenessConstraintsRelative
   tests.HMDeclarativeLiteralDecode
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
   tests.HMDeclarativeCompletenessLawUseAlternative

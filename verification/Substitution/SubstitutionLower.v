@@ -60,6 +60,41 @@ with lower_head_ind' := Induction for lower_head Sort Prop.
 (** Объединённый принцип взаимной индукции для обоих отношений. *)
 Combined Scheme lower_mutind from lower_ind', lower_head_ind'.
 
+(** При нулевом уровне допустимых логических листьев успешное [lower]
+    не вводит посторонних листьев и не меняет состояние: ветка выделения
+    свежего имени невозможна. *)
+Lemma lower_leaves_in_zero_mutual : forall L R,
+  (forall x, L x -> snd x = 0) -> forall x,
+  (forall t s r, lower x t s r ->
+    store_leaves_in L R (store s) -> term_leaves_in L R t ->
+    match r with
+    | Some (u, out) => out = s /\ term_leaves_in L R u
+    | None => True
+    end) /\
+  (forall t s r, lower_head x t s r ->
+    store_leaves_in L R (store s) -> term_leaves_in L R t ->
+    match r with
+    | Some (u, out) => out = s /\ term_leaves_in L R u
+    | None => True
+    end).
+Proof.
+  intros L R Level x. apply lower_mutind; simpl; intros;
+    try solve [exact I | split; auto].
+  - apply H; auto. eapply walk_leaves_in; eauto.
+  - exfalso. match goal with
+    | Y : L ?y, LT : snd x < snd ?y |- _ =>
+        rewrite (Level y Y) in LT; lia
+    end.
+  - match goal with
+    | IH1 : _ -> _ -> ?mid = ?s /\ _,
+      IH2 : _ -> _ -> ?out = ?mid /\ _,
+      S : store_leaves_in _ _ (store ?s),
+      T : _ /\ _ |- _ =>
+      destruct T as [A B]; destruct (IH1 S A) as [-> A'];
+      destruct (IH2 S B) as [-> B']; auto
+    end.
+Qed.
+
 (** Успешный результат [lower] сохраняет ограничения уровней хранилища. *)
 Definition lower_scoped_result (s : state)
     (r : option (runtime_term * state)) : Prop :=

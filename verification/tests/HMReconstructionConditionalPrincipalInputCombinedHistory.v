@@ -119,8 +119,8 @@ Proof.
     frames (marked_solution_context rho (marked_translate_context locals))
     (instance rho (instantiate env expr)) (instance rho (instantiate env typ))
     Scoped (Observed rho) (Lexical rho) Linear Ground SourceAtom) as Scope.
-  destruct (hm_local_runtime_has_bound (instantiate env expr)) as [be ExprBound].
-  destruct (hm_local_runtime_has_bound (instantiate env typ)) as [bt TypeBound].
+  destruct (runtime_ids_have_bound (instantiate env expr)) as [be ExprBound].
+  destruct (runtime_ids_have_bound (instantiate env typ)) as [bt TypeBound].
   set (start := Nat.max (old + n)
     (Nat.max be (Nat.max bt
       (open_ids_bound (map fst (hm_observed_frames_support frames)))))).

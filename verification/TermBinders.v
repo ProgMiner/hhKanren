@@ -113,6 +113,21 @@ Proof.
   destruct H1; split; eauto.
 Qed.
 
+(** Для синтаксического терма всегда можно выбрать границу и уровень,
+    охватывающие все его свободные имена. *)
+Lemma open_context_term_bound : forall B (t : term B),
+  exists n l, formula_term_wf n l t.
+Proof.
+  intros B t. induction t as [x|x|x|c|a [n [l A]] b [m [k D]]].
+  - exists (S (fst x)), (snd x). simpl. lia.
+  - exists (S (fst x)), (snd x). simpl. lia.
+  - exists 0, 0. exact I.
+  - exists 0, 0. exact I.
+  - exists (Nat.max n m), (Nat.max l k). simpl. split.
+    + eapply formula_term_wf_mono; [| |exact A]; lia.
+    + eapply formula_term_wf_mono; [| |exact D]; lia.
+Qed.
+
 (** Корректный runtime-терм остаётся корректным при увеличении обеих границ;
     отдельно применяются монотонность идентификаторов и области видимости. *)
 Lemma runtime_wf_mono : forall t n m k l,

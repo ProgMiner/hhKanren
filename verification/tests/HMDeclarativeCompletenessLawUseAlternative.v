@@ -8,7 +8,6 @@ Require Import Terms Pure.PureFormulas Unification.Unification
   HM.Constraints.HMConstraintsCanonical
   HM.Cover.HMCoverEncoding HM.Cover.HMCoverLawUse
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   Rule.Reduction.Ranked.RuleReductionRankedUniform.

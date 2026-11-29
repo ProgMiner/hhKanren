@@ -19,7 +19,6 @@ Require Import Terms Unification.Unification Pure.PureFormulas Pure.PureSolution
   HM.Declarative.Soundness.HMDeclarativeSoundness
   HM.Declarative.Completeness.HMDeclarativeCompletenessCertificate
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRepair
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
   HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeTypeCodec Store
   Streams Substitution.SubstitutionNormal Substitution.SubstitutionSemantics

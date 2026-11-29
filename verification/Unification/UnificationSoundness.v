@@ -88,6 +88,17 @@ Proof.
   exact ((proj1 unify_sound_mutual) _ _ _ H1 rho M).
 Qed.
 
+(** В любой модели успешной унификации одного уравнения
+    образы его сторон совпадают. *)
+Corollary unify_single_model_sound : forall h t s mid rho,
+  unify [(h, t)] s (Some mid) -> store_model rho (store mid) ->
+  store_model rho (store s) /\ instance rho h = instance rho t.
+Proof.
+  intros h t s mid rho U M.
+  destruct (unify_model_sound _ _ _ _ U M) as [A E].
+  inversion E as [|ab rest Eq Tail]. exact (conj A Eq).
+Qed.
+
 (** ** Продолжение решений
 
     Успешный поиск позволяет продолжить любое допустимое решение исходного

@@ -12,15 +12,13 @@ Require Import Terms Kripke Store Streams Substitution.Substitution
   Rule.Search.Completeness.RuleSearchCompletenessMatchingEligibility
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant
   Rule.Search.Completeness.RuleSearchCompleteness
-  Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
-  Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
+  Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge.
 Require Rule.RuleFormulas.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
 Module RS := RuleSearch.
 Module RB := RuleSearchBridge.
-Module UR := RuleReductionSyntacticUniformReduction.
 Module SB := RuleReductionSyntacticStreamBridge.
 Module RSI := RuleSearchInvariants.
 Module RSS := RuleSearchScheduling.
@@ -50,29 +48,25 @@ Lemma represented_answer_state_wf :
     in_stream (RS.RAnswer out) tr -> RS.state_wf out.
 Proof.
   intros B ctx env level g s out tr WF Exec Answer.
-  pose proof (proj1 (SB.executes_answer_iff
-    (RS.RLeaf ctx env level g s) out tr Exec) Answer) as Emits.
-  destruct (UR.emits_has_bound _ _ Emits) as [fuel Bounded].
-  destruct (UR.bounded_leaf_answer_safe _ _ _ _ _ _ _ _ WF Bounded)
-    as [OutWF Bound]. exact OutWF.
+  exact (proj1 (SB.leaf_stream_answer_wf B ctx env level g s out tr
+    WF Exec Answer)).
 Qed.
 
-(** Если фактически выданный ответ представляет [rho] на исходной границе,
+(** Если нормализуемый выданный ответ представляет [rho] на исходной границе,
     то экземпляр исходной Rule-секвенции общезначим во всех моделях
     Крипке. Остаточная модель интерпретируется в произвольной допустимой
     семантической оценке; совпадение используется на всех уровнях ниже
     границы, без ограничений на идентификаторы в образах решений. *)
-Theorem rule_represented_answer_open_valid :
-    forall B (ctx : RF.context) (env : environment B) level g s out tr rho,
+Lemma rule_represented_normal_answer_open_valid :
+    forall B (ctx : RF.context) (env : environment B) level g s out tr rho
+      (Normal : store_normalizes (store out)),
     RS.leaf_wf ctx env level g s ->
     RS.executes (RS.RRunning (RS.RLeaf ctx env level g s)) tr ->
     in_stream (RS.RAnswer out) tr ->
     represents_below (next_id s) rho out ->
     open_solution_valid (RuleTranslationContext.translate_context ctx) env (RT.translate_goal g) rho.
 Proof.
-  intros B ctx env level g s out tr rho WF Exec Answer Represented.
-  pose proof (represented_answer_state_wf B ctx env level g s out tr
-    WF Exec Answer) as [_ [Normal OutScoped]].
+  intros B ctx env level g s out tr rho Normal WF Exec Answer Represented.
   destruct (represents_below_residual (next_id s) rho out Normal Represented)
     as (beta & BetaScoped & BetaModel & Same).
   pose proof (RB.rule_leaf_wf_translate B ctx env level g s WF) as PureWF.
@@ -121,6 +115,23 @@ Proof.
   apply (proj2 (forcing_goal_agrees M B (RT.translate_goal g) w _ _
     (environment_solution_agrees M B valuation env rho))).
   exact RhoGoal.
+Qed.
+
+(** Для фактически выданного ответа нормализуемость следует из
+    корректности исходного листа. *)
+Theorem rule_represented_answer_open_valid :
+    forall B (ctx : RF.context) (env : environment B) level g s out tr rho,
+    RS.leaf_wf ctx env level g s ->
+    RS.executes (RS.RRunning (RS.RLeaf ctx env level g s)) tr ->
+    in_stream (RS.RAnswer out) tr ->
+    represents_below (next_id s) rho out ->
+    open_solution_valid (RuleTranslationContext.translate_context ctx) env (RT.translate_goal g) rho.
+Proof.
+  intros B ctx env level g s out tr rho WF Exec Answer Represented.
+  pose proof (represented_answer_state_wf B ctx env level g s out tr
+    WF Exec Answer) as [_ [Normal _]].
+  exact (rule_represented_normal_answer_open_valid B ctx env level g s
+    out tr rho Normal WF Exec Answer Represented).
 Qed.
 
 (** Открытая общезначимость равносильна наличию представляющего ответа

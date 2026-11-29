@@ -151,3 +151,31 @@ Proof.
           simpl; try (constructor; apply IH); constructor.
     + destruct b; simpl; constructor.
 Qed.
+
+(** Стирание не вводит переменных и потому сохраняет ограничение уровня,
+    в том числе для произвольного исходного терма. *)
+Lemma hm_repair_scoped : forall t level,
+  scoped_term level t -> scoped_term level (hm_repair_type t).
+Proof.
+  fix IH 1. intros t level Scope.
+  destruct t as [x|x|x|c|a b].
+  - exact Scope.
+  - simpl. exact I.
+  - destruct x.
+  - destruct c as [|[|[|[|[|[|[|[|[|[|[|[|[|c]]]]]]]]]]]]];
+      simpl; exact I.
+  - destruct a as [x|x|x|c|a1 a2].
+    + destruct b; simpl; exact I.
+    + destruct b; simpl; exact I.
+    + destruct x.
+    + destruct b as [y|y|y|d|b1 b2].
+      * do 15 (destruct c as [|c]; [simpl; exact I|]). simpl; exact I.
+      * do 15 (destruct c as [|c]; [simpl; exact I|]). simpl; exact I.
+      * destruct y.
+      * do 15 (destruct c as [|c]; [simpl; exact I|]). simpl; exact I.
+      * destruct c as [|[|[|[|[|[|[|[|[|[|[|[|[|[|[|c]]]]]]]]]]]]]]];
+          simpl; try exact I;
+          simpl in Scope; destruct Scope as [_ [A B]];
+          repeat split; try exact I; apply IH; assumption.
+    + destruct b; simpl; exact I.
+Qed.

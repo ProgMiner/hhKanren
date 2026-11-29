@@ -23,6 +23,15 @@ Inductive walk (s : StoreImpl.t) : runtime_term -> runtime_term -> Prop :=
 (** Пара является головой: компоненты здесь не обходятся. *)
 | Walk_pair : forall a b, walk s (Con a b) (Con a b).
 
+(** Разыменование использует только допустимые видимые записи. *)
+Lemma walk_leaves_in : forall L R s t u,
+  walk s t u -> store_leaves_in L R s ->
+  term_leaves_in L R t -> term_leaves_in L R u.
+Proof.
+  intros L R s t u W S. induction W; auto.
+  intros _. apply IHW. exact (proj2 (S _ _ H)).
+Qed.
+
 (** Конечное разыменование коммутирует с переименованием. Для этого не
     нужны ни нормализуемость, ни завершение произвольного [walk]. *)
 Lemma search_walk_rename : forall st a b,

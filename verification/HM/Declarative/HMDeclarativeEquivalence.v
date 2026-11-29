@@ -79,6 +79,41 @@ Proof.
   now exists E, T.
 Qed.
 
+(** Нормальная подстановка именно этого выданного состояния допустима
+    по уровням. Для любого свидетельства нормализуемости ремонт чтения
+    даёт декларативный тип; сорт сырого результата не предполагается. *)
+Lemma hm_open_context_actual_answer_repaired :
+  forall local E t gamma keys level s out tr,
+  (forall rho, scoped_instance rho ->
+    hm_open_context_representation rho (hm_names keys) local gamma keys) ->
+  RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
+    (typeof (encode_expr E) (hm_names keys) t) s ->
+  RuleSearch.executes (RuleSearch.RRunning (RuleSearch.RLeaf
+    (local ++ hm_context) closed_environment level
+    (typeof (encode_expr E) (hm_names keys) t) s)) tr ->
+  in_stream (RuleSearch.RAnswer out) tr ->
+  exists N : store_normalizes (store out),
+    forall N' : store_normalizes (store out),
+    let rho := normal_substitution (store out) N' in
+    scoped_instance rho /\
+    exists A, open_context_repair_type (Terms.instance rho t) =
+      hm_open_eigen_encode_type A /\ hm_has_type gamma E A.
+Proof.
+  intros local E t gamma keys level s out tr Stable Root Run Answer.
+  destruct (represented_answer_state_wf _ _ _ _ _ _ _ _ Root Run Answer)
+    as [_ [Normal StoreScoped]].
+  exists Normal. intros N rho.
+  assert (Scoped : scoped_instance rho) by now apply normal_substitution_scoped.
+  split; [exact Scoped|].
+  eapply (hm_open_context_raw_typable local (hm_names keys)
+    (encode_expr E) t rho gamma E keys level s); try eassumption.
+  - now apply Stable.
+  - apply hm_ground_expression_instance, encode_expr_ground.
+  - eapply rule_represented_normal_answer_open_valid; try eassumption.
+    apply model_represents_itself; [exact Scoped|].
+    apply normal_substitution_is_model.
+Qed.
+
 (** Итоговая форма не требует заранее задать ни декларативное выражение,
     ни HM-тип: они существуют ровно тогда, когда экземпляр результата
     сортирован и в каждом исполнении есть представляющий [rho] ответ. *)

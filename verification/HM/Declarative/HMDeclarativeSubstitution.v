@@ -1,5 +1,6 @@
 From Stdlib Require Import List Bool Arith Lia.
 Import ListNotations.
+Require Terms.
 Require Import HM.Declarative.HMDeclarativeSyntax
   HM.Declarative.HMDeclarativeTyping.
 
@@ -11,6 +12,10 @@ Require Import HM.Declarative.HMDeclarativeSyntax
     по схемам, допускающим требуемые экземпляры, позволяет заменить
     схему в продолжении, в том числе под вложенными [let]. *)
 
+(** Булева принадлежность натурального имени конечному списку. *)
+Definition hm_mem (x : nat) (xs : list nat) : bool :=
+  existsb (Nat.eqb x) xs.
+
 (** Проверка принадлежности натурального имени конечному списку. *)
 Lemma hm_mem_spec : forall x xs,
   existsb (Nat.eqb x) xs = true <-> In x xs.
@@ -18,6 +23,38 @@ Proof.
   intros x xs. rewrite existsb_exists. split.
   - intros [y [H E]]. apply Nat.eqb_eq in E. subst; exact H.
   - intros H. exists x. split; [exact H|apply Nat.eqb_refl].
+Qed.
+
+(** Конечная поддержка обеих сторон системы уравнений, с повторами. *)
+Definition hm_equations_fv (work : list (hm_type * hm_type)) : list nat :=
+  flat_map (fun ab => type_fv (fst ab) ++ type_fv (snd ab)) work.
+
+(** Каждый лист стороны уравнения входит в поддержку системы. *)
+Lemma hm_equations_fv_member : forall work a b,
+  In (a, b) work -> incl (type_fv a ++ type_fv b) (hm_equations_fv work).
+Proof.
+  intros work a b W x X. unfold hm_equations_fv.
+  apply in_flat_map. exists (a, b). auto.
+Qed.
+
+(** Записи конечной таблицы имеют приоритет над остаточной подстановкой. *)
+Definition subst_assign (xs : list nat) (value : nat -> hm_type)
+    (tail : hm_subst) : hm_subst :=
+  map (fun x => (x, value x)) xs ++ tail.
+
+(** Вне табулируемой области поиск переходит к остатку. *)
+Lemma subst_assign_lookup : forall xs value tail x,
+  subst_lookup x (subst_assign xs value tail) =
+    if in_dec Nat.eq_dec x xs then Some (value x) else subst_lookup x tail.
+Proof.
+  induction xs as [|y ys IH]; intros value tail x; [reflexivity|].
+  unfold subst_assign in *. simpl.
+  destruct (Nat.eqb x y) eqn:E.
+  - apply Nat.eqb_eq in E. subst y.
+    destruct (Nat.eq_dec x x) as [_|N]; [reflexivity|contradiction].
+  - rewrite IH. apply Nat.eqb_neq in E.
+    destruct (Nat.eq_dec y x); [congruence|].
+    now destruct (in_dec Nat.eq_dec x ys).
 Qed.
 
 (** Свободные имена схемы — свободные имена тела за вычетом кванторов. *)
@@ -74,6 +111,20 @@ Fixpoint type_subst (theta : hm_subst) (t : hm_type) : hm_type :=
   | TArrow a b => TArrow (type_subst theta a) (type_subst theta b)
   | TPair a b => TPair (type_subst theta a) (type_subst theta b)
   end.
+
+(** Действие таблицы на переменной вычисляется одним поиском
+    по [subst_assign_lookup]. *)
+Lemma type_subst_assign_var : forall xs value tail x,
+  type_subst (subst_assign xs value tail) (TVar x) =
+    if in_dec Nat.eq_dec x xs then value x else type_subst tail (TVar x).
+Proof.
+  intros. cbn [type_subst]. rewrite subst_assign_lookup.
+  now destruct (in_dec Nat.eq_dec x xs).
+Qed.
+
+(** Подстановка фиксирует каждое закреплённое имя по значению. *)
+Definition hm_subst_fixes (xs : list nat) (theta : hm_subst) : Prop :=
+  forall x, In x xs -> type_subst theta (TVar x) = TVar x.
 
 (** Подстановка вне тела не меняет тип. *)
 Lemma type_subst_irrelevant : forall t theta,
@@ -133,21 +184,12 @@ Proof.
 Qed.
 
 (** Верхняя граница конечного множества имён. *)
-Fixpoint names_bound (xs : list nat) : nat :=
-  match xs with
-  | [] => 0
-  | x :: rest => Nat.max x (names_bound rest)
-  end.
+Definition names_bound := Terms.finite_nat_max.
 
 (** Любое имя из списка не превосходит вычисленной границы. *)
 Lemma names_bound_spec : forall xs x,
   In x xs -> x <= names_bound xs.
-Proof.
-  induction xs as [|y ys IH]; intros x I; simpl in *; [contradiction|].
-  destruct I as [E|I].
-  - subst. apply Nat.le_max_l.
-  - eapply Nat.le_trans; [apply IH; exact I|apply Nat.le_max_r].
-Qed.
+Proof. exact Terms.finite_nat_max_member. Qed.
 
 (** Бесконечное инъективное семейство имён, свежих относительно данного
     конечного списка; оно вычисляется без выбора и функциональной
@@ -410,7 +452,7 @@ Qed.
 
 (** Ограничение конечной подстановки заданным множеством имён. *)
 Definition subst_restrict (xs : list nat) (theta : hm_subst) : hm_subst :=
-  filter (fun p => existsb (Nat.eqb (fst p)) xs) theta.
+  filter (fun p => hm_mem (fst p) xs) theta.
 
 (** Поиск в ограниченной подстановке сохраняет ровно разрешённые имена. *)
 Lemma subst_lookup_restrict : forall xs theta x,
@@ -419,7 +461,7 @@ Lemma subst_lookup_restrict : forall xs theta x,
 Proof.
   intros xs theta. induction theta as [|[y u] rest IH]; intros x; simpl.
   - destruct (existsb (Nat.eqb x) xs); reflexivity.
-  - unfold subst_restrict in *. simpl.
+  - unfold subst_restrict, hm_mem in *. simpl.
     destruct (existsb (Nat.eqb y) xs) eqn:Y; simpl.
     + destruct (Nat.eqb x y) eqn:E.
       * apply Nat.eqb_eq in E. subst. rewrite Y. reflexivity.
@@ -482,6 +524,24 @@ Fixpoint transfer_type (bound : list nat) (theta local : hm_subst)
   | TPair a b => TPair (transfer_type bound theta local a)
                         (transfer_type bound theta local b)
   end.
+
+(** Смешанное инстанцирование зависит только от значений свободных
+    имён: явная тождественная запись неотличима от отсутствующей. *)
+Lemma transfer_type_values_ext : forall t bound theta sigma local,
+  (forall x, In x (type_fv t) -> ~ In x bound ->
+    type_subst theta (TVar x) = type_subst sigma (TVar x)) ->
+  transfer_type bound theta local t = transfer_type bound sigma local t.
+Proof.
+  intros t bound theta sigma local.
+  induction t; intros Agree; simpl; try reflexivity.
+  - destruct (existsb (Nat.eqb n) bound) eqn:B; [reflexivity|].
+    apply Agree; [now left|].
+    intro X. apply hm_mem_spec in X. congruence.
+  - f_equal; [apply IHt1|apply IHt2]; intros x X N; apply Agree;
+      [apply in_or_app; now left|exact N|apply in_or_app; now right|exact N].
+  - f_equal; [apply IHt1|apply IHt2]; intros x X N; apply Agree;
+      [apply in_or_app; now left|exact N|apply in_or_app; now right|exact N].
+Qed.
 
 (** Исключение связанных имён из области подстановки не меняет поиск
     свободного имени и полностью защищает связанное имя. *)
@@ -664,22 +724,16 @@ Proof.
   exact E.
 Qed.
 
-(** Смешанное инстанцирование зависит от внешней подстановки только на
-    свободных именах обрабатываемого тела. *)
+(** Равенство найденных записей достаточно для равенства значений
+    внешних подстановок на свободных именах. *)
 Lemma transfer_type_ext : forall t bound theta sigma local,
   (forall x, In x (type_fv t) -> ~ In x bound ->
     subst_lookup x theta = subst_lookup x sigma) ->
   transfer_type bound theta local t = transfer_type bound sigma local t.
 Proof.
-  induction t; intros bound theta sigma local E; simpl in *; try reflexivity.
-  - destruct (existsb (Nat.eqb n) bound) eqn:B; [reflexivity|].
-    assert (~ In n bound) as N.
-    { intros I. apply hm_mem_spec in I. congruence. }
-    rewrite E; auto.
-  - f_equal; [apply IHt1|apply IHt2]; intros x I N; apply E; auto;
-      apply in_app_iff; auto.
-  - f_equal; [apply IHt1|apply IHt2]; intros x I N; apply E; auto;
-      apply in_app_iff; auto.
+  intros t bound theta sigma local E.
+  apply transfer_type_values_ext. intros x X N.
+  cbn [type_subst]. now rewrite (E x X N).
 Qed.
 
 (** Совпадение внешних подстановок на [FV(s)] сохраняет отношение
@@ -1056,4 +1110,166 @@ Proof.
   - unfold env_subst. rewrite nth_error_map, Lookup. reflexivity.
   - apply scheme_subst_transfer. apply Safe.
     eapply nth_error_In. exact Lookup.
+Qed.
+
+(** Если композиция двух подстановок восстанавливает тип, она
+    восстанавливает каждую встречающуюся в нём переменную. *)
+Lemma hm_decl_type_recovery_variables : forall t forward backward,
+  type_subst backward (type_subst forward t) = t ->
+  forall x, In x (type_fv t) ->
+    type_subst backward (type_subst forward (TVar x)) = TVar x.
+Proof.
+  induction t; intros forward backward Equal x X; simpl in *.
+  - destruct X as [<-|[]]. exact Equal.
+  - contradiction.
+  - contradiction.
+  - injection Equal as A B. apply in_app_or in X as [X|X]; eauto.
+  - injection Equal as A B. apply in_app_or in X as [X|X]; eauto.
+Qed.
+
+(** Обратимая на имени типовая подстановка посылает его в переменную,
+    а не в составной тип. Два восстанавливаемых имени с одинаковым образом
+    совпадают без функциональной экстенсиональности. *)
+Lemma hm_decl_type_recovery_name : forall forward backward x,
+  type_subst backward (type_subst forward (TVar x)) = TVar x ->
+  exists y, type_subst forward (TVar x) = TVar y /\
+    type_subst backward (TVar y) = TVar x.
+Proof.
+  intros forward backward x Equal.
+  destruct (type_subst forward (TVar x)) eqn:E; simpl in Equal;
+    try discriminate.
+  exists n. auto.
+Qed.
+
+(** Обратимость на двух именах исключает их отождествление. *)
+Lemma hm_decl_type_recovery_injective : forall forward backward x y,
+  type_subst backward (type_subst forward (TVar x)) = TVar x ->
+  type_subst backward (type_subst forward (TVar y)) = TVar y ->
+  type_subst forward (TVar x) = type_subst forward (TVar y) ->
+  x = y.
+Proof.
+  intros forward backward x y X Y Equal.
+  rewrite Equal in X. rewrite Y in X. now inversion X.
+Qed.
+
+(** Имя образа для обратимого на данном имени переименования. *)
+Definition hm_decl_rename_image (theta : hm_subst) (x : nat) : nat :=
+  match type_subst theta (TVar x) with TVar y => y | _ => x end.
+
+(** Поиск по инъективно переименованным ключам находит связанное значение. *)
+Lemma hm_decl_lookup_renamed_map :
+  forall (xs : list nat) (key : nat -> nat) (value : nat -> hm_type) x,
+  In x xs ->
+  (forall y, In y xs -> key y = key x -> y = x) ->
+  subst_lookup (key x) (map (fun y => (key y, value y)) xs) = Some (value x).
+Proof.
+  induction xs as [|a rest IH]; intros key value x X Inject; simpl in *.
+  - contradiction.
+  - destruct (Nat.eqb (key x) (key a)) eqn:E.
+    + apply Nat.eqb_eq in E. assert (a = x).
+      { apply Inject; [now left|now symmetry]. }
+      now subst a.
+    + apply IH; [|intros y Y Eq; apply Inject; auto].
+      destruct X as [Equal|X]; [subst a; rewrite Nat.eqb_refl in E; discriminate|].
+      exact X.
+Qed.
+
+(** Совпадения значений переменных достаточно для совпадения подстановок
+    на типе, в том числе если одно из значений задано явно тождественно. *)
+Lemma hm_decl_type_subst_values_ext : forall t sigma theta,
+  (forall x, In x (type_fv t) ->
+    type_subst sigma (TVar x) = type_subst theta (TVar x)) ->
+  type_subst sigma t = type_subst theta t.
+Proof.
+  induction t; intros sigma theta Agree; simpl in *; try reflexivity.
+  - apply Agree. now left.
+  - f_equal; [apply IHt1|apply IHt2]; intros x X; apply Agree;
+      apply in_or_app; auto.
+  - f_equal; [apply IHt1|apply IHt2]; intros x X; apply Agree;
+      apply in_or_app; auto.
+Qed.
+
+(** Переименование действует только на листьях и не меняет конструкторы. *)
+Fixpoint hm_w_rename_type (f : nat -> nat) (t : hm_type) : hm_type :=
+  match t with
+  | TVar x => TVar (f x)
+  | TInt => TInt
+  | TBool => TBool
+  | TArrow a b => TArrow (hm_w_rename_type f a) (hm_w_rename_type f b)
+  | TPair a b => TPair (hm_w_rename_type f a) (hm_w_rename_type f b)
+  end.
+
+(** Поточечное действие отображения имён продолжается на целый тип. *)
+Lemma hm_w_rename_from_leaves : forall f t s,
+  (forall x, In x (type_fv t) -> type_subst s (TVar x) = TVar (f x)) ->
+  hm_w_rename_type f t = type_subst s t.
+Proof.
+  intros f t. induction t; intros s On; try reflexivity.
+  - symmetry. apply On. now left.
+  - cbn [hm_w_rename_type type_subst]. f_equal.
+    + apply IHt1. intros x X. apply On, in_or_app. now left.
+    + apply IHt2. intros x X. apply On, in_or_app. now right.
+  - cbn [hm_w_rename_type type_subst]. f_equal.
+    + apply IHt1. intros x X. apply On, in_or_app. now left.
+    + apply IHt2. intros x X. apply On, in_or_app. now right.
+Qed.
+
+(** Равенство типов с точностью до взаимно обратного переименования
+    на их поддержках. Оба направления фиксируют все свободные имена Γ,
+    включая те, которые не встречаются в результате. *)
+Definition hm_w_same_type_up_to_names gamma A B : Prop :=
+  exists f g,
+    hm_w_rename_type f A = B /\ hm_w_rename_type g B = A /\
+    (forall x, In x (type_fv A) -> g (f x) = x) /\
+    (forall y, In y (type_fv B) -> f (g y) = y) /\
+    (forall x, In x (env_fv gamma) -> f x = x /\ g x = x).
+
+(** Подстановка, обратимая на листе, переводит его в лист, после чего
+    оба отображения имён обращают друг друга. *)
+Local Lemma hm_w_recovered_leaf : forall s d x,
+  type_subst d (type_subst s (TVar x)) = TVar x ->
+  type_subst s (TVar x) = TVar (hm_decl_rename_image s x) /\
+  hm_decl_rename_image d (hm_decl_rename_image s x) = x.
+Proof.
+  intros s d x Recover.
+  destruct (hm_decl_type_recovery_name _ _ _ Recover) as [y [S D]].
+  unfold hm_decl_rename_image. now rewrite S, D.
+Qed.
+
+(** Взаимные экземпляры различаются только выбором имён. Обратная
+    подстановка не может превратить конструктор в переменную, поэтому
+    она вынуждает каждый изменённый лист остаться листом. *)
+Theorem hm_w_mutual_instance_renaming : forall gamma A B,
+  HMDeclarativeSyntax.instance (Gen gamma A) B ->
+  HMDeclarativeSyntax.instance (Gen gamma B) A ->
+  hm_w_same_type_up_to_names gamma A B.
+Proof.
+  intros gamma A B InstA InstB.
+  apply Gen_instance_iff in InstA as [s [FS ES]].
+  apply Gen_instance_iff in InstB as [d [FD ED]].
+  assert (Aback : forall x, In x (type_fv A) ->
+    type_subst s (TVar x) = TVar (hm_decl_rename_image s x) /\
+    hm_decl_rename_image d (hm_decl_rename_image s x) = x).
+  { intros x X. apply hm_w_recovered_leaf.
+    eapply hm_decl_type_recovery_variables; [|exact X].
+    now rewrite ES. }
+  assert (Bback : forall x, In x (type_fv B) ->
+    type_subst d (TVar x) = TVar (hm_decl_rename_image d x) /\
+    hm_decl_rename_image s (hm_decl_rename_image d x) = x).
+  { intros x X. apply hm_w_recovered_leaf.
+    eapply hm_decl_type_recovery_variables; [|exact X].
+    now rewrite ED. }
+  exists (hm_decl_rename_image s), (hm_decl_rename_image d).
+  split.
+  - rewrite <- ES. apply hm_w_rename_from_leaves.
+    intros x X. exact (proj1 (Aback x X)).
+  - split.
+    + rewrite <- ED. apply hm_w_rename_from_leaves.
+      intros x X. exact (proj1 (Bback x X)).
+    + split.
+      * intros x X. exact (proj2 (Aback x X)).
+      * split.
+        -- intros x X. exact (proj2 (Bback x X)).
+        -- intros x X. unfold hm_decl_rename_image. simpl.
+           now rewrite (FS x X), (FD x X).
 Qed.

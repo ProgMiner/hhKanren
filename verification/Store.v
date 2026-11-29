@@ -218,6 +218,24 @@ End StoreImpl.
 Definition store_below n (s : StoreImpl.t) :=
   forall x t, StoreImpl.lookup x s = Some t -> fst x < n /\ ids_below n t.
 
+(** Ключи видимых записей допустимы как логические переменные,
+    а листья их значений проверяются раздельно по двум предикатам. *)
+Definition store_leaves_in L R (s : StoreImpl.t) : Prop :=
+  forall x t, StoreImpl.lookup x s = Some t ->
+    L x /\ term_leaves_in L R t.
+
+(** Обновление допустимым ключом и значением сохраняет инвариант. *)
+Lemma store_leaves_in_set : forall L R s x t,
+  store_leaves_in L R s ->
+  L x -> term_leaves_in L R t ->
+  store_leaves_in L R (StoreImpl.set x t s).
+Proof.
+  intros L R s x t S X T y u Lookup.
+  destruct (variable_eq_dec y x) as [->|NE].
+  - rewrite StoreImpl.lookup_set_eq in Lookup. inversion Lookup; subst. auto.
+  - rewrite StoreImpl.lookup_set_neq in Lookup by exact NE. now apply S.
+Qed.
+
 (** Граница ограничивает не только значения связей, но и их ключи. Поэтому
     переменная с идентификатором на границе или выше ещё не связана: в противном
     случае найденная запись противоречила бы [store_below]. *)

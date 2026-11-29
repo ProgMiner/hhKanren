@@ -10,3 +10,5 @@ Makefile.coq.conf
 
 *.log
 /docs/
+/.extracted/
+/.extracted-build.*/

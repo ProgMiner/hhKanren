@@ -197,6 +197,51 @@ with unify_heads_ind' := Induction for unify_heads Sort Prop.
 (** Объединённый принцип согласует индукционные предположения обоих отношений. *)
 Combined Scheme unify_mutind from unify_work_ind', unify_heads_ind'.
 
+(** При нулевом уровне допустимых логических листьев успешная обработка
+    списка и его головы сохраняет допустимость видимых связей. *)
+Lemma unify_leaves_in_zero_mutual : forall L R,
+  (forall x, L x -> snd x = 0) ->
+  (forall w s r, unify_work w s r ->
+    store_leaves_in L R (store s) -> equations_leaves_in L R w ->
+    match r with Some out => store_leaves_in L R (store out)
+                 | None => True end) /\
+  (forall a b w s r, unify_heads a b w s r ->
+    store_leaves_in L R (store s) ->
+    equations_leaves_in L R ((a,b) :: w) ->
+    match r with Some out => store_leaves_in L R (store out)
+                 | None => True end).
+Proof.
+  intros L R Level.
+  pose proof (fun x => proj1 (lower_leaves_in_zero_mutual L R Level x))
+    as Lower.
+  apply unify_mutind; simpl; intros; try assumption; try exact I.
+  all: unfold equations_leaves_in in *.
+  all: try match goal with
+  | W : Forall _ ((_ , _) :: _) |- _ =>
+      inversion W as [|ab rest AB Tail]; clear W; subst;
+      destruct AB as [A B]; cbn [fst snd term_leaves_in] in A, B
+  end.
+  - eapply H; [eassumption|]. constructor; [|exact Tail].
+    simpl. split; eapply walk_leaves_in; eauto.
+  - apply H; assumption.
+  - destruct (Lower _ _ _ _ l H0 B) as [-> U].
+    apply H; [eapply store_leaves_in_set; eassumption|exact Tail].
+  - destruct (Lower _ _ _ _ l H0 A) as [-> U].
+    apply H; [eapply store_leaves_in_set; eassumption|exact Tail].
+  - apply H; [assumption|]. destruct A, B. repeat constructor; auto.
+Qed.
+
+(** Выходное хранилище успешной унификации использует лишь исходные
+    допустимые листья. *)
+Lemma unify_leaves_in_zero : forall L R work s out,
+  (forall x, L x -> snd x = 0) ->
+  store_leaves_in L R (store s) -> equations_leaves_in L R work ->
+  unify work s (Some out) -> store_leaves_in L R (store out).
+Proof.
+  intros L R work s out Level Store Work [_ U].
+  exact (proj1 (unify_leaves_in_zero_mutual L R Level) _ _ _ U Store Work).
+Qed.
+
 (** Успешный поиск сохраняет прежние записи хранилища; для голов нужна их
     свобода в исходном состоянии. Взаимная индукция соединяет расширения
     после [lower], добавления связи и рекурсивного вызова. *)

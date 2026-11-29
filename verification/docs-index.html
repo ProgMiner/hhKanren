@@ -11,7 +11,7 @@
 <main style="max-width: 65em; margin: 2em auto; padding: 0 1em; line-height: 1.55">
 <h1>Путеводитель по формализации FOHH</h1>
 
-<p>Как связать ответ поиска с логическим смыслом запроса? Сначала отвечаем для чистого FOHH: сопоставляем исполнение с равномерным выводом и истинностью в моделях Крипке. Затем добавляем <code>rule</code>: доказываем корректность наблюдённого ответа, а для обратного направления выделяем условие на выбор подзадач. Наконец, для программы Хиндли — Милнера устанавливаем это условие и связываем фиксированный экземпляр открытого запроса с независимой декларативной типизацией.</p>
+<p>Как связать ответ поиска с логическим смыслом запроса? Сначала отвечаем для чистого FOHH: сопоставляем исполнение с равномерным выводом и истинностью в моделях Крипке. Затем добавляем <code>rule</code>: доказываем корректность наблюдённого ответа, а для обратного направления выделяем условие на выбор подзадач. Для программы Хиндли — Милнера устанавливаем это условие и связываем фиксированный экземпляр открытого запроса с независимой декларативной типизацией. В конце вычисляем главный тип алгоритмом W и сравниваем его с тем, что действительно выдаёт поиск на запросе вывода типа.</p>
 <p>Сквозной маршрут задают вводные абзацы разделов; списки под ними остаются указателем по каталогам. Перекрёстные ссылки выделяют места, где основная линия пользуется результатом из другой главы. Технические ветви не нужно читать подряд, чтобы понять формулировку следующего результата.</p>
 
 <h2>Корневой каталог — основания</h2>
@@ -47,6 +47,7 @@
 <li><a href="Unification.UnificationRenaming.html">UnificationRenaming.v</a> — перенос успеха и конечного отказа унификации при переименовании; полная связь для ограниченного уравнения.</li>
 <li><a href="Unification.UnificationCompleteness.html">UnificationCompleteness.v</a> — полнота конечного отказа унификации при условиях теорем.</li>
 <li><a href="Unification.UnificationTermination.html">UnificationTermination.v</a> — завершение унификации.</li>
+<li><a href="Unification.UnificationPrincipalSolution.html">UnificationPrincipalSolution.v</a> — принципиальное scoped-решение совместной конечной системы и хранилища при условиях свежести и существования модели.</li>
 </ol>
 
 <h2>Matching — сопоставление термов</h2>
@@ -277,6 +278,8 @@
 <p>Итоговая полнота предполагает нормализуемость входного хранилища, корректность листа, операционную допустимость сопоставления и индексированный протокол с корнем при нормальной подстановке входного хранилища. Для фиксированного допустимого по уровням решения, моделирующего вход и делающего экземпляр переведённой секвенции общезначимым, в каждом заданном исполнении имеется ответ, представляющий это решение ниже исходной границы. Ответ может зависеть от решения и исполнения; ни общий ответ для всех решений, ни завершение потока не утверждаются.</p>
 <ol>
 <li><a href="Rule.Search.RuleSearch.html">RuleSearch.v</a> — операционный поиск для формул с rule.</li>
+<li><a href="Rule.Search.RuleSearchExecution.html">RuleSearchExecution.v</a> — ограниченное исполнение того же поиска: точный префикс шагов с различением остановки и исчерпания бюджета.</li>
+<li><a href="Rule.Search.RuleSearchAnswerMultiplicity.html">RuleSearchAnswerMultiplicity.v</a> — верхние границы числа выдач в конечных префиксах, без требования завершения; одинаковые состояния могут учитываться несколько раз.</li>
 <li><a href="Rule.Search.RuleSearchBridge.html">RuleSearchBridge.v</a> — сохранение корректности состояния и листа при переводе.</li>
 <li><a href="Rule.Search.RuleSearchSoundness.html">RuleSearchSoundness.v</a> — семантическая корректность фактического Rule-ответа в модели Крипке при условиях теоремы.</li>
 <li><a href="Rule.Search.RuleSearchRepresentedSemantic.html">RuleSearchRepresentedSemantic.v</a> — один представляющий ответ даёт общезначимость без guided-инварианта; в сформулированной здесь эквивалентности обратное направление опирается на направляющий протокол.</li>
@@ -337,8 +340,11 @@
 <p>Сквозной пример — <code>let id = λx.x in (id int, id bool)</code>, где <code>int</code> и <code>bool</code> обозначают литералы двух типов. Оба применения читают один ключ, но используют разные экземпляры схемы тождества. Для запроса с пустым списком ключей и открытой переменной результата <code>hm_poly_query_stream_answer</code> (в <code>tests/HMProgramPolyExecution.v</code>) предъявляет исполнение с ответом, в котором нормальная форма результата — <code>int × bool</code>. Завершение оставшегося поиска не требуется. Напротив, в <code>λf.(f int, f bool)</code> правило типизации λ требует одного монотипа для <code>f</code>, а применения требуют разных типов аргумента. Это иллюстрация декларативного ограничения, не утверждение об операционном отказе. При переносе продолжения нужно учитывать разные употребления одного закона, а при обратном переходе к типизации — восстановить одну схему для всех этих употреблений.</p>
 <ol>
 <li><a href="HM.Program.HMProgram.html">HMProgram.v</a> — программа первого порядка с индексами де Брейна, мономорфным связыванием λ и обобщением при let. Запрос не проверяет сорт входных термов.</li>
+<li><a href="HM.Program.HMProgramExecution.html">HMProgramExecution.v</a> — ограниченный запрос по декларативному выражению в пустом окружении; ответы наблюдаются на типовом порте.</li>
 <li><a href="HM.Program.HMProgramMatching.html">HMProgramMatching.v</a> — локальное сопоставление атома HM и его успешность при условиях свежести; форма достижимых узлов остаётся отдельной предпосылкой.</li>
 <li><a href="HM.Program.HMProgramMatchingControl.html">HMProgramMatchingControl.v</a> — сохранение синтаксического инварианта всех программных ветвей и вывод операционной корректности подготовки сопоставления.</li>
+<li><a href="HM.Program.HMProgramAnswerHeads.html">HMProgramAnswerHeads.v</a> — контракты выбора статических и лексических голов и оценка кратности поиска ключа.</li>
+<li><a href="HM.Program.HMProgramAnswerMultiplicity.html">HMProgramAnswerMultiplicity.v</a> — для корректного листа с наблюдаемыми кодами выражения и списка ключей и линейным стеком бюджет событий не превышает одного. Для синтаксического запроса с предоставленными фактными кадрами и различными eigen-ключами состояния ответа равны даже в разных исполнениях.</li>
 </ol>
 
 </section>
@@ -382,7 +388,6 @@
 <h3>Constraints — системы ограничений</h3>
 <p>Раскладка (layout) связывает кадры, порты и слоты с конечной системой уравнений. На основном маршруте сначала читаем <a href="HM.Constraints.HMConstraintsExtraction.html">определение деревьев ограничений</a> и <a href="HM.Constraints.HMConstraintsLayout.html">линейную раскладку</a>, затем <a href="HM.Constraints.HMConstraintsInduction.html">структурную индукцию</a>, устанавливающую связность. Принципиальное решение совместной системы — общий инструмент, а не утверждение, что всякий вывод уже имеет модель требуемой раскладки.</p>
 <ol>
-<li><a href="HM.Constraints.HMConstraintsPrincipalSolution.html">HMConstraintsPrincipalSolution.v</a> — принципиальное scoped-решение совместной конечной системы и хранилища при условиях свежести и существования модели.</li>
 <li><a href="HM.Constraints.HMConstraintsExtraction.html">HMConstraintsExtraction.v</a> — конечные деревья ограничений для выражений HM и выбор ветви факта; само определение не гарантирует дерева для каждого вывода.</li>
 <li><a href="HM.Constraints.HMConstraintsWitness.html">HMConstraintsWitness.v</a> — конечная трасса свидетелей выбранной ветви фактной схемы.</li>
 <li><a href="HM.Constraints.HMConstraintsLayout.html">HMConstraintsLayout.v</a> — расположение слотов и вычисление линейного телескопа фактной схемы.</li>
@@ -503,11 +508,11 @@
 <p>Маршрут чтения: независимые правила типизации, код типов и представление Γ; затем построение чистого вывода и обратное отражение через ограничения, декодирование и сертификат. В атомарном финале соединяем два моста: <code>hm_open_context_kripke_iff_declarative_instance</code> связывает типизацию с общезначимостью, а <code>hm_kripke_valid_iff_represented_answer</code> — общезначимость с поиском. Корректность отдельного ответа использует только направление от ответа к истинности и семантический мост к типизации. Внешний <code>forall</code> — отдельное приложение этих мостов после префикса раскрытия, не шаг атомарного доказательства.</p>
 <ol>
 <li><a href="HM.Declarative.HMDeclarativeSyntax.html">HMDeclarativeSyntax.v</a> — выражения, монотипы, схемы первого ранга, обобщение и инстанцирование.</li>
-<li><a href="HM.Declarative.HMDeclarativeTyping.html">HMDeclarativeTyping.v</a> — независимые правила типизации HM, включая мономорфное связывание λ и обобщение при let.</li>
+<li><a href="HM.Declarative.HMDeclarativeTyping.html">HMDeclarativeTyping.v</a> — независимые правила типизации HM и определение принципиального типа.</li>
 <li><a href="HM.Declarative.HMDeclarativeTypeEncoding.html">HMDeclarativeTypeEncoding.v</a> — грамматика сортированных runtime-кодов типов с явной политикой eigen-листьев.</li>
-<li><a href="HM.Declarative.HMDeclarativeSubstitution.html">HMDeclarativeSubstitution.v</a> — свободные имена, конечные подстановки и перенос типизации при замене окружения.</li>
+<li><a href="HM.Declarative.HMDeclarativeSubstitution.html">HMDeclarativeSubstitution.v</a> — конечные подстановки, обратимое переименование типов и перенос типизации при замене окружения.</li>
 <li><a href="HM.Declarative.HMDeclarativeEncoding.html">HMDeclarativeEncoding.v</a> — кодирование выражений, монотипов и подстановок в термы FOHH.</li>
-<li><a href="HM.Declarative.HMDeclarativeTypeCodec.html">HMDeclarativeTypeCodec.v</a> — общий кодек типов с логическими и жёсткими листьями без смешения двух сортов имён.</li>
+<li><a href="HM.Declarative.HMDeclarativeTypeCodec.html">HMDeclarativeTypeCodec.v</a> — кодек обоих сортов имён, восстановление экземпляра схемы, компактная нумерация гибких листьев и отдельный кодек монотипов нулевого уровня.</li>
 <li><a href="HM.Declarative.HMDeclarativeTypeInterpretation.html">HMDeclarativeTypeInterpretation.v</a> — интерпретация типов и схем runtime-термами, инстанцирование и допустимость свидетелей.</li>
 <li><a href="HM.Declarative.HMDeclarativeContext.html">HMDeclarativeContext.v</a> — представление схем фактными кадрами и поддержка мономорфного стека.</li>
 <li><a href="HM.Declarative.HMDeclarativeContextPoly.html">HMDeclarativeContextPoly.v</a> — поддержка полиморфных кадров: связанные кванторами имена не попадают в свободную поддержку.</li>
@@ -526,16 +531,13 @@
 
 <section class="subdirectory">
 <h4>Completeness — от равномерного вывода к декларативному</h4>
-<p>Из заданного вывода извлекаются конечные уравнения. Для типовых кодов нужны сортировка образов и принципиальные решения; при свёртке сертификата одна обобщённая схема должна покрыть все использования одного let.</p>
+<p>Из заданного вывода извлекаются конечные уравнения; сортирующий ремонт сохраняет их модель. При свёртке сертификата для <code>let</code> индукция сначала даёт непустое конечное семейство типизаций одной правой части. Затем <code>hm_decl_finite_common_generalization</code> покрывает их одной схемой, используя полноту и принципиальность <a href="HM.W.HMWExecution.html">вычислимого W</a>. Это ссылка вперёд только на типовой алгоритм: он не опирается на сертификат, Крипке или поиск Rule.</p>
 
 <section class="subdirectory">
-<h5>Constraints — сортировка и принципиальность ограничений</h5>
+<h5>Constraints — сортировка ограничений и ремонт их модели</h5>
 <ol>
 <li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRepair.html">HMDeclarativeCompletenessConstraintsRepair.v</a> — сортирующее стирание образов модели, сохраняющее типовые уравнения.</li>
 <li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout.html">HMDeclarativeCompletenessConstraintsLayout.v</a> — типовые шаблоны и сортировка уравнений раскладки HM.</li>
-<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsPrincipal.html">HMDeclarativeCompletenessConstraintsPrincipal.v</a> — сортированность принципиального решения на заданной границе через факторизацию исправленной модели.</li>
-<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative.html">HMDeclarativeCompletenessConstraintsRelative.v</a> — относительная принципиальность при фиксированных портах.</li>
-<li><a href="HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsUnification.html">HMDeclarativeCompletenessConstraintsUnification.v</a> — принципиальная унификация конечных уравнений HM.</li>
 </ol>
 </section>
 
@@ -543,21 +545,35 @@
 <h5>Decode — декодирование типовых свидетелей</h5>
 <ol>
 <li><a href="HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecode.html">HMDeclarativeCompletenessDecode.v</a> — декодирование сортированного монотипа по прообразам его логических листьев.</li>
-<li><a href="HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance.html">HMDeclarativeCompletenessDecodeInstance.v</a> — восстановление конечной подстановки и экземпляра схемы с фиксированными свободными именами.</li>
 </ol>
 </section>
 
 <ol>
 <li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessSchemeTransfer.html">HMDeclarativeCompletenessSchemeTransfer.v</a> — перенос типизации продолжения на схему, допускающую все экземпляры прежней.</li>
-<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessCommon.html">HMDeclarativeCompletenessCommon.v</a> — принципиальные декларативные типы и общая схема для семейства использований.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessCommon.html">HMDeclarativeCompletenessCommon.v</a> — алгебра подстановок, обобщения и переноса типизации.</li>
+<li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessPrincipal.html">HMDeclarativeCompletenessPrincipal.v</a> — существование главного типа через W и одна схема для непустого семейства типизаций.</li>
 <li><a href="HM.Declarative.Completeness.HMDeclarativeCompletenessCertificate.html">HMDeclarativeCompletenessCertificate.v</a> — извлечение конечного типового свидетельства из стоимостного вывода и его свёртка в типизацию HM.</li>
 </ol>
 </section>
 
 <ol>
 <li><a href="HM.Declarative.HMDeclarativeKripke.html">HMDeclarativeKripke.v</a> — эквивалентность общезначимости и декларативной типизации при представленном полиморфном Γ.</li>
-<li><a href="HM.Declarative.HMDeclarativeEquivalence.html">HMDeclarativeEquivalence.v</a> — корректность отдельного фактического представляющего ответа и итоговая эквивалентность <code>hm_open_context_instance_iff_answer</code> для произвольных <code>env</code>, <code>e</code>, <code>t</code> с предоставленным Γ, без заранее заданного монотипа.</li>
+<li><a href="HM.Declarative.HMDeclarativeEquivalence.html">HMDeclarativeEquivalence.v</a> — итоговая эквивалентность <code>hm_open_context_instance_iff_answer</code> для произвольных <code>env</code>, <code>e</code>, <code>t</code> с представленным Γ. Отдельный односторонний мост получает типизацию из исправленного чтения фактического ответа при устойчивом представлении Γ, не предполагая сорт неисправленного чтения.</li>
 <li><a href="HM.Declarative.HMDeclarativeForallEquivalence.html">HMDeclarativeForallEquivalence.v</a> — две формы эквивалентности для цели с внешним <code>forall</code>: для заданной трассы и для каждого исполнения, при общих предпосылках. Связанные имена доступны только в шаблоне типа; <code>e</code> и <code>env</code> от них не зависят. Шаблон раскрывается свежими eigen-переменными без изменения хранилища или выбора новой подстановки; ответ представляет её на исходной границе.</li>
+</ol>
+</section>
+
+<section class="subdirectory">
+<h3>W — вычисление главного типа и сравнение с поиском</h3>
+<p>Как получить главный тип, а не только доказать его существование? Отношение успеха W сначала задаётся для решателя с абстрактным контрактом. Конкретный решатель переиспользует унификатор термов через отдельный кодек нулевого уровня. Вычислитель W возвращает главный монотип либо <code>None</code> ровно при отсутствии декларативного типа в данном Γ; свободные имена Γ остаются неподвижными. Этот результат можно читать до свёртки сертификата. Для сравнения с FOHH, напротив, уже нужны обе стороны декларативного моста.</p>
+<p>Сначала сравниваем типизацию отдельным экземпляром с ответом, представляющим заданную подстановку, в том числе после раскрытия внешнего <code>forall</code>. Затем фиксируем корректный корневой лист: код выражения, пустое входное хранилище, порт результата ниже исходной границы и предоставленные кадры, представляющие одно и то же Γ при любой подстановке. Бюджет событий из Rule и его доказательство для <code>typeof</code> дают единственность целого сырого состояния, а не только равенство прочитанных типов. При отказе W в этом классе запросов ответов нет. В ветви успеха отдельно требуется, чтобы свободные имена Γ кодировались жёсткими листьями на уровне порта или ниже. Тогда единственный ответ даёт нормальный тип без ремонта; он совпадает с типом W после взаимно обратного на поддержках переименования, фиксирующего FV(Γ). Это не утверждение об остановке поиска.</p>
+<ol>
+<li><a href="HM.W.HMWSolver.html">HMWSolver.v</a> — отношение успешной унификации монотипов и законы решателя с закреплёнными именами.</li>
+<li><a href="HM.W.HMWAlgorithm.html">HMWAlgorithm.v</a> — реляционный W, корректность запуска и полнота относительно моделей уточнённого окружения.</li>
+<li><a href="HM.W.HMWUnification.html">HMWUnification.v</a> — кодирование уравнений, общий унификатор термов и чтение конечной таблицы из выходного хранилища.</li>
+<li><a href="HM.W.HMWExecution.html">HMWExecution.v</a> — вычислимый W: спецификация исполнения, корректность, полнота, главность и точный отказ в фиксированном Γ.</li>
+<li><a href="HM.W.HMWSearch.html">HMWSearch.v</a> — экземпляры главного типа и представляющие ответы атомарного запроса и цели с внешним <code>forall</code>.</li>
+<li><a href="HM.W.HMWPrincipalAnswer.html">HMWPrincipalAnswer.v</a> — пустое или одноэлементное множество сырых состояний для фиксированного запроса, чтение главного типа и сравнение с W.</li>
 </ol>
 </section>
 

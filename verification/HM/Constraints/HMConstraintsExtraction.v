@@ -3,7 +3,7 @@ Import ListNotations.
 Require Import Terms Store Substitution.SubstitutionNormal
   Pure.PureFormulas Unification.Unification HM.Program.HMProgram
   HM.Lexical.HMLexical HM.Lexical.HMLexicalLookup HM.Lexical.HMLexicalReplay
-  HM.Lexical.HMLexicalStack HM.Constraints.HMConstraintsPrincipalSolution.
+  HM.Lexical.HMLexicalStack Unification.UnificationPrincipalSolution.
 Require Import Pure.Uniform.PureUniformStructural.
 Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform.
 

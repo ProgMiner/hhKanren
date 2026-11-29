@@ -12,7 +12,7 @@ Require Import Terms Pure.PureFormulas Unification.Unification
   HM.Declarative.HMDeclarativeTypeEncoding
   tests.HMDeclarativeRankedConstraints
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative
+  tests.HMDeclarativeCompletenessConstraintsRelative
   tests.HMDeclarativeLiteralDecode
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Freshness.RuleSearchFreshness

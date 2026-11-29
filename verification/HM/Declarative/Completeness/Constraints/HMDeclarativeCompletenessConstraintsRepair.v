@@ -10,33 +10,54 @@ Require Export HM.Declarative.HMDeclarativeTypeEncoding.
     новую модель тех же типовых уравнений, сохраняющую уже сортированные
     наблюдения. *)
 
-(** Стирание не вводит переменных и потому сохраняет ограничение уровня,
-    в том числе для произвольного исходного терма. *)
-Lemma hm_repair_scoped : forall t level,
-  scoped_term level t -> scoped_term level (hm_repair_type t).
-Proof.
-  fix IH 1. intros t level Scope.
-  destruct t as [x|x|x|c|a b].
-  - exact Scope.
-  - simpl. exact I.
-  - destruct x.
-  - destruct c as [|[|[|[|[|[|[|[|[|[|[|[|[|c]]]]]]]]]]]]];
-      simpl; exact I.
-  - destruct a as [x|x|x|c|a1 a2].
-    + destruct b; simpl; exact I.
-    + destruct b; simpl; exact I.
-    + destruct x.
-    + destruct b as [y|y|y|d|b1 b2].
-      * do 15 (destruct c as [|c]; [simpl; exact I|]). simpl; exact I.
-      * do 15 (destruct c as [|c]; [simpl; exact I|]). simpl; exact I.
-      * destruct y.
-      * do 15 (destruct c as [|c]; [simpl; exact I|]). simpl; exact I.
-      * destruct c as [|[|[|[|[|[|[|[|[|[|[|[|[|[|[|c]]]]]]]]]]]]]]];
-          simpl; try exact I;
-          simpl in Scope; destruct Scope as [_ [A B]];
-          repeat split; try exact I; apply IH; assumption.
-    + destruct b; simpl; exact I.
-Qed.
+Section TypeModelRepair.
+  Context (repair : runtime_term -> runtime_term).
+  Hypotheses (RepairInt : repair tint = tint)
+    (RepairBool : repair tbool = tbool)
+    (RepairArrow : forall a b,
+      repair (tarrow a b) = tarrow (repair a) (repair b))
+    (RepairPair : forall a b,
+      repair (tpair a b) = tpair (repair a) (repair b)).
+
+  (** На шаблоне без жёстких листьев достаточно сохранять конструкторы:
+      политика обработки листьев в образах модели не ограничена. *)
+  Lemma hm_type_model_repair_instance : forall t,
+    hm_type_code (fun _ => False) t -> forall rho,
+    repair (Terms.instance rho t) =
+      Terms.instance (fun x => repair (rho x)) t.
+  Proof.
+    intros t Sort. induction Sort; intros rho.
+    - reflexivity.
+    - contradiction.
+    - exact RepairInt.
+    - exact RepairBool.
+    - change (repair (tarrow (Terms.instance rho a) (Terms.instance rho b)) =
+        tarrow (Terms.instance (fun x => repair (rho x)) a)
+          (Terms.instance (fun x => repair (rho x)) b)).
+      now rewrite RepairArrow, IHSort1, IHSort2.
+    - change (repair (tpair (Terms.instance rho a) (Terms.instance rho b)) =
+        tpair (Terms.instance (fun x => repair (rho x)) a)
+          (Terms.instance (fun x => repair (rho x)) b)).
+      now rewrite RepairPair, IHSort1, IHSort2.
+  Qed.
+
+  (** Тот же закон переносит равенство образов каждого уравнения. *)
+  Lemma hm_type_model_repair_equations : forall work rho,
+    Forall (fun ab =>
+      hm_type_code (fun _ => False) (fst ab) /\
+      hm_type_code (fun _ => False) (snd ab)) work ->
+    equations_model rho work ->
+    equations_model (fun x => repair (rho x)) work.
+  Proof.
+    intros work rho Sorted Model.
+    unfold equations_model in *.
+    induction Sorted as [|[a b] rest [A B] Sorted IH];
+      inversion Model as [|? ? Equal Tail]; subst; constructor.
+    - simpl in *. rewrite <- (hm_type_model_repair_instance a A rho),
+        <- (hm_type_model_repair_instance b B rho). now rewrite Equal.
+    - now apply IH.
+  Qed.
+End TypeModelRepair.
 
 (** Если исходная модель допустима по уровням, допустима и её сортированная
     модель; дополнительные свежие имена здесь не выделяются. *)
@@ -54,9 +75,7 @@ Lemma hm_repair_instance : forall t,
   hm_repair_type (Terms.instance rho t) =
     Terms.instance (fun x => hm_repair_type (rho x)) t.
 Proof.
-  intros t H. induction H; intros rho; simpl; try contradiction;
-    try reflexivity; unfold tarrow, tpair in *; simpl;
-    now rewrite ?IHhm_type_code1, ?IHhm_type_code2.
+  apply hm_type_model_repair_instance; reflexivity.
 Qed.
 
 (** Подстановка после стирания сохраняет каждое уравнение между сортированными
@@ -68,13 +87,7 @@ Theorem hm_repair_equations_model : forall work rho,
   equations_model rho work ->
   equations_model (fun x => hm_repair_type (rho x)) work.
 Proof.
-  intros work rho Sorted Model.
-  unfold equations_model in *.
-  induction Sorted as [|[a b] rest [A B] Sorted IH];
-    inversion Model as [|? ? Equal Tail]; subst; constructor.
-  - simpl in *. rewrite <- (hm_repair_instance a A rho).
-    rewrite <- (hm_repair_instance b B rho). now rewrite Equal.
-  - now apply IH.
+  apply hm_type_model_repair_equations; reflexivity.
 Qed.
 
 (** Сортированный наблюдаемый результат исходной модели не изменяется. *)

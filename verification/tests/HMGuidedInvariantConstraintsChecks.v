@@ -1,4 +1,4 @@
-Require Import HM.Constraints.HMConstraintsPrincipalSolution.
+Require Import Unification.UnificationPrincipalSolution.
 
 (** * Проверка принципиальности конечных scoped-ограничений *)
 

@@ -235,6 +235,17 @@ Qed.
 Definition non_variable (t : runtime_term) : Prop :=
   match t with LVar _ => False | _ => True end.
 
+(** Допустимость листьев относительно двух независимых предикатов:
+    [L] для логических переменных, [R] для жёстких. *)
+Fixpoint term_leaves_in (L R : variable -> Prop) (t : runtime_term) : Prop :=
+  match t with
+  | LVar x => L x
+  | EVar x => R x
+  | BVar x => match x with end
+  | Cst _ => True
+  | Con a b => term_leaves_in L R a /\ term_leaves_in L R b
+  end.
+
 (** Для выделения свежих имён нужны идентификаторы обоих свободных
     пространств имён. Повторы здесь безвредны: далее важна принадлежность. *)
 Fixpoint term_ids (t : runtime_term) : list nat :=
@@ -262,6 +273,20 @@ Proof.
   unfold ids_below; simpl; intros; split.
   - intros H; split; intros i I; apply H, in_or_app; auto.
   - intros [A B] i I; apply in_app_or in I; destruct I; auto.
+Qed.
+
+(** Каждый конечный runtime-терм имеет конечную границу идентификаторов. *)
+Lemma runtime_ids_have_bound :
+    forall t : runtime_term, exists limit, ids_below limit t.
+Proof.
+  induction t as [x|x|x|c|a [na A] b [nb B]].
+  - exists (S (fst x)). unfold ids_below. simpl. intros i [E|[]]. lia.
+  - exists (S (fst x)). unfold ids_below. simpl. intros i [E|[]]. lia.
+  - destruct x.
+  - exists 0. unfold ids_below. simpl. intros i [].
+  - exists (Nat.max na nb). unfold ids_below in *.
+    simpl. intros i Member. apply in_app_or in Member.
+    destruct Member; [specialize (A i H)|specialize (B i H)]; lia.
 Qed.
 
 (** Синтаксическое равенство переменных разрешимо независимо от унификации:
@@ -299,6 +324,18 @@ Fixpoint instance (rho : variable -> runtime_term) (t : runtime_term)
   | Cst c => Cst c
   | Con a b => Con (instance rho a) (instance rho b)
   end.
+
+(** Одноточечная подстановка оставляет все прочие имена на месте. *)
+Definition instance_single (x : variable) (u : runtime_term)
+    (y : variable) : runtime_term :=
+  if variable_eq_dec y x then u else LVar y.
+
+(** Значение подстановки в единственной выделенной позиции. *)
+Lemma instance_single_at : forall x u, instance_single x u x = u.
+Proof.
+  intros x u. unfold instance_single.
+  destruct (variable_eq_dec x x); congruence.
+Qed.
 
 (** Две подстановки совпадают на переменных с идентификатором ниже границы. *)
 Definition same_below n (rho sigma : variable -> runtime_term) :=
@@ -357,6 +394,14 @@ Definition scoped_instance (rho : variable -> runtime_term) : Prop :=
 (** Тождественная подстановка допустима: уровень переменной равен себе. *)
 Lemma scoped_identity : scoped_instance (fun x => LVar x).
 Proof. intros x; simpl; apply Nat.le_refl. Qed.
+
+(** Для одноточечной подстановки достаточно проверить выделенный образ. *)
+Lemma instance_single_scoped : forall x u,
+    scoped_term (snd x) u -> scoped_instance (instance_single x u).
+Proof.
+  intros x u Scope y. unfold instance_single.
+  destruct (variable_eq_dec y x) as [->|_]; [exact Scope|apply Nat.le_refl].
+Qed.
 
 (** Допустимость терма сохраняется при повышении уровня; индукция по терму
     сводит случай пары к её компонентам. *)

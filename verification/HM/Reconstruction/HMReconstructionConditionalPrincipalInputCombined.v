@@ -67,7 +67,7 @@ Proof.
   intros source h r bound level rho alpha old n names frames local expr value
     target start out Start Canon Abs Scoped Stack Lexical Linear Ground Image
     ExprBound TargetBound Frames Query Layout.
-  destruct (hm_local_equations_choose_bound
+  destruct (equations_choose_bound
     (hm_local_normalize_work alpha ((expr, value) :: hm_layout_work out))
     (old + n)) as [limit [Limit Below]].
   set (s := {| store := StoreImpl.empty; next_id := limit |}).

@@ -23,6 +23,17 @@ Inductive normal (s : StoreImpl.t) : runtime_term -> runtime_term -> Prop :=
     walk s t (Con a b) -> normal s a a' -> normal s b b' ->
     normal s t (Con a' b').
 
+(** Полная нормализация не вводит посторонних листьев. *)
+Lemma normal_leaves_in : forall L R s t u,
+  normal s t u -> store_leaves_in L R s ->
+  term_leaves_in L R t -> term_leaves_in L R u.
+Proof.
+  intros L R s t u N S. induction N; intros T;
+    try solve [eapply walk_leaves_in; eauto].
+  pose proof (walk_leaves_in _ _ _ _ _ H S T) as [A B].
+  simpl. auto.
+Qed.
+
 (** Нормализация переименованного терма следует из нормализации исходного;
     индукция отдельно обходит обе компоненты пары. *)
 Lemma search_normal_rename : forall st a b,
@@ -574,6 +585,18 @@ Proof.
   exact (normal_substitution_correct s S).
 Qed.
 
+(** Нормальная подстановка даёт свидетельство того, что наблюдаемый
+    образ терма действительно получается хотя бы в одной модели. *)
+Lemma state_observes_consistent : forall s t u,
+  search_state_wf s ->
+  state_observes s t u ->
+  exists rho, instance rho t = u.
+Proof.
+  intros s t u [_ [N _]] H.
+  exists (normal_substitution (store s) N).
+  apply H, normal_substitution_is_model.
+Qed.
+
 (** Модель нормализованного store поглощает его каноническую подстановку
     на каждой переменной. Это поточечное равенство, не равенство функций. *)
 Lemma model_absorbs_normal_substitution :
@@ -652,6 +675,20 @@ Definition represents_below (bound : nat) (rho : variable -> runtime_term)
     store_model residual (store out) /\
     forall x u, fst x < bound -> normal (store out) (LVar x) u ->
       rho x = instance residual u.
+
+(** Ниже границы образ переменной факторизуется через её каноническую
+    нормальную форму с допустимой остаточной моделью. *)
+Lemma represents_below_normal_result : forall bound q out rho
+    (N : store_normalizes (store out)),
+  fst q < bound ->
+  represents_below bound rho out ->
+  exists delta, scoped_instance delta /\ store_model delta (store out) /\
+    instance delta (normal_substitution (store out) N q) = rho q.
+Proof.
+  intros bound q out rho N Old [delta [Scoped [Model Factor]]].
+  exists delta. split; [exact Scoped|]. split; [exact Model|].
+  symmetry. exact (Factor q _ Old (normal_substitution_correct _ N q)).
+Qed.
 
 (** Любая допустимая модель уже представлена текущим хранилищем: нормальная
     форма не меняет значения терма в модели хранилища. *)

@@ -1,6 +1,7 @@
 From Stdlib Require Import List Arith Lia.
 Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNormal
-  Unification.Unification HM.Program.HMProgram HM.Constraints.HMConstraintsPrincipalSolution
+  Unification.Unification Unification.UnificationPrincipalSolution
+  HM.Program.HMProgram
   HM.Constraints.HMConstraintsLocalPrincipal Pure.PureFormulas HM.Lexical.HMLexical
   HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack HM.Constraints.HMConstraintsExtraction
   HM.Constraints.HMConstraintsLayout HM.Constraints.HMConstraintsObservation
@@ -10,10 +11,10 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
   Rule.Reduction.Ranked.RuleReductionRankedUniform HM.Constraints.HMConstraintsWitness
   Rule.Search.Freshness.RuleSearchFreshness
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsPrincipal
+  tests.HMDeclarativeCompletenessConstraintsPrincipal
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeContext HM.Declarative.HMDeclarativeContextPoly
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative
+  tests.HMDeclarativeCompletenessConstraintsRelative
   HM.Reconstruction.HMReconstructionConditionalPrincipalInputCombined
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.

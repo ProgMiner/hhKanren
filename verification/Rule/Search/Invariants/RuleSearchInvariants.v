@@ -1044,7 +1044,7 @@ Theorem initial_leaf_progress : forall B ctx (env : environment B) level
     (g : RF.goal B) s,
     leaf_wf ctx env level g s ->
     {l : label & {next : configuration & step
-      (RLeaf ctx env level g s) l next *
+      (RLeaf ctx env level g s) l next /\
       (match l with RAnswer out => state_wf out | _ => True end)}}.
 Proof.
   intros B ctx env level g s W.

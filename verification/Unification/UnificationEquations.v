@@ -1,4 +1,4 @@
-From Stdlib Require Import List.
+From Stdlib Require Import List Lia.
 Require Import Terms Renaming.
 
 (** * Системы уравнений над термами
@@ -10,6 +10,11 @@ Require Import Terms Renaming.
 
 (** Уравнение состоит из двух runtime-термов. *)
 Definition equation := (runtime_term * runtime_term)%type.
+
+(** Обе стороны каждого уравнения используют лишь допустимые листья. *)
+Definition equations_leaves_in L R (work : list equation) : Prop :=
+  Forall (fun ab => term_leaves_in L R (fst ab) /\
+                    term_leaves_in L R (snd ab)) work.
 
 (** Список уравнений переименовывается по обеим сторонам, сохраняя порядок. *)
 Definition search_rename_work n m (work : list equation) : list equation :=
@@ -53,6 +58,23 @@ Lemma equations_below_mono : forall n m work,
 Proof.
   intros n m work L B; eapply Forall_impl; [|exact B].
   intros [a b] [A B']; split; eapply ids_below_mono; eauto.
+Qed.
+
+(** Конечная система и заранее заданная граница допускают общую большую
+    границу; это свойство синтаксиса не предполагает существования модели. *)
+Lemma equations_choose_bound :
+    forall work base, exists limit,
+      base <= limit /\ equations_below limit work.
+Proof.
+  induction work as [|[a b] work IH]; intros base.
+  - exists base. split; [lia|constructor].
+  - destruct (runtime_ids_have_bound a) as [na A].
+    destruct (runtime_ids_have_bound b) as [nb B].
+    destruct (IH (Nat.max base (Nat.max na nb))) as [limit [Bound Work]].
+    exists limit. split; [lia|]. constructor; [|exact Work].
+    split.
+    + eapply (ids_below_mono na limit); [lia|exact A].
+    + eapply (ids_below_mono nb limit); [lia|exact B].
 Qed.
 
 (** Модель ограниченного списка переносится между подстановками, совпадающими

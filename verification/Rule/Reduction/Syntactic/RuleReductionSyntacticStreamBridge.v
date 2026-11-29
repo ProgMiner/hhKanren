@@ -2,12 +2,15 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Streams Store Substitution.Substitution
   Substitution.SubstitutionNormal
-  Rule.RuleFormulas Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.RuleFormulas Rule.Search.RuleSearch
+  Rule.Search.Invariants.RuleSearchInvariantsStore
+  Rule.Search.Invariants.RuleSearchInvariants
   Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
+Module RI := RuleSearchInvariants.
 Module RSD := RuleSearchSchedulingStepDeterminism.
 
 (** * Связь индуктивных ответов с коиндуктивными наблюдениями
@@ -210,6 +213,50 @@ Proof.
   intros t out tr Ex. split.
   - intros IN. exact (in_stream_answer_emits out tr t IN Ex).
   - intros E. exact (emits_in_stream t out E tr Ex).
+Qed.
+
+(** Множество операционных ответов: учитываются состояния, наблюдаемые
+    хотя бы в одном фактическом исполнении исходного дерева. *)
+Definition search_answer (root : RS.search_tree) (out : state) : Prop :=
+  exists tr, RS.executes (RS.RRunning root) tr /\
+    in_stream (RS.RAnswer out) tr.
+
+(** Для корректного листа существование ответа в потоке эквивалентно
+    конечному сертификату его выдачи. *)
+Lemma leaf_search_answer_iff_emits : forall B ctx (env : environment B)
+    level g s out,
+  RS.leaf_wf ctx env level g s ->
+  (search_answer (RS.RLeaf ctx env level g s) out <->
+   emits (RS.RLeaf ctx env level g s) out).
+Proof.
+  intros B ctx env level g s out W. split.
+  - intros (tr & Run & Ans). eapply in_stream_answer_emits; eassumption.
+  - intros E.
+    pose proof (RI.leaf_future_ready _ _ _ _ _ _ W) as Ready.
+    exists (RS.ready_trace (RS.RRunning (RS.RLeaf ctx env level g s)) Ready).
+    split.
+    + apply RS.ready_trace_executes.
+    + eapply emits_in_stream; [exact E|apply RS.ready_trace_executes].
+Qed.
+
+(** Равенство любых двух состояний ответа для одного корня, даже если
+    свидетели принадлежности используют разные исполнения. *)
+Definition at_most_one_answer (root : RS.search_tree) : Prop :=
+  forall out other, search_answer root out ->
+    search_answer root other -> out = other.
+
+(** Наблюдаемый ответ корректного листа сохраняет корректность состояния
+    и не уменьшает исходный счётчик. *)
+Corollary leaf_stream_answer_wf : forall B ctx (env : environment B)
+    level g s out tr,
+  RS.leaf_wf ctx env level g s ->
+  RS.executes (RS.RRunning (RS.RLeaf ctx env level g s)) tr ->
+  in_stream (RS.RAnswer out) tr ->
+  RS.state_wf out /\ next_id s <= next_id out.
+Proof.
+  intros B ctx env level g s out tr W Run Answer.
+  apply (leaf_emits_wf B ctx env level g s out W).
+  exact (proj1 (executes_answer_iff _ _ _ Run) Answer).
 Qed.
 
 (** Принадлежность потоку равносильна существованию достижимого
@@ -456,9 +503,9 @@ Proof.
 Qed.
 
 (** Существование хотя бы одного фактического потока с ответом даёт
-    индуктивный ответ. Обратное неверно ([tests.RuleSyntacticStreamCounterexample.emits_without_stream]): [emits]
-    может выполняться и без потока, поэтому эквивалентность с
-    «[exists] поток» не формулируется. *)
+    индуктивный ответ. Обратное неверно для произвольного дерева: [emits]
+    может выполняться и без потока. Для корректного листа обратное
+    направление доказано в [leaf_search_answer_iff_emits]. *)
 Corollary emits_of_stream_membership : forall (t : RS.search_tree)
     (out : state),
   (exists tr : @stream RS.label,

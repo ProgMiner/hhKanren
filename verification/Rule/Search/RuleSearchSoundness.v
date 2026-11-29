@@ -83,12 +83,9 @@ Theorem rule_execution_semantic_sound : forall B (ctx : RF.context)
   RT.rule_forces_goal M w (environment_valuation M rho env) g.
 Proof.
   intros B ctx env level g s out trace M w rho W Ex In V Real Context.
-  pose proof (proj1 (RuleReductionSyntacticStreamBridge.executes_answer_iff
-    (RS.RLeaf ctx env level g s) out trace Ex) In) as Em.
-  destruct (UR.emits_has_bound _ _ Em) as [fuel EmBound].
-  destruct (UR.bounded_leaf_answer_safe _ _ _ _ _ _ _ _ W EmBound)
-    as [OutW Count].
-  destruct OutW as [Fresh [Norm Scoped]].
+  pose proof (proj1 (leaf_stream_answer_wf B ctx env level g s out trace
+    W Ex In)) as OutW.
+  pose proof OutW as [_ [Norm Scoped]].
   pose proof (RSound.rule_leaf_wf_translate B ctx env level g s W) as PW.
   destruct (PureSearchFairness.structural_execution_exists
     (PS.Leaf (RuleTranslationContext.translate_context ctx) env level (RT.translate_goal g) s)
@@ -129,7 +126,7 @@ Proof.
     (substituted_valuation_admissible M Empty_set w rho tau V)
     (store_model_realizes M Empty_set rho tau (store pout) TauModel) PC)
     as [_ [_ Goal]].
-  split; [exact (conj Fresh (conj Norm Scoped))|].
+  split; [exact OutW|].
   split.
   - destruct (proj1 (RuleReductionSyntacticStreamBridge.executes_answer_reaches
       (RS.RLeaf ctx env level g s) out trace Ex) In) as [v [n [R S]]].

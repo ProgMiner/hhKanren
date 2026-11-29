@@ -1,11 +1,14 @@
 From Stdlib Require Import List Lia.
 From Stdlib Require Arith.Cantor.
 Require Import Pure.PureSemanticsSolution.
+Require TermBinders.
 Require Import Terms Unification.Unification
   Pure.PureFormulas Pure.PureSolution
   Pure.PureGroundCoding
   Pure.Herbrand.PureHerbrandCompleteness
   Rule.RuleTranslation Rule.RuleTranslationContext
+  Rule.Search.RuleSearch Rule.Search.RuleSearchBridge
+  Rule.Search.Completeness.RuleSearchCompletenessRankedTransport
   Rule.Preparation.RulePreparationDerive
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatching
@@ -27,7 +30,6 @@ Require Import Terms Unification.Unification
   HM.Declarative.Soundness.HMDeclarativeSoundness
   HM.Declarative.Completeness.HMDeclarativeCompletenessCertificate
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRepair
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
   HM.Declarative.HMDeclarativeTypeEncoding
   HM.Declarative.HMDeclarativeTypeCodec.
@@ -49,73 +51,6 @@ Local Lemma open_context_eigen_cert_code :
   hm_decl_cert_type_code hm_open_eigen_encode_type.
 Proof.
   constructor; try reflexivity. apply hm_open_eigen_encode_injective.
-Qed.
-
-(** Локальная проверка схемы: только связанные имена получают декодированные
-    свидетели. Свободные имена трактуются одинаково во всех кадрах и типах. *)
-Local Lemma open_context_factor_scheme : forall s result mu,
-  Terms.instance mu (encode_type Cantor.of_nat (scheme_body s)) =
-    hm_open_eigen_encode_type result ->
-  (forall x, In x (scheme_fv s) ->
-    mu (Cantor.of_nat x) = hm_open_eigen_leaf (Cantor.of_nat x)) ->
-  HMDeclarativeSyntax.instance s result.
-Proof.
-  intros s result mu Equal Fixed.
-  set (used := filter (fun x => existsb (Nat.eqb x) (scheme_bound s))
-    (type_fv (scheme_body s))).
-  destruct (hm_decl_finite_decoded_substitution hm_open_eigen_encode_type
-    (fun x => mu (Cantor.of_nat x)) used) as [theta [Present _]].
-  { intros x X. unfold used in X. apply filter_In in X as [InBody _].
-    assert (Sorted : hm_type_code (fun _ => True) (mu (Cantor.of_nat x))).
-    { eapply hm_type_code_instance_reflect with
-        (t := encode_type Cantor.of_nat (scheme_body s)).
-      - apply encode_type_sorted.
-      - rewrite Equal. apply hm_open_eigen_encode_sorted.
-      - apply encode_type_occurs; [apply hm_open_names_injective|exact InBody]. }
-    destruct (hm_open_eigen_decode_type _ Sorted) as [T E].
-    exists T. symmetry. exact E. }
-  assert (Agree : forall x, In x (type_fv (scheme_body s)) ->
-    mu (Cantor.of_nat x) =
-      hm_open_eigen_encode_type
-        (instantiate_type (scheme_bound s) theta (TVar x))).
-  { intros x X. simpl.
-    destruct (existsb (Nat.eqb x) (scheme_bound s)) eqn:E.
-    - assert (Member : In x used) by (unfold used; apply filter_In; auto).
-      destruct (Present x Member) as [a [Lookup Code]]. now rewrite Lookup.
-    - assert (Free : In x (scheme_fv s)).
-      { apply scheme_fv_spec. split; [exact X|].
-        intro B. apply hm_mem_spec in B. congruence. }
-      exact (Fixed x Free). }
-  assert (Code : forall t,
-    (forall x, In x (type_fv t) ->
-      mu (Cantor.of_nat x) =
-        hm_open_eigen_encode_type
-          (instantiate_type (scheme_bound s) theta (TVar x))) ->
-    Terms.instance mu (encode_type Cantor.of_nat t) =
-      hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t)).
-  { induction t; intros A.
-    - apply A. simpl. now left.
-    - reflexivity.
-    - reflexivity.
-    - change (tarrow (Terms.instance mu (encode_type Cantor.of_nat t1))
-          (Terms.instance mu (encode_type Cantor.of_nat t2)) =
-        tarrow
-          (hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t1))
-          (hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t2))).
-      rewrite IHt1, IHt2 by
-        (intros x X; apply A; simpl; apply in_or_app; auto).
-      reflexivity.
-    - change (tpair (Terms.instance mu (encode_type Cantor.of_nat t1))
-          (Terms.instance mu (encode_type Cantor.of_nat t2)) =
-        tpair
-          (hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t1))
-          (hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t2))).
-      rewrite IHt1, IHt2 by
-        (intros x X; apply A; simpl; apply in_or_app; auto).
-      reflexivity. }
-  exists theta. unfold HMDeclarativeSyntax.instantiate.
-  apply hm_open_eigen_encode_injective.
-  rewrite <- (Code (scheme_body s) Agree). exact Equal.
 Qed.
 
 (** Открытие символического фактного кадра не касается его ключа.
@@ -170,17 +105,7 @@ Local Lemma open_context_repair_instance : forall t,
   open_context_repair_type (Terms.instance mu t) =
     Terms.instance (fun x => open_context_repair_type (mu x)) t.
 Proof.
-  intros t H. induction H; intros mu; try contradiction; try reflexivity.
-  - change (tarrow (open_context_repair_type (Terms.instance mu a))
-      (open_context_repair_type (Terms.instance mu b)) =
-      tarrow (Terms.instance (fun x => open_context_repair_type (mu x)) a)
-        (Terms.instance (fun x => open_context_repair_type (mu x)) b)).
-    now rewrite IHhm_type_code1, IHhm_type_code2.
-  - change (tpair (open_context_repair_type (Terms.instance mu a))
-      (open_context_repair_type (Terms.instance mu b)) =
-      tpair (Terms.instance (fun x => open_context_repair_type (mu x)) a)
-        (Terms.instance (fun x => open_context_repair_type (mu x)) b)).
-    now rewrite IHhm_type_code1, IHhm_type_code2.
+  apply hm_type_model_repair_instance; reflexivity.
 Qed.
 
 (** Исправленная модель удовлетворяет тем же уравнениям layout. *)
@@ -189,22 +114,27 @@ Local Lemma open_context_repair_model : forall work mu,
   equations_model mu work ->
   equations_model (fun x => open_context_repair_type (mu x)) work.
 Proof.
-  intros work mu Sort Model. unfold hm_decl_layout_work_sorted in Sort.
-  unfold equations_model in *.
-  induction Sort as [|[a b] rest [A B] Sort IH];
-    inversion Model as [|? ? Equal Tail]; subst; constructor.
-  - simpl in *. rewrite <- (open_context_repair_instance a A mu),
-      <- (open_context_repair_instance b B mu). now rewrite Equal.
-  - now apply IH.
+  apply hm_type_model_repair_equations; reflexivity.
 Qed.
+
+(** Символические кадры, по которым layout читает предоставленные схемы. *)
+Local Definition open_context_frames gamma keys :=
+  map (fun p => hm_cfact (snd p) (marked_translate_closure
+    (hm_decl_scheme_frame Cantor.of_nat (snd p) (fst p)))) (combine gamma keys).
 
 (** Из фактического вывода извлекаются модель уравнений и сертификат.
     Свежие слоты выделяются после всех символических портов; старые
     наблюдения сохраняются до и после исправления модели. Список ключей
     не фигурирует ни в исправлении, ни в декодировании типа. *)
-Local Theorem open_context_ranked_complete :
-  forall gamma keys represented E T bound level height rank,
+Local Theorem open_context_ranked_repair :
+  forall gamma keys represented E target model bound level height rank,
   hm_decl_context_representation Cantor.of_nat gamma keys represented ->
+  scoped_instance model ->
+  (forall x, In x (hm_observed_frames_support
+    (open_context_frames gamma keys)) -> hm_open_eigen_leaf x = model x) ->
+  (forall x, In x (env_fv gamma) ->
+    model (Cantor.of_nat x) = hm_open_eigen_leaf (Cantor.of_nat x)) ->
+  hm_type_code (fun _ => False) target ->
   ranked_uniform height rank bound level
     (marked_solution_context hm_open_eigen_leaf
       (marked_translate_context represented) ++
@@ -212,22 +142,22 @@ Local Theorem open_context_ranked_complete :
         (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 (encode_expr E) (hm_names keys) (hm_open_eigen_encode_type T))) ->
-  hm_has_type gamma E T.
+      (args3 (encode_expr E) (hm_names keys) (Terms.instance model target))) ->
+  exists T, open_context_repair_type (Terms.instance model target) =
+    hm_open_eigen_encode_type T /\ hm_has_type gamma E T.
 Proof.
-  intros gamma keys represented E T bound level height rank Rep Derivation.
+  intros gamma keys represented E target model bound level height rank
+    Rep ModelScoped Reads Params TargetSort Derivation.
   set (names := Cantor.of_nat).
   set (mu := hm_open_eigen_leaf).
-  set (frames := map (fun p => hm_cfact (snd p) (marked_translate_closure
-    (hm_decl_scheme_frame names (snd p) (fst p)))) (combine gamma keys)).
+  set (frames := open_context_frames gamma keys).
   set (local := marked_solution_context mu (marked_translate_context represented)).
-  set (target := encode_type names T).
   change (hm_decl_context_representation names gamma keys represented) in Rep.
   change (ranked_uniform height rank bound level
     (local ++ marked_solution_context mu (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof (args3 (encode_expr E) (hm_names keys)
-      (Terms.instance mu target)))) in Derivation.
+      (Terms.instance model target)))) in Derivation.
   pose proof (hm_decl_represented_stack_context names gamma keys represented Rep)
     as Context.
   destruct Rep as [Unique [Length _]].
@@ -240,11 +170,13 @@ Proof.
     reflexivity. }
   rewrite <- Actual in Observed, Lexical.
   change (hm_observed_stack mu keys frames local) in Observed.
+  pose proof (hm_observed_stack_change_model _ _ _ _ Observed model Reads)
+    as ModelObserved.
   assert (Linear : hm_layout_stack_linear frames).
-  { unfold frames. apply hm_decl_represented_stack_linear. }
+  { unfold frames, open_context_frames. apply hm_decl_represented_stack_linear. }
   assert (Scope : hm_layout_wellscoped frames (encode_expr E)).
   { eapply hm_observed_clean_layout_scope;
-      [apply hm_open_eigen_leaf_scoped|exact Observed|exact Lexical|
+       [exact ModelScoped|exact ModelObserved|exact Lexical|
        exact Linear|apply encode_expr_ground|exact Derivation]. }
   set (ids := term_ids target ++ map fst (hm_observed_frames_support frames) ++
     map (fun x => fst (names x)) (env_fv gamma)).
@@ -263,30 +195,33 @@ Proof.
   destruct (hm_wellscoped_layout_exists frames (encode_expr E) Scope
     target start level) as [out Layout].
   destruct (hm_observed_canonical_layout_model mu height rank bound level
-    mu keys frames local (encode_expr E) target start out
-    hm_open_eigen_leaf_scoped Observed Lexical Linear (encode_expr_ground E)
+     model keys frames local (encode_expr E) target start out
+     ModelScoped ModelObserved Lexical Linear (encode_expr_ground E)
     TargetBound FrameBound Derivation Layout)
     as (table & _ & _ & _ & Same & _ & Model).
-  set (raw := hm_constraint_extend table mu) in *.
+  set (raw := hm_constraint_extend table model) in *.
   set (pi := fun x => open_context_repair_type (raw x)).
   assert (Pi : equations_model pi (hm_layout_work out)).
   { apply open_context_repair_model; [|exact Model].
-    eapply hm_decl_layout_sorted; [exact Layout| |apply encode_type_sorted].
-    unfold frames. apply hm_decl_represented_stack_sorted. }
+     eapply hm_decl_layout_sorted; [exact Layout| |exact TargetSort].
+     unfold frames, open_context_frames. apply hm_decl_represented_stack_sorted. }
   assert (EnvSame : forall x, In x (env_fv gamma) ->
     pi (names x) = mu (names x)).
-  { intros x X. unfold pi. rewrite Same by now apply EnvBound.
-    apply open_context_repair_fixed.
-    exact (hm_open_eigen_encode_sorted (TVar x)). }
-  assert (TypeSame : hm_open_eigen_encode_type T = Terms.instance pi target).
-  { change (Terms.instance mu target = Terms.instance pi target).
-    unfold pi. rewrite <- open_context_repair_instance
-      by apply encode_type_sorted.
-    rewrite (instance_same_below start _ _ target TargetBound Same).
-    symmetry. apply open_context_repair_fixed, hm_open_eigen_encode_sorted. }
+   { intros x X. unfold pi. rewrite Same by now apply EnvBound.
+     rewrite Params by exact X.
+     apply open_context_repair_fixed.
+     exact (hm_open_eigen_encode_sorted (TVar x)). }
+   destruct (hm_open_eigen_decode_type _
+     (open_context_repair_sorted (Terms.instance model target))) as [T Code].
+   exists T. split; [exact Code|].
+   assert (TypeSame : hm_open_eigen_encode_type T = Terms.instance pi target).
+   { rewrite <- Code. unfold pi.
+     rewrite <- open_context_repair_instance by exact TargetSort.
+     now rewrite (instance_same_below start _ _ target TargetBound Same). }
   assert (OwnerStack : hm_decl_cost_owner_stack hm_open_eigen_encode_type pi
     frames (map hm_cert_owner_scheme gamma)).
-  { unfold frames. apply hm_decl_represented_owner_stack; [exact Length|].
+   { unfold frames, open_context_frames.
+     apply hm_decl_represented_owner_stack; [exact Length|].
     intros s key Member. apply open_context_fact_ready.
     intros x X. apply EnvSame. unfold env_fv. apply in_flat_map.
     exists s. split; [now apply in_combine_l in Member|exact X]. }
@@ -297,6 +232,33 @@ Proof.
   intros x _. destruct (hm_open_eigen_decode_type _
     (open_context_repair_sorted (raw x))) as [A ECode].
   exists A. symmetry. exact ECode.
+Qed.
+
+(** Сортированный тип уже неподвижен при исправлении модели, поэтому
+    отражение сохраняет именно заявленный тип. *)
+Local Theorem open_context_ranked_complete :
+  forall gamma keys represented E T bound level height rank,
+  hm_decl_context_representation Cantor.of_nat gamma keys represented ->
+  ranked_uniform height rank bound level
+    (marked_solution_context hm_open_eigen_leaf
+      (marked_translate_context represented) ++
+      marked_solution_context hm_open_eigen_leaf
+        (marked_translate_context hm_context))
+    Empty_set closed_environment
+    (MGAtom hm_typeof
+      (args3 (encode_expr E) (hm_names keys) (hm_open_eigen_encode_type T))) ->
+  hm_has_type gamma E T.
+Proof.
+  intros gamma keys represented E T bound level height rank Rep Derivation.
+  destruct (open_context_ranked_repair gamma keys represented E
+    (encode_type Cantor.of_nat T) hm_open_eigen_leaf bound level height rank
+    Rep hm_open_eigen_leaf_scoped (fun _ _ => eq_refl)
+    (fun _ _ => eq_refl) (encode_type_sorted _ _ _) Derivation)
+    as [U [Eq Typed]].
+  change (open_context_repair_type (hm_open_eigen_encode_type T) =
+    hm_open_eigen_encode_type U) in Eq.
+  rewrite open_context_repair_fixed in Eq by apply hm_open_eigen_encode_sorted.
+  apply hm_open_eigen_encode_injective in Eq. now subst U.
 Qed.
 
 (** * Семантический мост для предоставленного лексического контекста
@@ -447,21 +409,6 @@ Proof.
       [exact Marked|exact (hm_decl_context_pointwise_sym _ _ ContextRel)|intros []].
 Qed.
 
-(** Для синтаксического терма всегда можно выбрать границу и уровень,
-    охватывающие все его свободные имена. *)
-Local Lemma open_context_term_bound : forall B (t : term B),
-  exists n l, formula_term_wf n l t.
-Proof.
-  intros B t. induction t as [x|x|x|c|a [n [l A]] b [m [k D]]].
-  - exists (S (fst x)), (snd x). simpl. lia.
-  - exists (S (fst x)), (snd x). simpl. lia.
-  - exists 0, 0. exact I.
-  - exists 0, 0. exact I.
-  - exists (Nat.max n m), (Nat.max l k). simpl. split.
-    + eapply formula_term_wf_mono; [| |exact A]; lia.
-    + eapply formula_term_wf_mono; [| |exact D]; lia.
-Qed.
-
 (** Канонические кадры схем имеют пустые окружения, поэтому конечный
     список кадров вместе со статической программой имеет общую границу. *)
 Local Lemma open_context_canonical_bound : forall names frames,
@@ -472,7 +419,7 @@ Proof.
   intros names frames. induction frames as [|[s key] rest [n [l Tail]]].
   - exists 0, 0. apply RuleTranslationContext.translate_context_wf.
     apply hm_raw_program_wf.
-  - destruct (open_context_term_bound Empty_set
+  - destruct (TermBinders.open_context_term_bound Empty_set
       (Con (Terms.EVar key) (lift_runtime (encode_type names (scheme_body s)))))
       as [m [k Body]].
     exists (Nat.max n m), (Nat.max l k).
@@ -483,6 +430,111 @@ Proof.
       cbn [binding_fact RuleFormulas.clause_wf].
       eapply formula_term_wf_mono; [| |exact Body]; lia.
     + eapply PureFormulas.context_wf_mono; [| |exact Tail]; lia.
+Qed.
+
+(** Несортированный результат доказательства не мешает существованию
+    типа. Для ремонта добавляется свежий символический порт: он читает
+    результат, но не изменяет ни одного имени предоставленных схем. *)
+Local Lemma open_context_ranked_typable :
+  forall gamma keys represented E raw bound level height rank,
+  hm_decl_context_representation Cantor.of_nat gamma keys represented ->
+  scoped_term level raw ->
+  ranked_uniform height rank bound level
+    (marked_solution_context hm_open_eigen_leaf
+      (marked_translate_context represented) ++
+      marked_solution_context hm_open_eigen_leaf
+        (marked_translate_context hm_context))
+    Empty_set closed_environment
+    (MGAtom hm_typeof (args3 (encode_expr E) (hm_names keys) raw)) ->
+  exists T, open_context_repair_type raw = hm_open_eigen_encode_type T /\
+    hm_has_type gamma E T.
+Proof.
+  intros gamma keys represented E raw bound level height rank Rep Scope D.
+  set (ids := map fst (hm_observed_frames_support
+    (open_context_frames gamma keys)) ++
+    map (fun x => fst (Cantor.of_nat x)) (env_fv gamma)).
+  set (slot := (open_ids_bound ids, level)).
+  set (model := fun x =>
+    if variable_eq_dec x slot then raw else hm_open_eigen_leaf x).
+  assert (Model : scoped_instance model).
+  { intros x. unfold model. destruct (variable_eq_dec x slot) as [->|Ne].
+    - exact Scope.
+    - apply hm_open_eigen_leaf_scoped. }
+  assert (Fresh : forall x, In (fst x) ids -> x <> slot).
+  { intros x H Eq. subst x.
+    pose proof (open_ids_bound_member ids _ H). simpl in *. lia. }
+  assert (Reads : forall x, In x (hm_observed_frames_support
+    (open_context_frames gamma keys)) -> hm_open_eigen_leaf x = model x).
+  { intros x X. unfold model. destruct (variable_eq_dec x slot); [|reflexivity].
+    exfalso. eapply Fresh; [|eassumption].
+    unfold ids. apply in_or_app. left. now apply in_map. }
+  assert (Params : forall x, In x (env_fv gamma) ->
+    model (Cantor.of_nat x) = hm_open_eigen_leaf (Cantor.of_nat x)).
+  { intros x X. unfold model.
+    destruct (variable_eq_dec (Cantor.of_nat x) slot); [|reflexivity].
+    exfalso. eapply Fresh; [|eassumption].
+    unfold ids. apply in_or_app. right. apply in_map_iff.
+    exists x. auto. }
+  assert (Read : Terms.instance model (LVar slot) = raw).
+  { change ((if variable_eq_dec slot slot then raw
+      else hm_open_eigen_leaf slot) = raw).
+    destruct (variable_eq_dec slot slot); congruence. }
+  rewrite <- Read in D.
+  destruct (open_context_ranked_repair gamma keys represented E (LVar slot)
+    model bound level height rank Rep Model Reads Params ltac:(constructor) D)
+    as [T [Code Typed]].
+  rewrite Read in Code. now exists T.
+Qed.
+
+(** Общезначимый сырой результат уже свидетельствует о существовании
+    декларативного типа. Сорт самого результата не является предпосылкой:
+    исправление применяется только к типовым портам сертификата и не
+    уточняет ни предоставленные схемы, ни выражение. *)
+Theorem hm_open_context_raw_typable :
+  forall local (env e t : runtime_term) rho gamma E keys level s,
+  hm_open_context_representation rho env local gamma keys ->
+  Terms.instance rho e = encode_expr E ->
+  RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
+    (typeof e env t) s ->
+  scoped_instance rho ->
+  open_solution_valid
+    (RuleTranslationContext.translate_context (local ++ hm_context))
+    closed_environment (RuleTranslation.translate_goal (typeof e env t)) rho ->
+  exists T, open_context_repair_type (Terms.instance rho t) =
+    hm_open_eigen_encode_type T /\ hm_has_type gamma E T.
+Proof.
+  intros local env e t rho gamma E keys level s
+    [Env [represented [Rep Rel]]] Expr Root Scoped Valid.
+  destruct (ranked_wide_semantic_source Empty_set (local ++ hm_context)
+    closed_environment level (typeof e env t) s rho Root Scoped Valid)
+    as [bound [height [rank [_ D]]]].
+  pose proof (RuleSearchBridge.rule_leaf_wf_translate _ _ _ _ _ _ Root)
+    as [_ [_ [_ Goal]]].
+  assert (Scope : scoped_term level (Terms.instance rho t)).
+  { apply instance_scoped; [exact Scoped|].
+    assert (WF : proof_term (next_id s) level t).
+    { apply open_runtime_formula_wf_reverse.
+      cbn [typeof RuleTranslation.translate_goal args3 goal_wf formula_term_wf]
+        in Goal.
+      tauto. }
+    exact (proj2 WF). }
+  cbn [typeof marked_translate_goal marked_solution_goal args3 solution_term]
+    in D.
+  rewrite !solution_term_runtime, Env, Expr in D.
+  pose proof (open_context_program_pointwise rho local represented Rel)
+    as ContextRel.
+  assert (App : marked_solution_context rho
+    (marked_translate_context (local ++ hm_context)) =
+    marked_solution_context rho (marked_translate_context local) ++
+    marked_solution_context rho (marked_translate_context hm_context)).
+  { unfold marked_solution_context, marked_translate_context.
+    now rewrite !map_app. }
+  rewrite App in D.
+  unfold marked_solution_context, marked_translate_context in ContextRel.
+  rewrite !map_app in ContextRel.
+  eapply open_context_ranked_typable; [exact Rep|exact Scope|].
+  eapply (proj1 ranked_uniform_pointwise_mutual);
+    [exact D|exact ContextRel|intros []].
 Qed.
 
 (** Для произвольных трёх входных термов общезначимость единого экземпляра
@@ -518,7 +570,7 @@ Proof.
   pose proof (open_rectangle_solution_context_wf _ _ _ _
     hm_open_eigen_leaf_scoped CanonicalWF) as EigenWF.
   set (bound := open_rectangle_bound n l hm_open_eigen_leaf) in EigenWF.
-  destruct (open_context_term_bound Empty_set
+  destruct (TermBinders.open_context_term_bound Empty_set
     (args3 (Terms.instance rho e) (hm_names keys) (hm_open_eigen_encode_type T)))
     as [m [k GoalWF]].
   eapply (open_context_bounded_equivalence local env e t rho gamma T

@@ -14,8 +14,7 @@ Require Import Terms Pure.PureFormulas Unification.Unification
   HM.Declarative.HMDeclarativeContext HM.Declarative.HMDeclarativeContextPoly
   HM.Declarative.HMDeclarativeTypeEncoding
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
-  HM.Declarative.Completeness.HMDeclarativeCompletenessCommon
+  HM.Declarative.Completeness.HMDeclarativeCompletenessPrincipal
   Rule.Reduction.Ranked.RuleReductionRankedUniform
   Rule.Derived.RuleDerivedTelescope Rule.Derived.RuleDerivedWitnesses.
 Require Rule.Preparation.RulePreparationSymbolicGeneralization.
@@ -906,10 +905,11 @@ Definition hm_decl_cert_env (caps : list hm_decl_cert_capability)
     forall t, hm_decl_cert_accepts cap t ->
       HMDeclarativeSyntax.instance scheme t) caps g.
 
-(** Сворачивание конечного дерева не добавляет аксиом и не предполагает
-    типизации RHS: она получается индуктивно для каждого сохранённого
-    использования. Общая принципиальная теорема выбирает один вывод RHS
-    и одну схему, покрывающую все запрошенные типы одновременно. *)
+(** Свёртка типизирует RHS индуктивно для каждого сохранённого
+    использования. Для непустого списка уже типизированных обращений
+    [hm_decl_finite_common_generalization] даёт один главный тип RHS:
+    его схема покрывает все обращения. Эта обёртка опирается на W,
+    а W не использует свёртку сертификата. *)
 Theorem hm_decl_certificate_fold :
   forall caps e t, hm_decl_type_certificate caps e t ->
   forall g, hm_decl_cert_env caps g -> hm_has_type g e t.

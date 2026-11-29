@@ -3,7 +3,7 @@ Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Unification.Unification
   Unification.UnificationSoundness Unification.UnificationCompleteness
-  Unification.UnificationTermination HM.Constraints.HMConstraintsPrincipalSolution
+  Unification.UnificationTermination Unification.UnificationPrincipalSolution
   Rule.Reduction.Symbolic.RuleReductionSymbolicMGU
   Rule.Search.Completeness.RuleSearchCompletenessGuidedInvariant.
 Require Rule.Preparation.RulePreparationSymbolicInterface.
@@ -50,38 +50,6 @@ Proof.
   exact Model.
 Qed.
 
-(** Каждый конечный runtime-терм имеет конечную границу идентификаторов;
-    это относится ко всей алгебре FOHH, а не только к типам HM. *)
-Lemma hm_local_runtime_has_bound :
-    forall t : runtime_term, exists limit, ids_below limit t.
-Proof.
-  induction t as [x|x|x|c|a [na A] b [nb B]].
-  - exists (S (fst x)). unfold ids_below. simpl. intros i [E|[]]. lia.
-  - exists (S (fst x)). unfold ids_below. simpl. intros i [E|[]]. lia.
-  - destruct x.
-  - exists 0. unfold ids_below. simpl. intros i [].
-  - exists (Nat.max na nb). unfold ids_below in *.
-    simpl. intros i Member. apply in_app_or in Member.
-    destruct Member; [specialize (A i H)|specialize (B i H)]; lia.
-Qed.
-
-(** Конечная система и заранее заданная граница допускают общую большую
-    границу; это свойство синтаксиса не предполагает существования модели. *)
-Lemma hm_local_equations_choose_bound :
-    forall work base, exists limit,
-      base <= limit /\ equations_below limit work.
-Proof.
-  induction work as [|[a b] work IH]; intros base.
-  - exists base. split; [lia|constructor].
-  - destruct (hm_local_runtime_has_bound a) as [na A].
-    destruct (hm_local_runtime_has_bound b) as [nb B].
-    destruct (IH (Nat.max base (Nat.max na nb))) as [limit [Bound Work]].
-    exists limit. split; [lia|]. constructor; [|exact Work].
-    split.
-    + eapply (ids_below_mono na limit); [lia|exact A].
-    + eapply (ids_below_mono nb limit); [lia|exact B].
-Qed.
-
 (** Если граница системы не меньше границы входа и выделенных имён, образы
     всех имён ниже неё ограничены этой границей. Каноничность фиксирует
     имена за старой границей; значения внешней модели не ограничиваются. *)
@@ -107,7 +75,7 @@ Theorem hm_local_choose_constraint_bound :
       forall x, fst x < old + n -> ids_below limit (alpha x).
 Proof.
   intros work old n alpha Canon.
-  destruct (hm_local_equations_choose_bound work (old + n))
+  destruct (equations_choose_bound work (old + n))
     as [limit [Bound Work]].
   exists limit. split; [exact Bound|]. split; [exact Work|].
   intros x X.

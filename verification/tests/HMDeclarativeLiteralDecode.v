@@ -3,10 +3,10 @@ Require Import Terms Unification.Unification HM.Program.HMProgram
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeSubstitution
   HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecode
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsRelative
+  tests.HMDeclarativeCompletenessConstraintsRelative
   HM.Declarative.HMDeclarativeTypeEncoding HM.Declarative.HMDeclarativeContext
-  HM.Declarative.Completeness.Decode.HMDeclarativeCompletenessDecodeInstance
-  HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsPrincipal
+  HM.Declarative.HMDeclarativeTypeCodec
+  tests.HMDeclarativeCompletenessConstraintsPrincipal
   Pure.PureFormulas HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack
   HM.Constraints.HMConstraintsExtraction HM.Constraints.HMConstraintsLayout
   HM.Constraints.HMConstraintsObservation HM.Constraints.HMConstraintsCanonical

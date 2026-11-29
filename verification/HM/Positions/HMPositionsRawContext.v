@@ -11,6 +11,9 @@ Require Rule.RuleFormulas.
 Require Rule.Preparation.RulePreparationSymbolic.
 Require Import Substitution.SubstitutionCanonical.
 
+(** Корректность исходной программы доказывается рядом с её определением. *)
+Export HMProgram (hm_raw_program_wf).
+
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
 Module SG := RulePreparationSymbolicGeneralization.
@@ -250,25 +253,6 @@ Proof.
     eapply hm_raw_symbolic_prepare_match_wf; eauto.
   - eapply (proj2 RF.formulas_wf_mono) with (n := old + n) (k := level);
       [lia|lia|exact Open].
-Qed.
-
-(** Начальная программа корректна на любой границе и уровне: её свободные
-    термы отсутствуют, а все окружения замыканий пусты. *)
-Lemma hm_raw_program_wf : forall old level,
-    RF.context_wf old level hm_context.
-Proof.
-  intros old level.
-  unfold RF.context_wf, hm_context.
-  apply Forall_forall. intros c Member.
-  apply in_map_iff in Member. destruct Member as [d [Equal Member]].
-  subst c. split; [intros []|]. simpl.
-  unfold hm_program in Member. simpl in Member.
-  repeat destruct Member as [Equal|Member]; try contradiction; subst d;
-    cbn [type_int type_bool type_var type_lam type_app type_pair type_let
-      lookup_zero lookup_succ RF.goal_wf RF.clause_wf
-      PureFormulas.formula_term_wf lookup binding typeof binding_fact
-      args3 hzero hsucc hcons hint hbool hvar hlam happ hpair hlet
-      tint tbool tarrow tpair v0 v1 v2 v3 v4 v5 v6]; intuition.
 Qed.
 
 (** Каждый индексированный переход сохраняет корректность полного сырого

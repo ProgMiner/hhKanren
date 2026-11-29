@@ -182,6 +182,20 @@ Lemma store_model_restrict : forall rho s out,
     lookup_extends s out -> store_model rho out -> store_model rho s.
 Proof. unfold lookup_extends, store_model; eauto. Qed.
 
+(** Наблюдаемый терм имеет один и тот же образ в любой модели хранилища.
+    Сам терм может быть логической переменной [LVar]. *)
+Definition state_observes (s : state) (t u : runtime_term) : Prop :=
+  forall rho, store_model rho (store s) -> instance rho t = u.
+
+(** Наблюдение наследуется при расширении хранилища. *)
+Lemma state_observes_extend : forall s mid t u,
+  lookup_extends (store s) (store mid) ->
+  state_observes s t u -> state_observes mid t u.
+Proof.
+  intros s mid t u X H rho M.
+  apply H. eapply store_model_restrict; eassumption.
+Qed.
+
 (** При свежем ключе модель обновления эквивалентна старой модели и новому
     уравнению; обратное направление разбирает равенство ключей. *)
 Lemma store_model_cons : forall rho x t s,

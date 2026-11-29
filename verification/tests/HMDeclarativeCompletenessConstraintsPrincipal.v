@@ -2,7 +2,7 @@ From Stdlib Require Import List.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Unification.Unification
-  HM.Program.HMProgram HM.Constraints.HMConstraintsPrincipalSolution
+  HM.Program.HMProgram Unification.UnificationPrincipalSolution
   HM.Constraints.HMConstraintsLocalPrincipal
   Pure.PureFormulas HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay
   HM.Lexical.HMLexicalStack HM.Constraints.HMConstraintsExtraction
@@ -13,7 +13,7 @@ Require Import Terms Store Substitution.Substitution
   HM.Declarative.Completeness.Constraints.HMDeclarativeCompletenessConstraintsLayout
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 
-(** * Отражение сорта принципиального решения
+(** * Историческая проверка отражения сорта принципиального решения
 
     Исправленная модель той же системы факторизуется через
     принципиальную. Поскольку остаток не меняет жёсткие конструкторы,
@@ -109,7 +109,7 @@ Theorem hm_decl_empty_store_sorted_principal :
           rho x = Terms.instance residual (sigma x)).
 Proof.
   intros work base Work [rho [Scoped Model]].
-  destruct (hm_local_equations_choose_bound work base) as [bound [Base Below]].
+  destruct (equations_choose_bound work base) as [bound [Base Below]].
   set (s := {| store := StoreImpl.empty; next_id := bound |}).
   assert (Fresh : fresh_state s).
   { intros x t Lookup. simpl in Lookup.
