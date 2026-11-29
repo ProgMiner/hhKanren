@@ -1,0 +1,79 @@
+name: Verification and documentation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: rocq/rocq-prover:9.1.1
+      # The hosted runner mounts a workspace owned by a different UID.
+      options: --user 0
+    env:
+      # GitHub Actions changes HOME for container jobs.
+      OPAMROOT: /home/rocq/.opam
+      OPAMROOTISOK: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          if ! command -v python3 >/dev/null; then
+            apt-get update
+            apt-get install -y --no-install-recommends python3
+          fi
+          # The Makefile uses coqc, coqdep, and other compatibility commands.
+          opam install --yes coq-core.9.1.1
+
+      - name: Build verification (make all)
+        run: opam exec -- make -C verification -j"$(nproc)" all
+
+      - name: Check verification tests (make tests)
+        run: opam exec -- make -C verification -j"$(nproc)" tests
+
+      - name: Test the extracted executors
+        run: opam exec -- make -C verification -j"$(nproc)" extraction-smoke extraction extraction-w
+
+      - name: Run Python tests and compare the executors
+        working-directory: python
+        env:
+          HHKANREN_EXTRACTED: ../verification/.extracted/hhkanren
+          HHKANREN_EXTRACTED_W: ../verification/.extracted/hmw
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: opam exec -- python3 -m unittest discover -v
+
+      - name: Build documentation (make docs)
+        run: opam exec -- make -C verification -j"$(nproc)" docs
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: verification/docs
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
