@@ -21,7 +21,7 @@ jobs:
       OPAMROOT: /home/rocq/.opam
       OPAMROOTISOK: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -55,7 +55,7 @@ jobs:
         run: opam exec -- make -C verification -j"$(nproc)" docs
 
       - name: Upload verification documentation
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: verification-docs
           path: verification/docs
@@ -66,7 +66,7 @@ jobs:
     timeout-minutes: 20
     container: texlive/texlive:TL2025-historic
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -80,15 +80,41 @@ jobs:
         run: make -C article
 
       - name: Upload article PDF
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: article-pdf
           path: article/article.pdf
           if-no-files-found: error
 
-  deploy:
+  package_pages:
     needs: [verify, article]
     if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download verification documentation
+        uses: actions/download-artifact@v8
+        with:
+          name: verification-docs
+          path: _site
+
+      - name: Download article PDF
+        uses: actions/download-artifact@v8
+        with:
+          name: article-pdf
+          path: article-output
+
+      - name: Add article to Pages site
+        run: install -m 644 article-output/article.pdf _site/hm_inference_inhabitation.pdf
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    # Artifact listing can lag behind upload in the same job.
+    # https://github.com/actions/deploy-pages/issues/451
+    needs: package_pages
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -100,26 +126,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Download verification documentation
-        uses: actions/download-artifact@v4
-        with:
-          name: verification-docs
-          path: _site
-
-      - name: Download article PDF
-        uses: actions/download-artifact@v4
-        with:
-          name: article-pdf
-          path: article-output
-
-      - name: Add article to Pages site
-        run: install -m 644 article-output/article.pdf _site/hm_inference_inhabitation.pdf
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
