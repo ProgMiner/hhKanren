@@ -5,7 +5,10 @@ AI-first исследование расширения miniKanren на осно�
 типизации системы Хиндли-Милнера с полиморфным `let`, поддерживающее проверку, вывод
 и население типов.
 
+[Статья (PDF)](https://progminer.github.io/hhKanren/hm_inference_inhabitation.pdf)
+
 Структура:
+- `article/` — исходники статьи и [инструкция по сборке](article/README.md)
 - `python/` — deep embedded реализация на python с тестами
 - `verification/` — формальная верификация всей реализации (безотносительно Python-кода)
 

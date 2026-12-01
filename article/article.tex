@@ -1,0 +1,109 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+\defaultfontfeatures{Ligatures=TeX}
+\setmainfont{Liberation Serif}
+\newfontfamily\cyrillicfont{Liberation Serif}
+\setsansfont{Liberation Sans}
+\newfontfamily\cyrillicfontsf{Liberation Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.79]
+\newfontfamily\cyrillicfonttt{DejaVu Sans Mono}[Scale=0.79]
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[a4paper,top=23mm,bottom=24mm,left=25mm,right=25mm,headheight=14pt,headsep=8mm]{geometry}
+\usepackage{microtype,booktabs,tabularx,longtable,array,enumitem}
+\usepackage{graphicx,tikz,needspace}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xurl}
+\usepackage[unicode,colorlinks=true,linkcolor=black,citecolor=black,urlcolor=black,bookmarksnumbered=true]{hyperref}
+\usepackage{bookmark,fancyhdr,caption}
+\captionsetup{font=small,labelfont=bf}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlength{\parindent}{1.3em}
+\setlength{\parskip}{2pt}
+\setlength{\emergencystretch}{1.8em}
+\linespread{1.035}
+\setlist{topsep=4pt,itemsep=2pt,parsep=0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Вывод и население типов Хиндли--Милнера в miniKanren}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.25pt}
+\newtheorem{theorem}{Теорема}[section]
+\newtheorem{proposition}[theorem]{Утверждение}
+\newtheorem{lemma}[theorem]{Лемма}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Определение}
+\newtheorem{example}[theorem]{Пример}
+\theoremstyle{remark}
+\newtheorem*{remark}{Замечание}
+\newcommand{\HH}{\mathrm{FOHH}}
+\newcommand{\HM}{\mathrm{HM}}
+\newcommand{\FV}{\operatorname{FV}}
+\newcommand{\FL}{\operatorname{FL}}
+\newcommand{\lev}{\operatorname{lev}}
+\newcommand{\id}{\operatorname{id}}
+\newcommand{\Gen}{\operatorname{Gen}}
+\newcommand{\Rep}{\operatorname{Rep}}
+\newcommand{\Scope}{\operatorname{Scoped}}
+\newcommand{\ruleop}{\mathsf{rule}}
+\newcommand{\tyof}{\mathsf{typeof}}
+\newcommand{\bind}{\mathsf{binding}}
+\newcommand{\encode}[1]{\ulcorner #1\urcorner}
+\newcommand{\trans}[1]{\mathopen{[\![}#1\mathclose{]\!]}}
+\newcommand{\src}[2]{\href{https://github.com/ProgMiner/hhKanren/blob/141271ec334cd088f11d98c8b685fc64369372f5/verification/#1}{#2}}
+\hypersetup{pdftitle={Вывод и население типов Хиндли--Милнера в miniKanren с локальным обобщением},pdfsubject={Relational Hindley--Milner type inference and inhabitation, local generalization, completeness},pdfkeywords={miniKanren, Hindley-Milner, type inference, type inhabitation, FOHH, rule, Rocq}}
+\title{\bfseries Вывод и население типов Хиндли--Милнера\protect\\ в miniKanren с локальным обобщением}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+\vspace{-2em}
+\begin{abstract}
+Рассматривается задача реализации вывода и населения типов
+Хиндли--Милнера в чистом реляционном стиле miniKanren. Требуется
+задать одно отношение, которое по выражению находит его тип,
+а по типу порождает выражения, включая программы с полиморфным
+\(\mathsf{let}\). Мы предлагаем решение на основе расширения
+логического языка наследственными формулами Харропа первого порядка
+и конструкцией локального обобщения \(\ruleop\). В каждой выбранной
+ветви тип правой части связывания выводится один раз и переиспользуется
+через полиморфное локальное правило. Для корректно представленных
+открытых запросов доказывается эквивалентность отношения независимой
+декларативной системе типов; тем самым обосновываются как вывод,
+так и население типов. При дополнительных предпосылках нормальная
+форма единственного ответа фиксированного запроса совпадает с главным
+типом алгоритма W с точностью до переименования. Для доказательства
+исправляется известная схема обобщения, не защищавшая захваченные
+параметры закона, и строится направляющий инвариант полноты поиска.
+Его реализация для HM использует главные решения конечных ограничений,
+кодирование молодых имён и локальное восстановление свидетелей.
+Корректность и полнота связывают фактические ответы с семантикой
+Крипке; завершение перечисления не предполагается. Основные результаты
+формализованы в Rocq.
+\end{abstract}
+\noindent\textbf{Ключевые слова:} miniKanren; Хиндли--Милнер; вывод типов;
+население типов; полиморфизм; локальное обобщение; полнота поиска.
+
+\input{sections/introduction}
+\input{sections/program}
+\input{sections/foundations}
+\input{sections/rule}
+\input{sections/proof}
+\input{sections/hm_invariant}
+\input{sections/declarative}
+\input{sections/related}
+\input{sections/conclusion}
+\input{sections/artifact}
+
+\begingroup\footnotesize
+\setlength{\bibsep}{3pt}
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+\endgroup
+\end{document}

@@ -54,14 +54,40 @@ jobs:
       - name: Build documentation (make docs)
         run: opam exec -- make -C verification -j"$(nproc)" docs
 
-      - name: Upload Pages artifact
-        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload verification documentation
+        uses: actions/upload-artifact@v4
         with:
+          name: verification-docs
           path: verification/docs
+          if-no-files-found: error
+
+  article:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: texlive/texlive:TL2025-historic
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install article fonts
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            fonts-liberation fonts-dejavu-core
+
+      - name: Build article PDF
+        run: make -C article
+
+      - name: Upload article PDF
+        uses: actions/upload-artifact@v4
+        with:
+          name: article-pdf
+          path: article/article.pdf
+          if-no-files-found: error
 
   deploy:
-    needs: verify
+    needs: [verify, article]
     if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
     runs-on: ubuntu-24.04
     permissions:
@@ -74,6 +100,26 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Download verification documentation
+        uses: actions/download-artifact@v4
+        with:
+          name: verification-docs
+          path: _site
+
+      - name: Download article PDF
+        uses: actions/download-artifact@v4
+        with:
+          name: article-pdf
+          path: article-output
+
+      - name: Add article to Pages site
+        run: install -m 644 article-output/article.pdf _site/hm_inference_inhabitation.pdf
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

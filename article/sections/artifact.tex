@@ -1,0 +1,70 @@
+\appendix
+\section{Формализация и воспроизводимость}
+\label{app:artifact}
+
+Основные определения и теоремы формализованы в Rocq.
+Артефакт hhKanren~\cite{hhKanren} включает чистую и расширенную
+семантику, унификацию с уровнями, потоковый поиск, программу HM,
+независимую декларативную типизацию и алгоритм W. Настоящему
+изложению соответствует ревизия
+\begin{center}\small
+\href{https://github.com/ProgMiner/hhKanren/tree/141271ec334cd088f11d98c8b685fc64369372f5}{\texttt{141271ec334cd088f11d98c8b685fc64369372f5}}.
+\end{center}
+Для неё доступен
+\href{https://github.com/ProgMiner/hhKanren/actions/runs/46313091052}{протокол успешной автоматической сборки}
+на Rocq~9.1.1, включая проверку доказательств, экстракцию
+и тестирование исполнителей. Точки входа в формализацию
+приведены в таблице~\ref{tab:formal-map}; ссылки фиксируют
+ту же ревизию.
+
+\begingroup\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{0.32\textwidth}L{0.64\textwidth}@{}}
+\caption{Соответствие основных результатов формализации}
+\label{tab:formal-map}\\
+\toprule
+Результат & Формальная точка входа \\
+\midrule\endfirsthead
+\multicolumn{2}{l}{\small Таблица~\thetable\ (продолжение)}\\
+\toprule Результат & Формальная точка входа \\
+\midrule\endhead
+\bottomrule\endfoot
+Исправленное обобщение, формулы~\eqref{eq:captured}--\eqref{eq:derived} &
+\src{Rule/Preparation/RulePreparationDerive.v}{\nolinkurl{derive}}.\\
+Корректность ответов, теорема~\ref{thm:rule-sound} &
+\src{Rule/Search/RuleSearchSoundness.v}{\nolinkurl{rule_execution_semantic_sound}}.\\
+Полнота чистого поиска, теорема~\ref{thm:pure-complete} &
+\src{Pure/Search/PureSearchCompleteness.v}{\nolinkurl{pure_search_completeness}}.\\
+Направляющий контракт и условная полнота, теорема~\ref{thm:rule-complete} &
+\src{Rule/Search/Completeness/RuleSearchCompletenessGuidedInvariant.v}{\nolinkurl{guided_indexed_local_rule_for}};
+\src{Rule/Search/Completeness/RuleSearchCompleteness.v}{\nolinkurl{guided_indexed_kripke_completeness}}.\\
+Конечное кодирование и локальные свидетели, лемма~\ref{lem:local-witnesses} &
+\src{HM/Cover/HMCoverEncoding.v}{\nolinkurl{hm_cover_decode_encode}};
+\src{HM/Cover/HMCoverResidual.v}{\nolinkurl{hm_cover_principal_local_vector}}.\\
+Покрытие продолжения и протокол HM, теорема~\ref{thm:hm-guidance} &
+\src{HM/Cover/HMCoverFinal.v}{\nolinkurl{hm_cover_let_ranked_continuation_final}};
+\src{HM/Invariant/HMInvariantOpenEnv.v}{\nolinkurl{hm_open_env_family_protocol}}.\\
+Открытая декларативная эквивалентность, теорема~\ref{thm:hm-open-equivalence} &
+\src{HM/Declarative/HMDeclarativeEquivalence.v}{\nolinkurl{hm_open_context_instance_iff_answer}}.\\
+Множество ответов и главный тип, теорема~\ref{thm:w-answer} &
+\src{HM/W/HMWPrincipalAnswer.v}{\nolinkurl{hm_w_fixed_query_answer_set}};
+\src{HM/W/HMWPrincipalAnswer.v}{\nolinkurl{hm_w_fixed_query_principal_answer}}.\\
+\end{longtable}
+\endgroup
+
+Формальная гарантия относится к определениям операционной
+семантики и вычислимым компонентам, из которых извлекается
+исполнитель на OCaml. Реализация на Python служит отдельным
+исполняемым вариантом; её сопоставление с извлечённой
+реализацией выполняется дифференциальными тестами.
+Теорема о полном соответствии произвольного выполнения
+Python-кода формальной модели не предполагается.
+
+Печатные формулировки группируют структурные предпосылки
+под условиями корректности листа, допустимости подстановок
+и представимости кадров. В машинных утверждениях эти
+предпосылки выписаны раздельно. Их сохранение существенно
+для открытых запросов и для разграничения общих теорем
+и более узкого результата о фиксированном запросе W.
+
