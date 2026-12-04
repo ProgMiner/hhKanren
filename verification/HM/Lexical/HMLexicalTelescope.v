@@ -16,10 +16,6 @@ Module SC := RuleSearchCompletenessSymbolic.
 
 (** * Открытие заключения [binding] под телескопом [rule] *)
 
-(** Имя внешнего окружения, поднятое через все связующие телескопа. *)
-Definition hm_telescope_outer {B} (n : nat) : B -> RF.binders n B :=
-  RF.binders_outer n.
-
 (** Открытие произвольного числа имён не меняет внешнее имя ключа
     заключения. Тип может зависеть от любых открываемых имён и открывается
     с произвольными runtime-термами, включая значение по умолчанию. *)
@@ -27,15 +23,15 @@ Lemma hm_telescope_open_binding :
     forall n B (b : B) (typ : term (RF.binders n B)) dflt ts,
     exists typ' : term B,
       RI.open_telescope_clause dflt ts n
-        (binding_fact (BVar (hm_telescope_outer n b)) typ) =
+        (binding_fact (BVar (RuleFormulas.binders_outer n b)) typ) =
       binding_fact (BVar b) typ'.
 Proof.
   induction n as [|n IH]; intros B b typ dflt ts.
   - exists typ. reflexivity.
-  - cbn [RI.open_telescope_clause hm_telescope_outer RF.binders_outer].
+  - cbn [RI.open_layers RuleFormulas.binders_outer].
     change (exists typ' : term B,
       RI.open_telescope_clause dflt (tl ts) n
-        (binding_fact (BVar (hm_telescope_outer n b))
+      (binding_fact (BVar (RuleFormulas.binders_outer n b))
           (RI.rename_open_term (fun x => x) (hd dflt ts) typ)) =
       binding_fact (BVar b) typ').
     apply IH.
@@ -49,7 +45,7 @@ Lemma hm_prepare_open_binding :
       (a : RF.goal (RF.binders n B)) b
       (typ : term (RF.binders n B)) vs a' d' matching,
     RulePreparationSymbolic.symbolic_prepare old level alpha env q n a
-      (binding_fact (BVar (hm_telescope_outer n b)) typ) =
+      (binding_fact (BVar (RuleFormulas.binders_outer n b)) typ) =
         Some (vs, a', d', matching) ->
     exists typ' : term B, d' = binding_fact (BVar b) typ'.
 Proof.
@@ -79,7 +75,7 @@ Theorem hm_prepared_binding_derived_lexical :
       key theta beta ctx,
     env b = EVar key ->
     RulePreparationSymbolic.symbolic_prepare old level alpha env q n a
-      (binding_fact (BVar (hm_telescope_outer n b)) typ) =
+      (binding_fact (BVar (RuleFormulas.binders_outer n b)) typ) =
         Some (vs, a', d', matching) ->
     hm_lexical_fact_tree key (solution_environment beta env)
       (marked_solution_clause beta (marked_translate_clause

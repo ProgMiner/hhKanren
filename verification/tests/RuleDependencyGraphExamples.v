@@ -508,12 +508,10 @@ Proof.
   split.
   - intros matching a d vs. apply dependency_derived_support_stable.
     intros x InQuery. unfold dependency_duplicate_query in InQuery.
-    cbn [SG.symbolic_goal_support SG.symbolic_term_support
-      term_logical_support] in InQuery.
+      cbn [RuleSupport.goal_support_by term_fold] in InQuery.
     destruct InQuery as [<-|[]].
     unfold SG.symbolic_context_support, dependency_duplicate_guard.
-    cbn [flat_map SG.symbolic_clause_support SG.symbolic_term_support
-      term_logical_support]. simpl. tauto.
+      cbn [flat_map RuleSupport.clause_support_by term_fold]. simpl. tauto.
   - vm_compute. auto.
 Qed.
 
@@ -544,7 +542,7 @@ Proof.
   - unfold dependency_duplicate_query_fact,
       RuleTranslationContext.translate_closure. simpl.
     eapply DOB_forall with (witness := LVar (0, 0)).
-    + unfold runtime_wf, proof_term, ids_below. simpl.
+    + unfold proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; auto|auto].
     + apply DOB_fact. reflexivity.
 Qed.
@@ -572,13 +570,11 @@ Proof.
   split; [reflexivity|]. split.
   - intros matching a d vs. apply dependency_derived_support_stable.
     intros x InQuery. unfold dependency_duplicate_query in InQuery.
-    cbn [SG.symbolic_goal_support SG.symbolic_term_support
-      term_logical_support] in InQuery.
+      cbn [RuleSupport.goal_support_by term_fold] in InQuery.
     destruct InQuery as [<-|[]].
     unfold SG.symbolic_context_support, dependency_duplicate_guard_program,
       dependency_duplicate_guard, dependency_duplicate_query_fact.
-    cbn [flat_map SG.symbolic_clause_support SG.symbolic_term_support
-      term_logical_support]. simpl. tauto.
+      cbn [flat_map RuleSupport.clause_support_by term_fold]. simpl. tauto.
   - vm_compute. auto.
 Qed.
 
@@ -770,8 +766,8 @@ Proof.
   inversion Prepare; subst vs a' d' matching.
   cbn zeta.
   unfold SG.symbolic_derived.
-  cbn [SG.symbolic_goal_support SG.symbolic_clause_support
-    SG.symbolic_term_support SG.symbolic_context_support SG.RD.list_minus].
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+       Terms.term_fold SG.symbolic_context_support Utils.list_minus].
   cbn [RuleTranslation.translate_clause solution_context solution_closure
     solution_goal solution_term].
   eapply U_atom; [now left|].
@@ -1014,22 +1010,10 @@ Proof.
   apply U_or_l. repeat (apply U_and; [constructor|]). constructor.
 Qed.
 
-(** Подготовка использует фактический полный matcher и тот же конкретный
-    результат сопоставления, что и исходный пример. *)
-Lemma dependency_long_symbolic_prepare :
-  symbolic_prepare 0 0 (fun x => LVar x) closed_environment
-    DGLex.lexical_query 1 DGLex.lexical_premise DGLex.lexical_conclusion =
-  Some ([(0, 0)], DGLex.lexical_open_premise, DGLex.lexical_open_conclusion,
-    DGLex.lexical_matching).
-Proof. exact DGLex.lexical_inner_prepare. Qed.
+(** Изменилось только продолжение: подготовка и производная по-прежнему
+    вычисляются по [DGLex.lexical_inner_prepare] и
+    [DGLex.lexical_inner_derived]. *)
 
-(** Точная символическая производная данного полного matcher — [1(0)]. *)
-Lemma dependency_long_exact_derived :
-  SG.symbolic_derived (fun x => LVar x)
-    (fun x => StoreImpl.lookup x DGLex.lexical_matching) closed_environment
-    DGLex.lexical_query DGLex.lexical_open_premise DGLex.lexical_open_conclusion
-    [(0, 0)] DGLex.lexical_program = RF.DAtom 1 (Cst 0).
-Proof. exact DGLex.lexical_inner_derived. Qed.
 (** С законом короткий исходный вывод выбирает правую альтернативу:
     закон специализируется на [1], а программный факт доказывает посылку. *)
 Lemma dependency_long_source_continuation_height :
@@ -1159,8 +1143,10 @@ Lemma dependency_long_empty_norm_term :
   forall (S : store_normalizes StoreImpl.empty) B (t : term B),
   DGRP.norm_term StoreImpl.empty S t = t.
 Proof.
-  intros S B t. induction t as [x|x|b|c|a IHa b IHb]; cbn [DGRP.norm_term].
-  - unfold DGRP.norm_var. rewrite dependency_long_empty_normal_form. reflexivity.
+   intros S B t. induction t as [x|x|b|c|a IHa b IHb];
+     cbn [Terms.solution_term].
+  - unfold normal_substitution.
+    rewrite dependency_long_empty_normal_form. reflexivity.
   - reflexivity.
   - reflexivity.
   - reflexivity.
@@ -1179,10 +1165,14 @@ Lemma dependency_long_actual_prepare :
 Proof.
   assert (Alloc : DGRP.allocate_fresh 0 1 dependency_rank_state =
     ([(0, 0)], dependency_long_prepared_state)) by reflexivity.
-  assert (OpenA : RuleInstantiation.open_telescope_goal (B := Empty_set) (Cst 0)
+  assert (OpenA :
+    RuleInstantiation.open_layers RF.goal (@RuleInstantiation.open_goal)
+      (B := Empty_set) (Cst 0)
     [LVar (0, 0)] 1 DGLex.lexical_premise = DGLex.lexical_open_premise)
     by reflexivity.
-  assert (OpenD : RuleInstantiation.open_telescope_clause (B := Empty_set) (Cst 0)
+  assert (OpenD :
+    RuleInstantiation.open_layers RF.clause (@RuleInstantiation.open_clause)
+      (B := Empty_set) (Cst 0)
     [LVar (0, 0)] 1 DGLex.lexical_conclusion = DGLex.lexical_open_conclusion)
     by reflexivity.
   unfold DGRP.prepare. rewrite Alloc. cbn [map]. rewrite OpenA, OpenD.
@@ -1190,7 +1180,8 @@ Proof.
     DGLex.lexical_query, DGLex.lexical_open_premise,
     DGLex.lexical_open_conclusion, DGLex.lexical_matching in *.
   cbn [store]. unfold DGRP.match_closed_goals.
-  cbn [DGRP.close_goal DGRP.subst_binders_goal DGRP.subst_binders_term DGRP.norm_goal].
+     cbn [DGRP.close_goal DGRP.subst_binders_goal Terms.term_fold
+     RuleInstantiation.sigma_subst_goal].
   rewrite !dependency_long_empty_norm_term.
   unfold RuleMatchingSyntax.match_goal_full.
   cbn [RuleMatchingSyntax.build_gpair

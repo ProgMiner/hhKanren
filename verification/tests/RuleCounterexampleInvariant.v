@@ -7,6 +7,7 @@ Require Import Terms Store Pure.PureFormulas Pure.PureSolution
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 Require Import Rule.Preparation.RulePreparationSymbolic.
+Require Import tests.RuleTestTraversals.
 
 Module RF := RuleFormulas.
 Module PF := PureFormulas.
@@ -57,26 +58,9 @@ Proof.
   intros B d H. induction H; intro sigma; simpl; constructor; auto.
 Qed.
 
-(** Все предикаты, доступные как головы чистой программной формулы. *)
-Fixpoint ci_pure_heads {B} (d : PF.clause B) : list nat :=
-  match d with
-  | PF.DAtom p _ | PF.DImplies _ p _ => [p]
-  | PF.DForall body => ci_pure_heads body
-  | PF.DAnd a b => ci_pure_heads a ++ ci_pure_heads b
-  end.
-
-(** Обратный вывод может выбрать только предикат из списка голов. *)
-Lemma ci_back_head : forall bound level ctx B (env : environment B)
-    (d : PF.clause B) p t,
-  uniform_back bound level ctx B env d p t -> In p (ci_pure_heads d).
-Proof.
-  intros bound level ctx B env d p t H.
-  induction H; simpl; auto using in_or_app.
-Qed.
-
 (** Подстановка решения не меняет список голов чистой формулы. *)
 Lemma ci_solution_heads : forall B (d : PF.clause B) rho,
-  ci_pure_heads (solution_clause rho d) = ci_pure_heads d.
+  test_pure_heads (solution_clause rho d) = test_pure_heads d.
 Proof.
   fix IH 2. intros B d rho. destruct d; simpl; try reflexivity.
   - apply IH.
@@ -85,7 +69,7 @@ Qed.
 
 (** Факт [P] под любым числом кванторов не имеет головы [T]. *)
 Lemma ci_p_spine_heads : forall B (d : RF.clause B),
-  ci_p_spine B d -> ci_pure_heads (RT.translate_clause d) = [1].
+  ci_p_spine B d -> test_pure_heads (RT.translate_clause d) = [1].
 Proof.
   intros B d H. induction H; simpl; auto.
 Qed.
@@ -93,7 +77,7 @@ Qed.
 (** После произвольной подстановки факт [P] также не имеет головы [T]. *)
 Lemma ci_p_spine_solution_heads : forall B (d : RF.clause B) rho,
   ci_p_spine B d ->
-  ci_pure_heads (solution_clause rho (RT.translate_clause d)) = [1].
+  test_pure_heads (solution_clause rho (RT.translate_clause d)) = [1].
 Proof.
   intros. rewrite ci_solution_heads. now apply ci_p_spine_heads.
 Qed.
@@ -103,7 +87,7 @@ Qed.
 Lemma ci_query_requires_t_head : forall bound level ctx B
     (env : environment B),
   uniform bound level ctx B env (RT.translate_goal (ci_a (Cst 0))) ->
-  exists c, In c ctx /\ In 2 (ci_pure_heads (PF.closure_clause c)).
+  exists c, In c ctx /\ In 2 (test_pure_heads (PF.closure_clause c)).
 Proof.
   intros bound level ctx B env H.
   apply uniform_implies_observation in H.
@@ -111,9 +95,10 @@ Proof.
   apply herbrand_uniform_atomic_back in H.
   simpl in H.
   destruct H as [c [[E|Member] Back]].
-  - subst c. apply ci_back_head in Back. simpl in Back. intuition discriminate.
+  - subst c. apply test_uniform_back_head in Back.
+    simpl in Back. intuition discriminate.
   - exists c. split; [exact Member|].
-    now apply ci_back_head in Back.
+    now apply test_uniform_back_head in Back.
 Qed.
 
 (** Закрытие одного имени сохраняет предикат и кванторы. *)
@@ -164,7 +149,7 @@ Proof.
       destruct result eqn:Matched
   end; try discriminate.
   inversion H; subst.
-  cbn [RuleInstantiation.open_telescope_clause RuleInstantiation.open_clause
+  cbn [RuleInstantiation.open_layers RuleInstantiation.open_clause
     RuleInstantiation.rename_open_clause].
   constructor.
 Qed.
@@ -178,7 +163,7 @@ Lemma ci_p_spine_no_t : forall B (d : RF.clause B),
       (solution_clause rho (RT.translate_clause d)) 2 t.
 Proof.
   intros B d Shape rho bound level ctx env t Back.
-  apply ci_back_head in Back.
+  apply test_uniform_back_head in Back.
   rewrite (ci_p_spine_solution_heads B d rho Shape) in Back.
   simpl in Back. intuition discriminate.
 Qed.
@@ -277,33 +262,6 @@ Inductive ci_source : symbolic_formula -> Prop :=
 | ci_source_child : forall parent child,
     ci_source parent -> symbolic_child parent child -> ci_source child.
 
-(** Вычисляемый список непосредственных подформул. *)
-Definition ci_children (f : symbolic_formula) : list symbolic_formula :=
-  match f with
-  | Symbolic_goal _ g =>
-      match g with
-      | RF.GAnd a b | RF.GOr a b => [Symbolic_goal _ a; Symbolic_goal _ b]
-      | RF.GExists a | RF.GForall a => [Symbolic_goal _ a]
-      | RF.GImplies d a => [Symbolic_clause _ d; Symbolic_goal _ a]
-      | RF.GRule q _ a d k =>
-          [Symbolic_goal _ q; Symbolic_goal _ a; Symbolic_clause _ d;
-           Symbolic_goal _ k]
-      | _ => []
-      end
-  | Symbolic_clause _ d =>
-      match d with
-      | RF.DImplies g _ _ => [Symbolic_goal _ g]
-      | RF.DForall a => [Symbolic_clause _ a]
-      | RF.DAnd a b => [Symbolic_clause _ a; Symbolic_clause _ b]
-      | _ => []
-      end
-  end.
-
-(** Индуктивное отношение подформулы включено в вычисляемый список. *)
-Lemma ci_child_in_children : forall parent child,
-  symbolic_child parent child -> In child (ci_children parent).
-Proof. intros parent child H. destruct H; simpl; auto. Qed.
-
 (** Все элементы исходного дерева перечислены явно, включая два типа
     связанных имён у посылок. *)
 Definition ci_source_nodes : list symbolic_formula :=
@@ -334,10 +292,10 @@ Lemma ci_source_nodes_closed : forall f child,
   In child ci_source_nodes.
 Proof.
   intros f child Member Child.
-  apply ci_child_in_children in Child.
+  apply test_symbolic_child_in_children in Child.
   unfold ci_source_nodes in Member.
   repeat destruct Member as [E|Member]; try contradiction;
-    subst f; cbn [ci_children ci_rule ci_clause ci_a] in Child;
+    subst f; cbn [test_symbolic_children ci_rule ci_clause ci_a] in Child;
     repeat destruct Child as [E|Child]; try contradiction;
     subst child; unfold ci_source_nodes, ci_rule, ci_clause, ci_a;
     simpl; auto 30.
@@ -512,7 +470,7 @@ Qed.
 Lemma ci_reachable_t_source : ci_source_prepared_p ->
   forall B (d : RF.clause B),
   symbolic_reachable ci_rule ci_program (Symbolic_clause B d) ->
-  In 2 (ci_pure_heads (RT.translate_clause d)) ->
+  In 2 (test_pure_heads (RT.translate_clause d)) ->
   ci_source (Symbolic_clause B d).
 Proof.
   intros Prepared B d Reach Head.
@@ -547,7 +505,7 @@ Qed.
     в исходном дереве. *)
 Lemma ci_all_reachable_t_source : forall B (d : RF.clause B),
   symbolic_reachable ci_rule ci_program (Symbolic_clause B d) ->
-  In 2 (ci_pure_heads (RT.translate_clause d)) ->
+  In 2 (test_pure_heads (RT.translate_clause d)) ->
   ci_source (Symbolic_clause B d).
 Proof.
   apply ci_reachable_t_source, ci_source_prepared_p_proof.
@@ -701,7 +659,7 @@ Definition ci_source_t_clause (f : symbolic_formula) : Prop :=
   match f with
   | Symbolic_clause B d =>
       forall env : environment B,
-      In 2 (ci_pure_heads (RT.translate_clause d)) ->
+      In 2 (test_pure_heads (RT.translate_clause d)) ->
       exists e, RSound.translate_closure
         {| RF.closure_binders := B; RF.closure_clause := d;
            RF.closure_env := env |} = ci_pure_c e
@@ -715,7 +673,7 @@ Proof.
   intros f Source. apply ci_source_nodes_complete in Source.
   unfold ci_source_nodes in Source.
   repeat destruct Source as [E|Source]; try contradiction; subst f;
-    cbn [ci_source_t_clause ci_pure_heads RT.translate_clause];
+    cbn [ci_source_t_clause test_pure_heads RT.translate_clause];
     try exact I; intros env Head;
     try (simpl in Head; intuition discriminate).
   exists env. reflexivity.
@@ -727,7 +685,7 @@ Qed.
 Lemma ci_local_from_context_heads :
   forall ctx (env : environment Empty_set) old level,
   (forall c, In c ctx ->
-    In 2 (ci_pure_heads (PF.closure_clause (RSound.translate_closure c))) ->
+    In 2 (test_pure_heads (PF.closure_clause (RSound.translate_closure c))) ->
     exists e, RSound.translate_closure c = ci_pure_c e) ->
   local_symbolic_rule (ci_a (Cst 0)) 1 (ci_a (BVar None))
     (RF.DAtom 1 (BVar None)) (RF.GAtom 2 (Cst 0)) ctx env old level.
@@ -745,7 +703,7 @@ Proof.
   apply in_map_iff in Member as [ct [Eq Member]].
   apply in_map_iff in Member as [origin [EqOrigin Member]].
   subst c ct.
-  change (In 2 (ci_pure_heads (solution_clause query
+  change (In 2 (test_pure_heads (solution_clause query
     (PF.closure_clause (RSound.translate_closure origin))))) in Head.
   rewrite ci_solution_heads in Head.
   destruct (Class origin Member Head) as [ce CE].
@@ -772,7 +730,7 @@ Lemma ci_reachable_context_heads : forall ctx,
     symbolic_reachable ci_rule ci_program
       (Symbolic_clause (RF.closure_binders c) (RF.closure_clause c))) ->
   forall c, In c ctx ->
-  In 2 (ci_pure_heads (PF.closure_clause (RSound.translate_closure c))) ->
+  In 2 (test_pure_heads (PF.closure_clause (RSound.translate_closure c))) ->
   exists e, RSound.translate_closure c = ci_pure_c e.
 Proof.
   intros ctx Reach [B d env] Member Head.
@@ -791,7 +749,7 @@ Definition ci_rule_obligation (f : symbolic_formula) : Prop :=
   | Symbolic_goal B g =>
       forall ctx old level,
       (forall c, In c ctx ->
-        In 2 (ci_pure_heads
+        In 2 (test_pure_heads
           (PF.closure_clause (RSound.translate_closure c))) ->
         exists e, RSound.translate_closure c = ci_pure_c e) ->
       forall env : environment B,

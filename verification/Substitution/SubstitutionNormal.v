@@ -154,6 +154,29 @@ Proof.
     eauto using normal, Walk_bound.
 Qed.
 
+(** Новая нормальная форма получается подстановкой [u] вместо [x] в старую.
+    Индукция по нормализации использует перенос [walk] и нормальность свободного
+    терма [u] относительно расширенного хранилища. *)
+Lemma normal_bind_root : forall s x u t v,
+    StoreImpl.lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
+    normal s t v ->
+    normal (StoreImpl.set x u s) t (instance (instance_single x u) v).
+Proof.
+  intros s x u t v Free U N; induction N; simpl.
+  - pose proof (walk_bind_root _ _ _ _ _ Free U H) as W.
+    simpl in W. unfold instance_single in *.
+    destruct (variable_eq_dec x0 x).
+    + eapply normal_prepend_walk; [exact W|].
+      apply unbound_normal_self; exact U.
+    + now apply Normal_variable.
+  - eapply Normal_eigen. exact (walk_bind_root _ _ _ _ _ Free U H).
+  - eapply Normal_constant. exact (walk_bind_root _ _ _ _ _ Free U H).
+  - eapply Normal_pair.
+    + exact (walk_bind_root _ _ _ _ _ Free U H).
+    + exact IHN1.
+    + exact IHN2.
+Qed.
+
 (** Если новое значение и старая голова нормализуются после обновления, то
     нормализуется и исходный терм; индукция разбирает встречу нового ключа. *)
 Lemma normalizes_walk_cons : forall x u s,
@@ -232,13 +255,11 @@ Qed.
 
 (** Увеличение счётчика без изменения хранилища сохраняет корректность
     состояния: прежние идентификаторы остаются ниже новой границы. *)
-Lemma state_wf_allocate : forall s,
+Corollary state_wf_allocate : forall s,
     search_state_wf s ->
     search_state_wf {| store := store s; next_id := S (next_id s) |}.
 Proof.
-  intros s [F [N S]]; split; [|split; assumption].
-  intros x t L; destruct (F x t L) as [X T]; split; [simpl; lia|].
-  eapply (ids_below_mono (next_id s)); [simpl; lia|exact T].
+  intros s W. apply (search_raise_state_wf s); [lia|exact W].
 Qed.
 
 (** Счётчики связаны тем же сдвигом; свежесть проверяется по каждому
@@ -635,19 +656,20 @@ Qed.
     Пусть различные [old] и [fresh] свободны в исходном хранилище. По
     [walk_root_rename] связь [old] с [fresh] меняет только результат на голове;
     индукция по [normal] распространяет это изменение на компоненты пар.
-    Поэтому новая нормальная форма получается применением [root_rename] ко всей
-    старой форме, а не только к её голове. В [SubstitutionLower] сохранение
-    размера при таком переименовании позволит доказать завершение понижения. *)
+    Поэтому новая нормальная форма получается применением
+    [instance_single old (LVar fresh)] ко всей старой форме, а не только
+    к её голове. В [SubstitutionLower] сохранение размера при таком
+    переименовании позволит доказать завершение понижения. *)
 Lemma normal_root_rename : forall s old fresh t u,
     old <> fresh -> StoreImpl.lookup old s = None -> StoreImpl.lookup fresh s = None ->
     normal s t u ->
     normal (StoreImpl.set old (LVar fresh) s) t
-      (instance (root_rename old fresh) u).
+      (instance (instance_single old (LVar fresh)) u).
 Proof.
   intros s old fresh t u Ne Old Fresh N.
   induction N; simpl.
   - pose proof (walk_root_rename _ _ _ _ _ Ne Old Fresh H) as W.
-    simpl in W. unfold root_rename in *.
+    simpl in W. unfold instance_single in *.
     destruct (variable_eq_dec x old); eapply Normal_variable; exact W.
   - eapply Normal_eigen. exact (walk_root_rename _ _ _ _ _ Ne Old Fresh H).
   - eapply Normal_constant. exact (walk_root_rename _ _ _ _ _ Ne Old Fresh H).

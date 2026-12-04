@@ -1,5 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
+Require Utils.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack
   HM.Lexical.HMLexicalLookup
@@ -219,7 +220,7 @@ Proof.
   cbn [hm_names hcons] in Ids, Scope.
   apply ids_below_pair in Ids as [_ Ids].
   apply ids_below_pair in Ids as [KeyIds TailIds].
-  cbn [scoped_term] in Scope.
+  cbn [Terms.term_fold] in Scope.
   destruct Scope as [_ [KeyScope TailScope]].
   split; split; assumption.
 Qed.
@@ -243,7 +244,7 @@ Qed.
     полного окружения, независимо от мощности типа старых связующих. *)
 Lemma hm_synth_extend_environment_wf :
     forall B (env : environment B) bound level value,
-    environment_wf bound level env -> runtime_wf bound level value ->
+    environment_wf bound level env -> proof_term bound level value ->
     environment_wf bound level (extend_environment value env).
 Proof.
   intros B env bound level value Env Value [b|]; simpl; auto.
@@ -582,18 +583,18 @@ Proof.
   - (* Точный сохранённый RHS закона. *)
     assert (LawPosition :
       nth_error (prefix ++ hm_claw value :: older) i = Some (hm_claw value)).
-    { rewrite <- H. apply hm_layout_nth_after_prefix. }
+    { rewrite <- H. apply Utils.nth_error_after_prefix. }
     destruct (hm_constraint_stack_law_origin pi names
       (prefix ++ hm_claw value :: older) local Stack i value LawPosition)
       as (keys & saved & prefix' & suffix & later & tail & key & selected &
         Names & KeysLen & Frames & PrefixLen & Local & LaterLen & TailStack & Law).
     assert (Suffix : suffix = older).
-    { destruct (hm_layout_split_unique hm_constraint_frame prefix prefix'
+    { destruct (Utils.list_split_unique hm_constraint_frame prefix prefix'
         (hm_claw value) (hm_claw value) older suffix ltac:(lia) Frames)
         as [_ Equal]. symmetry. exact Equal. }
     subst suffix.
     assert (KeyAt : nth_error names i = Some key).
-    { rewrite Names, <- KeysLen. apply hm_layout_nth_after_prefix. }
+    { rewrite Names, <- KeysLen. apply Utils.nth_error_after_prefix. }
     assert (TailLexical : hm_lexical_stack saved tail).
     { pose proof (hm_lexical_stack_split_tail keys later saved tail key selected
         ltac:(lia) ltac:(rewrite <- Names, <- Local; exact Lexical)) as Pair.
@@ -783,7 +784,7 @@ Proof.
            ++ exact Env5WF.
            ++ cbn [erase_goal erase_clause marked_solution_goal
                 marked_solution_clause marked_translate_goal marked_translate_clause
-                goal_wf clause_wf formula_term_wf binding_fact typeof args3 hcons
+                goal_wf clause_wf Terms.term_fold binding_fact typeof args3 hcons
                 v0 v1 v2 v3 v4 v5 solution_term]. tauto.
            ++ apply RU_implies.
               eapply hm_ranked_atom_instantiate_transport; [|exact BodyProof].
@@ -1048,7 +1049,7 @@ Proof.
         -- exact Env4WF.
         -- cbn [erase_goal erase_clause marked_solution_goal
              marked_solution_clause marked_translate_goal marked_translate_clause
-             goal_wf clause_wf formula_term_wf marked_law marked_guard_close
+             goal_wf clause_wf Terms.term_fold marked_law marked_guard_close
              marked_guard typeof binding_fact args3 hcons
              v0 v1 v2 v3 v4 v5 v6 solution_term]. tauto.
         -- eapply RU_exists with (t := pi (start, S level)); [exact ValueTypeLift|].
@@ -1093,7 +1094,7 @@ Proof.
   - (* Закон: точный RHS выводится в сохранённом старом стеке. *)
     assert (At : nth_error (prefix ++ hm_claw value :: older) i =
       Some (hm_claw value)).
-    { rewrite <- H. apply hm_layout_nth_after_prefix. }
+    { rewrite <- H. apply Utils.nth_error_after_prefix. }
     destruct (hm_cost_source_law_origin names
       (prefix ++ hm_claw value :: older) local Stack i value At)
       as (keys & saved & framesPrefix & framesSuffix & later & tail &
@@ -1114,9 +1115,9 @@ Proof.
       simpl in Frames. symmetry. exact Frames. }
     subst framesSuffix.
     assert (KeyAt : nth_error names i = Some key).
-    { rewrite Names, <- KeysLength. apply hm_layout_nth_after_prefix. }
+    { rewrite Names, <- KeysLength. apply Utils.nth_error_after_prefix. }
     assert (SelectedAt : nth_error local i = Some selected).
-    { rewrite Local, <- LaterLength. apply hm_layout_nth_after_prefix. }
+    { rewrite Local, <- LaterLength. apply Utils.nth_error_after_prefix. }
     assert (GroundRHS : hm_ground_expression value).
     { destruct selected as [C d env]. simpl in SavedLaw.
       unfold HMConstraintsExtraction.hm_lexical_law_at in SavedLaw.

@@ -224,7 +224,7 @@ Proof.
     eapply hm_type_code_instance_reflect.
     + apply Sorted, Old, Port.
     + now apply Images.
-    + apply runtime_support_occurs. exact Leaf.
+    + apply Terms.runtime_support_occurs. exact Leaf.
   - constructor.
 Qed.
 

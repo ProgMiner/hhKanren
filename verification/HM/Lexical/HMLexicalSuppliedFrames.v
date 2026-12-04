@@ -1,7 +1,7 @@
 From Stdlib Require Import List Sorting.Permutation.
 Import ListNotations.
 Require Import Terms HM.Program.HMProgram.
-Require Rule.RuleFormulas.
+Require Rule.RuleFormulas Rule.Preparation.RulePreparationDerive.
 
 Module RF := RuleFormulas.
 
@@ -19,6 +19,29 @@ Fixpoint hm_supplied_binding {B} (key : variable) (d : RF.clause B) : Prop :=
   | RF.DForall body => hm_supplied_binding key body
   | _ => False
   end.
+
+(** Закрытие логической переменной не изменяет жёсткий eigen-ключ. *)
+Lemma hm_supplied_binding_close : forall B (c : RF.clause B) key,
+  hm_supplied_binding key c -> forall x sh ms,
+    hm_supplied_binding key (RulePreparationDerive.closeCen x sh ms c).
+Proof.
+  intros B c. induction c; intros key Shape x sh ms; simpl in *;
+    try contradiction.
+  - destruct Shape as [-> [typ ->]]. split; [reflexivity|eexists; reflexivity].
+  - now apply IHc.
+Qed.
+
+(** Конечное закрытие схемы сохраняет её одноатомную линейную форму. *)
+Lemma hm_supplied_binding_close_many : forall xs B (c : RF.clause B) key,
+  hm_supplied_binding key c ->
+  hm_supplied_binding key (RulePreparationDerive.close_many xs c).
+Proof.
+  induction xs as [|x xs IH]; intros B c key Shape.
+  - exact Shape.
+  - unfold RulePreparationDerive.close_many in *. simpl.
+    unfold RulePreparationDerive.close_body.
+    apply hm_supplied_binding_close. now apply IH.
+Qed.
 
 (** По одному предоставленному замыканию на каждый попарно различный
     ключ; порядок соответствует списку имён в аргументе среды. *)

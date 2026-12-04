@@ -71,7 +71,7 @@ Proof.
   { intros x Env. unfold encode_substitution.
     rewrite Decode by (apply in_or_app; auto).
     destruct (existsb (Nat.eqb x) (gen_vars g t)) eqn:B; [|reflexivity].
-    apply hm_mem_spec, gen_vars_spec in B. tauto. }
+    apply existsb_nat_eqb_spec, gen_vars_spec in B. tauto. }
   split.
   - rewrite (encode_type_instance_agree names t (gen_vars g t) theta
       (encode_substitution names decode (gen_vars g t) theta)).
@@ -214,7 +214,8 @@ Proof.
       * unfold encode_substitution.
         rewrite Decode by (unfold body in Occurs; apply in_or_app; auto).
         destruct (existsb (Nat.eqb x) bound) eqn:B.
-        -- apply hm_mem_spec in B. exfalso. apply OutBound. now apply in_map.
+        -- apply existsb_nat_eqb_spec in B. exfalso.
+           apply OutBound. now apply in_map.
         -- simpl. reflexivity.
 Qed.
 
@@ -354,13 +355,13 @@ Lemma hm_decl_list_minus_map : forall names xs ys,
       (filter (fun x => negb (existsb (Nat.eqb x) ys)) xs).
 Proof.
   intros names xs ys Inject. induction xs as [|x xs IH]; simpl; auto.
-  unfold RD.list_minus in *. simpl in *.
+  unfold Utils.list_minus in *. simpl in *.
   destruct (in_dec variable_eq_dec (names x) (map names ys)) as [A|A];
     destruct (existsb (Nat.eqb x) ys) eqn:B; simpl in *.
   - exact IH.
   - apply in_map_iff in A as [y [E Y]]. apply Inject in E. subst y.
-    apply hm_mem_spec in Y. congruence.
-  - apply hm_mem_spec in B. exfalso. apply A. now apply in_map.
+    apply existsb_nat_eqb_spec in Y. congruence.
+  - apply existsb_nat_eqb_spec in B. exfalso. apply A. now apply in_map.
   - now rewrite IH.
 Qed.
 

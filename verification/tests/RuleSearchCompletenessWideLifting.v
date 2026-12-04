@@ -1029,7 +1029,7 @@ Proof.
            exists out; split; [|exact Rep]. constructor.
            eapply (proj2 (RuleSearchSchedulingFairness.sum_executes_in
              _ _ _ _ _ (RS.RAnswer out)
-             RuleSearchSchedulingStepDeterminism.functional_step_relation L R H1)).
+              RuleSearchSchedulingStepDeterminism.step_unique L R H1)).
            now left.
         -- destruct ((proj2 (HeightIH h ltac:(lia))) _ ctx env level b p target s
              rho rt bound RB Ctx WB MB M SC Bound UB R) as [out [In Rep]].
@@ -1043,6 +1043,6 @@ Proof.
            exists out; split; [|exact Rep]. constructor.
            eapply (proj2 (RuleSearchSchedulingFairness.sum_executes_in
              _ _ _ _ _ (RS.RAnswer out)
-             RuleSearchSchedulingStepDeterminism.functional_step_relation L R H1)).
+              RuleSearchSchedulingStepDeterminism.step_unique L R H1)).
            now right.
 Qed.

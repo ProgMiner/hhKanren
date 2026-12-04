@@ -12,16 +12,10 @@ Require Import Terms TermBinders HM.Program.HMProgram HM.Lexical.HMLexical
     запроса вводятся отдельной интерпретацией в [HMDeclarativeTypeCodec]. *)
 
 (** Код индекса использует существующее представление [hm_index]. *)
-Fixpoint encode_expr (e : hm_expr) : runtime_term :=
-  match e with
-  | HMDeclarativeSyntax.EVar i => hvar (hm_index i)
-  | EInt => hint
-  | EBool => hbool
-  | ELam b => hlam (encode_expr b)
-  | EApp f a => happ (encode_expr f) (encode_expr a)
-  | EPair a b => hpair (encode_expr a) (encode_expr b)
-  | ELet a b => hlet (encode_expr a) (encode_expr b)
-  end.
+Notation encode_expr :=
+  (hm_expr_fold (fun u : unit => u) (fun _ i => hvar (hm_index i))
+    hint hbool hlam happ hpair hlet tt)
+  (only parsing).
 
 (** Отображение имён задаёт и идентификатор, и уровень логической переменной. *)
 Fixpoint encode_type (names : nat -> variable) (t : hm_type) : runtime_term :=

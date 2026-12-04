@@ -266,7 +266,7 @@ Proof.
   repeat destruct Member as [Equal|Member]; try contradiction; subst d;
     cbn [type_int type_bool type_var type_lam type_app type_pair type_let
       lookup_zero lookup_succ RF.goal_wf RF.clause_wf
-      PureFormulas.formula_term_wf lookup binding typeof binding_fact
+      Terms.term_fold lookup binding typeof binding_fact
       args3 hzero hsucc hcons hint hbool hvar hlam happ hpair hlet
       tint tbool tarrow tpair v0 v1 v2 v3 v4 v5 v6]; intuition.
 Qed.

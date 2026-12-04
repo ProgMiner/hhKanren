@@ -61,7 +61,7 @@ Theorem hm_cover_layout_encoded_model_from_late :
       fst x < old_start /\ fst x < new_start) ->
     (forall x, In x (hm_observed_frames_support frames) -> late x = rho x) ->
     equations_model late
-      (hm_cover_layout_rename_work
+      (equations_instance
         (hm_cover_layout_renaming slot new_slot old_start (hm_layout_stop out)
           new_start old_level new_level) (hm_layout_work out)) ->
     let rename := hm_cover_layout_renaming slot new_slot old_start
@@ -162,7 +162,7 @@ Theorem hm_cover_late_model_from_rhs :
       late new_slot = result /\
       (forall x, In x (hm_observed_frames_support frames) -> late x = rho x) /\
       equations_model late
-        (hm_cover_layout_rename_work
+        (equations_instance
           (hm_cover_layout_renaming old_slot new_slot old_start
             (hm_layout_stop out) new_start old_level level)
           (hm_layout_work out)).

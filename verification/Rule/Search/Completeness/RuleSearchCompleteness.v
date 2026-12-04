@@ -44,35 +44,6 @@ Module RC := RuleReductionRankedSyntax.
     по рангу и высоте строит наблюдение ответа в заданном исполнении,
     а не один ответ на все подстановки или свидетельство остановки. *)
 
-(** Глобальное поглощение нормальной подстановки действительно делает
-    направляющую подстановку моделью входного хранилища. *)
-Lemma guided_selected_models_store : forall st
-    (N : SubstitutionNormal.store_normalizes st) pi,
-  guided_absorbs pi (SubstitutionNormal.normal_substitution st N) ->
-  store_model pi st.
-Proof.
-  intros st N pi Absorb.
-  apply (Factor.guided_choice_models_input st N pi). exact Absorb.
-Qed.
-
-(** Две последовательные факторизации дают одну допустимую остаточную
-    подстановку, модель ответа и совпадение со старой целью на всех уровнях.
-    Никакого ограничения идентификаторов в образах не требуется. *)
-Lemma guided_composed_answer : forall p rho pi mu delta gamma st,
-  scoped_instance delta -> scoped_instance gamma ->
-  RulePreparationSymbolicInterface.symbolic_factor p rho pi delta ->
-  RulePreparationSymbolicInterface.symbolic_factor p pi mu gamma ->
-  guided_absorbs gamma mu -> store_model gamma st ->
-  scoped_instance (compose_instance delta gamma) /\
-  RulePreparationSymbolicInterface.symbolic_factor p rho mu
-    (compose_instance delta gamma) /\
-  same_below p rho (compose_instance delta gamma) /\
-  guided_absorbs (compose_instance delta gamma) mu /\
-  store_model (compose_instance delta gamma) st.
-Proof.
-  intros. eapply Factor.guided_answer_store_factor; eauto.
-Qed.
-
 (** Перенос правой ветви конъюнкции дополнительно сохраняет совпадение
     остаточной оценки со старой на всех старых уровнях; это требуется для
     лексической замкнутости семейства. *)
@@ -690,7 +661,7 @@ Proof.
             [PiScoped [DeltaScoped [PiBound [PiRank [PiAbs [RhoFactor
                [PiQuery [PiReach Guide]]]]]]]]]]]]].
         assert (PiModel : store_model pi (store prepared)).
-        { rewrite PreparedStore. apply (guided_selected_models_store _ N).
+        { rewrite PreparedStore. apply (Factor.guided_choice_models_input _ N).
           intros x. rewrite <- Alpha. apply PiAbs. }
         set (rc := RuleSearchScheduling.prepared_rule_continuation
           q ctx env level n a' d' vs sigma g1).
@@ -807,7 +778,7 @@ Proof.
           RulePreparationSymbolicInterface.symbolic_factor (next_id s + a)
             rho mu beta /\ same_below (next_id s + a) rho beta /\
           guided_absorbs beta mu /\ store_model beta (store mid)).
-        { unfold beta. eapply guided_composed_answer; eauto. }
+        { unfold beta. eapply Factor.guided_answer_store_factor; eauto. }
         destruct BetaFacts as [BetaScoped [BetaFactor [BetaSame [BetaAbs BetaModel]]]].
         assert (Refinement : guided_indexed_refinement (next_id s) (next_id mid)
           alpha rho mu beta).
@@ -1075,7 +1046,7 @@ Proof.
            exists out; split; [|exact Rep]. constructor.
            eapply (proj2 (RuleSearchSchedulingFairness.sum_executes_in
              _ _ _ _ _ (RS.RAnswer out)
-             RuleSearchSchedulingStepDeterminism.functional_step_relation L R H1)).
+              RuleSearchSchedulingStepDeterminism.step_unique L R H1)).
            now left.
         -- destruct ((proj2 (HeightIH h ltac:(lia))) _ ctx env level b p target s
              N alpha rho rt bound Alpha RB WB MB Model Scoped Bound UB R)
@@ -1090,7 +1061,7 @@ Proof.
            exists out; split; [|exact Rep]. constructor.
            eapply (proj2 (RuleSearchSchedulingFairness.sum_executes_in
              _ _ _ _ _ (RS.RAnswer out)
-             RuleSearchSchedulingStepDeterminism.functional_step_relation L R H1)).
+              RuleSearchSchedulingStepDeterminism.step_unique L R H1)).
            now right.
 Qed.
 

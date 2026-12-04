@@ -36,17 +36,18 @@ Module MS := Matching.MatchingSoundness.
     Здесь это равенство переносится на чистые формулы [PureFormulas]:
     вводится структурное чтение дерева как чистого фрагмента
     ([tree_to_goal]), поднятие нормализации термов на чистые формулы
-    ([goal_map_norm]) и синтаксическое инстанцирование чистых формул
+    ([solution_goal] с нормальной подстановкой) и синтаксическое
+    инстанцирование чистых формул
     лексическим окружением ([inst_pure]). Из успешного частичного чтения
     получается удобная форма
 
-      [solution_goal (match_image vs sigma) (goal_map_norm Ga)
-         = goal_map_norm Gq],
+      [solution_goal (match_image vs sigma) (solution_goal theta Ga)
+         = solution_goal theta Gq],
 
     где [Gq] и [Ga] — образы [translate_goal q] и [translate_goal a'] при
-    инстанцировании окружением, [goal_map_norm] — нормализация листьев
-    хранилищем [store s], а [solution_goal] применяет подстановку только к
-    нормализованному образу посылки. Это равенство синтаксических формул, а
+    инстанцировании окружением, [theta] — нормальная подстановка хранилища
+    [store s], а [match_image vs sigma] применяется только к нормализованному
+    образу посылки. Это равенство синтаксических формул, а
     не утверждение об их истинности в модели или выводимости секвенции:
     семантика правила [GRule] и свойства производной программной формулы
     [derive_ctx] здесь не рассматриваются.
@@ -65,8 +66,8 @@ Module MS := Matching.MatchingSoundness.
       подстановка не нужна: равенство сводится к [norm Ga = norm Gq]
       ([prepare_pure_match_empty_sigma]);
     - нормализация и подстановка в общем случае не коммутируют
-      ([tests.RuleSyntacticMatchingExamples.norm_instance_do_not_commute]), поэтому «перестановка» [solution] и
-      [goal_map_norm] без дополнительных условий не утверждается; в общей
+       ([tests.RuleSyntacticMatchingExamples.norm_instance_do_not_commute]),
+       поэтому их перестановка без дополнительных условий не утверждается; в общей
       теореме подстановка применяется именно к нормализованному образу.
 
     Ни аксиом, ни [FE], ни [Eqdep], ни [proof_irrelevance] не используется. *)
@@ -78,58 +79,17 @@ Module MS := Matching.MatchingSoundness.
     runtime-термы в листьях не меняются. В частности, равенство деревьев
     влечёт равенство их прочтений как чистых формул. *)
 
-Fixpoint tree_to_goal (x : RP.goal_tree Empty_set)
-    : PureFormulas.goal Empty_set :=
-  match x with
-  | RP.GTAtom p t => PureFormulas.GAtom p t
-  | RP.GTEq a b => PureFormulas.GEq a b
-  | RP.GTTrue => PureFormulas.GTrue
-  | RP.GTFalse => PureFormulas.GFalse
-  | RP.GTAnd x1 x2 => PureFormulas.GAnd (tree_to_goal x1) (tree_to_goal x2)
-  | RP.GTOr x1 x2 => PureFormulas.GOr (tree_to_goal x1) (tree_to_goal x2)
-  end.
+Notation tree_to_goal :=
+  (@RP.goal_tree_fold Empty_set (PureFormulas.goal Empty_set)
+    PureFormulas.GAtom PureFormulas.GEq PureFormulas.GTrue PureFormulas.GFalse
+    PureFormulas.GAnd PureFormulas.GOr) (only parsing).
 
 (** ** 2. Нормализация листьев чистой формулы
 
-    [goal_map_norm s S g] применяет [norm_term s S] к терму каждого
-    атома и каждого равенства и рекурсивно проходит связки, кванторы,
-    импликации и программные формулы. Это структурный аналог
-    [RulePreparation.norm_goal]/[RulePreparation.norm_clause] для чистого синтаксиса:
-    связанные переменные [norm_term] не трогает, как и eigen-переменные;
-    нормализуются логические переменные согласно хранилищу. Для переноса
-    равенства сопоставления используется только фрагмент атомов, равенств,
-    констант истины и лжи, конъюнкции и дизъюнкции, хотя функция определена
-    на всём чистом синтаксисе. *)
-
-Fixpoint goal_map_norm {B} (s : StoreImpl.t) (S : store_normalizes s)
-    (g : PureFormulas.goal B) : PureFormulas.goal B :=
-  match g with
-  | PureFormulas.GAtom p t => PureFormulas.GAtom p (RP.norm_term s S t)
-  | PureFormulas.GEq a b =>
-      PureFormulas.GEq (RP.norm_term s S a) (RP.norm_term s S b)
-  | PureFormulas.GTrue => PureFormulas.GTrue
-  | PureFormulas.GFalse => PureFormulas.GFalse
-  | PureFormulas.GAnd a b =>
-      PureFormulas.GAnd (goal_map_norm s S a) (goal_map_norm s S b)
-  | PureFormulas.GOr a b =>
-      PureFormulas.GOr (goal_map_norm s S a) (goal_map_norm s S b)
-  | PureFormulas.GExists a => PureFormulas.GExists (goal_map_norm s S a)
-  | PureFormulas.GForall a => PureFormulas.GForall (goal_map_norm s S a)
-  | PureFormulas.GImplies c a =>
-      PureFormulas.GImplies (clause_map_norm s S c) (goal_map_norm s S a)
-  end
-(** Нормализация программной формулы обрабатывает её термы и рекурсивно
-    нормализует входящие в неё цели и программные формулы. *)
-with clause_map_norm {B} (s : StoreImpl.t) (S : store_normalizes s)
-    (c : PureFormulas.clause B) : PureFormulas.clause B :=
-  match c with
-  | PureFormulas.DAtom p t => PureFormulas.DAtom p (RP.norm_term s S t)
-  | PureFormulas.DImplies g p t =>
-      PureFormulas.DImplies (goal_map_norm s S g) p (RP.norm_term s S t)
-  | PureFormulas.DForall d => PureFormulas.DForall (clause_map_norm s S d)
-  | PureFormulas.DAnd d e =>
-      PureFormulas.DAnd (clause_map_norm s S d) (clause_map_norm s S e)
-  end.
+    [solution_goal] и [solution_clause] с [normal_substitution s S]
+    сохраняют конструкторы чистых формул, включая кванторы и импликации.
+    На термовых листьях это тот же [solution_term], что и в [RP.norm_term]:
+    связанные и eigen-переменные не меняются. *)
 
 (** Нормализация листьев дерева коммутирует с чтением дерева как чистой
     формулы: для любого нормализуемого хранилища обе стороны применяют
@@ -137,7 +97,7 @@ with clause_map_norm {B} (s : StoreImpl.t) (S : store_normalizes s)
 Lemma tree_goal_norm : forall (s : StoreImpl.t) (S : store_normalizes s)
     (x : RP.goal_tree Empty_set),
   tree_to_goal (RP.tree_map_term (RP.norm_term s S) x) =
-  goal_map_norm s S (tree_to_goal x).
+  solution_goal (normal_substitution s S) (tree_to_goal x).
 Proof.
   intros s S x; induction x as
     [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2]; simpl; try reflexivity.
@@ -202,15 +162,9 @@ Fixpoint inst_pure {B} (env : environment B) (g : PureFormulas.goal B)
    end) env.
 
 (** Вложение дерева в полный синтаксис сохраняет все его листья. *)
-Fixpoint tree_to_rule (t : RP.goal_tree Empty_set) : RF.goal Empty_set :=
-  match t with
-  | RP.GTAtom p u => RF.GAtom p u
-  | RP.GTEq a b => RF.GEq a b
-  | RP.GTTrue => RF.GTrue
-  | RP.GTFalse => RF.GFalse
-  | RP.GTAnd a b => RF.GAnd (tree_to_rule a) (tree_to_rule b)
-  | RP.GTOr a b => RF.GOr (tree_to_rule a) (tree_to_rule b)
-  end.
+Notation tree_to_rule :=
+  (@RP.goal_tree_fold Empty_set (RF.goal Empty_set)
+    RF.GAtom RF.GEq RF.GTrue RF.GFalse RF.GAnd RF.GOr) (only parsing).
 
 (** Закрытие одного терма совпадает с обычным инстанцированием. *)
 Lemma subst_binders_instantiate : forall B (env : environment B) (t : term B),
@@ -309,7 +263,7 @@ Proof. intros t; induction t; simpl; congruence. Qed.
     возвращает связь, принадлежит списку имён [vs] ([prepare_spec]).
     [match_image] читает хранилище только по именам из этого списка и
     оставляет остальные логические переменные без изменения. Поэтому при
-    указанном ограничении домена оно поточечно совпадает с [store_read]. *)
+    указанном ограничении домена оно совпадает с [store_lookup_instance]. *)
 
 (** Вне списка разрешённых имён считывающая подстановка возвращает ту же
     логическую переменную независимо от содержимого хранилища. *)
@@ -322,23 +276,14 @@ Proof.
   - reflexivity.
 Qed.
 
-(** Одношаговое чтение хранилища как подстановки: результат [lookup], если
-    связь есть, иначе сама логическая переменная. Это определение не
-    нормализует полученный runtime-терм. *)
-Definition store_read (out : StoreImpl.t) (x : variable) : runtime_term :=
-  match StoreImpl.lookup x out with
-  | Some t => t
-  | None => LVar x
-  end.
-
 (** При доменном ограничении [домен out ⊆ bindable] выборочное чтение
     совпадает с обычным чтением хранилища на всех переменных: на выделенных
     обе операции читают [lookup], а вне выделенных связей нет вовсе. *)
 Lemma match_image_reads_store : forall bindable (out : StoreImpl.t),
   (forall x t, StoreImpl.lookup x out = Some t -> In x bindable) ->
-  forall x, M.match_image bindable out x = store_read out x.
+  forall x, M.match_image bindable out x = store_lookup_instance out x.
 Proof.
-  intros bindable out Dom x. unfold M.match_image, store_read.
+  intros bindable out Dom x. unfold M.match_image, store_lookup_instance.
   destruct (in_dec variable_eq_dec x bindable) as [X|X].
   - destruct (StoreImpl.lookup x out) as [t|] eqn:L; reflexivity.
   - destruct (StoreImpl.lookup x out) as [t|] eqn:L.
@@ -382,8 +327,9 @@ Corollary prepare_pure_match_image_flat : forall B (level : nat) (s : state)
   RP.prepare level s S env q n a d = Some (vs, a', d', sigma, s') ->
   inst_pure env (RT.translate_goal q) = Some Gq ->
   inst_pure env (RT.translate_goal a') = Some Ga ->
-  solution_goal (M.match_image vs sigma) (goal_map_norm (store s) S Ga) =
-  goal_map_norm (store s) S Gq.
+  solution_goal (M.match_image vs sigma)
+    (solution_goal (normal_substitution (store s) S) Ga) =
+  solution_goal (normal_substitution (store s) S) Gq.
 Proof.
   intros B level s S env q n a d vs a' d' sigma s' Gq Ga Prep Q A.
   destruct (proj1 inst_pure_tree_closed B q env Gq Q)
@@ -414,18 +360,10 @@ Lemma tree_instance_identity : forall (rho : variable -> runtime_term)
   RP.tree_instance rho x = x.
 Proof.
   intros rho x H.
-  rewrite (RP.tree_instance_agree rho (fun v => LVar v) x H).
-  induction x as [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2]; simpl.
-  - f_equal. apply instance_identity.
-  - f_equal; apply instance_identity.
-  - reflexivity.
-  - reflexivity.
-  - f_equal.
-    + apply IH1. intros v O. apply H. left. exact O.
-    + apply IH2. intros v O. apply H. right. exact O.
-  - f_equal.
-    + apply IH1. intros v O. apply H. left. exact O.
-    + apply IH2. intros v O. apply H. right. exact O.
+  transitivity (RP.tree_instance (fun v => LVar v) x).
+  - exact (RP.tree_instance_agree rho (fun v => LVar v) x H).
+  - clear H. induction x; simpl; try reflexivity;
+      f_equal; auto using instance_identity.
 Qed.
 
 (** Чтение пустого хранилища тождественно. *)
@@ -463,7 +401,8 @@ Corollary prepare_pure_match_empty_sigma : forall B (level : nat) (s : state)
   RP.prepare level s S env q n a d = Some (vs, a', d', StoreImpl.empty, s') ->
   inst_pure env (RT.translate_goal q) = Some Gq ->
   inst_pure env (RT.translate_goal a') = Some Ga ->
-  goal_map_norm (store s) S Ga = goal_map_norm (store s) S Gq.
+  solution_goal (normal_substitution (store s) S) Ga =
+  solution_goal (normal_substitution (store s) S) Gq.
 Proof.
   intros B level s S env q n a d vs a' d' s' Gq Ga P Q A.
   pose proof (prepare_pure_match_image_flat B level s S env q n a d

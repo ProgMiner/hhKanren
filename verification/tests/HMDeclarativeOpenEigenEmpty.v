@@ -69,7 +69,7 @@ Local Lemma hm_open_eigen_abstract_proof_term : forall base n l t,
 Proof.
   intros base n l t Base W. apply open_runtime_formula_wf_reverse.
   apply hm_open_eigen_abstract_formula_term_wf; [exact Base|].
-  rewrite <- (lift_runtime_runtime t). now apply open_lift_runtime_wf.
+  rewrite <- (lift_runtime_runtime t). now apply lift_runtime_wf.
 Qed.
 
 (** Перенос формул не изменяет связанных имён, логических связок и меток. *)
@@ -279,7 +279,7 @@ Proof.
   rewrite hm_open_eigen_abstract_expr,
     (hm_open_eigen_abstract_encode base T Bound) in Abstract.
   apply (hm_declarative_uniform_complete [] E T Cantor.of_nat [] []
-    (base + base) level height rank hm_open_names_injective
+    (base + base) level height rank Cantor.of_nat_inj
     (hm_decl_context_representation_nil Cantor.of_nat)).
   eapply (proj1 ranked_uniform_pointwise_mutual); [exact Abstract| |intros []].
   apply hm_open_eigen_abstract_static_context.
@@ -302,7 +302,7 @@ Proof.
   intros e t E T level s rho Root Scoped Expr TypeEq Typ.
   eapply (hm_declarative_open_interpreted_valid e t E T Cantor.of_nat
     level s rho hm_open_eigen_leaf);
-    eauto using hm_open_names_injective, hm_open_eigen_leaf_scoped.
+    eauto using Cantor.of_nat_inj, hm_open_eigen_leaf_scoped.
 Qed.
 
 (** Одна scoped-подстановка одновременно заполняет логические дыры

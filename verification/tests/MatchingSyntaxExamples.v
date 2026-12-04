@@ -9,13 +9,12 @@ Module S := RuleMatchingSyntax.
 (** * Примеры зависимого syntax matching
 
     Проверка работы на кванторах, импликации и вложенном [rule]. *)
-Definition empty_env : environment Empty_set := closed_environment.
-
 Definition succeed (r : option StoreImpl.t) : Prop :=
   exists out, r = Some out.
 
 Example ex_forall :
-  succeed (S.match_goal_full empty_env (fun x : Empty_set => match x with end) []
+  succeed (S.match_goal_full closed_environment
+    (fun x : Empty_set => match x with end) []
     (RF.GForall (RF.GTrue : RF.goal (option Empty_set)))
     (RF.GForall (RF.GTrue : RF.goal (option Empty_set)))
     StoreImpl.empty).
@@ -25,7 +24,8 @@ Proof.
 Qed.
 
 Example ex_true :
-  succeed (S.match_goal_full empty_env (fun x : Empty_set => match x with end) []
+  succeed (S.match_goal_full closed_environment
+    (fun x : Empty_set => match x with end) []
     (RF.GTrue : RF.goal Empty_set) RF.GTrue StoreImpl.empty).
 Proof.
   unfold succeed. cbn [S.match_goal_full S.build_gpair S.match_gpair
@@ -33,12 +33,14 @@ Proof.
 Qed.
 
 Example ex_mismatch :
-  S.match_goal_full empty_env (fun x : Empty_set => match x with end) []
+  S.match_goal_full closed_environment
+    (fun x : Empty_set => match x with end) []
     (RF.GTrue : RF.goal Empty_set) RF.GFalse StoreImpl.empty = None.
 Proof. reflexivity. Qed.
 
 Example ex_atom : forall x : variable,
-  succeed (S.match_goal_full empty_env (fun x : Empty_set => match x with end) [x]
+  succeed (S.match_goal_full closed_environment
+    (fun x : Empty_set => match x with end) [x]
     (RF.GAtom 1 (LVar x) : RF.goal Empty_set)
     (RF.GAtom 1 (Cst 5) : RF.goal Empty_set)
     StoreImpl.empty).
@@ -54,7 +56,8 @@ Proof.
 Qed.
 
 Example ex_nested_rule :
-  succeed (S.match_goal_full empty_env (fun x : Empty_set => match x with end) []
+  succeed (S.match_goal_full closed_environment
+    (fun x : Empty_set => match x with end) []
     (RF.GRule RF.GTrue 0
       (RF.GTrue : RF.goal (RF.binders 0 Empty_set))
       (RF.DAtom 0 (Cst 1) : RF.clause (RF.binders 0 Empty_set))

@@ -99,7 +99,6 @@ Proof.
   eapply hm_linear_binder with (b := b); [|now apply hm_matching_derive_fact|].
   - unfold RD.derive_ctx, RD.derive.
     apply hm_rule_binder_keyed_close_many.
-    rewrite (proj2 RD.bridge_norm_sigma_subst).
     apply hm_rule_binder_keyed_substitution.
     now apply hm_rule_binder_keyed_substitution.
   - exact E.
@@ -111,7 +110,7 @@ Lemma hm_actual_open_binding : forall B (env : environment B) s
     (N : store_normalizes (store s)) level q n a b
     (typ : term (RF.binders n B)) vs a' d' sigma prepared,
   RP.prepare level s N env q n a
-    (binding_fact (BVar (hm_telescope_outer n b)) typ) =
+    (binding_fact (BVar (RuleFormulas.binders_outer n b)) typ) =
     Some (vs, a', d', sigma, prepared) ->
   exists u : term B, d' = binding_fact (BVar b) u.
 Proof.

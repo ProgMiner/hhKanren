@@ -11,7 +11,6 @@ Require Import tests.RuleSearchSchedulingExamples.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions RSD.step_unique.
-Print Assumptions RSD.functional_step_relation.
 Print Assumptions derive_clause_wf_obligation_holds.
 Print Assumptions structural_step.
 Print Assumptions tree_structural_reaches.

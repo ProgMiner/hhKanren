@@ -32,11 +32,11 @@ Proof.
   - eapply hm_type_code_instance; [exact A|]. intros x Occ. apply Support.
     unfold hm_equations_support. apply in_flat_map. exists (a, b).
     split; [exact Member|]. simpl. apply in_or_app. left.
-    now apply runtime_support_occurs.
+    now apply Terms.runtime_support_occurs.
   - eapply hm_type_code_instance; [exact B|]. intros x Occ. apply Support.
     unfold hm_equations_support. apply in_flat_map. exists (a, b).
     split; [exact Member|]. simpl. apply in_or_app. right.
-    now apply runtime_support_occurs.
+    now apply Terms.runtime_support_occurs.
 Qed.
 
 (** Если коды всех свободных имён типа неподвижны, неподвижен весь код

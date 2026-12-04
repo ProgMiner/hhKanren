@@ -232,7 +232,7 @@ Qed.
     независимо заданных исполнений одного поддерева. Она не предполагает
     появления какого-либо ответа или конечного наблюдения. *)
 Definition functional_step_relation : Prop :=
-  forall t l1 c1 l2 c2, step t l1 c1 -> step t l2 c2 ->
+  forall t l1 l2 c1 c2, step t l1 c1 -> step t l2 c2 ->
     l1 = l2 /\ c1 = c2.
 
 (** При функциональном шаге два исполнения одной конфигурации
@@ -250,15 +250,6 @@ Proof.
         destruct (Functional _ _ _ _ _ X Y) as [E C]; subst
     end.
     constructor; [reflexivity|]. eapply CIH; eassumption.
-Qed.
-
-(** Чередование с пустым вторым потоком совпадает с первым по наблюдениям. *)
-Lemma interleave_right_nil : forall (a b : @stream label),
-    equal_streams a b -> interleave a Nil b.
-Proof.
-  intros a b E. inversion E; subst.
-  - constructor. constructor.
-  - constructor. constructor. assumption.
 Qed.
 
 (** У исполнения суммы наблюдаемые метки образуют чередование исполнений
@@ -293,17 +284,6 @@ Theorem sum_executes_in : forall left right a b out r,
 Proof.
   intros left right a b out r Functional A B O.
   apply interleave_in. eapply sum_executes_interleave; eauto.
-Qed.
-
-(** Достижимость транзитивна: конечные продолжающиеся префиксы можно
-    склеить. *)
-Lemma tree_reaches_trans : forall a b c,
-    tree_reaches a b -> tree_reaches b c -> tree_reaches a c.
-Proof.
-  intros a b c H. revert c.
-  induction H; intros c Hbc.
-  - exact Hbc.
-  - eapply Reaches_step; [exact H|]. eapply IHtree_reaches; exact Hbc.
 Qed.
 
 (** Условие обслуживания обычного произведения касается только его

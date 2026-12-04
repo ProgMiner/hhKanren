@@ -232,12 +232,12 @@ Section Semantics.
       induction n as [|n IHn]; intros ts g.
     - reflexivity.
     - destruct ts as [|t0 ts'].
-      + cbn [open_telescope_goal tl hd].
+      + cbn [open_layers tl hd].
         rewrite (IHn [] (open_goal dflt g)).
         rewrite open_goal_semantics.
         rewrite eval_runtime_telescope_valuation.
         reflexivity.
-      + cbn [open_telescope_goal tl hd].
+      + cbn [open_layers tl hd].
         rewrite (IHn ts' (open_goal t0 g)).
         rewrite open_goal_semantics.
         rewrite eval_runtime_telescope_valuation.
@@ -255,12 +255,12 @@ Section Semantics.
       induction n as [|n IHn]; intros ts d.
     - reflexivity.
     - destruct ts as [|t0 ts'].
-      + cbn [open_telescope_clause tl hd].
+      + cbn [open_layers tl hd].
         rewrite (IHn [] (open_clause dflt d)).
         rewrite open_clause_semantics.
         rewrite eval_runtime_telescope_valuation.
         reflexivity.
-      + cbn [open_telescope_clause tl hd].
+      + cbn [open_layers tl hd].
         rewrite (IHn ts' (open_clause t0 d)).
         rewrite open_clause_semantics.
         rewrite eval_runtime_telescope_valuation.

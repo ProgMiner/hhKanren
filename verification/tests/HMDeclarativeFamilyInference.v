@@ -1,5 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
+Require Import Utils.
 Require Import HM.Declarative.HMDeclarativeSyntax
   HM.Declarative.HMDeclarativeTyping HM.Declarative.HMDeclarativeSubstitution
   HM.Declarative.Completeness.HMDeclarativeCompletenessSchemeTransfer
@@ -49,7 +50,7 @@ Proof.
     apply instantiate_type_as_subst. intros x X NotBound.
     unfold fresh. rewrite subst_lookup_freshen.
     destruct (existsb (Nat.eqb x) xs) eqn:E; [|reflexivity].
-    apply hm_mem_spec in E. contradiction. }
+    apply existsb_nat_eqb_spec in E. contradiction. }
   exists principal. split.
   - eapply HT_Var; eauto.
   - intros t [local Equal].
@@ -265,7 +266,7 @@ Proof.
     destruct (in_dec Nat.eq_dec z protected) as [InProtected|NotProtected].
     + exact (Protected s x z S X InProtected Bound Z).
     + assert (InXs : In z xs) by (eapply Cover; eauto).
-      apply hm_mem_spec in InXs. congruence.
+      apply existsb_nat_eqb_spec in InXs. congruence.
 Qed.
 
 (** Обращение свежего переименования одной конечной подстановкой на всём
@@ -282,12 +283,16 @@ Proof.
   induction t; intros xs avoid residual Fixed; simpl in *; try reflexivity.
   - rewrite subst_lookup_freshen.
     destruct (existsb (Nat.eqb n) xs) eqn:E.
-    + apply hm_mem_spec in E. simpl. rewrite subst_lookup_unfreshen by exact E.
+    + apply existsb_nat_eqb_spec in E. cbn [hm_type_fold].
+      rewrite subst_lookup_unfreshen by exact E.
       destruct (subst_lookup n residual); reflexivity.
     + assert (NotIn : ~ In n xs).
-      { intro In. apply hm_mem_spec in In. congruence. }
+      { intro In. apply existsb_nat_eqb_spec in In. congruence. }
       destruct (Fixed n ltac:(now left) NotIn) as [Identity InAvoid].
-      simpl. rewrite subst_unfreshen_avoids by exact InAvoid. exact Identity.
+      change (type_subst residual (TVar n) =
+        type_subst (subst_unfreshen xs avoid residual) (TVar n)).
+      cbn [hm_type_fold].
+      rewrite subst_unfreshen_avoids by exact InAvoid. exact Identity.
   - f_equal; [apply IHt1|apply IHt2]; intros x X N; apply Fixed;
       [apply in_or_app; now left|exact N|apply in_or_app; now right|exact N].
   - f_equal; [apply IHt1|apply IHt2]; intros x X N; apply Fixed;
@@ -319,7 +324,7 @@ Theorem hm_decl_safe_model_reindex :
         type_subst residual (type_subst safe_model (TVar x))).
 Proof.
   intros g actual protected model initial types Fixed ProtectedAvoid.
-  set (bound := S (Nat.max initial (names_bound (env_fv g)))).
+  set (bound := S (Nat.max initial (Utils.finite_nat_max (env_fv g)))).
   set (avoid := protected ++ flat_map scheme_bound g ++
     flat_map scheme_bound actual).
   set (leaves := flat_map
@@ -330,7 +335,8 @@ Proof.
   set (safe_model := subst_compose fresh model).
   set (residual := subst_unfreshen rename avoid []).
   assert (Below : forall x, In x (env_fv g) -> x < bound).
-  { intros x X. pose proof (names_bound_spec _ _ X). unfold bound. lia. }
+  { intros x X. pose proof (Utils.finite_nat_max_member _ _ X).
+    unfold bound. lia. }
   assert (Cover : forall x, In x (env_fv g) -> forall y,
     In y (type_fv (type_subst model (TVar x))) ->
     ~ In y protected -> In y rename).
@@ -340,7 +346,7 @@ Proof.
       apply in_seq. specialize (Below x X). lia.
     - apply Bool.negb_true_iff.
       destruct (existsb (Nat.eqb y) protected) eqn:E; [|reflexivity].
-      apply hm_mem_spec in E. contradiction. }
+      apply existsb_nat_eqb_spec in E. contradiction. }
   assert (Safe : env_subst_safe safe_model g).
   { unfold safe_model, fresh. eapply hm_decl_freshen_images_safe.
     - exact Cover.
@@ -360,8 +366,10 @@ Proof.
   { intros x X. unfold safe_model. rewrite <- type_subst_compose.
     rewrite (Fixed x X). unfold fresh. simpl. rewrite subst_lookup_freshen.
     destruct (existsb (Nat.eqb x) rename) eqn:E; [|reflexivity].
-    apply hm_mem_spec in E. unfold rename in E. apply filter_In in E as [_ E].
-    apply Bool.negb_true_iff in E. apply hm_mem_spec in X. congruence. }
+    apply existsb_nat_eqb_spec in E. unfold rename in E.
+    apply filter_In in E as [_ E].
+    apply Bool.negb_true_iff in E.
+    apply existsb_nat_eqb_spec in X. congruence. }
   assert (ResidualFixed : forall x, In x protected ->
     type_subst residual (TVar x) = TVar x).
   { intros x X. unfold residual. simpl. rewrite subst_unfreshen_avoids.
@@ -381,7 +389,7 @@ Proof.
       - exact YLeaves.
       - apply Bool.negb_true_iff.
         destruct (existsb (Nat.eqb y) protected) eqn:E; [|reflexivity].
-        apply hm_mem_spec in E. contradiction. }
+        apply existsb_nat_eqb_spec in E. contradiction. }
     split; [reflexivity|]. unfold avoid. apply in_or_app. now left. }
   exists bound, safe_model, residual, fresh.
   split; [unfold bound; lia|]. split; [exact Below|]. split; [exact Safe|].
@@ -403,7 +411,7 @@ Proof.
       - exact YLeaves.
       - apply Bool.negb_true_iff.
         destruct (existsb (Nat.eqb y) protected) eqn:E; [|reflexivity].
-        apply hm_mem_spec in E. contradiction. }
+        apply existsb_nat_eqb_spec in E. contradiction. }
     split; [reflexivity|]. unfold avoid. apply in_or_app. now left.
 Qed.
 
@@ -469,7 +477,7 @@ Proof.
     + intros x X. rewrite subst_lookup_restrict.
       destruct (existsb (Nat.eqb x) (gen_vars g principal)) eqn:E;
         [|reflexivity].
-      apply hm_mem_spec, gen_vars_spec in E. tauto.
+      apply existsb_nat_eqb_spec, gen_vars_spec in E. tauto.
     + rewrite Result. apply hm_decl_type_subst_values_ext. intros x X.
       simpl. rewrite subst_lookup_restrict.
       destruct (existsb (Nat.eqb x) (gen_vars g principal)) eqn:E;
@@ -478,7 +486,7 @@ Proof.
       { destruct (in_dec Nat.eq_dec x (env_fv g)); [assumption|].
         assert (InGen : In x (gen_vars g principal)).
         { apply gen_vars_spec. auto. }
-        apply hm_mem_spec in InGen. congruence. }
+        apply existsb_nat_eqb_spec in InGen. congruence. }
       symmetry. exact (DeltaFixed x InEnv).
 Qed.
 
@@ -534,7 +542,7 @@ Proof.
   - simpl in Image. destruct Image as [<-|[]]. apply NotEnv.
     destruct (in_dec Nat.eq_dec z (env_fv g)); [assumption|].
     assert (InXs : In z (gen_vars g principal)) by (apply gen_vars_spec; auto).
-    apply hm_mem_spec in InXs. congruence.
+    apply existsb_nat_eqb_spec in InXs. congruence.
 Qed.
 
 (** Если свежие имена обобщения выбраны вне Γ и образов переменных RHS,
@@ -664,7 +672,7 @@ Proof.
     apply instantiate_type_as_subst. intros x X NotBound.
     rewrite subst_lookup_freshen.
     destruct (existsb (Nat.eqb x) bound) eqn:E; [|reflexivity].
-    apply hm_mem_spec in E. contradiction. }
+    apply existsb_nat_eqb_spec in E. contradiction. }
   exists [], principal. split.
   - unfold env_subst_safe, scheme_subst_safe. simpl. congruence.
   - split; [intros; reflexivity|]. split.
@@ -946,7 +954,7 @@ Proof.
     { exists ((p, t) :: delta). auto. }
     destruct (hm_unify_finite_relative_principal
       [(fn_type, TArrow arg_type (TVar p))] protected
-      (S (names_bound (env_fv (env_subst sigma g) ++
+      (S (Utils.finite_nat_max (env_fv (env_subst sigma g) ++
         type_fv fn_type ++ type_fv arg_type ++ [p]))) FixedModel)
       as [bound [unifier [Above [Below [Equations [UnifierFixed Principal]]]]]].
     destruct (Principal ((p, t) :: delta) Model ModelFixed)
@@ -957,7 +965,7 @@ Proof.
       ~ In y (type_fv (type_subst unifier (TVar x)))).
     { eapply hm_decl_protected_leaf_avoids_capture; [exact ModelSafe| |exact WitnessFixed].
       intros x X. apply WitnessFactor.
-      pose proof (names_bound_spec
+      pose proof (Utils.finite_nat_max_member
         (env_fv (env_subst sigma g) ++ type_fv fn_type ++
           type_fv arg_type ++ [p]) x ltac:(apply in_or_app; now left)).
       lia. }
@@ -972,13 +980,13 @@ Proof.
       ~ In y protected -> In y rename).
     { intros x X y Y NotProtected. unfold rename. apply filter_In. split.
       - unfold leaves. apply in_flat_map. exists x. split; [|exact Y].
-        apply in_seq. pose proof (names_bound_spec
+        apply in_seq. pose proof (Utils.finite_nat_max_member
           (env_fv (env_subst sigma g) ++ type_fv fn_type ++
             type_fv arg_type ++ [p]) x ltac:(apply in_or_app; now left)).
         lia.
       - apply Bool.negb_true_iff.
         destruct (existsb (Nat.eqb y) protected) eqn:E; [|reflexivity].
-        apply hm_mem_spec in E. contradiction. }
+        apply existsb_nat_eqb_spec in E. contradiction. }
     assert (SafeUnifier : env_subst_safe safe_unifier (env_subst sigma g)).
     { unfold safe_unifier, freshener. eapply hm_decl_freshen_images_safe.
       - exact RenameCover.
@@ -991,8 +999,10 @@ Proof.
       rewrite (UnifierFixed x X). unfold freshener. simpl.
       rewrite subst_lookup_freshen.
       destruct (existsb (Nat.eqb x) rename) eqn:E; [|reflexivity].
-      apply hm_mem_spec in E. unfold rename in E. apply filter_In in E as [_ E].
-      apply Bool.negb_true_iff in E. apply hm_mem_spec in X. congruence. }
+      apply existsb_nat_eqb_spec in E. unfold rename in E.
+      apply filter_In in E as [_ E].
+      apply Bool.negb_true_iff in E.
+      apply existsb_nat_eqb_spec in X. congruence. }
     assert (SafeEquations : Forall (fun ab =>
       type_subst safe_unifier (fst ab) = type_subst safe_unifier (snd ab))
       [(fn_type, TArrow arg_type (TVar p))]).
@@ -1032,7 +1042,7 @@ Proof.
           - exact YLeaves.
           - apply Bool.negb_true_iff.
             destruct (existsb (Nat.eqb y) protected) eqn:E; [|reflexivity].
-            apply hm_mem_spec in E. contradiction. }
+            apply existsb_nat_eqb_spec in E. contradiction. }
         split; [now apply RhoFixed|].
         unfold avoid. apply in_or_app. now left. }
     set (combined := subst_compose safe_unifier sigma).
@@ -1104,7 +1114,7 @@ Proof.
              residual safe_unifier).
            apply hm_decl_type_subst_values_ext. intros y Y.
            rewrite <- type_subst_compose. apply ResidualFactor.
-           pose proof (names_bound_spec
+           pose proof (Utils.finite_nat_max_member
              (env_fv (env_subst sigma g) ++ type_fv fn_type ++
                type_fv arg_type ++ [p]) y
              ltac:(apply in_or_app; left;
@@ -1117,7 +1127,7 @@ Proof.
            apply Nat.eqb_neq in H. now rewrite H.
       * specialize (ResidualFactor p).
         assert (PBound : p < bound).
-        { pose proof (names_bound_spec
+        { pose proof (Utils.finite_nat_max_member
             (env_fv (env_subst sigma g) ++ type_fv fn_type ++
               type_fv arg_type ++ [p]) p
             ltac:(apply in_or_app; right; apply in_or_app; right;
@@ -1312,7 +1322,8 @@ Proof.
       destruct (hm_decl_safe_model_reindex
         (fresh_scheme :: env_subst sigma g)
         (Gen (env_subst rho g) old :: env_subst rho g) protected eta
-        (S (names_bound (type_fv principal ++ type_fv fresh_rhs ++ type_fv u)))
+        (S (Utils.finite_nat_max
+          (type_fv principal ++ type_fv fresh_rhs ++ type_fv u)))
         ([u; old] ++ map TVar (env_fv (env_subst rho g)))
         EtaFixed ProtectedAvoid)
         as (bound & safe_eta & back & rename_model & Above & PortsBound &

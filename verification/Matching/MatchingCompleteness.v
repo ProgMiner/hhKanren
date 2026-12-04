@@ -22,10 +22,6 @@ Definition rigid_fix (rho : variable -> runtime_term) (bindable : list variable)
     : Prop :=
   forall x, ~ In x bindable -> rho x = LVar x.
 
-(** Идемпотентная подстановка: повторное применение не меняет образы. *)
-Definition idempotent (rho : variable -> runtime_term) : Prop :=
-  forall x, instance rho (rho x) = rho x.
-
 (** Хранилище согласовано с подстановкой на выделенных переменных: видимая
     связь выделенной переменной хранит её точный синтаксический образ. Без
     этого условия проверка повторного вхождения требовала бы сравнения
@@ -101,13 +97,14 @@ Proof.
 Qed.
 
 (** Пусть дополнительно подстановка моделирует входное хранилище
-    и идемпотентна. Тогда она моделирует и успешный результат: старые
-    уравнения сохраняются, а для нового ключа записан его образ, который
-    остаётся неизменным при повторном применении подстановки. *)
+    и идемпотентна ([instance_absorbs rho rho]). Тогда она моделирует
+    и успешный результат: старые уравнения сохраняются, а для нового
+    ключа записан его образ, который остаётся неизменным при повторном
+    применении подстановки. *)
 Lemma match_term_model_complete : forall bindable a b s rho,
     store_model rho s ->
     rigid_fix rho bindable ->
-    idempotent rho ->
+    instance_absorbs rho rho ->
     store_agrees bindable rho s ->
     b = instance rho a ->
     exists out, match_term bindable a b s = Some out /\ store_model rho out.

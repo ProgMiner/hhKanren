@@ -14,6 +14,7 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   Rule.Search.Completeness.RuleSearchCompletenessMatchingEligibility.
 Require Rule.RuleFormulas.
 Require Rule.RuleInstantiation.
+Require TermBinders.
 
 Module RF := RuleFormulas.
 Module MS := RuleMatchingSyntax.
@@ -44,7 +45,7 @@ Lemma hm_matching_fresh_rigid_self :
     Matching.match_term [v] t t s = Some s.
 Proof.
   induction t as [x|x|x|c|left IHl right IHr]; intros v s Fresh;
-    cbn [term_logical_support] in Fresh.
+    cbn [term_fold] in Fresh.
   - change ((if in_dec variable_eq_dec x [v] then
        match StoreImpl.lookup x s with
        | None => Some (StoreImpl.set x (LVar x) s)
@@ -233,13 +234,14 @@ Proof.
   { unfold nn. eapply normal_ids_below; [apply normal_form_correct|exact Fresh|exact NBound]. }
   eapply hm_matching_prepare_one_typeof with (expr := en) (names := nn) (typ := tn).
   - rewrite Open, hm_matching_close_typeof.
-    cbn [RP.norm_goal typeof args3 RP.norm_term instantiate].
+     cbn [RuleInstantiation.sigma_subst_goal typeof args3
+       Terms.solution_term instantiate].
     change (typeof (RP.norm_term (store s) S (instantiate env e))
       (RP.norm_term (store s) S (instantiate env ns))
       (RP.norm_term (store s) S (LVar v)) = typeof en nn (LVar v)).
     now rewrite VNorm, !norm_term_normal_form.
   - rewrite hm_matching_close_typeof.
-    cbn [RP.norm_goal typeof args3 RP.norm_term].
+     cbn [RuleInstantiation.sigma_subst_goal typeof args3 Terms.solution_term].
     change (typeof (RP.norm_term (store s) S (instantiate env e))
       (RP.norm_term (store s) S (instantiate env ns))
       (RP.norm_term (store s) S (instantiate env typ)) = typeof en nn tn).
@@ -250,24 +252,15 @@ Proof.
     simpl. lia.
 Qed.
 
-(** Поднятие сырого терма под один свежий связующий сохраняет все
-    свободные логические и eigen-имена. *)
-Fixpoint hm_matching_weaken {B} (t : term B) : term (option B) :=
-  match t with
-  | LVar x => LVar x
-  | EVar x => EVar x
-  | BVar b => BVar (Some b)
-  | Cst c => Cst c
-  | Con a b => Con (hm_matching_weaken a) (hm_matching_weaken b)
-  end.
-
-(** Открытие свежего связующего отменяет такое поднятие; свидетель
-    может быть произвольным runtime-термом. *)
+(** Открытие свежего связующего отменяет поднятие имён через [Some];
+    свидетель может быть произвольным runtime-термом. *)
 Lemma hm_matching_open_weaken :
     forall B (t : term B) witness,
-    RI.rename_open_term (fun x => x) witness (hm_matching_weaken t) = t.
+    RI.rename_open_term (fun x => x) witness
+      (TermBinders.guard_rename_term Some t) = t.
 Proof.
-  intros B t. induction t; intro witness; simpl; congruence.
+  intros B t. induction t; intro witness; simpl; try reflexivity.
+  now rewrite (IHt1 witness), (IHt2 witness).
 Qed.
 
 (** Конкретная форма одноарной посылки программы [type_let] всегда
@@ -281,13 +274,14 @@ Theorem hm_matching_prepare_type_let :
     ids_below (next_id s) (instantiate env ns) ->
     exists vs a' d' sigma prepared,
       RP.prepare level s S env (typeof e ns typ) 1
-        (typeof (hm_matching_weaken e) (hm_matching_weaken ns) (BVar None)) d =
+        (typeof (TermBinders.guard_rename_term Some e)
+          (TermBinders.guard_rename_term Some ns) (BVar None)) d =
         Some (vs, a', d', sigma, prepared).
 Proof.
   intros B level s S env e ns typ d Fresh EBound NBound.
   eapply hm_matching_prepare_open_typeof; eauto.
-  cbn [RI.open_telescope_goal RI.open_goal RI.rename_open_goal typeof args3
-    RI.rename_open_term].
+  cbn [RI.open_layers RI.open_goal RI.rename_open_goal typeof args3
+    Terms.term_fold].
   now rewrite !hm_matching_open_weaken.
 Qed.
 
@@ -298,18 +292,20 @@ Theorem hm_matching_prepare_type_let_wf :
     forall B ctx level s (S : store_normalizes (store s)) (env : environment B)
       (e ns typ : term B) (d : RF.clause (RF.binders 1 B)) (k : RF.goal B),
     RS.prepare_wf ctx env level (typeof e ns typ) 1
-      (typeof (hm_matching_weaken e) (hm_matching_weaken ns) (BVar None))
+      (typeof (TermBinders.guard_rename_term Some e)
+        (TermBinders.guard_rename_term Some ns) (BVar None))
       d k s ->
     exists vs a' d' sigma prepared,
       RP.prepare level s S env (typeof e ns typ) 1
-        (typeof (hm_matching_weaken e) (hm_matching_weaken ns) (BVar None)) d =
+        (typeof (TermBinders.guard_rename_term Some e)
+          (TermBinders.guard_rename_term Some ns) (BVar None)) d =
         Some (vs, a', d', sigma, prepared).
 Proof.
   intros B ctx level s S env e ns typ d k WF.
   unfold RS.prepare_wf, RS.leaf_wf in WF.
   destruct WF as (State & Context & Env & Goal).
   destruct State as (Fresh & _).
-  cbn [RF.goal_wf typeof args3 PureFormulas.formula_term_wf] in Goal.
+  cbn [RF.goal_wf typeof args3 Terms.term_fold] in Goal.
   destruct Goal as ((E & Names & Ty) & Rest).
   assert (EB : ids_below (next_id s) (instantiate env e)).
   { apply (proj1 (instantiate_wf e env (next_id s) level
@@ -326,7 +322,8 @@ Inductive hm_matching_rule_shape {B} :
     forall (q : RF.goal B) (n : nat), RF.goal (RF.binders n B) -> Prop :=
 | hm_matching_rule_type_let : forall e ns typ,
     hm_matching_rule_shape (typeof e ns typ) 1
-      (typeof (hm_matching_weaken e) (hm_matching_weaken ns) (BVar None)).
+      (typeof (TermBinders.guard_rename_term Some e)
+        (TermBinders.guard_rename_term Some ns) (BVar None)).
 
 (** Единственное правило в исходной статической клаузе [type_let]
     действительно имеет требуемую форму до каких-либо подстановок. *)

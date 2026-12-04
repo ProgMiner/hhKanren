@@ -21,8 +21,10 @@ Module RS := RuleSearch.
     Успешная подготовка связывает нормализованные посылку и запрос
     синтаксическим равенством чистых формул:
 
-      [solution_goal (match_image vs sigma) (goal_map_norm (store s) S Ga)
-         = goal_map_norm (store s) S Gq].
+      [solution_goal (match_image vs sigma) (solution_goal theta Ga)
+         = solution_goal theta Gq],
+
+    где [theta] — нормальная подстановка исходного хранилища.
 
     Равенство согласуется с подстановкой, моделирующей последующее
     хранилище [store out]. Достаточно, чтобы оно расширяло исходное
@@ -115,12 +117,12 @@ Qed.
 Lemma solution_term_norm_model : forall B (s : StoreImpl.t)
     (S : store_normalizes s) (rho : variable -> runtime_term) (t : term B),
   store_model rho s ->
-  solution_term rho (RP.norm_term (B := B) s S t) = solution_term rho t.
+   solution_term rho (RP.norm_term s S t) = solution_term rho t.
 Proof.
   intros B s S rho t; induction t as [x|x|z|c|a IHa b IHb]; simpl; intros M.
   - (* переменная: нормальная форма сохраняет образ в модели *)
-    rewrite (solution_term_lift_runtime B rho (RP.norm_var s S x)).
-    rewrite <- (normal_instance s (LVar x) (RP.norm_var s S x) rho
+    rewrite (solution_term_lift_runtime B rho (normal_substitution s S x)).
+    rewrite <- (normal_instance s (LVar x) (normal_substitution s S x) rho
       (normal_form_correct s S (LVar x)) M).
     reflexivity.
   - reflexivity.
@@ -143,23 +145,27 @@ Theorem solution_goal_norm_model_both :
   (forall B (g : PureFormulas.goal B) (s : StoreImpl.t)
       (S : store_normalizes s) (rho : variable -> runtime_term),
      store_model rho s ->
-     solution_goal rho (goal_map_norm s S g) = solution_goal rho g) /\
+      solution_goal rho (solution_goal (normal_substitution s S) g) =
+      solution_goal rho g) /\
   (forall B (c : PureFormulas.clause B) (s : StoreImpl.t)
       (S : store_normalizes s) (rho : variable -> runtime_term),
      store_model rho s ->
-     solution_clause rho (clause_map_norm s S c) = solution_clause rho c).
+      solution_clause rho (solution_clause (normal_substitution s S) c) =
+      solution_clause rho c).
 Proof.
   apply (PureFormulas.formula_mutual_ind
     (fun B (g : PureFormulas.goal B) =>
        forall (s : StoreImpl.t) (S : store_normalizes s)
          (rho : variable -> runtime_term),
          store_model rho s ->
-         solution_goal rho (goal_map_norm s S g) = solution_goal rho g)
+          solution_goal rho (solution_goal (normal_substitution s S) g) =
+          solution_goal rho g)
     (fun B (c : PureFormulas.clause B) =>
        forall (s : StoreImpl.t) (S : store_normalizes s)
          (rho : variable -> runtime_term),
          store_model rho s ->
-         solution_clause rho (clause_map_norm s S c) = solution_clause rho c)).
+          solution_clause rho (solution_clause (normal_substitution s S) c) =
+          solution_clause rho c)).
   - intros B0 p t s S rho M. simpl.
     rewrite (solution_term_norm_model B0 s S rho t M). reflexivity.
   - intros B0 a b s S rho M. simpl.
@@ -193,7 +199,8 @@ Corollary solution_goal_norm_model : forall B (s : StoreImpl.t)
     (S : store_normalizes s) (rho : variable -> runtime_term)
     (g : PureFormulas.goal B),
   store_model rho s ->
-  solution_goal rho (goal_map_norm s S g) = solution_goal rho g.
+   solution_goal rho (solution_goal (normal_substitution s S) g) =
+   solution_goal rho g.
 Proof.
   intros B s S rho g M. exact (proj1 solution_goal_norm_model_both B g s S rho M).
 Qed.

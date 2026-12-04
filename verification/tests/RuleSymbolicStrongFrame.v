@@ -248,7 +248,7 @@ Proof.
           _ _ _)). exact Query.
       - intros x t L. rewrite StoreImpl.lookup_empty in L. discriminate. }
     intros x t L.
-    apply (proj2 (RuleSearchFreshness.rt_absent_support protected t)).
+    apply (proj2 (RuleSearchFreshness.rt_absent_term_fresh protected t)).
     change (RuleSearchFreshness.term_fresh protected t).
     apply (proj1 (RuleSearchFreshnessSupport.term_good_fresh _ _ _)).
     now apply (Good x t).
@@ -307,7 +307,7 @@ Proof.
       B q).
     + intros b. apply (proj2 (RuleSearchFreshnessSupport.term_good_fresh _ _ _)).
       unfold RuleSearchFreshness.term_fresh.
-      exact (proj1 (RuleSearchFreshness.rt_absent_support protected (env b))
+      exact (proj1 (RuleSearchFreshness.rt_absent_term_fresh protected (env b))
         (Env b)).
     + apply (proj2 (proj1 RuleSearchFreshnessSupport.formula_good_fresh _ _ _)).
       exact Q.
@@ -427,7 +427,7 @@ Lemma symbolic_evaluated_term_live_fixed :
 Proof.
   intros alpha t v Idem Live.
   eapply symbolic_fixed_term_live; [|exact Live].
-  apply symbolic_idempotent_instance. exact Idem.
+  apply Terms.instance_idempotent_term. exact Idem.
 Qed.
 
 (** Нормальный результат фактической унификации уже оценённых термов
@@ -466,11 +466,11 @@ Proof.
     assert (AbsentA : Terms.rt_absent [v] (instance alpha a)).
     { intros w [E|[]] Occ. subst w. apply NotFixed.
       eapply symbolic_evaluated_term_live_fixed; [exact AlphaIdem|].
-      apply (proj2 (RuleSearchFreshness.runtime_support_occurs _ _)). exact Occ. }
+      apply (proj2 (Terms.runtime_support_occurs _ _)). exact Occ. }
     assert (AbsentB : Terms.rt_absent [v] (instance alpha b)).
     { intros w [E|[]] Occ. subst w. apply NotFixed.
       eapply symbolic_evaluated_term_live_fixed; [exact AlphaIdem|].
-      apply (proj2 (RuleSearchFreshness.runtime_support_occurs _ _)). exact Occ. }
+      apply (proj2 (Terms.runtime_support_occurs _ _)). exact Occ. }
     assert (AbsentStore :
       Store.store_absent [v] StoreImpl.empty).
     { split.
@@ -491,7 +491,7 @@ Proof.
       (normal_substitution (store actual) Sout x) [v]
       (normal_substitution_correct (store actual) Sout x)
       InputAbsent OutputAbsent v (or_introl eq_refl)) as NotIn.
-    apply NotIn. apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)).
+    apply NotIn. apply (proj1 (Terms.runtime_support_occurs _ _)).
     exact Live.
 Qed.
 
@@ -557,11 +557,11 @@ Theorem symbolic_select_store_free_framed_mgu :
     (forall v, In v protected -> alpha v = LVar v) ->
     Terms.rt_absent protected (instance alpha a) ->
     Terms.rt_absent protected (instance alpha b) ->
-    scoped_instance target -> symbolic_satisfies alpha target ->
+    scoped_instance target -> Terms.instance_absorbs target alpha ->
     instance target a = instance target b ->
     exists new out residual,
       symbolic_framed_pair_mgu old new alpha a b protected out /\
-      scoped_instance residual /\ symbolic_satisfies out residual /\
+      scoped_instance residual /\ Terms.instance_absorbs residual out /\
       SI.symbolic_factor old target out residual /\
       forall t, Terms.rt_absent protected (instance alpha t) ->
         Terms.rt_absent protected (instance out t).
@@ -573,7 +573,7 @@ Proof.
   { unfold s, RS.state_wf. simpl. split.
     - unfold fresh_state, store_below. simpl.
       intros x t H. rewrite StoreImpl.lookup_empty in H. discriminate.
-    - split; [exact symbolic_empty_normal|].
+    - split; [exact SubstitutionNormal.empty_store_normalizes|].
       unfold scoped_store. intros x t H.
       rewrite StoreImpl.lookup_empty in H. discriminate. }
   assert (EvalA : ids_below old (instance alpha a)).
@@ -593,10 +593,11 @@ Proof.
     rewrite StoreImpl.lookup_empty in H. discriminate. }
   assert (Evaluated :
     instance target (instance alpha a) = instance target (instance alpha b)).
-  { rewrite !(symbolic_satisfies_instance alpha target TargetAlpha).
+  { rewrite !(Terms.instance_absorbs_term target alpha TargetAlpha).
     exact Equation. }
   destruct (symbolic_select_actual_local_mgu protected
-    (instance alpha a) (instance alpha b) s symbolic_empty_normal target
+    (instance alpha a) (instance alpha b) s
+    SubstitutionNormal.empty_store_normalizes target
     SW EvalA EvalB Below FA FB Store TargetScope TargetModel Evaluated)
     as [actual [Sout [unused [AW [U [ActualMGU [Absent [GammaFixed
       [UnusedScope [UnusedAbs UnusedFactor]]]]]]]]]].

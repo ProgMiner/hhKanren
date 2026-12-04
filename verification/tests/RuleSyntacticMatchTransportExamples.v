@@ -9,6 +9,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.Search.Freshness.RuleSearchFreshness
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatching
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport.
+Require Rule.Reduction.Syntactic.RuleReductionSyntacticBridge.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -18,6 +19,23 @@ Module MS := Matching.MatchingSoundness.
 Module RS := RuleSearch.
 
 (** * Перенос равенства частичного сопоставления на ответ поиска *)
+
+(** Нормализация чистых формул совпадает с нормализацией их вложений
+    в Rule и обратным переводом, в том числе под кванторами и импликациями. *)
+Example pure_normalization_agrees_with_embedded_rule :
+  (forall B (g : PureFormulas.goal B) s S,
+    RT.translate_goal (RP.norm_goal s S (RF.embed_goal g)) =
+    solution_goal (normal_substitution s S) g) /\
+  (forall B (d : PureFormulas.clause B) s S,
+    RT.translate_clause (RP.norm_clause s S (RF.embed_clause d)) =
+    solution_clause (normal_substitution s S) d).
+Proof.
+  split; intros.
+  - now rewrite RuleReductionSyntacticBridge.bridge_translate_norm_goal,
+      (proj1 RT.translate_embed).
+  - now rewrite RuleReductionSyntacticBridge.bridge_translate_norm_clause,
+      (proj2 RT.translate_embed).
+Qed.
 
 (** ** 4. Перенос равенства сопоставления на последующее хранилище
 
@@ -30,7 +48,7 @@ Module RS := RuleSearch.
        применена произвольная подстановка [rho];
     2. [prepare_pure_match_final_model] — удобная форма: [rho] моделирует
        расширяющее хранилище, поэтому старая нормализация в запросе исчезает
-       (прозрачность [goal_map_norm] в модели);
+        (прозрачность нормальной подстановки в модели);
     3. [prepare_pure_match_final_compose] — форма композиции: подстановка
        [fun v => instance rho (match_image vs sigma v)] применяется к
        нормализованной чистой посылке, и равенство читается как «подстановка
@@ -51,8 +69,8 @@ Theorem prepare_pure_match_final_congruence : forall B (level : nat)
   inst_pure env (RT.translate_goal q) = Some Gq ->
   inst_pure env (RT.translate_goal a') = Some Ga ->
   solution_goal rho (solution_goal (M.match_image vs sigma)
-    (goal_map_norm (store s) S Ga)) =
-  solution_goal rho (goal_map_norm (store s) S Gq).
+     (solution_goal (normal_substitution (store s) S) Ga)) =
+   solution_goal rho (solution_goal (normal_substitution (store s) S) Gq).
 Proof.
   intros B level s S env q n a d vs a' d' sigma s' Gq Ga rho H HQ Ha.
   apply (f_equal (solution_goal rho)).
@@ -77,7 +95,7 @@ Theorem prepare_pure_match_final_model : forall B (level : nat)
   lookup_extends (store s) (store out) ->
   store_model rho (store out) ->
   solution_goal rho (solution_goal (M.match_image vs sigma)
-    (goal_map_norm (store s) S Ga)) =
+     (solution_goal (normal_substitution (store s) S) Ga)) =
   solution_goal rho Gq.
 Proof.
   intros B level s S env q n a d vs a' d' sigma s' out Gq Ga rho
@@ -108,13 +126,13 @@ Theorem prepare_pure_match_final_compose : forall B (level : nat)
   lookup_extends (store s) (store out) ->
   store_model rho (store out) ->
   solution_goal (fun v => instance rho (M.match_image vs sigma v))
-    (goal_map_norm (store s) S Ga) =
-  solution_goal rho (goal_map_norm (store s) S Gq).
+     (solution_goal (normal_substitution (store s) S) Ga) =
+   solution_goal rho (solution_goal (normal_substitution (store s) S) Gq).
 Proof.
   intros B level s S env q n a d vs a' d' sigma s' out Gq Ga rho
     H HQ Ha Ext M.
   rewrite <- (solution_goal_compose Empty_set rho (M.match_image vs sigma)
-    (goal_map_norm (store s) S Ga)).
+     (solution_goal (normal_substitution (store s) S) Ga)).
   exact (prepare_pure_match_final_congruence B level s S env q n a d vs a' d'
     sigma s' Gq Ga rho H HQ Ha).
 Qed.
@@ -136,7 +154,7 @@ Corollary prepare_pure_match_final_compose_model : forall B (level : nat)
   lookup_extends (store s) (store out) ->
   store_model rho (store out) ->
   solution_goal (fun v => instance rho (M.match_image vs sigma v))
-    (goal_map_norm (store s) S Ga) =
+     (solution_goal (normal_substitution (store s) S) Ga) =
   solution_goal rho Gq.
 Proof.
   intros B level s S env q n a d vs a' d' sigma s' out Gq Ga rho
@@ -177,7 +195,7 @@ Theorem prepare_pure_match_answered : forall B (ctx : RF.context)
   RS.step u (RS.RAnswer out) next ->
   store_model rho (store out) ->
   solution_goal rho (solution_goal (M.match_image vs sigma)
-    (goal_map_norm (store s) S Ga)) =
+     (solution_goal (normal_substitution (store s) S) Ga)) =
   solution_goal rho Gq.
 Proof.
   intros B ctx level s S env q n a d vs a' d' sigma s' Gq Ga u out next rho
@@ -218,7 +236,8 @@ Corollary prepare_pure_match_answered_normal : forall B (ctx : RF.context)
   RS.tree_reaches (RS.RLeaf ctx env level q s') u ->
   RS.step u (RS.RAnswer out) next ->
   solution_goal (normal_substitution (store out) Sout)
-    (solution_goal (M.match_image vs sigma) (goal_map_norm (store s) S Ga)) =
+     (solution_goal (M.match_image vs sigma)
+       (solution_goal (normal_substitution (store s) S) Ga)) =
   solution_goal (normal_substitution (store out) Sout) Gq.
 Proof.
   intros B ctx level s S env q n a d vs a' d' sigma s' Gq Ga u out next Sout
@@ -251,9 +270,9 @@ Corollary prepare_pure_match_answered_normal_compose :
   solution_goal
     (fun v => instance (normal_substitution (store out) Sout)
       (M.match_image vs sigma v))
-    (goal_map_norm (store s) S Ga) =
+     (solution_goal (normal_substitution (store s) S) Ga) =
   solution_goal (normal_substitution (store out) Sout)
-    (goal_map_norm (store s) S Gq).
+     (solution_goal (normal_substitution (store s) S) Gq).
 Proof.
   intros B ctx level s S env q n a d vs a' d' sigma s' Gq Ga u out next Sout
     H HQ Ha Reach Stp.

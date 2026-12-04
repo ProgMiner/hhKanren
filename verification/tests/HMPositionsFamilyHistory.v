@@ -354,7 +354,8 @@ Fixpoint hm_family_goal_eigen {B} (env : environment B)
         e b = EVar key) /\ hm_family_goal_eigen e k
   | RF.GRule q n a d k =>
       fun e => hm_family_goal_eigen e q /\ hm_family_goal_eigen e k /\
-      exists b typ key, d = binding_fact (BVar (hm_telescope_outer n b)) typ /\
+      exists b typ key,
+        d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ /\
         e b = EVar key
   | _ => fun _ => True
   end) env.
@@ -540,7 +541,8 @@ Corollary hm_family_reachable_rule_fresh :
       (d : RF.clause (RF.binders n B)) k,
     hm_indexed_family e t root_old root_level root_alpha root_rho
       (Guided_indexed_goal B ctx env old level alpha rho (RF.GRule q n a d k)) ->
-    exists b typ key, d = binding_fact (BVar (hm_telescope_outer n b)) typ /\
+    exists b typ key,
+      d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ /\
       env b = EVar key /\ hm_family_context_key_fresh ctx key.
 Proof.
   intros e t root_old root_level root_alpha root_rho B ctx env old level

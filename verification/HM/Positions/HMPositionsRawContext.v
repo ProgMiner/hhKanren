@@ -36,7 +36,7 @@ Lemma hm_raw_canonical_image_wf :
     forall bound level mu x,
     symbolic_canonical_shape bound mu ->
     PureFormulas.formula_term_wf bound level (@LVar Empty_set x) ->
-    PureFormulas.runtime_wf bound level (mu x).
+    proof_term bound level (mu x).
 Proof.
   intros bound level mu x [Scope [Ids _]] [Bound Level].
   split.
@@ -58,7 +58,7 @@ Lemma hm_raw_symbolic_prepare_match_wf :
     RulePreparationSymbolic.symbolic_prepare old level alpha env q n a d =
       Some (vs, a', d', matching) ->
     forall x t, StoreImpl.lookup x matching = Some t ->
-      PureFormulas.runtime_wf old level t.
+      proof_term old level t.
 Proof.
   intros B old level alpha env q n a d vs a' d' matching Canon Env Query Prep.
   assert (QW : RF.goal_wf old level
@@ -103,7 +103,7 @@ Proof.
   intros B env old level Env [b|]; simpl.
   - eapply PureFormulas.runtime_wf_mono with (n := old) (k := level);
       [lia|lia|apply Env].
-  - unfold PureFormulas.runtime_wf, proof_term, ids_below. simpl.
+  - unfold proof_term, ids_below. simpl.
     split; [intros i [<-|[]]; lia|lia].
 Qed.
 
@@ -117,7 +117,7 @@ Proof.
   intros B env old level Env [b|]; simpl.
   - eapply PureFormulas.runtime_wf_mono with (n := old) (k := level);
       [lia|lia|apply Env].
-  - unfold PureFormulas.runtime_wf, proof_term, ids_below. simpl.
+  - unfold proof_term, ids_below. simpl.
     split; [intros i [<-|[]]; lia|lia].
 Qed.
 
@@ -132,7 +132,7 @@ Definition hm_raw_position_wf (p : guided_indexed_position) : Prop :=
   | Guided_indexed_back _ ctx env old level _ _ d _ target =>
       RF.context_wf old level ctx /\
       PureFormulas.environment_wf old level env /\ RF.clause_wf old level d /\
-      PureFormulas.runtime_wf old level target
+      proof_term old level target
   end.
 
 (** Условие для единственного добавления производной формулы сформулировано
@@ -162,7 +162,7 @@ Lemma hm_raw_symbolic_derived_wf :
       matching (env : environment B) q a d vs ctx,
     symbolic_canonical_shape bound mu ->
     (forall x t, matching x = Some t ->
-      PureFormulas.runtime_wf bound level t) ->
+      proof_term bound level t) ->
     RF.clause_wf bound level d ->
     RF.clause_wf bound level
       (SG.symbolic_derived mu matching env q a d vs ctx).
@@ -206,13 +206,13 @@ Proof.
   assert (Len : n <= length
     (map (fun x => @LVar Empty_set x) (Terms.symbolic_fresh old level n))).
   { unfold Terms.symbolic_fresh. rewrite !length_map, length_seq. lia. }
-  assert (Fresh : Forall (PureFormulas.runtime_wf (old + n) level)
+  assert (Fresh : Forall (proof_term (old + n) level)
     (map (fun x => LVar x) (Terms.symbolic_fresh old level n))).
   { apply Forall_forall. intros t InT. apply in_map_iff in InT.
     destruct InT as [x [Equal InX]]. subst t.
     unfold Terms.symbolic_fresh in InX. apply in_map_iff in InX.
     destruct InX as [i [Equal InI]]. subst x.
-    apply in_seq in InI. unfold PureFormulas.runtime_wf, proof_term, ids_below.
+    apply in_seq in InI. unfold proof_term, ids_below.
     simpl. split; [intros j [<-|[]]; lia|lia]. }
   split.
   - eapply RuleInstantiation.open_telescope_goal_wf; eauto

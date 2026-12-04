@@ -49,7 +49,7 @@ Qed.
     логического имени на константу до применения оценки. Окружения обоих
     термов здесь константны, как при обходе телескопа схемы. *)
 Lemma hm_decl_close_term_support :
-  forall B (t : term B) x sh ms mu env env',
+  forall B (t : term B) x (sh : B -> option B) (ms : RD.mstream B) mu env env',
   (forall b, env b = Cst 0) -> (forall b, env' b = Cst 0) ->
   SG.symbolic_term_support mu env' (RD.closeTerm x sh ms t) =
   SG.symbolic_term_support
@@ -190,7 +190,7 @@ Proof.
   rewrite hm_decl_close_many_support.
   2: { constructor. }
   2: { intros b. destruct b. }
-  cbn [binding_fact SG.symbolic_clause_support SG.symbolic_term_support].
+    cbn [binding_fact RuleSupport.clause_support_by Terms.term_fold].
   change (SG.symbolic_term_support (hm_decl_mask (map names bound) mu)
     closed_environment (lift_runtime (encode_type names body)) =
     flat_map (fun x => term_logical_support (mu (names x)))
@@ -278,9 +278,9 @@ Proof.
     hzero, hsucc, hnil, hcons, hint, hbool, hvar, hlam, happ, hpair, hlet,
     tint, tbool, tarrow, tpair, hm_typeof, hm_binding, hm_lookup,
     v0, v1, v2, v3, v4, v5, v6.
-  cbn [RF.closure_env RF.closure_clause SG.symbolic_clause_support
-    SG.symbolic_goal_support SG.symbolic_term_support RD.env_binders
-    Terms.instance term_logical_support].
+   cbn [RF.closure_env RF.closure_clause RuleSupport.clause_support_by
+      RuleSupport.goal_support_by RD.env_binders
+    Terms.instance term_fold].
   reflexivity.
 Qed.
 

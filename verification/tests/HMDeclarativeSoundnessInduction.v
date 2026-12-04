@@ -371,49 +371,6 @@ Proof.
   now rewrite !map_app.
 Qed.
 
-(** Клауза применения соединяет два уже построенных вывода, используя
-    один и тот же допустимый промежуточный тип аргумента. *)
-Lemma hm_decl_uniform_application :
-  forall rho local keys bound level f e a b hf rf he re,
-  proof_term bound level (hm_names keys) ->
-  proof_term bound level a -> proof_term bound level b ->
-  ranked_uniform hf rf bound level
-    (local ++ marked_solution_context rho (marked_translate_context hm_context))
-    Empty_set closed_environment
-    (MGAtom hm_typeof (args3 (encode_expr f) (hm_names keys) (tarrow a b))) ->
-  ranked_uniform he re bound level
-    (local ++ marked_solution_context rho (marked_translate_context hm_context))
-    Empty_set closed_environment
-    (MGAtom hm_typeof (args3 (encode_expr e) (hm_names keys) a)) ->
-  exists h, ranked_uniform h (Nat.max rf re) bound level
-    (local ++ marked_solution_context rho (marked_translate_context hm_context))
-    Empty_set closed_environment
-    (MGAtom hm_typeof
-      (args3 (happ (encode_expr f) (encode_expr e)) (hm_names keys) b)).
-Proof. exact hm_sem_uniform_app_rule. Qed.
-
-(** Клауза пары объединяет независимые выводы компонент, сохраняя
-    максимальный ранг и выбирая именно их допустимые типы. *)
-Lemma hm_decl_uniform_pair :
-  forall rho local keys bound level e1 e2 a b h1 r1 h2 r2,
-  proof_term bound level (hm_names keys) ->
-  proof_term bound level a -> proof_term bound level b ->
-  ranked_uniform h1 r1 bound level
-    (local ++ marked_solution_context rho (marked_translate_context hm_context))
-    Empty_set closed_environment
-    (MGAtom hm_typeof (args3 (encode_expr e1) (hm_names keys) a)) ->
-  ranked_uniform h2 r2 bound level
-    (local ++ marked_solution_context rho (marked_translate_context hm_context))
-    Empty_set closed_environment
-    (MGAtom hm_typeof (args3 (encode_expr e2) (hm_names keys) b)) ->
-  exists h, ranked_uniform h (Nat.max r1 r2) bound level
-    (local ++ marked_solution_context rho (marked_translate_context hm_context))
-    Empty_set closed_environment
-    (MGAtom hm_typeof
-      (args3 (hpair (encode_expr e1) (encode_expr e2)) (hm_names keys)
-        (tpair a b))).
-Proof. exact hm_sem_uniform_pair_rule. Qed.
-
 (** Любой декларативный вывод переводится в конечный ранговый
     равномерный вывод в полном контексте программы и лексических схем.
     Представление окружения задаёт различные eigen-ключи; инъективное
@@ -504,12 +461,12 @@ Proof.
         (marked_translate_closure (hm_decl_scheme_frame names key (mono a)))))).
     { change (environment_wf (S bound) (S level)
         (solution_environment rho closed_environment) /\
-        @formula_term_wf Empty_set (S bound) (S level)
-          (Con (Terms.EVar key)
+        formula_term_wf (S bound) (S level)
+          (@Con Empty_set (Terms.EVar key)
             (solution_term rho (lift_runtime (encode_type names a))))).
       rewrite solution_term_lift_runtime, lift_runtime_runtime.
       split; [intros []|].
-      cbn [formula_term_wf].
+      cbn [Terms.term_fold].
       destruct KeyWF as [KI KS]. simpl in KS.
       assert (KeyID : fst key < S bound).
       { apply KI. simpl. now left. }
@@ -618,7 +575,7 @@ Proof.
            ++ exact Env5WF.
            ++ cbn [erase_goal erase_clause marked_solution_goal
                 marked_solution_clause marked_translate_goal marked_translate_clause
-                goal_wf clause_wf formula_term_wf binding_fact typeof args3 hcons
+                goal_wf clause_wf Terms.term_fold binding_fact typeof args3 hcons
                 v0 v1 v2 v3 v4 v5 solution_term]. tauto.
            ++ apply RU_implies.
               eapply hm_ranked_atom_instantiate_transport; [|exact BodyDynamic].
@@ -660,7 +617,7 @@ Proof.
       Names) as [he [re Right]]; [intros; apply All|].
     unfold marked_solution_context, marked_translate_context in Left, Right.
     rewrite !map_app in Left, Right.
-    destruct (hm_decl_uniform_application rho'
+    destruct (hm_sem_uniform_app_rule rho'
       (marked_solution_context rho' (marked_translate_context local))
       keys bound level f e
       (Terms.instance rho' (encode_type names a))
@@ -688,7 +645,7 @@ Proof.
     { intros x X. apply TypeWF. apply in_or_app. now right. }
     unfold marked_solution_context, marked_translate_context in PA, PB.
     rewrite !map_app in PA, PB.
-    destruct (hm_decl_uniform_pair rho
+    destruct (hm_sem_uniform_pair_rule rho
       (marked_solution_context rho (marked_translate_context local))
       keys bound level e1 e2
       (Terms.instance rho (encode_type names a))

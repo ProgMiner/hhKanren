@@ -392,16 +392,6 @@ Proof.
   simpl in Bound. lia.
 Qed.
 
-(** Непосредственный переход системы поиска для всеобщей цели вводит
-    именно жёсткое eigen-имя следующего уровня и увеличивает счётчик. *)
-Lemma symbolic_forall_operational_step :
-  forall B ctx (env : environment B) level (g : RF.goal (option B)) s,
-    RS.step (RS.RLeaf ctx env level (RF.GForall g) s) RS.RTick
-      (RS.RRunning (RS.RLeaf ctx
-        (extend_environment (EVar (next_id s, S level)) env) (S level) g
-        {| store := store s; next_id := S (next_id s) |})).
-Proof. intros. apply RS.Step_forall. Qed.
-
 (** * Граница для индекса результата запроса *)
 
 (** Алгебра свежего свидетеля формулируется полностью символически:
@@ -457,7 +447,6 @@ Proof.
   destruct (RP.allocate_fresh level n s) as [fresh allocated] eqn:A.
   simpl in Prepared |- *.
   unfold RP.match_closed_goals.
-  rewrite !(proj1 RD.bridge_norm_sigma_subst).
   destruct (RuleMatchingSyntax.match_goal_full closed_environment RP.empty_binder_eq
     fresh
     (RD.sigma_subst_goal (normal_substitution (store s) S)
@@ -504,11 +493,6 @@ Qed.
     Входная оценка описывает текущие ограничения; выходная оценка задаётся
     конструктором равенства как наиболее общее допустимое решение. *)
 
-(** Поточечное удовлетворение уже накопленной подстановке. Оно не требует
-    равенства функций и не ограничивает идентификаторы в образах [rho]. *)
-Definition symbolic_satisfies (alpha rho : variable -> runtime_term) : Prop :=
-  instance_absorbs rho alpha.
-
 (** Декларативный ограниченный scoped MGU для пары исходных runtime-термов.
     Любое допустимое решение входной оценки и уравнения факторизуется на всех
     старых идентификаторах через один допустимый остаток, удовлетворяющий
@@ -517,10 +501,10 @@ Definition symbolic_pair_mgu (old new : nat)
     (alpha : variable -> runtime_term) (a b : runtime_term)
     (out : variable -> runtime_term) : Prop :=
   old <= new /\ symbolic_canonical_shape new out /\
-  symbolic_satisfies alpha out /\ instance out a = instance out b /\
-  forall rho, scoped_instance rho -> symbolic_satisfies alpha rho ->
+  Terms.instance_absorbs out alpha /\ instance out a = instance out b /\
+  forall rho, scoped_instance rho -> Terms.instance_absorbs rho alpha ->
     instance rho a = instance rho b ->
-    exists beta, scoped_instance beta /\ symbolic_satisfies out beta /\
+    exists beta, scoped_instance beta /\ Terms.instance_absorbs beta out /\
       SI.symbolic_factor old rho out beta.
 
 (** Рефлексивное уравнение допускает входную каноническую оценку как MGU:
@@ -576,7 +560,7 @@ Qed.
     поглощении любой моделью. *)
 Lemma symbolic_satisfies_normal_model :
   forall st (S : store_normalizes st) rho,
-    symbolic_satisfies (normal_substitution st S) rho -> store_model rho st.
+    Terms.instance_absorbs rho (normal_substitution st S) -> store_model rho st.
 Proof.
   intros st S rho Abs x t Lookup.
   pose proof (normal_substitution_is_model st S x t Lookup) as E.
@@ -613,7 +597,7 @@ Proof.
   unfold symbolic_pair_mgu. split; [exact Monotone|]. split.
   - eapply symbolic_canonical_shape_from_store; [exact FreshOut|exact ScopeOut].
   - split.
-    + unfold symbolic_satisfies, instance_absorbs.
+    + unfold Terms.instance_absorbs.
       apply SubstitutionNormal.model_absorbs_normal_substitution. exact InModel.
     + split.
       * inversion Equation; subst. exact H1.
@@ -625,7 +609,7 @@ Proof.
         destruct (Principal rho RhoModel RhoScope Equations)
           as [beta [BetaScope [BetaModel Factor]]].
         exists beta. split; [exact BetaScope|]. split.
-         -- unfold symbolic_satisfies, instance_absorbs.
+         -- unfold Terms.instance_absorbs.
            apply SubstitutionNormal.model_absorbs_normal_substitution. exact BetaModel.
         -- intros x X. symmetry. now apply Factor.
 Qed.
@@ -638,9 +622,9 @@ Lemma symbolic_pair_mgu_bifactor :
   forall old new1 new2 initial a b out1 out2,
     symbolic_pair_mgu old new1 initial a b out1 ->
     symbolic_pair_mgu old new2 initial a b out2 ->
-    (exists beta12, scoped_instance beta12 /\ symbolic_satisfies out1 beta12 /\
+    (exists beta12, scoped_instance beta12 /\ Terms.instance_absorbs beta12 out1 /\
       SI.symbolic_factor old out2 out1 beta12) /\
-    (exists beta21, scoped_instance beta21 /\ symbolic_satisfies out2 beta21 /\
+    (exists beta21, scoped_instance beta21 /\ Terms.instance_absorbs beta21 out2 /\
       SI.symbolic_factor old out1 out2 beta21).
 Proof.
   intros old new1 new2 initial a b out1 out2
@@ -683,11 +667,12 @@ Theorem symbolic_pair_mgu_actual_bifactor :
     symbolic_pair_mgu (next_id s) new initial a b symbolic_out ->
     unify [(a, b)] s (Some actual) ->
     (exists beta_symbolic, scoped_instance beta_symbolic /\
-      symbolic_satisfies symbolic_out beta_symbolic /\
+      Terms.instance_absorbs beta_symbolic symbolic_out /\
       SI.symbolic_factor (next_id s)
         (normal_substitution (store actual) Sout) symbolic_out beta_symbolic) /\
     (exists beta_actual, scoped_instance beta_actual /\
-      symbolic_satisfies (normal_substitution (store actual) Sout) beta_actual /\
+      Terms.instance_absorbs beta_actual
+        (normal_substitution (store actual) Sout) /\
       SI.symbolic_factor (next_id s)
         symbolic_out (normal_substitution (store actual) Sout) beta_actual).
 Proof.
@@ -807,31 +792,17 @@ Proof.
       rewrite RP.allocate_fresh_next. lia.
 Qed.
 
-(** Идемпотентная оценка действует идемпотентно на всём runtime-терме,
-    включая произвольную вложенность пар и все уровни переменных. *)
-Lemma symbolic_idempotent_instance :
-  forall alpha,
-    (forall x, instance alpha (alpha x) = alpha x) ->
-    forall t, instance alpha (instance alpha t) = instance alpha t.
-Proof. exact instance_idempotent_term. Qed.
-
-(** Поточечное поглощение оценки распространяется на любой runtime-терм. *)
-Lemma symbolic_satisfies_instance :
-  forall alpha beta, symbolic_satisfies alpha beta ->
-    forall t, instance beta (instance alpha t) = instance beta t.
-Proof. intros alpha beta. exact (instance_absorbs_term beta alpha). Qed.
-
 (** Уточнение оценок транзитивно на всех именах и уровнях: если [beta]
     поглощает [alpha], а [gamma] поглощает [beta], то [gamma] поглощает
     [alpha]. Не требуется равенство функций и ограничение образов. *)
 Lemma symbolic_satisfies_trans :
   forall alpha beta gamma,
-    symbolic_satisfies alpha beta -> symbolic_satisfies beta gamma ->
-    symbolic_satisfies alpha gamma.
+    Terms.instance_absorbs beta alpha -> Terms.instance_absorbs gamma beta ->
+    Terms.instance_absorbs gamma alpha.
 Proof.
   intros alpha beta gamma AB BC x.
   transitivity (instance gamma (instance beta (alpha x))).
-  - symmetry. now apply symbolic_satisfies_instance.
+  - symmetry. exact (Terms.instance_absorbs_term gamma beta BC (alpha x)).
   - rewrite AB. apply BC.
 Qed.
 
@@ -839,7 +810,7 @@ Qed.
     только на старой границе. *)
 Lemma symbolic_pair_mgu_satisfies_initial :
   forall old new alpha a b out,
-    symbolic_pair_mgu old new alpha a b out -> symbolic_satisfies alpha out.
+    symbolic_pair_mgu old new alpha a b out -> Terms.instance_absorbs out alpha.
 Proof. intros old new alpha a b out [_ [_ [Abs _]]]. exact Abs. Qed.
 
 (** Фактический MGU удовлетворяет frame-свойству для любого конечного
@@ -914,7 +885,8 @@ Theorem symbolic_select_actual_local_mgu :
       (forall v, In v vs ->
         normal_substitution (store actual) Sout v = LVar v) /\
       scoped_instance residual /\
-      symbolic_satisfies (normal_substitution (store actual) Sout) residual /\
+      Terms.instance_absorbs residual
+        (normal_substitution (store actual) Sout) /\
       SI.symbolic_factor (next_id s) target
         (normal_substitution (store actual) Sout) residual.
 Proof.
@@ -937,7 +909,7 @@ Proof.
     SW AW A B Below FreshA FreshB Store U) as [MGU [Absent Fixed]].
   destruct MGU as [N [Canon [Abs [Equations Principal]]]].
   assert (TargetAbs :
-    symbolic_satisfies (normal_substitution (store s) Sin) target).
+    Terms.instance_absorbs target (normal_substitution (store s) Sin)).
   { intro x. apply SubstitutionNormal.model_absorbs_normal_substitution. exact Model. }
   destruct (Principal target Scope TargetAbs Eq)
     as [residual [ResidualScope [ResidualAbs Factor]]].
@@ -983,7 +955,8 @@ Corollary symbolic_framed_mgu_select_from_store :
         (normal_substitution (store actual) Sout) /\
       Store.store_absent vs (store actual) /\
       scoped_instance residual /\
-      symbolic_satisfies (normal_substitution (store actual) Sout) residual /\
+      Terms.instance_absorbs residual
+        (normal_substitution (store actual) Sout) /\
       SI.symbolic_factor (next_id s) target
         (normal_substitution (store actual) Sout) residual.
 Proof.
@@ -1031,7 +1004,7 @@ Lemma symbolic_compose_idempotent_if_alpha_stable :
 Proof.
   intros alpha gamma GammaIdem Stable x.
   rewrite <- instance_compose, Stable.
-  apply symbolic_idempotent_instance. exact GammaIdem.
+  apply Terms.instance_idempotent_term. exact GammaIdem.
 Qed.
 
 (** Алгебра главности для предлагаемого store-free выбора. Пусть [gamma]
@@ -1065,15 +1038,15 @@ Proof.
       assert (Evaluated :
         instance target (instance alpha a) =
         instance target (instance alpha b)).
-      { rewrite !(symbolic_satisfies_instance alpha target TargetAlpha).
+      { rewrite !(Terms.instance_absorbs_term target alpha TargetAlpha).
         exact Equation. }
-      assert (IdentityTarget : symbolic_satisfies symbolic_identity target).
+      assert (IdentityTarget : Terms.instance_absorbs target symbolic_identity).
       { intros x. reflexivity. }
       destruct (Principal target Scope IdentityTarget Evaluated)
         as [beta [BetaScope [BetaGamma Factor]]].
       assert (Same : same_below old beta target).
       { intros x X. rewrite <- (Factor x X). symmetry. apply BetaGamma. }
-      assert (BetaAlpha : symbolic_satisfies alpha beta).
+      assert (BetaAlpha : Terms.instance_absorbs beta alpha).
       { intros x.
         destruct (Nat.lt_ge_cases (fst x) old) as [X|X].
         - rewrite (instance_same_below old beta target (alpha x)
@@ -1082,9 +1055,9 @@ Proof.
         - rewrite AlphaFresh by exact X. reflexivity. }
       exists beta. split; [exact BetaScope|]. split.
       * intros x.
-        rewrite (symbolic_satisfies_instance gamma beta BetaGamma).
+        rewrite (Terms.instance_absorbs_term beta gamma BetaGamma).
         apply BetaAlpha.
       * intros x X.
-        rewrite (symbolic_satisfies_instance gamma beta BetaGamma).
+        rewrite (Terms.instance_absorbs_term beta gamma BetaGamma).
         rewrite BetaAlpha. apply Same. exact X.
 Qed.

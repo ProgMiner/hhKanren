@@ -311,7 +311,7 @@ Section PairedTyping.
                       [lia|lia|apply ForallEnv].
                   * split; [unfold ids_below; simpl; intros i [E|[]]; subst; lia
                           |simpl; lia].
-                + cbn [clause_wf formula_term_wf]. auto.
+                 + cbn [clause_wf Terms.term_fold]. auto.
               - eapply (context_wf_mono _ n (S n) l (S l));
                   [lia|lia|exact ForallWF]. }
             assert (NewDerivedWF : closure_wf (S n) (S l) (erase_closure derived)).
@@ -472,7 +472,7 @@ Section PairedTyping.
                   * exact Witness.
                 + unfold nestedlaw.
                   cbn [marked_law marked_guard_close marked_guard erase_clause
-                    erase_goal clause_wf goal_wf formula_term_wf]. auto.
+                    erase_goal clause_wf goal_wf Terms.term_fold]. auto.
               - eapply (context_wf_mono _ n (S n) l (S l));
                   [lia|lia|exact ForallWF]. }
             assert (NewDerivedWF : closure_wf (S n) (S l) (erase_closure derived)).

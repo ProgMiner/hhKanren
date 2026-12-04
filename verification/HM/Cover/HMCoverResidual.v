@@ -76,7 +76,7 @@ Proof.
   - contradiction.
   - destruct y.
   - contradiction.
-  - cbn [instance hm_cover_decode scoped_term] in Scoped.
+  - cbn [instance Terms.term_fold] in Scoped.
     destruct Scoped as [Left Right]. apply in_app_or in Used.
     destruct Used as [InLeft|InRight]; [eapply IHa|eapply IHb]; eauto.
 Qed.
@@ -211,7 +211,7 @@ Proof.
   - contradiction.
   - destruct y.
   - contradiction.
-  - cbn [instance hm_cover_decode] in Equal.
+  - cbn [instance Terms.term_fold] in Equal.
     injection Equal as Left Right. apply in_app_or in Used.
     destruct Used as [InLeft|InRight]; [eapply IHa|eapply IHb]; eauto.
 Qed.

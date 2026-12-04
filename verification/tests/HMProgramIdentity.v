@@ -429,7 +429,7 @@ Lemma hm_identity_body_reaches_variable :
     (RS.RLeaf hm_identity_local_context hm_identity_eigen_env 1
       hm_identity_body_goal hm_identity_eigen_state).
 Proof.
-  eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  eapply RuleSearch.tree_reaches_trans.
   - exact hm_identity_body_to_equality.
   - exact hm_identity_equality_to_body_variable.
 Qed.
@@ -460,9 +460,9 @@ Lemma hm_identity_lam_reaches_variable_select :
     (RS.RSelect hm_identity_local_context hm_identity_local_context 1
       hm_typeof hm_identity_var_target hm_identity_eigen_state).
 Proof.
-  eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  eapply RuleSearch.tree_reaches_trans.
   - exact hm_identity_backchain_to_body.
-  - eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  - eapply RuleSearch.tree_reaches_trans.
     + exact hm_identity_body_reaches_variable.
     + eapply RS.Reaches_step; [exact hm_identity_variable_atom_step|].
       apply RS.Reaches_refl.
@@ -789,7 +789,7 @@ Lemma hm_identity_var_backchain_to_lookup :
         hm_identity_lookup_goal hm_identity_lookup_state)
       hm_identity_lookup_cont).
 Proof.
-  eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  eapply RuleSearch.tree_reaches_trans.
   - exact hm_identity_open_var.
   - eapply RS.Reaches_step; [exact hm_identity_var_head_step|].
     unfold hm_identity_var_body, hm_identity_lookup_env,

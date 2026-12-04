@@ -80,9 +80,12 @@ Proof.
   induction body; intros bound avoid theta local Covered; simpl; try reflexivity.
   - rewrite subst_lookup_freshen.
     destruct (existsb (Nat.eqb n) bound) eqn:E.
-    + apply hm_mem_spec in E. simpl. rewrite hm_decl_subst_lookup_app.
-      rewrite subst_lookup_unfreshen by exact E. reflexivity.
-    + simpl. rewrite hm_decl_subst_lookup_app.
+    + apply existsb_nat_eqb_spec in E.
+      cbn [hm_type_fold]. rewrite hm_decl_subst_lookup_app.
+      rewrite (subst_lookup_unfreshen bound avoid local n E). reflexivity.
+    + change (type_subst theta (TVar n) =
+        type_subst (subst_unfreshen bound avoid local ++ theta) (TVar n)).
+      cbn [hm_type_fold]. rewrite hm_decl_subst_lookup_app.
       rewrite subst_unfreshen_avoids by (apply Covered; now left). reflexivity.
   - f_equal; [apply IHbody1|apply IHbody2]; intros x X; apply Covered;
       apply in_or_app; auto.
@@ -111,9 +114,9 @@ Proof.
     { apply Names. now left. }
     rewrite Nm. simpl.
     destruct (existsb (Nat.eqb n) bound) eqn:E.
-    + apply hm_mem_spec in E. rewrite Bound by auto. reflexivity.
+    + apply existsb_nat_eqb_spec in E. rewrite Bound by auto. reflexivity.
     + assert (NotBound : ~ In n bound).
-      { intro H. apply hm_mem_spec in H. congruence. }
+      { intro H. apply existsb_nat_eqb_spec in H. congruence. }
       rewrite Free by auto. symmetry. exact Nm.
   - f_equal; [apply (IHt1 bound ren local mapped key)|
       apply (IHt2 bound ren local mapped key)];
@@ -211,7 +214,7 @@ Proof.
     exists {| scheme_bound := bound; scheme_body := body;
       scheme_bound_nodup := nodup |}. split; [exact S|].
     apply scheme_fv_spec. simpl. split; [exact X|].
-    intro InBound. apply hm_mem_spec in InBound. congruence.
+    intro InBound. apply existsb_nat_eqb_spec in InBound. congruence.
   - intros Safe s S x u y X Lookup Y.
     assert (NotEqual : x <> p).
     { intro Equal. subst x. apply Fresh. unfold env_fv.
@@ -240,7 +243,7 @@ Proof.
   assert (Free : ~ In x (scheme_bound s)).
   { intro Bound.
     assert (B : existsb (Nat.eqb x) (scheme_bound s) = true).
-    { apply hm_mem_spec. exact Bound. }
+    { apply existsb_nat_eqb_spec. exact Bound. }
     simpl in Image. rewrite subst_lookup_exclude, B in Image.
     simpl in Image. destruct Image as [E|[]]. subst y. contradiction. }
   assert (XFree : In x (scheme_fv s)).
@@ -249,7 +252,7 @@ Proof.
   { simpl in Image |- *.
     rewrite subst_lookup_exclude in Image.
     destruct (existsb (Nat.eqb x) (scheme_bound s)) eqn:B.
-    - apply hm_mem_spec in B. contradiction.
+    - apply existsb_nat_eqb_spec in B. contradiction.
     - exact Image. }
   assert (ZImage : In z
     (type_fv (type_subst delta (type_subst sigma (TVar x))))).
@@ -280,7 +283,7 @@ Proof.
       exists x. split; [exact XBody|].
       simpl in Y |- *. rewrite subst_lookup_exclude.
       destruct (existsb (Nat.eqb x) (scheme_bound s)) eqn:E.
-      + apply hm_mem_spec in E. contradiction.
+      + apply existsb_nat_eqb_spec in E. contradiction.
       + exact Y.
     - unfold scheme_subst. simpl. simpl in Y.
       destruct (subst_lookup x sigma) as [v|] eqn:E.
@@ -307,7 +310,7 @@ Proof.
       exists x. split; [exact (proj1 XBody)|].
       simpl in Z |- *. rewrite subst_lookup_exclude.
       destruct (existsb (Nat.eqb x) (scheme_bound s)) eqn:B.
-      + apply hm_mem_spec in B. exfalso. exact (proj2 XBody B).
+      + apply existsb_nat_eqb_spec in B. exfalso. exact (proj2 XBody B).
       + exact Z.
     - unfold scheme_subst. simpl.
       simpl in Z. destruct (subst_lookup x sigma) as [v|] eqn:E.
@@ -353,7 +356,7 @@ Proof.
       {| scheme_bound := bound; scheme_body := body;
          scheme_bound_nodup := nodup |})).
     { apply scheme_fv_spec. simpl. split; [exact X|].
-      intro I. apply hm_mem_spec in I. congruence. }
+      intro I. apply existsb_nat_eqb_spec in I. congruence. }
     assert (XEnv : In x (env_fv g)).
     { unfold env_fv. apply in_flat_map.
       exists {| scheme_bound := bound; scheme_body := body;
@@ -367,7 +370,7 @@ Proof.
         type_subst delta v).
       { apply type_subst_ext. intros y Y. rewrite subst_lookup_exclude.
         destruct (existsb (Nat.eqb y) bound) eqn:E; [|reflexivity].
-        apply hm_mem_spec in E. exfalso. exact (Avoid y Y E). }
+        apply existsb_nat_eqb_spec in E. exfalso. exact (Avoid y Y E). }
       rewrite Same. exact (eq_sym Factor).
     + exact (eq_sym Factor).
 Qed.
@@ -441,16 +444,16 @@ Proof.
   unfold scheme_subst in Body, NotBound. simpl in Body, NotBound.
   apply type_subst_fv_spec in Body as [x [X Image]].
   assert (Free : ~ In x (scheme_bound s)).
-  { intro B. apply hm_mem_spec in B. simpl in Image.
+  { intro B. apply existsb_nat_eqb_spec in B. simpl in Image.
     rewrite subst_lookup_exclude, B in Image.
     simpl in Image. destruct Image as [<-|[]].
-    apply NotBound. now apply hm_mem_spec. }
+    apply NotBound. now apply existsb_nat_eqb_spec. }
   assert (XFree : In x (scheme_fv s)).
   { apply scheme_fv_spec. auto. }
   apply (hm_decl_env_subst_image_fv g theta x y Safe (Support x XFree)).
   simpl in Image |- *. rewrite subst_lookup_exclude in Image.
   destruct (existsb (Nat.eqb x) (scheme_bound s)) eqn:E.
-  - apply hm_mem_spec in E. contradiction.
+  - apply existsb_nat_eqb_spec in E. contradiction.
   - exact Image.
 Qed.
 
@@ -467,15 +470,15 @@ Proof.
   unfold scheme_subst in Body, NotBound. simpl in Body, NotBound.
   apply type_subst_fv_spec in Body as [x [X Image]].
   assert (Free : ~ In x (scheme_bound s)).
-  { intro B. apply hm_mem_spec in B. simpl in Image.
+  { intro B. apply existsb_nat_eqb_spec in B. simpl in Image.
     rewrite subst_lookup_exclude, B in Image.
     simpl in Image. destruct Image as [<-|[]].
-    apply NotBound. now apply hm_mem_spec. }
+    apply NotBound. now apply existsb_nat_eqb_spec. }
   exists x. split.
   - unfold env_fv. apply in_flat_map. exists s. split; [exact S|].
     apply scheme_fv_spec. auto.
   - simpl in Image |- *. rewrite subst_lookup_exclude in Image.
     destruct (existsb (Nat.eqb x) (scheme_bound s)) eqn:E.
-    + apply hm_mem_spec in E. contradiction.
+    + apply existsb_nat_eqb_spec in E. contradiction.
     + exact Image.
 Qed.

@@ -20,6 +20,22 @@ Inductive hm_type : Type :=
 | TArrow : hm_type -> hm_type -> hm_type
 | TPair : hm_type -> hm_type -> hm_type.
 
+(** Структурный обход исходного монотипа. Результат обработки листа
+    используется целиком: обход не продолжается внутри этого результата. *)
+Fixpoint hm_type_fold {P A : Type} (var : P -> nat -> A) (int bool : A)
+    (arrow pair : A -> A -> A) (param : P) (t : hm_type) : A :=
+  match t with
+  | TVar x => var param x
+  | TInt => int
+  | TBool => bool
+  | TArrow a b =>
+      arrow (hm_type_fold var int bool arrow pair param a)
+        (hm_type_fold var int bool arrow pair param b)
+  | TPair a b =>
+      pair (hm_type_fold var int bool arrow pair param a)
+        (hm_type_fold var int bool arrow pair param b)
+  end.
+
 (** Выражения в точности соответствуют конструкторам программы HM;
     индексы переменных отсчитываются от ближайшего связывания. *)
 Inductive hm_expr : Type :=
@@ -31,26 +47,42 @@ Inductive hm_expr : Type :=
 | EPair : hm_expr -> hm_expr -> hm_expr
 | ELet : hm_expr -> hm_expr -> hm_expr.
 
-(** Все свободные индексы выражения находятся в конечном префиксе;
-    у лямбды и тела [let] глубина увеличивается на единицу. *)
-Fixpoint hm_decl_expr_scoped (depth : nat) (e : hm_expr) : Prop :=
+(** Структурный обход выражения меняет параметр только там, где входит
+    новое связывание: в теле лямбды и в теле [let], но не в его правой
+    части. Каждому конструктору соответствует свой обработчик. *)
+Fixpoint hm_expr_fold {P A : Type} (under : P -> P) (var : P -> nat -> A)
+    (int bool : A) (lam : A -> A) (app pair let_ : A -> A -> A)
+    (param : P) (e : hm_expr) : A :=
   match e with
-  | EVar x => x < depth
-  | EInt | EBool => True
-  | ELam body => hm_decl_expr_scoped (S depth) body
-  | EApp f a | EPair f a =>
-      hm_decl_expr_scoped depth f /\ hm_decl_expr_scoped depth a
+  | EVar x => var param x
+  | EInt => int
+  | EBool => bool
+  | ELam body =>
+      lam (hm_expr_fold under var int bool lam app pair let_ (under param)
+        body)
+  | EApp f a =>
+      app (hm_expr_fold under var int bool lam app pair let_ param f)
+        (hm_expr_fold under var int bool lam app pair let_ param a)
+  | EPair a b =>
+      pair (hm_expr_fold under var int bool lam app pair let_ param a)
+        (hm_expr_fold under var int bool lam app pair let_ param b)
   | ELet rhs body =>
-      hm_decl_expr_scoped depth rhs /\ hm_decl_expr_scoped (S depth) body
+      let_ (hm_expr_fold under var int bool lam app pair let_ param rhs)
+        (hm_expr_fold under var int bool lam app pair let_ (under param) body)
   end.
 
-(** Список вхождений свободных переменных монотипа. *)
-Fixpoint type_fv (t : hm_type) : list nat :=
-  match t with
-  | TVar x => [x]
-  | TInt | TBool => []
-  | TArrow a b | TPair a b => type_fv a ++ type_fv b
-  end.
+(** Все свободные индексы выражения находятся в конечном префиксе;
+    у лямбды и тела [let] глубина увеличивается на единицу. *)
+Notation hm_decl_expr_scoped :=
+  (hm_expr_fold S (fun depth x => x < depth) True True
+    (fun body => body) and and and)
+  (only parsing).
+
+(** Вхождения свободных переменных перечисляются слева направо,
+    с сохранением повторов. *)
+Notation type_fv :=
+  (hm_type_fold (fun (_ : unit) x => [x]) [] [] (@app nat) (@app nat) tt)
+  (only parsing).
 
 (** Схема первого ранга; список связанных переменных конструктивно
     отделён от свободных и не содержит повторов. *)
@@ -91,30 +123,34 @@ Definition Gen (g : hm_env) (t : hm_type) : hm_scheme :=
 (** Конечная одновременная подстановка; первое совпадение имеет приоритет. *)
 Definition hm_subst := list (nat * hm_type).
 
-(** Поиск образа в конечной подстановке. *)
-Fixpoint subst_lookup (x : nat) (s : hm_subst) : option hm_type :=
-  match s with
-  | [] => None
-  | (y, t) :: rest => if Nat.eqb x y then Some t else subst_lookup x rest
-  end.
+(** Поиск образа в конечной подстановке возвращает значение первой
+    записи с нужным ключом, в том числе при повторяющихся ключах. *)
+Notation "'subst_lookup' x s" :=
+  (option_map snd
+    (List.find (fun entry => Nat.eqb x (fst entry)) (s : hm_subst)))
+  (at level 10, x at level 9, s at level 9, only parsing).
+
+(** На голове таблицы поиск возвращает её значение либо продолжает
+    поиск в хвосте, не проверяя никаких условий на ключи хвоста. *)
+Lemma subst_lookup_cons : forall x y t s,
+  subst_lookup x ((y, t) :: s) =
+    if Nat.eqb x y then Some t else subst_lookup x s.
+Proof. intros. cbn [List.find fst]. now destruct (Nat.eqb x y). Qed.
+
+(** Подстановка на одном листе: при отсутствии записи имя сохраняется. *)
+Notation "'hm_subst_leaf' s x" :=
+  (match subst_lookup x s with Some u => u | None => TVar x end)
+  (at level 10, s at level 9, x at level 9, only parsing).
 
 (** Инстанцирование заменяет только связанные имена и не выполняет
     рекурсивную замену внутри образов. Свободные имена остаются свободными;
     захвата нет, поскольку результат является монотипом без кванторов. *)
-Fixpoint instantiate_type (bound : list nat) (s : hm_subst)
-    (t : hm_type) : hm_type :=
-  match t with
-  | TVar x =>
-      if existsb (Nat.eqb x) bound then
-        match subst_lookup x s with Some u => u | None => TVar x end
-      else TVar x
-  | TInt => TInt
-  | TBool => TBool
-  | TArrow a b =>
-      TArrow (instantiate_type bound s a) (instantiate_type bound s b)
-  | TPair a b =>
-      TPair (instantiate_type bound s a) (instantiate_type bound s b)
-  end.
+Notation "'instantiate_type' bound s" :=
+  (hm_type_fold
+    (fun '(bs, subst) x =>
+      if existsb (Nat.eqb x) bs then hm_subst_leaf subst x else TVar x)
+    TInt TBool TArrow TPair (bound, s))
+  (at level 10, bound at level 9, s at level 9, only parsing).
 
 (** Результат применения подстановки к связанным переменным схемы. *)
 Definition instantiate (s : hm_scheme) (theta : hm_subst) : hm_type :=

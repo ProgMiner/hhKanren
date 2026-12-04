@@ -62,7 +62,7 @@ Lemma sigma_link_concl_false :
           forces_goal RuleForwardSoundExamples.counter_model w
             (environment_valuation RuleForwardSoundExamples.counter_model
                 (substituted_valuation RuleForwardSoundExamples.counter_model
-                  rho (RuleForwardSoundCandidates.derive_sigma StoreImpl.empty))
+                   rho (store_lookup_instance StoreImpl.empty))
                closed_environment)
             (RT.translate_goal (RF.GAtom 0 (Cst 1)))).
 Proof.
@@ -71,9 +71,8 @@ Proof.
     RuleForwardSoundExamples.counter_valuation_in
     (realizes_empty_store _ Empty_set _)) as C.
   cbn [RT.translate_goal forces_goal eval environment_valuation
-     substituted_valuation RuleForwardSoundCandidates.derive_sigma
-     store_lookup_instance
-    RuleForwardSoundExamples.counter_valuation constant] in C.
+      substituted_valuation store_lookup_instance
+      RuleForwardSoundExamples.counter_valuation constant] in C.
   cbn in C. discriminate C.
 Qed.
 

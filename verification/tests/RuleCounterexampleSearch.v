@@ -75,15 +75,17 @@ Proof.
       [|reflexivity].
     exfalso. destruct (Below _ _ E) as [H _]. simpl in H. lia. }
   unfold RP.prepare, RP.match_closed_goals.
-  cbn [RP.allocate_fresh RuleInstantiation.open_telescope_goal
-    RuleInstantiation.open_telescope_clause RuleInstantiation.open_goal
+  cbn [RP.allocate_fresh RuleInstantiation.open_layers
+     RuleInstantiation.open_goal
     RuleInstantiation.open_clause RuleInstantiation.rename_open_goal
-    RuleInstantiation.rename_open_clause RuleInstantiation.rename_open_term
+    RuleInstantiation.rename_open_clause Terms.term_fold
     ce_a ce_m ce_p ce_t
     RP.close_goal RP.subst_binders_goal RP.subst_binders_clause
-    RP.subst_binders_term RP.norm_goal RP.norm_clause RP.norm_term RP.norm_var].
+    RuleInstantiation.sigma_subst_goal
+     RuleInstantiation.sigma_subst_clause Terms.solution_term
+    normal_substitution].
   cbv beta iota zeta delta [fst snd hd map lift_runtime
-    RP.subst_binders_term RP.norm_term RP.norm_var].
+     Terms.term_fold Terms.solution_term normal_substitution].
   rewrite (ce_normal_fresh _ Sn _ Fresh).
   unfold MS.match_goal_full, MS.build_gpair, MS.match_gpair, MS.env_opening.
   cbn. rewrite StoreImpl.lookup_empty.
@@ -102,8 +104,9 @@ Lemma ce_derive_exact : forall B (env : environment B) s
 Proof.
   intros B env s Sn v ctx.
   unfold RD.derive_ctx, RD.derive, store_lookup_instance.
-  cbv beta iota zeta delta [ce_a RD.goal_free_norm RD.clause_free_norm
-    RD.term_free_norm RD.list_minus app filter RD.sigma_subst_clause
+   cbv beta iota zeta delta [ce_a RuleSupport.goal_support_by
+       RuleSupport.clause_support_by Terms.term_fold
+      Utils.list_minus app filter RD.sigma_subst_clause
     solution_term].
   rewrite StoreImpl.lookup_set_eq.
   reflexivity.
@@ -195,12 +198,12 @@ Proof.
   - constructor; [|constructor].
     unfold RF.closure_wf, ce_program_clause, ce_clause, ce_rule, ce_a.
     cbn [RF.closure_env RF.closure_clause RF.goal_wf RF.clause_wf
-      PureFormulas.formula_term_wf].
+      Terms.term_fold].
     split; [intros []|]. tauto.
   - constructor; [|exact IH].
     unfold RF.closure_wf, ce_fact.
     cbn [RF.closure_env RF.closure_clause RF.clause_wf
-      PureFormulas.formula_term_wf].
+      Terms.term_fold].
     split; [intros []|exact I].
 Qed.
 
@@ -224,7 +227,7 @@ Proof.
   intros j s W. unfold RS.leaf_wf.
   split; [exact W|]. split; [apply ce_context_wf|]. split.
   - intros [].
-  - cbn [ce_a RF.goal_wf RF.clause_wf PureFormulas.formula_term_wf].
+  - cbn [ce_a RF.goal_wf RF.clause_wf Terms.term_fold].
     tauto.
 Qed.
 
@@ -363,7 +366,7 @@ Proof.
   unfold RS.leaf_wf. split; [apply ce_initial_wf|].
   split; [apply ce_context_wf|]. split; [intros []|].
   cbn [ce_rule ce_a RF.goal_wf RF.clause_wf
-    PureFormulas.formula_term_wf]. tauto.
+    Terms.term_fold]. tauto.
 Qed.
 
 (** В любом исполнении именно начальной задачи отсутствуют ответы. *)

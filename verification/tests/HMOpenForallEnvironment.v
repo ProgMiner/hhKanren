@@ -1,4 +1,5 @@
 From Stdlib Require Import List Arith Lia.
+Require Substitution.Substitution.
 Require Import Terms Store Streams Kripke Substitution.SubstitutionNormal
   Substitution.SubstitutionSemantics Pure.PureFormulas Pure.PureSemantics Pure.PureSolution
   Pure.PureStoreSemantics Pure.Uniform.PureUniformKripke
@@ -33,13 +34,13 @@ Proof.
   induction k as [|k IH]; intros B env n l level s N L Old b.
   - apply Old.
   - cbn [hm_open_forall_env hm_open_forall_state].
-    apply IH; [cbn [hm_open_forall_next next_id]; lia|lia|].
+    apply IH; [cbn [Substitution.fresh snd next_id]; lia|lia|].
     intros [x|].
     + destruct (Old x) as [z [Env [Lo [Hi Lev]]]].
-      exists z. cbn [extend_environment hm_open_forall_next next_id].
+      exists z. cbn [extend_environment Substitution.fresh snd next_id].
       repeat split; auto; lia.
     + exists (next_id s, S level).
-      cbn [extend_environment hm_open_forall_next next_id fst snd].
+      cbn [extend_environment Substitution.fresh next_id fst snd].
       repeat split; auto; lia.
 Qed.
 
@@ -71,7 +72,7 @@ Proof.
   { induction k as [|k IH]; intros B env level s Old Inj.
     - exact Inj.
     - cbn [hm_open_forall_env]. apply IH.
-      + intros [x|]; cbn [extend_environment hm_open_forall_next next_id].
+      + intros [x|]; cbn [extend_environment Substitution.fresh snd next_id].
         * eapply ids_below_mono; [|apply Old]. lia.
         * intros i [<-|[]]. cbn [fst]. lia.
       + assert (Fresh : forall x, env x <> Terms.EVar (next_id s, S level)).

@@ -1,12 +1,8 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Substitution.SubstitutionNormal Substitution.SubstitutionLower
-  Unification.Unification Unification.UnificationSoundness
-  Unification.UnificationCompleteness tests.SubstitutionWalkSelfLoop.
-
-Example cyclic_store_has_no_walk : forall x u,
-    ~ walk (StoreImpl.set x (LVar x) StoreImpl.empty) (LVar x) u.
-Proof. intros; apply walk_self_loop_no_result, StoreImpl.lookup_set_eq. Qed.
+  Substitution.SubstitutionWalk Unification.Unification
+  Unification.UnificationSoundness Unification.UnificationCompleteness.
 
 (** A shadowed conflicting equation does not constrain the visible model. *)
 Example shadowed_binding_has_visible_model :

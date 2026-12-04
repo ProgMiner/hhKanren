@@ -3,6 +3,7 @@ Import ListNotations.
 Require Import Terms TermWorldBounds Pure.PureFormulas HM.Lexical.HMLexicalReplay
   Rule.Reduction.Ranked.RuleReductionRankedUniform.
 Require Rule.RuleFormulas Rule.Preparation.RulePreparationDerive.
+Require Import HM.Program.HMProgramMatchingControl.
 
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
@@ -56,37 +57,9 @@ Proof.
   intros. eapply hm_cover_fact_only_rebound_general; eauto.
 Qed.
 
-(** Фактная грамматика исходного расширенного синтаксиса. *)
-Fixpoint hm_cover_raw_fact_only {B} (d : RF.clause B) : Prop :=
-  match d with
-  | RF.DAtom _ _ => True
-  | RF.DImplies _ _ _ => False
-  | RF.DForall body => hm_cover_raw_fact_only body
-  | RF.DAnd a b => hm_cover_raw_fact_only a /\ hm_cover_raw_fact_only b
-  end.
-
-(** Закрытие одной переменной сохраняет фактную грамматику. *)
-Lemma hm_cover_close_fact_only :
-    forall B (d : RF.clause B), hm_cover_raw_fact_only d ->
-    forall x sh ms, hm_cover_raw_fact_only (RD.closeCen x sh ms d).
-Proof.
-  intros B d. induction d; intros Only x sh ms; simpl in *; intuition eauto.
-Qed.
-
-(** Закрытие конечного списка имён оставляет атом фактной схемой. *)
-Lemma hm_cover_close_many_fact_only :
-    forall xs B (d : RF.clause B),
-    hm_cover_raw_fact_only d -> hm_cover_raw_fact_only (RD.close_many xs d).
-Proof.
-  intros xs. induction xs as [|x xs IH]; intros B d Only.
-  - exact Only.
-  - cbn [RD.close_many fold_right].
-    apply hm_cover_close_fact_only. apply IH. exact Only.
-Qed.
-
 (** Перевод и решение не добавляют посылок в фактную схему. *)
 Lemma hm_cover_marked_translate_fact_only :
-    forall B (d : RF.clause B), hm_cover_raw_fact_only d ->
+    forall B (d : RF.clause B), hm_matching_fact_clause d ->
     forall rho,
       hm_marked_fact_only (marked_solution_clause rho (marked_translate_clause d)).
 Proof.
@@ -102,5 +75,5 @@ Lemma hm_cover_closed_atom_marked_fact_only :
         (marked_translate_clause (RD.close_many xs (RF.DAtom p head)))).
 Proof.
   intros. apply hm_cover_marked_translate_fact_only.
-  apply hm_cover_close_many_fact_only. exact I.
+  apply hm_matching_fact_close_many. exact I.
 Qed.

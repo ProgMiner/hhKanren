@@ -1,6 +1,6 @@
 From Stdlib Require Import List Lia.
 Import ListNotations.
-Require Import Terms Kripke Pure.PureFormulas.
+Require Import Terms Kripke Pure.PureFormulas Utils.
 Require Export Pure.PureSemanticsCore.
 
 (** * Используемые имена формулы и изменение оценки
@@ -245,7 +245,7 @@ Section FreeSupportProperties.
       согласие на свободных именах терма при покрытии списка его логических переменных. *)
   Lemma term_support_agrees : forall B (t : term B) C
       (rho sigma : valuation M C) observed,
-      support_in (term_logical_support t) observed ->
+      List.incl (term_logical_support t) observed ->
       (forall x, In x observed -> logical_value M rho x = logical_value M sigma x) ->
       (forall x, eigen_value M rho x = eigen_value M sigma x) ->
       term_free_agrees M rho sigma t.
@@ -261,21 +261,21 @@ Section FreeSupportProperties.
   (** Аналогичное свойство целей и программных формул следует взаимной индукцией. *)
   Lemma formula_support_agrees :
     (forall B (g : goal B) C (rho sigma : valuation M C) observed,
-       support_in (goal_logical_support g) observed ->
+       List.incl (goal_logical_support g) observed ->
        (forall x, In x observed -> logical_value M rho x = logical_value M sigma x) ->
        (forall x, eigen_value M rho x = eigen_value M sigma x) ->
        goal_free_agrees M rho sigma g) /\
     (forall B (d : clause B) C (rho sigma : valuation M C) observed,
-       support_in (clause_logical_support d) observed ->
+       List.incl (clause_logical_support d) observed ->
        (forall x, In x observed -> logical_value M rho x = logical_value M sigma x) ->
        (forall x, eigen_value M rho x = eigen_value M sigma x) ->
        clause_free_agrees M rho sigma d).
   Proof.
     apply formula_mutual_ind; simpl; intros;
-      unfold support_in in *;
+      unfold List.incl in *;
       intuition eauto using term_support_agrees, in_or_app.
     all: try (eapply term_support_agrees; eauto).
-    all: unfold support_in; intros; eauto using in_or_app.
+    all: unfold List.incl; intros; eauto using in_or_app.
   Qed.
 
   (** Согласие на свободных именах не зависит от связанных компонент оценок. *)

@@ -121,7 +121,7 @@ Proof.
 Qed.
 
 (** Начальный счётчик строго больше каждого свободного имени Γ. *)
-Definition hm_w_initial (g : hm_env) : nat := Terms.open_ids_bound (env_fv g).
+Definition hm_w_initial (g : hm_env) : nat := Utils.open_ids_bound (env_fv g).
 
 (** Внешний запуск закрепляет все свободные имена Γ; подстановка запуска
     оставляет и само Γ буквально неизменным ([hm_w_run_initial_env]).
@@ -137,9 +137,9 @@ Lemma hm_w_initial_ok : forall g,
   hm_w_ok (env_fv g) g [] (hm_w_initial g).
 Proof.
   intros g. unfold hm_w_ok, hm_w_initial. split.
-  - intros x X. split; [now apply Terms.open_ids_bound_member|intros []].
+  - intros x X. split; [now apply Utils.open_ids_bound_member|intros []].
   - split.
-    + rewrite app_nil_r. exact (fun x X => Terms.open_ids_bound_member _ x X).
+    + rewrite app_nil_r. exact (fun x X => Utils.open_ids_bound_member _ x X).
     + intros s S. left. intros x X. unfold env_fv.
       apply in_flat_map. exists s. auto.
 Qed.
@@ -223,7 +223,7 @@ Proof.
     { apply existsb_exists. exists x. now rewrite Nat.eqb_refl. }
     now rewrite E.
   - rewrite Eq. apply hm_decl_type_subst_values_ext. intros x _.
-    unfold d'. cbn [type_subst]. rewrite subst_lookup_exclude.
+    unfold d'. cbn [hm_type_fold]. rewrite subst_lookup_exclude.
     destruct (existsb (Nat.eqb x) (env_fv g)) eqn:B; [|reflexivity].
     symmetry. change (type_subst d (TVar x) = TVar x). apply Fixed.
     apply existsb_exists in B as [y [Y XY]]. apply Nat.eqb_eq in XY.

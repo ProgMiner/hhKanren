@@ -93,7 +93,7 @@ Proof.
       assert (Expr' : E = EPair EBool EBool).
       { apply encode_expr_injective. now symmetry. }
       assert (Type' : T = TPair TInt TInt).
-      { apply (encode_type_injective _ hm_open_names_injective).
+      { apply (encode_type_injective _ Cantor.of_nat_inj).
         now symmetry. }
       subst E T. inversion Typ; subst.
       match goal with H : hm_has_type [] EBool TInt |- _ => inversion H end.
@@ -154,7 +154,7 @@ Proof.
   - eapply (hm_declarative_open_interpreted_valid _ _
       (ELam (HMDeclarativeSyntax.EVar 0)) (TArrow (TVar 0) (TVar 0))
       Cantor.of_nat 0 open_expr_state (fun x => LVar x) (fun _ => hint)).
-    + exact hm_open_names_injective.
+    + exact Cantor.of_nat_inj.
     + apply open_expr_root. simpl. tauto.
     + apply scoped_identity.
     + intros x. exact I.

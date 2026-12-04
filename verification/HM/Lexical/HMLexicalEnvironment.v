@@ -9,18 +9,27 @@ Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform.
     находится в сохранённом окружении. Поэтому буквальная проверка [EVar]
     внутри формулы недостаточна. *)
 
-(** Сфокусированные головы раскрываются в [binding] данного eigen-ключа.
-    Для универсальной клаузы свойство требует его для каждого свидетеля;
-    это не ограничивает типы свидетелей или метки тел. *)
-Fixpoint hm_environment_keyed (key : variable) {B} (env : environment B)
-    (c : marked_clause B) : Prop :=
+(** Линейный телескоп раскрывает голову [binding] с заданным eigen-ключом
+    при любом выборе свидетелей. Параметр [allow_body] разрешает тело
+    правила в конце телескопа; конъюнкция не допускается в обоих режимах. *)
+Fixpoint hm_linear_environment_keyed (allow_body : bool) (key : variable)
+    {B} (env : environment B) (c : marked_clause B) : Prop :=
   (match c in marked_clause T return environment T -> Prop with
-  | MDAtom p h | MDImplies _ p h =>
+  | MDAtom p h =>
       fun e => p = hm_binding /\ exists t, instantiate e h = Con (EVar key) t
+  | MDImplies _ p h => fun e =>
+      if allow_body then
+        p = hm_binding /\ exists t, instantiate e h = Con (EVar key) t
+      else False
   | MDForall c' =>
-      fun e => forall w, hm_environment_keyed key (extend_environment w e) c'
+      fun e => forall w,
+        hm_linear_environment_keyed allow_body key (extend_environment w e) c'
   | MDAnd _ _ => fun _ => False
   end) env.
+
+(** Сфокусированное обращение допускает и факт, и правило с телом. *)
+Notation hm_environment_keyed := (hm_linear_environment_keyed true)
+  (only parsing).
 
 (** Ранговый обратный вывод действительно использует тот ключ, который
     содержится в окружении замыкания, а не обязательно в исходном AST. *)

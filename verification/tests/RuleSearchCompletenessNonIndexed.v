@@ -484,7 +484,7 @@ Proof.
               [PiQuery Guide]]]]]]]]]]]].
         assert (PiModel : store_model pi (store prepared)).
         { rewrite PreparedStore. unfold alpha in PiAbs.
-          now apply guided_selected_models_store with
+          now apply Factor.guided_choice_models_input with
             (N := proj1 (proj2 (proj1 W))). }
         set (rc := RuleSearchScheduling.prepared_rule_continuation
           q ctx env level n a' d' vs sigma g1).
@@ -582,9 +582,9 @@ Proof.
          set (beta := compose_instance delta gamma).
         assert (BetaData : scoped_instance beta /\ same_below (next_id s) rho beta /\
           store_model beta (store mid)).
-        { destruct (guided_composed_answer (next_id s + a) rho pi mu delta gamma
-            (store mid) DeltaScoped GammaScoped RhoFactor PiFactor' GammaAbs
-            GammaModel) as [S [F [Same [Abs M]]]].
+        { destruct (Factor.guided_answer_store_factor (next_id s + a)
+            rho pi mu delta gamma (store mid) DeltaScoped GammaScoped
+            RhoFactor PiFactor' GammaAbs GammaModel) as [S [F [Same [Abs M]]]].
           repeat split; try assumption.
           intros x X. apply Same. lia. }
         destruct BetaData as [BetaScoped [BetaSame BetaModel]].
@@ -818,7 +818,7 @@ Proof.
            exists out; split; [|exact Rep]. constructor.
            eapply (proj2 (RuleSearchSchedulingFairness.sum_executes_in
              _ _ _ _ _ (RS.RAnswer out)
-             RuleSearchSchedulingStepDeterminism.functional_step_relation L R H1)).
+              RuleSearchSchedulingStepDeterminism.step_unique L R H1)).
            now left.
         -- destruct ((proj2 (HeightIH h ltac:(lia))) _ ctx env level b p target s
              rho rt bound RB WB MB Model Scoped Bound UB R) as [out [In Rep]].
@@ -832,7 +832,7 @@ Proof.
            exists out; split; [|exact Rep]. constructor.
            eapply (proj2 (RuleSearchSchedulingFairness.sum_executes_in
              _ _ _ _ _ (RS.RAnswer out)
-             RuleSearchSchedulingStepDeterminism.functional_step_relation L R H1)).
+              RuleSearchSchedulingStepDeterminism.step_unique L R H1)).
            now right.
 Qed.
 

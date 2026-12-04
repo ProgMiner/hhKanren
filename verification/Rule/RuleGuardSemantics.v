@@ -46,20 +46,20 @@ Proof.
       * exact (proj2 (H0 C f rho sigma AG w) G2).
   - intros B g H C f rho sigma AG w; split.
     + intros [x [Dx G]]; exists x; split; [exact Dx|].
-      exact (proj1 (H (option C) (guard_lift f) (extend M x rho)
+      exact (proj1 (H (option C) (option_map f) (extend M x rho)
         (extend M x sigma) (guard_rename_agree_extend M B C f x rho sigma AG)
         w) G).
     + intros [x [Dx G]]; exists x; split; [exact Dx|].
-      exact (proj2 (H (option C) (guard_lift f) (extend M x rho)
+      exact (proj2 (H (option C) (option_map f) (extend M x rho)
         (extend M x sigma) (guard_rename_agree_extend M B C f x rho sigma AG)
         w) G).
   - intros B g H C f rho sigma AG w; split.
     + intros H' v x R Dx.
-      exact (proj1 (H (option C) (guard_lift f) (extend M x rho)
+      exact (proj1 (H (option C) (option_map f) (extend M x rho)
         (extend M x sigma) (guard_rename_agree_extend M B C f x rho sigma AG)
         v) (H' v x R Dx)).
     + intros H' v x R Dx.
-      exact (proj2 (H (option C) (guard_lift f) (extend M x rho)
+      exact (proj2 (H (option C) (option_map f) (extend M x rho)
         (extend M x sigma) (guard_rename_agree_extend M B C f x rho sigma AG)
         v) (H' v x R Dx)).
   - intros B c H g H0 C f rho sigma AG w; split; intros H' v R D.
@@ -76,11 +76,11 @@ Proof.
     + exact (H' v R (proj1 (H C f rho sigma AG v) G)).
   - intros B d H C f rho sigma AG w; split.
     + intros H' v x R Dx.
-      exact (proj1 (H (option C) (guard_lift f) (extend M x rho)
+      exact (proj1 (H (option C) (option_map f) (extend M x rho)
         (extend M x sigma) (guard_rename_agree_extend M B C f x rho sigma AG)
         v) (H' v x R Dx)).
     + intros H' v x R Dx.
-      exact (proj2 (H (option C) (guard_lift f) (extend M x rho)
+      exact (proj2 (H (option C) (option_map f) (extend M x rho)
         (extend M x sigma) (guard_rename_agree_extend M B C f x rho sigma AG)
         v) (H' v x R Dx)).
   - intros B d H d0 H0 C f rho sigma AG w; split.

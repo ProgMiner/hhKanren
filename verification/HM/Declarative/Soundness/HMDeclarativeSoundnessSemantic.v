@@ -625,7 +625,7 @@ Proof.
            ++ exact Env5WF.
            ++ cbn [erase_goal erase_clause marked_solution_goal
                 marked_solution_clause marked_translate_goal marked_translate_clause
-                goal_wf clause_wf formula_term_wf binding_fact typeof args3 hcons
+                goal_wf clause_wf Terms.term_fold binding_fact typeof args3 hcons
                 v0 v1 v2 v3 v4 v5 solution_term]. tauto.
            ++ apply RU_implies.
               eapply hm_ranked_atom_instantiate_transport; [|exact Body].
@@ -798,7 +798,7 @@ Proof.
         -- exact Env4WF.
         -- cbn [erase_goal erase_clause marked_solution_goal
              marked_solution_clause marked_translate_goal marked_translate_clause
-             goal_wf clause_wf formula_term_wf marked_law marked_guard_close
+             goal_wf clause_wf Terms.term_fold marked_law marked_guard_close
              marked_guard typeof binding_fact args3 hcons
              v0 v1 v2 v3 v4 v5 v6 solution_term]. tauto.
         -- eapply RU_exists with (t := value_type); [exact ValueLift|].

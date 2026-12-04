@@ -933,7 +933,7 @@ Proof.
         | _ => Cst 0
         end) Open) as E.
     simpl in E. now rewrite <- E.
-  - cbn [RuleInstantiation.open_telescope_goal RuleInstantiation.open_goal
+  - cbn [RuleInstantiation.open_layers RuleInstantiation.open_goal
       RuleInstantiation.rename_open_goal] in Open.
     specialize (IH B
       (RuleInstantiation.rename_open_term (fun b => b) (hd dflt ts) t)
@@ -1045,7 +1045,7 @@ Lemma pure_telescope_open_translate :
 Proof.
   induction n as [|n IH]; intros B d dflt ts Len.
   - reflexivity.
-  - cbn [pure_telescope_open_clause RuleInstantiation.open_telescope_clause].
+  - cbn [pure_telescope_open_clause RuleInstantiation.open_layers].
     destruct ts as [|v ts]; simpl in *; [lia|].
     rewrite <- (proj2 pure_open_translate).
     apply IH. lia.

@@ -1,5 +1,6 @@
 Require Import tests.RuleReductionLexicalDependencyGraph
   tests.RuleDependencyGraphExamples.
+Require tests.RuleLexicalSaturation.
 
 Print Assumptions dependency_rule_reachable.
 Print Assumptions dependency_derived_reachable.
@@ -97,8 +98,8 @@ Print Assumptions dependency_truth_spine_translation.
 Print Assumptions dependency_truth_spine_uniform.
 Print Assumptions dependency_truth_spine_height_lower.
 Print Assumptions dependency_long_local_all_contexts.
-Print Assumptions dependency_long_symbolic_prepare.
-Print Assumptions dependency_long_exact_derived.
+Print Assumptions RuleLexicalSaturation.lexical_inner_prepare.
+Print Assumptions RuleLexicalSaturation.lexical_inner_derived.
 Print Assumptions dependency_long_source_continuation_height.
 Print Assumptions dependency_long_source_rule_height.
 Print Assumptions dependency_long_derived_not_height_seven.

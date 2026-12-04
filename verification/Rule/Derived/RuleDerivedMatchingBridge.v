@@ -52,7 +52,7 @@ Lemma full_env_law_telescope :
 Proof.
   induction n as [|n IH]; intros B g e dflt ts.
   - reflexivity.
-  - cbn [RuleInstantiation.open_telescope_goal].
+  - cbn [RuleInstantiation.open_layers].
     rewrite IH.
     unfold RuleInstantiation.open_goal.
     rewrite (proj1 pure_open_translate), (proj1 full_env_close_open).
@@ -92,17 +92,6 @@ Lemma full_match_substitution_agrees :
     RD.sigma_subst_clause rho d).
 Proof. split; reflexivity. Qed.
 
-(** Перевод полного формульного образа коммутирует с одновременной
-    runtime-подстановкой. Связанные имена и телескопы остаются типизированными. *)
-Lemma full_match_translate_substitution :
-  (forall B (g : RF.goal B) rho,
-    RT.translate_goal (RuleMatchingSyntaxFormulas.sigma_subst_goal rho g) =
-    solution_goal rho (RT.translate_goal g)) /\
-  (forall B (d : RF.clause B) rho,
-    RT.translate_clause (RuleMatchingSyntaxFormulas.sigma_subst_clause rho d) =
-    solution_clause rho (RT.translate_clause d)).
-Proof. exact RuleReductionSyntacticBridge.bridge_translate_sigma_subst. Qed.
-
 (** Равенство фактической посылки и запроса после ответа сохраняется
     переводом в чистый синтаксис для всех форм исходной FOHH-цели. *)
 Lemma prepare_answer_match_translated :
@@ -130,7 +119,8 @@ Proof.
   pose proof (prepare_answer_match_witnesses B ctx level s S env q n a d
     vs a' d' sigma prepared u out next Sout tau Prep Fresh Reach Step) as E.
   apply (f_equal (@RT.translate_goal Empty_set)) in E.
-  now rewrite !((proj1 full_match_translate_substitution) Empty_set) in E.
+  now rewrite !((proj1 RuleReductionSyntacticBridge.bridge_translate_sigma_subst)
+    Empty_set) in E.
 Qed.
 
 (** Тот же мост для конечного состояния, расширяющего промежуточный ответ:
@@ -160,5 +150,6 @@ Proof.
   pose proof (prepare_mid_final_match_witnesses B ctx level s S env q n a d
     vs a' d' sigma prepared mid out Sout tau Prep Fresh Emits Ext) as E.
   apply (f_equal (@RT.translate_goal Empty_set)) in E.
-  now rewrite !((proj1 full_match_translate_substitution) Empty_set) in E.
+  now rewrite !((proj1 RuleReductionSyntacticBridge.bridge_translate_sigma_subst)
+    Empty_set) in E.
 Qed.

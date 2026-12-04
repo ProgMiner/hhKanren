@@ -1,5 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
+Require Utils.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalLookup HM.Lexical.HMLexicalStack
   HM.Lexical.HMLexicalReplay HM.Constraints.HMConstraintsExtraction
@@ -236,10 +237,10 @@ Proof.
       (keys & older & prefix & suffix & later & tail & lawKey & selected &
        Names & KeysLen & Frames & PrefixLen & Old & LaterLen & TailStack & LawAt).
     assert (NameAt : nth_error names i = Some lawKey).
-    { rewrite Names, <- KeysLen. apply hm_layout_nth_after_prefix. }
+    { rewrite Names, <- KeysLen. apply Utils.nth_error_after_prefix. }
     rewrite At in NameAt. inversion NameAt; subst lawKey.
     assert (SelectedAt : nth_error old i = Some selected).
-    { rewrite Old, <- LaterLen. apply hm_layout_nth_after_prefix. }
+    { rewrite Old, <- LaterLen. apply Utils.nth_error_after_prefix. }
     rewrite Actual in SelectedAt. inversion SelectedAt; subst selected.
     assert (TailLexical : hm_lexical_stack older tail /\ ~ In key older).
     { apply (hm_lexical_stack_split_tail keys later older tail key actual).

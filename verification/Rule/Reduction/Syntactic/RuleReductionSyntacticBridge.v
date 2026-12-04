@@ -202,15 +202,13 @@ Proof.
   - now rewrite H, H0.
 Qed.
 
-(** Согласованность перевода с нормализацией: перевод нормализованной
-    формулы есть [solution] канонической подстановки от перевода.
-    Композиция двух предыдущих результатов. *)
+(** Согласованность перевода с нормализацией: общий закон перевода
+    подстановки применяется к канонической нормальной подстановке. *)
 Lemma bridge_translate_norm_goal : forall B (g : RF.goal B) s S,
   RT.translate_goal (RP.norm_goal s S g) =
   solution_goal (normal_substitution s S) (RT.translate_goal g).
 Proof.
   intros B g s S.
-  rewrite (proj1 bridge_norm_sigma_subst).
   exact (proj1 bridge_translate_sigma_subst B g (normal_substitution s S)).
 Qed.
 
@@ -220,7 +218,6 @@ Lemma bridge_translate_norm_clause : forall B (d : RF.clause B) s S,
   solution_clause (normal_substitution s S) (RT.translate_clause d).
 Proof.
   intros B d s S.
-  rewrite (proj2 bridge_norm_sigma_subst).
   exact (proj2 bridge_translate_sigma_subst B d (normal_substitution s S)).
 Qed.
 

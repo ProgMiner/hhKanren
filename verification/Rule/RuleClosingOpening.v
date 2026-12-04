@@ -15,18 +15,6 @@ Module RI := RuleInstantiation.
     сохраняют инварианты, поэтому индукция идёт по формуле с
     произвольными носителями — без переносов типов. *)
 
-(** Подъём инварианта сдвига через квантор: [lift_pmap det] отменяет
-    [shLift sh]. *)
-Lemma shLift_pmap : forall B (det : option B -> option B)
-    (sh : B -> option B),
-  (forall b, det (sh b) = Some b) ->
-  forall ob, RI.lift_pmap det (shLift sh ob) = Some ob.
-Proof.
-  intros B det sh H [b|]; simpl.
-  - rewrite (H b). reflexivity.
-  - reflexivity.
-Qed.
-
 (** Подъём инварианта маркера через квантор. *)
 Lemma ms_lift_pmap : forall B (det : option B -> option B)
     (ms : mstream B),
@@ -74,7 +62,7 @@ Qed.
     открытия [det : option X -> option X] при инвариантах
     [det (sh b) = Some b] (сдвиг отменяется) и [det (ms O) = None]
     (маркер детектируется). Под кванторами носители поднимаются
-    ([shLift], [ms_lift], [lift_pmap det]), инварианты сохраняются;
+    ([option_map sh], [ms_lift], [lift_pmap det]), инварианты сохраняются;
     под телескопом [GRule] композиция [rename_open] через
     [rename_open_comp] сводит открытие к детектору на внутреннем
     типе, а [swapRep]/[shTele]/[ms_tele] переставляют слои option. *)
@@ -95,7 +83,7 @@ Proof.
     + rewrite Hms. reflexivity.
     + reflexivity.
   - rewrite Hsh. reflexivity.
-  - rewrite IHa, IHb. reflexivity.
+  - f_equal; assumption.
 Qed.
 
 (** Маркер [ms_tele n ms O] при открытии детектируется: после
@@ -106,7 +94,6 @@ Lemma ms_tele_marker : forall n B (det : option B -> option B)
   RI.binders_pmap n det (swapRep n (ms_tele n ms O)) = None.
 Proof.
   intros n B det ms H. unfold ms_tele.
-  change (iterTele O (teleOpt n (ms O))) with (teleOpt n (ms O)).
   apply teleOpt_swapRep_pmap. exact H.
 Qed.
 
@@ -140,11 +127,11 @@ Proof.
   - intros B a Ha b Hb sh ms det Hsh Hms x v; simpl.
     rewrite (Ha sh ms det), (Hb sh ms det); auto.
   - intros B a Ha sh ms det Hsh Hms x v; simpl.
-    rewrite (Ha (shLift sh) (ms_lift ms) (RI.lift_pmap det));
-      auto using shLift_pmap, ms_lift_pmap.
+    rewrite (Ha (option_map sh) (ms_lift ms) (RI.lift_pmap det));
+      auto using lift_pmap_option_map, ms_lift_pmap.
   - intros B a Ha sh ms det Hsh Hms x v; simpl.
-    rewrite (Ha (shLift sh) (ms_lift ms) (RI.lift_pmap det));
-      auto using shLift_pmap, ms_lift_pmap.
+    rewrite (Ha (option_map sh) (ms_lift ms) (RI.lift_pmap det));
+      auto using lift_pmap_option_map, ms_lift_pmap.
   - intros B d Hd a Ha sh ms det Hsh Hms x v; simpl.
     rewrite (Hd sh ms det), (Ha sh ms det); auto.
   - intros B q Hq n a Ha d Hd k0 Hk0 sh ms det Hsh Hms x v; simpl.
@@ -174,8 +161,8 @@ Proof.
     rewrite (Hg sh ms det); auto.
     rewrite closeTerm_subst; auto.
   - intros B d Hd sh ms det Hsh Hms x v; simpl.
-    rewrite (Hd (shLift sh) (ms_lift ms) (RI.lift_pmap det));
-      auto using shLift_pmap, ms_lift_pmap.
+    rewrite (Hd (option_map sh) (ms_lift ms) (RI.lift_pmap det));
+      auto using lift_pmap_option_map, ms_lift_pmap.
   - intros B d Hd e He sh ms det Hsh Hms x v; simpl.
     rewrite (Hd sh ms det), (He sh ms det); auto.
 Qed.
@@ -189,7 +176,7 @@ Lemma close_body_open : forall B (x : variable) (v : runtime_term)
   sigma_subst_clause (fun y => if variable_eq_dec y x then v else LVar y) d.
 Proof.
   intros B x v d.
-  exact (proj2 close_subst_fusion B d (@Some B) ms_root
+  exact (proj2 close_subst_fusion B d (@Some B) RuleClosing.markerN
     (fun b : option B => b) (fun b => eq_refl) (eq_refl : (fun b : option B => b) (@None B) = None)
     x v).
 Qed.

@@ -81,8 +81,8 @@ Lemma full_env_rename_lift_natural :
     (f : C -> term E) (h : B -> term D),
   (forall b, f (u b) = RuleGuard.guard_rename_term v (h b)) ->
   forall b,
-    RP.lift_term_env f (RuleGuard.guard_lift u b) =
-    RuleGuard.guard_rename_term (RuleGuard.guard_lift v)
+    RP.lift_term_env f (option_map u b) =
+    RuleGuard.guard_rename_term (option_map v)
       (RP.lift_term_env h b).
 Proof.
   intros B C D E u v f h Agree [b|]; simpl; [|reflexivity].

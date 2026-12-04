@@ -62,19 +62,19 @@ Definition hm_saved_origin (p : guided_indexed_position) : Prop :=
     и суффикс списка при поиске индекса. *)
 Lemma hm_saved_target_absorption :
     forall names alpha mu p target,
-    symbolic_satisfies alpha mu ->
+    Terms.instance_absorbs mu alpha ->
     hm_saved_target names alpha p target ->
     hm_saved_target names mu p target.
 Proof.
   intros names alpha mu p target Abs [TypeCase Lookup]. split.
   - intros P. destruct (TypeCase P) as [value [typ Equal]].
     exists (instance mu value), (instance mu typ).
-    rewrite <- (symbolic_satisfies_instance alpha mu Abs target), Equal.
+    rewrite <- (Terms.instance_absorbs_term mu alpha Abs target), Equal.
     cbn [instance args3]. now rewrite hm_names_instance.
   - intros P. destruct (Lookup P) as [prefix [suffix [index [name [E Equal]]]]].
     exists prefix, suffix, (instance mu index), (instance mu name).
     split; [exact E|].
-    rewrite <- (symbolic_satisfies_instance alpha mu Abs target), Equal.
+    rewrite <- (Terms.instance_absorbs_term mu alpha Abs target), Equal.
     cbn [instance args3]. now rewrite hm_names_instance.
 Qed.
 
@@ -82,7 +82,7 @@ Qed.
     глобального поглощения входной оценки. *)
 Lemma hm_saved_goal_absorption :
     forall B (g : RF.goal B) names pending (env : environment B) alpha mu,
-    symbolic_satisfies alpha mu ->
+    Terms.instance_absorbs mu alpha ->
     hm_saved_goal names pending env alpha g ->
     hm_saved_goal names pending env mu g.
 Proof.
@@ -254,7 +254,7 @@ Proof.
   intros names old level alpha pred target Target.
   cbn [lookup_succ hm_saved_back].
   intros P new mu MGU. subst pred.
-  assert (Abs : symbolic_satisfies alpha mu).
+  assert (Abs : Terms.instance_absorbs mu alpha).
   { unfold symbolic_pair_mgu in MGU. tauto. }
   pose proof (hm_saved_target_absorption names alpha mu hm_lookup target Abs Target)
     as [_ Lookup].
@@ -432,7 +432,8 @@ Proof.
       destruct Fresh as
         [_ [_ [_ [b' [typ' [key' [Shape' [Key' Fresh]]]]]]]].
       rewrite Shape in Shape'. unfold binding_fact in Shape'.
-      assert (Outer : hm_telescope_outer n b = hm_telescope_outer n b')
+      assert (Outer :
+        RuleFormulas.binders_outer n b = RuleFormulas.binders_outer n b')
         by congruence.
       apply hm_saved_telescope_outer_injective in Outer. subst b'.
       rewrite Key in Key'. inversion Key'; subst key'.
@@ -516,7 +517,7 @@ Corollary hm_saved_reachable_rule_capture :
       (Guided_indexed_goal B ctx env old level alpha rho (RF.GRule q n a d k)) ->
     exists names locals key b typ,
       ctx = locals ++ hm_context /\ hm_family_origin_stack names locals /\
-      d = binding_fact (BVar (hm_telescope_outer n b)) typ /\
+      d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ /\
       env b = EVar key /\
       hm_saved_goal names None env alpha q /\
       hm_saved_goal (key :: names) None env alpha k.
@@ -544,7 +545,7 @@ Corollary hm_saved_reachable_rule_typeof_capture :
         (RF.GRule (RF.GAtom hm_typeof arg) n a d k)) ->
     exists names locals key b typ value result,
       ctx = locals ++ hm_context /\ hm_family_origin_stack names locals /\
-      d = binding_fact (BVar (hm_telescope_outer n b)) typ /\
+      d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ /\
       env b = EVar key /\
       instance alpha (instantiate env arg) =
         args3 value (hm_names names) result /\

@@ -388,15 +388,14 @@ Section MatchingLink.
 
   (** ** Подстановка [σX] и [match_image] *)
 
-  (** Совместимое имя одношаговой подстановки, используемой [derive]. *)
-  Definition derive_sigma := store_lookup_instance.
-
+  (** Одношаговое чтение хранилища и [match_image] совпадают, если все
+      ключи хранилища принадлежат [vs]. *)
   Lemma derive_sigma_match_image : forall vs sigma,
       (forall x t, StoreImpl.lookup x sigma = Some t -> In x vs) ->
-      forall x, derive_sigma sigma x = MT.match_image vs sigma x.
+      forall x, store_lookup_instance sigma x = MT.match_image vs sigma x.
   Proof.
     intros vs sigma Dom x.
-    unfold derive_sigma, store_lookup_instance, MT.match_image.
+    unfold store_lookup_instance, MT.match_image.
     destruct (in_dec variable_eq_dec x vs) as [I|I].
     - reflexivity.
     - destruct (StoreImpl.lookup x sigma) as [t|] eqn:E; [|reflexivity].
@@ -408,7 +407,7 @@ Section MatchingLink.
   Lemma tree_forces_derive_sigma : forall w (rho : valuation M Empty_set)
       vs sigma x,
       (forall y t, StoreImpl.lookup y sigma = Some t -> In y vs) ->
-      (tree_forces M w rho (derive_sigma sigma) x <->
+       (tree_forces M w rho (store_lookup_instance sigma) x <->
        tree_forces M w rho (MT.match_image vs sigma) x).
   Proof.
     intros w rho vs sigma x Dom.
@@ -453,7 +452,7 @@ Section MatchingLink.
     RP.tree_map_term (RP.norm_term (store s) S) tq ->
     (forces_goal M w
        (environment_valuation M
-         (substituted_valuation M rho (derive_sigma sigma)) env)
+         (substituted_valuation M rho (store_lookup_instance sigma)) env)
        (RT.translate_goal a') <->
      forces_goal M w (environment_valuation M rho env)
        (RT.translate_goal q)).
@@ -472,19 +471,19 @@ Section MatchingLink.
     { apply MF.tree_map_norm_absent; assumption. }
     assert (H1 : forces_goal M w
         (environment_valuation M
-          (substituted_valuation M rho (derive_sigma sigma)) env)
+          (substituted_valuation M rho (store_lookup_instance sigma)) env)
         (RT.translate_goal a') <->
         tree_forces M w
-          (substituted_valuation M rho (derive_sigma sigma))
+          (substituted_valuation M rho (store_lookup_instance sigma))
           (fun v => LVar v) ta).
     { symmetry. exact (proj1 (inst_tree_forces M) B a' env ta w
-        (substituted_valuation M rho (derive_sigma sigma)) Ia). }
+        (substituted_valuation M rho (store_lookup_instance sigma)) Ia). }
     assert (H2 : tree_forces M w
-          (substituted_valuation M rho (derive_sigma sigma))
+          (substituted_valuation M rho (store_lookup_instance sigma))
           (fun v => LVar v) ta <->
-        tree_forces M w rho (derive_sigma sigma) ta).
+        tree_forces M w rho (store_lookup_instance sigma) ta).
     { apply tree_forces_substituted. }
-    assert (H3 : tree_forces M w rho (derive_sigma sigma) ta <->
+    assert (H3 : tree_forces M w rho (store_lookup_instance sigma) ta <->
         tree_forces M w rho psi ta).
     { unfold psi. apply tree_forces_derive_sigma; exact Dom. }
     assert (H4 : tree_forces M w rho psi ta <->
@@ -552,7 +551,7 @@ Section MatchingLink.
     RP.tree_map_term (RP.norm_term (store s) S) tq ->
     (forces_goal M w
        (environment_valuation M
-         (substituted_valuation M rho (derive_sigma sigma)) env)
+         (substituted_valuation M rho (store_lookup_instance sigma)) env)
        (RT.translate_goal a') <->
      forces_goal M w (environment_valuation M rho env)
        (RT.translate_goal q)).
@@ -595,7 +594,7 @@ Section MatchingLink.
     RP.tree_map_term (RP.norm_term (store s) S) tq ->
     (forces_goal M w
        (environment_valuation M
-         (substituted_valuation M rho (derive_sigma sigma)) env)
+         (substituted_valuation M rho (store_lookup_instance sigma)) env)
        (RT.translate_goal a') <->
      forces_goal M w (environment_valuation M rho env)
        (RT.translate_goal q)).

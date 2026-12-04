@@ -48,7 +48,7 @@ Proof.
     cbn [erase_closure marked_law marked_guard_close marked_guard marked_translate_goal
       marked_translate_clause erase_clause erase_goal hm_cover_let_premise
       hm_cover_let_binding typeof binding_fact args3 v0 v2 v4 v6
-      clause_wf goal_wf formula_term_wf]. simpl. auto.
+      clause_wf goal_wf Terms.term_fold]. simpl. auto.
   - rewrite erase_marked_translate_context. now apply RB.translate_context_wf.
 Qed.
 
@@ -81,7 +81,7 @@ Proof.
   assert (RawEnv : environment_wf m level env).
   { intros x. eapply (runtime_wf_mono _ old m level level);
       [exact Bound|lia|apply Env]. }
-  assert (SlotWF : runtime_wf m level (mu slot)).
+  assert (SlotWF : proof_term m level (mu slot)).
   { destruct Canon as [Scoped [Ids _]]. split.
     - now apply Ids.
     - rewrite <- SlotLevel. apply Scoped. }
@@ -100,9 +100,9 @@ Proof.
     rewrite (hm_cover_prepared_derived_binding_exact B env old level alpha
       vs a' d' matching mu slot ctx Prepare Matcher).
     apply RD.close_many_wf.
-    unfold binding_fact. cbn [RF.clause_wf formula_term_wf v1].
+    unfold binding_fact. cbn [RF.clause_wf Terms.term_fold v1].
     split; [exact I|].
-    apply open_lift_runtime_wf. exact SlotWF.
+    apply TermBinders.lift_runtime_wf. exact SlotWF.
 Qed.
 
 (** Один запас имён одновременно ограничивает исходный решённый контекст

@@ -8,4 +8,3 @@ Require Import Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism.
 Print Assumptions prepare_witness_independent.
 Print Assumptions step_graph_unique.
 Print Assumptions step_unique.
-Print Assumptions functional_step_relation.

@@ -52,10 +52,6 @@ Definition hm_complete_read_position (p : guided_indexed_position) :
   | _ => None
   end.
 
-(** Условие верхнего конструктора цели. *)
-Definition hm_complete_is_rule_goal {B} (g : RF.goal B) : Prop :=
-  match g with RF.GRule _ _ _ _ _ => True | _ => False end.
-
 (** Если [exists] непосредственно открывает правило, его запрос читает
     выражение и список имён из предшествующего окружения, а тип из [None]. *)
 Definition hm_complete_allocation_reads {B} (g : RF.goal (option B)) : Prop :=
@@ -204,9 +200,7 @@ Proof.
     as [Fixed [Avoid _]].
   destruct Reads as [_ [Allocation Shape]].
   cbn [hm_complete_position_is_rule] in Rule.
-  assert (IsRule : hm_complete_is_rule_goal g).
-  { exact Rule. }
-  destruct (Allocation IsRule) as [b [ns Read]].
+  destruct (Allocation Rule) as [b [ns Read]].
   exists (slot, lev), (env b), (env ns). split.
   - exact (Read env (LVar (slot, lev))).
   - split; [exact (proj1 (Env b))|]. split; [exact (proj1 (Env ns))|].

@@ -31,7 +31,7 @@ Qed.
 Example visible_binding_requires_key_and_image : forall observed,
     let s := StoreImpl.set (0, 0) (Con (LVar (1, 0)) (EVar (2, 0)))
       StoreImpl.empty in
-    support_in (store_logical_support s) observed ->
+    List.incl (store_logical_support s) observed ->
     In (0, 0) observed /\ In (1, 0) observed.
 Proof.
   intros observed s H; split; apply H; unfold store_logical_support;
@@ -206,7 +206,7 @@ Print Assumptions projection_represents_store.
 Print Assumptions executes_projected_answer_sound.
 Print Assumptions term_support_agrees.
 Print Assumptions formula_support_agrees.
-Print Assumptions outer_binder_support_some.
+Print Assumptions Utils.outer_binder_support_some.
 Print Assumptions eval_binder_support_agrees.
 Print Assumptions bound_support_agrees_extend.
 Print Assumptions binder_support_semantics.

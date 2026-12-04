@@ -302,7 +302,7 @@ Proof.
     (left := RLeaf ctx env level a s)
     (right := RLeaf ctx env level b s)
     (a := lt) (b := rt) (out := out) (r := r).
-  - exact RSD.functional_step_relation.
+  - exact RSD.step_unique.
   - exact L.
   - exact R.
   - exact O.
@@ -329,7 +329,7 @@ Proof.
     (k := and_continuation B ctx env level b)
     (s := mid) (a := lt) (resumed := ct) (out := out) (r := r).
   - apply and_product_fair_ready. exact W.
-  - exact RSD.functional_step_relation.
+  - exact RSD.step_unique.
   - exact L.
   - exact C.
   - exact O.
@@ -366,7 +366,7 @@ Proof.
     (s := mid) (a := lt) (resumed := ct) (out := out) (r := r)
     (S := S_mid).
   - eapply prepared_rule_product_fair_ready; eauto.
-  - exact RSD.functional_step_relation.
+  - exact RSD.step_unique.
   - exact L.
   - exact C.
   - exact O.
@@ -409,7 +409,7 @@ Proof.
     (k := and_continuation B ctx env level b)
     (s := mid) (a := lt) (resumed := ct) (r := r).
   - apply and_product_fair_ready. exact W.
-  - exact RSD.functional_step_relation.
+  - exact RSD.step_unique.
   - exact L.
   - exact C.
   - match goal with H : executes (RRunning (RProduct _ _)) _ |- _ =>
@@ -448,7 +448,7 @@ Proof.
         (RLeaf _ _ _ b s))) _ |- _ =>
       apply (proj2 (RSF.sum_executes_in (RLeaf ctx env level a s)
         (RLeaf ctx env level b s) lt rt _ r
-        RSD.functional_step_relation L R Hexec))
+        RSD.step_unique L R Hexec))
   end.
   exact I.
 Qed.
@@ -502,7 +502,7 @@ Proof.
     (k := prepared_rule_continuation B ctx env level q a' d' vs sigma k)
     (s := mid) (a := lt) (resumed := ct) (r := r) (S := S_mid).
   - eapply prepared_rule_product_fair_ready; eauto.
-  - exact RSD.functional_step_relation.
+  - exact RSD.step_unique.
   - exact L.
   - exact C.
   - match goal with H : executes (RRunning (RRuleProduct _ _)) _ |- _ =>
@@ -515,5 +515,5 @@ Qed.
 
     Все результаты опираются на доказанные [structural_step] и
     [derive_clause_wf_obligation_holds] и на однозначность шага
-    [RSD.step_unique] (её следствие [RSD.functional_step_relation]);
+    [RSD.step_unique];
     новых аксиом в этих рассуждениях не вводится. *)

@@ -1,4 +1,4 @@
-Require TermBinders Rule.RuleClosing Rule.RuleClosingOpening.
+Require TermBinders Rule.RuleClosing Rule.RuleClosingOpening Utils.
 From Stdlib Require Import List Arith Lia Setoid.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNormal
@@ -7,6 +7,7 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant.
 Require Rule.MatchingSyntax.RuleMatchingSyntaxFormulas.
 Require Pure.PureFormulas.
+Require Rule.RuleSupport.
 
 Module RF := RuleFormulas.
 Module RI := RuleInstantiation.
@@ -39,30 +40,22 @@ Notation markerN :=
   RuleClosing.markerN (only parsing).
 Notation swapRep :=
   RuleClosing.swapRep (only parsing).
-Notation shLift :=
-  RuleClosing.shLift (only parsing).
 Notation shTele :=
   RuleClosing.shTele (only parsing).
 Notation mstream :=
   RuleClosing.mstream (only parsing).
 Notation ms_lift :=
   RuleClosing.ms_lift (only parsing).
-Notation iterSome :=
-  RuleClosing.iterSome (only parsing).
-Notation iterTele :=
-  RuleClosing.iterTele (only parsing).
 Notation teleOpt :=
   RuleClosing.teleOpt (only parsing).
 Notation ms_tele :=
   RuleClosing.ms_tele (only parsing).
-Notation closeTerm :=
-  RuleClosing.closeTerm (only parsing).
+Notation closeTerm x sh ms :=
+  (RuleClosing.closeTerm x sh ms) (only parsing).
 Notation closeGen :=
   RuleClosing.closeGen (only parsing).
 Notation closeCen :=
   RuleClosing.closeCen (only parsing).
-Notation ms_root :=
-  RuleClosing.ms_root (only parsing).
 Notation peelToOption :=
   RuleClosing.peelToOption (only parsing).
 Notation peelToOption_marker :=
@@ -96,7 +89,7 @@ Notation peel_fresh :=
 
 (** Открытие после закрытия возвращает подстановку свидетеля. *)
 Notation shLift_pmap :=
-  RuleClosingOpening.shLift_pmap (only parsing).
+  Utils.lift_pmap_option_map (only parsing).
 Notation ms_lift_pmap :=
   RuleClosingOpening.ms_lift_pmap (only parsing).
 Notation shTele_swapRep_pmap :=
@@ -113,14 +106,10 @@ Notation close_body_open :=
   RuleClosingOpening.close_body_open (only parsing).
 
 (** Термовые правила переноса подстановки под связующие. *)
-Notation lift_name_map :=
-  TermBinders.lift_name_map (only parsing).
 Notation solution_term_wf :=
   TermBinders.solution_term_wf (only parsing).
 Notation rename_open_term_agree :=
   TermBinders.rename_open_term_agree (only parsing).
-Notation rename_open_term_lift :=
-  TermBinders.rename_open_term_lift (only parsing).
 Notation rename_open_term_comp :=
   TermBinders.rename_open_term_comp (only parsing).
 Notation rename_open_term_default_irrel :=
@@ -158,61 +147,23 @@ Notation env_binders :=
     учитываются целиком, как в [_free]. Списки могут содержать повторы
     и соединяются конкатенацией; проверка принадлежности не
     зависит от кратности. *)
-(** Термовый лист: связанное имя даёт список переменных образа значения,
-    логическая переменная — список переменных своей нормальной формы по [θ]. Обход
-    самостоятелен (термы не содержат формул). *)
-Fixpoint term_free_norm (s : StoreImpl.t) (S : store_normalizes s)
-    {B} (env : environment B) (t : term B) {struct t} : list variable :=
-  match t with
-  | LVar x => term_logical_support (normal_form s S (LVar x))
-  | EVar _ => []
-  | BVar b => term_logical_support (normal_form s S (env b))
-  | Cst _ => []
-  | Con a b => term_free_norm s S env a ++ term_free_norm s S env b
-  end.
+(** Конкретная поддержка специализирует общий обход: нормализуются
+    сам логический лист и лексическое значение связанного имени. *)
+Notation term_free_norm s S env :=
+  (RuleSupport.term_support_by (fun x => normal_form s S (LVar x))
+    (normal_form s S) env) (only parsing).
+Notation goal_free_norm s S :=
+  (RuleSupport.goal_support_by (fun x => normal_form s S (LVar x))
+    (normal_form s S)) (only parsing).
+Notation clause_free_norm s S :=
+  (RuleSupport.clause_support_by (fun x => normal_form s S (LVar x))
+    (normal_form s S)) (only parsing).
 
-(** Список переменных образа цели после нормализации учитывает окружение и все подформулы,
-    скрывая связанные имена под кванторами и телескопами. *)
-Fixpoint goal_free_norm (s : StoreImpl.t) (S : store_normalizes s)
-    {B} (env : environment B) (g : RF.goal B) {struct g} : list variable :=
-  (match g in RF.goal B0
-   return environment B0 -> list variable with
-  | RF.GAtom _ t => fun e => term_free_norm s S e t
-  | RF.GEq a b => fun e =>
-      term_free_norm s S e a ++ term_free_norm s S e b
-  | RF.GTrue | RF.GFalse => fun _ => []
-  | RF.GAnd a b | RF.GOr a b => fun e =>
-      goal_free_norm s S e a ++ goal_free_norm s S e b
-  | RF.GExists a | RF.GForall a => fun e =>
-      goal_free_norm s S
-        (fun x => match x with None => Cst 0 | Some b => e b end) a
-  | RF.GImplies d a => fun e =>
-      clause_free_norm s S e d ++ goal_free_norm s S e a
-  | RF.GRule q n a d k => fun e =>
-      goal_free_norm s S e q ++
-      goal_free_norm s S (env_binders n e) a ++
-      clause_free_norm s S (env_binders n e) d ++
-      goal_free_norm s S e k
-  end) env
-(** Программные формулы обходятся взаимно с целями. *)
-with clause_free_norm (s : StoreImpl.t) (S : store_normalizes s)
-    {B} (env : environment B) (d : RF.clause B) {struct d} : list variable :=
-  (match d in RF.clause B0
-   return environment B0 -> list variable with
-  | RF.DAtom _ t => fun e => term_free_norm s S e t
-  | RF.DImplies g _ t => fun e =>
-      goal_free_norm s S e g ++ term_free_norm s S e t
-  | RF.DForall d => fun e =>
-      clause_free_norm s S
-        (fun x => match x with None => Cst 0 | Some b => e b end) d
-  | RF.DAnd d e => fun e0 =>
-      clause_free_norm s S e0 d ++ clause_free_norm s S e0 e
-  end) env.
-
-(** Вычитание списков по разрешимому равенству: результат — элементы
-    первого списка, не входящие во второй; их порядок и повторы сохраняются. *)
-Definition list_minus (xs ys : list variable) : list variable :=
-  filter (fun x => if in_dec variable_eq_dec x ys then false else true) xs.
+(** Вычитание списков логических имён и его характеристика — специализации
+    общих списочных операций на разрешимом равенстве имён. *)
+Notation list_minus := (Utils.list_minus variable_eq_dec) (only parsing).
+Notation list_minus_spec :=
+  (Utils.list_minus_spec variable_eq_dec) (only parsing).
 
 (** Подстановка образов сопоставления использует общий обход целей. *)
 Notation sigma_subst_goal :=
@@ -230,14 +181,12 @@ Lemma bridge_norm_term_solution : forall (s : StoreImpl.t)
   RP.norm_term s S t =
   Terms.solution_term (normal_substitution s S) t.
 Proof.
-  intros s S B t; induction t as [x|x|b|c|a IHa b0 IHb]; simpl;
-    try reflexivity.
-  - now rewrite IHa, IHb.
+  reflexivity.
 Qed.
 
 (** Нормализация целей и программных формул [θ] есть подстановка образов
-    канонической нормальной подстановки [θ̂]. Следствие совпадения
-    определений на листьях. *)
+    канонической нормальной подстановки [θ̂]. Равенство выполняется
+    по определению обозначений. *)
 Lemma bridge_norm_sigma_subst :
   (forall B (g : RF.goal B), forall s S,
     RP.norm_goal s S g =
@@ -246,21 +195,7 @@ Lemma bridge_norm_sigma_subst :
     RP.norm_clause s S d =
     sigma_subst_clause (normal_substitution s S) d).
 Proof.
-  apply RF.formula_mutual_ind; intros; simpl.
-  - now rewrite bridge_norm_term_solution.
-  - now rewrite !bridge_norm_term_solution.
-  - reflexivity.
-  - reflexivity.
-  - now rewrite H, H0.
-  - now rewrite H, H0.
-  - now rewrite H.
-  - now rewrite H.
-  - now rewrite H, H0.
-  - now rewrite H, H0, H1, H2.
-  - now rewrite bridge_norm_term_solution.
-  - now rewrite H, bridge_norm_term_solution.
-  - now rewrite H.
-  - now rewrite H, H0.
+  split; reflexivity.
 Qed.
 
 (** ** Производная программная формула
@@ -310,16 +245,6 @@ Definition derive {B} (s_mid : state)
 .
 
 (** ** Свойства вычисления производной программной формулы *)
-
-(** Характеристика вычитания списков: элемент результата лежит в первом
-    списке и не лежит во втором. Раскрываем [filter] и разбор [in_dec]. *)
-Lemma list_minus_spec : forall x xs ys,
-  In x (list_minus xs ys) <-> In x xs /\ ~ In x ys.
-Proof.
-  intros x xs ys. unfold list_minus.
-  rewrite filter_In. destruct (in_dec variable_eq_dec x ys) as [X|X];
-    intuition congruence.
-Qed.
 
 (** Все переменные из остаточного списка [remain] — выделенные переменные
     [vs], не связанные сопоставлением [sigma] (шаг 4: [X′ = X − dom σX]). *)
@@ -386,7 +311,7 @@ Qed.
     отсутствует в формулировке обязательства. *)
 Definition store_wf_invariant (bound level : nat) (s : StoreImpl.t) : Prop :=
   forall x t, StoreImpl.lookup x s = Some t ->
-              PureFormulas.runtime_wf bound level t.
+              Terms.proof_term bound level t.
 
 (** Пустое хранилище удовлетворяет инварианту тривиально. *)
 Lemma store_wf_invariant_empty : forall bound level,
@@ -404,7 +329,7 @@ Qed.
 Lemma match_term_preserves_wf : forall bindable (a b : runtime_term)
     (s out : StoreImpl.t) n level,
   M.match_term bindable a b s = Some out ->
-  PureFormulas.runtime_wf n level b ->
+  Terms.proof_term n level b ->
   store_wf_invariant n level s ->
   store_wf_invariant n level out.
 Proof.
@@ -445,16 +370,12 @@ Qed.
 
 (** Корректность листьев дерева целей: все его термы-атомы и обе
     стороны равенств корректны на заданных границе и уровне. *)
-Fixpoint tree_wf_leaves (n l : nat) (y : RP.goal_tree Empty_set) : Prop :=
-  match y with
-  | RP.GTAtom _ t => PureFormulas.runtime_wf n l t
-  | RP.GTEq a b => PureFormulas.runtime_wf n l a /\
-                     PureFormulas.runtime_wf n l b
-  | RP.GTTrue => True
-  | RP.GTFalse => True
-  | RP.GTAnd y1 y2 => tree_wf_leaves n l y1 /\ tree_wf_leaves n l y2
-  | RP.GTOr y1 y2 => tree_wf_leaves n l y1 /\ tree_wf_leaves n l y2
-  end.
+Notation tree_wf_leaves :=
+  (fun n l : nat =>
+    @RP.goal_tree_fold Empty_set Prop
+      (fun _ t => Terms.proof_term n l t)
+      (fun a b => Terms.proof_term n l a /\ Terms.proof_term n l b)
+      True True and and) (only parsing).
 
 (** Деревное сопоставление сохраняет wf-инвариант: на атомах и
     равенствах — по лемме для термов, на ветвях — по гипотезе индукции
@@ -489,11 +410,11 @@ Qed.
 Theorem sigma_subst_wf :
   (forall B (g : RF.goal B), forall n l (sig : variable -> runtime_term),
     (forall y, PureFormulas.formula_term_wf n l (@LVar Empty_set y) ->
-               PureFormulas.runtime_wf n l (sig y)) ->
+                Terms.proof_term n l (sig y)) ->
     RF.goal_wf n l g -> RF.goal_wf n l (sigma_subst_goal sig g)) /\
   (forall B (d : RF.clause B), forall n l (sig : variable -> runtime_term),
     (forall y, PureFormulas.formula_term_wf n l (@LVar Empty_set y) ->
-               PureFormulas.runtime_wf n l (sig y)) ->
+                Terms.proof_term n l (sig y)) ->
     RF.clause_wf n l d -> RF.clause_wf n l (sigma_subst_clause sig d)).
 Proof.
   apply RF.formula_mutual_ind.
@@ -645,7 +566,7 @@ Lemma derive_wf : forall B (s_mid : state)
   store_below bound (store s_mid) ->
   scoped_store (store s_mid) ->
   (forall x t, StoreImpl.lookup x sigma = Some t ->
-               PureFormulas.runtime_wf bound level t) ->
+                Terms.proof_term bound level t) ->
   RF.clause_wf bound level d' ->
   RF.clause_wf bound level (derive s_mid S_mid env q a' d' vs sigma prog_support).
 Proof.

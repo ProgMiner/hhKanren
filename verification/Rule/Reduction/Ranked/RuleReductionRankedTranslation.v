@@ -25,9 +25,9 @@ Fixpoint marked_rename_goal {B C} (f : B -> C) (g : marked_goal B)
       MGAnd tag (marked_rename_goal f a) (marked_rename_goal f b)
   | MGOr a b => fun f => MGOr (marked_rename_goal f a) (marked_rename_goal f b)
   | MGExists a => fun f => MGExists
-      (marked_rename_goal (RuleGuard.guard_lift f) a)
+      (marked_rename_goal (option_map f) a)
   | MGForall a => fun f => MGForall
-      (marked_rename_goal (RuleGuard.guard_lift f) a)
+      (marked_rename_goal (option_map f) a)
   | MGImplies d a => fun f =>
       MGImplies (marked_rename_clause f d) (marked_rename_goal f a)
   end) f
@@ -38,7 +38,7 @@ with marked_rename_clause {B C} (f : B -> C) (d : marked_clause B)
   | MDImplies g p t => fun f =>
       MDImplies (marked_rename_goal f g) p (RuleGuard.guard_rename_term f t)
   | MDForall a => fun f => MDForall
-      (marked_rename_clause (RuleGuard.guard_lift f) a)
+      (marked_rename_clause (option_map f) a)
   | MDAnd a b => fun f =>
       MDAnd (marked_rename_clause f a) (marked_rename_clause f b)
   end) f.

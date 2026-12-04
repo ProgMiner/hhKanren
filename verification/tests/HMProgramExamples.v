@@ -7,6 +7,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.Preparation.RulePreparationDerive
   Rule.MatchingSyntax.RuleMatchingSyntax
   HM.Program.HMProgram.
+Require TermBinders.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
@@ -113,8 +114,9 @@ Qed.
 Lemma hm_empty_norm_term : forall (S : store_normalizes StoreImpl.empty)
     B (t : term B), RP.norm_term StoreImpl.empty S t = t.
 Proof.
-  intros S B t. induction t as [x|x|b|c|a IHa b IHb]; cbn [RP.norm_term].
-  - unfold RP.norm_var. rewrite hm_empty_normal_form. reflexivity.
+   intros S B t. induction t as [x|x|b|c|a IHa b IHb];
+     cbn [Terms.solution_term].
+  - unfold normal_substitution. rewrite hm_empty_normal_form. reflexivity.
   - reflexivity.
   - reflexivity.
   - reflexivity.
@@ -146,18 +148,20 @@ Proof.
   cbn [RP.allocate_fresh hm_test_state map fst snd next_id store].
   unfold hm_test_query, hm_test_premise, hm_test_conclusion,
     hm_open_premise, hm_open_conclusion, hm_match_store, hm_prepared_state.
-  cbn [RI.open_telescope_goal RI.open_telescope_clause RI.open_goal
+  cbn [RI.open_layers RI.open_goal
     RI.open_clause RI.rename_open_goal RI.rename_open_clause
-    RI.rename_open_term RI.binders_pmap RI.lift_pmap].
+     Terms.term_fold RI.binders_pmap RI.lift_pmap].
   unfold RP.match_closed_goals.
-  cbn [RP.close_goal RP.subst_binders_goal RP.subst_binders_term RP.norm_goal].
+    cbn [RP.close_goal RP.subst_binders_goal Terms.term_fold
+     RuleInstantiation.sigma_subst_goal].
   unfold typeof, binding_fact, identity, hnil, hlam, hvar, hzero, args3,
     hm_typeof, hm_binding, v0.
   cbn [hd RI.open_goal RI.open_clause RI.rename_open_goal RI.rename_open_clause
-    RI.rename_open_term RI.binders_pmap RI.lift_pmap RP.close_goal
-    RP.subst_binders_goal RP.subst_binders_term RP.norm_goal].
+     Terms.term_fold RI.binders_pmap RI.lift_pmap RP.close_goal
+      RP.subst_binders_goal
+     RuleInstantiation.sigma_subst_goal].
   rewrite !hm_empty_norm_term.
-  cbn [lift_runtime RP.subst_binders_term].
+   cbn [lift_runtime Terms.term_fold].
   unfold MS.match_goal_full.
   cbn [MS.build_gpair MS.match_gpair MS.reveal_term MS.match_term_full
     MS.term_to_runtime].
@@ -225,25 +229,28 @@ Lemma hm_let_synthetic_derive :
 Proof.
   unfold RD.derive_ctx, RD.derive, store_lookup_instance,
     RD.context_free_support, hm_prepared_state.
-  cbn [flat_map store RD.goal_free_norm RD.clause_free_norm RD.term_free_norm].
+   cbn [flat_map store RuleSupport.goal_support_by RuleSupport.clause_support_by
+      Terms.term_fold].
   unfold hm_let_synthetic_query, hm_open_premise, hm_open_conclusion,
     hm_let_synthetic_match, hm_let_synthetic_scheme, hm_let_synthetic_type,
     typeof, binding_fact, identity, args3, hnil, hlam, hvar, hzero, tarrow,
     hm_typeof, hm_binding, v0.
-  cbn [RD.goal_free_norm RD.clause_free_norm RD.term_free_norm instantiate].
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+      Terms.term_fold instantiate].
   repeat rewrite hm_empty_normal_form.
-  cbn [term_logical_support app RD.list_minus filter nodup].
+  cbn [term_fold app Utils.list_minus filter nodup].
   rewrite StoreImpl.lookup_set_eq.
   cbn [filter app nodup RD.sigma_subst_clause solution_term lift_runtime].
   rewrite StoreImpl.lookup_set_eq.
-  cbn [lift_runtime RP.norm_clause RP.norm_term RP.norm_var].
+   cbn [lift_runtime RuleInstantiation.sigma_subst_clause Terms.solution_term
+     normal_substitution].
   repeat rewrite hm_empty_normal_form.
   cbn [in_dec variable_eq_dec Nat.eq_dec].
-  unfold RP.norm_var.
+  unfold normal_substitution.
   rewrite !hm_empty_normal_form.
-  cbn [lift_runtime RD.close_many RD.close_body RD.closeCen RD.closeTerm
-    RD.ms_root RD.closeGen RD.shLift RD.lift_name_map RD.fresh_nameD
-    RD.markerN RD.swapRep RD.ms_lift RD.peelToOption].
+  cbn [lift_runtime RD.close_many RD.close_body RD.closeCen Terms.term_fold
+    RD.closeGen option_map RD.fresh_nameD RD.markerN RD.swapRep RD.ms_lift
+    RD.peelToOption].
   reflexivity.
 Qed.
 

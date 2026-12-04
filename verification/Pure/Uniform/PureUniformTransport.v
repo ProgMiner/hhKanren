@@ -13,15 +13,6 @@ Require Export Pure.PureSolution Pure.PureRenaming Pure.Uniform.PureUniform.
     равномерного вывода в поиск: перенесённый подвывод должен по-прежнему
     укладываться в границу индукционного предположения. *)
 
-(** Поточечное равенство окружений сохраняет раскрытие терма. *)
-Lemma instantiate_environment_pointwise : forall B (t : term B) e e',
-    (forall x, e x = e' x) -> instantiate e t = instantiate e' t.
-Proof.
-  intros B t; induction t; intros e e' E; simpl; try reflexivity.
-  - apply E.
-  - now rewrite (IHt1 e e' E), (IHt2 e e' E).
-Qed.
-
 (** Корректность соответствующего контекста сохраняется поточечно. *)
 Lemma lifting_context_rel_wf : forall n l d d',
     lifting_context_rel d d' -> context_wf n l d -> context_wf n l d'.

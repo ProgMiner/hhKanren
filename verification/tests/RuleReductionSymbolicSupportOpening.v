@@ -8,7 +8,7 @@ Require Import Terms Store Streams Pure.PureFormulas Pure.PureSolution
   Substitution.Substitution Substitution.SubstitutionNormal
   Unification.Unification Unification.UnificationSoundness
   Unification.UnificationCompleteness Unification.UnificationTermination.
-Require Rule.RuleFormulas Rule.RuleTranslation
+Require Utils Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparationDerive
   Rule.Reduction.Syntactic.RuleReductionSyntacticBridge
   Rule.Derived.RuleDerivedEnvironment Rule.Derived.RuleDerivedTelescope
@@ -74,21 +74,21 @@ Theorem symbolic_recomputed_capture_general_origin :
       In y (images x).
 Proof.
   intros images query context capture vs y QueryFresh General.
-  apply symbolic_list_minus_member in General.
+  apply RD.list_minus_spec in General.
   destruct General as [G NotCapture].
-  apply symbolic_list_minus_member in G.
+  apply RD.list_minus_spec in G.
   destruct G as [Q NotContext].
   assert (NotVs : ~ In y vs).
   { intro V. exact (QueryFresh y V Q). }
   assert (NotImageCapture : ~ In y (flat_map images capture)).
-  { intro C. apply NotCapture. apply symbolic_list_minus_member. auto. }
+  { intro C. apply NotCapture. apply RD.list_minus_spec. auto. }
   apply in_flat_map in Q. destruct Q as [x [X Image]].
   exists x. split; [|exact Image].
-  apply symbolic_list_minus_member. split.
-  - apply symbolic_list_minus_member. split; [exact X|].
+  apply RD.list_minus_spec. split.
+  - apply RD.list_minus_spec. split; [exact X|].
     intro C. eapply (symbolic_support_exclusion_propagates
       images context x y C NotContext). exact Image.
-  - intro Captured. apply symbolic_list_minus_member in Captured.
+  - intro Captured. apply RD.list_minus_spec in Captured.
     destruct Captured as [C _].
     eapply (symbolic_support_exclusion_propagates
       images capture x y C NotImageCapture). exact Image.
@@ -310,9 +310,9 @@ Proof.
   intros B t env protected initial answer Frame Fresh.
   unfold symbolic_support_absent in *.
   rewrite !symbolic_term_support_instantiated in *.
-  apply (proj1 (RuleSearchFreshness.rt_absent_support _ _)).
+  apply (proj1 (RuleSearchFreshness.rt_absent_term_fresh _ _)).
   apply Frame.
-  apply (proj2 (RuleSearchFreshness.rt_absent_support _ _)). exact Fresh.
+  apply (proj2 (RuleSearchFreshness.rt_absent_term_fresh _ _)). exact Fresh.
 Qed.
 
 (** Сильный frame переносит свежесть поддержек для всех целей и
@@ -353,7 +353,7 @@ Proof.
     - intros x X. exact (proj1 (proj2 Canon) x X). }
   apply Forall_forall. intros v V.
   apply Bound. apply occurs_id_in_term_ids.
-  apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)). exact V.
+  apply (proj1 (Terms.runtime_support_occurs _ _)). exact V.
 Qed.
 
 (** Ограниченность исходной символической поддержки распространяется на
@@ -396,7 +396,7 @@ Proof.
     exact (proj2 (instantiate_wf t env old level (instantiate env t) T E eq_refl)). }
   apply Forall_forall. intros v V.
   eapply occurs_scoped; [exact Scoped|].
-  apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)). exact V.
+  apply (proj1 (Terms.runtime_support_occurs _ _)). exact V.
 Qed.
 
 (** Уровневая часть корректности переносится на поддержки полного
@@ -447,9 +447,9 @@ Proof.
     Q Env Scope) as QLevels.
   apply Forall_forall. intros v V.
   apply nodup_In in V. apply in_app_or in V. destruct V as [General|Remain].
-  - apply symbolic_list_minus_member in General.
+  - apply RD.list_minus_spec in General.
     destruct General as [General _].
-    apply symbolic_list_minus_member in General. destruct General as [InQ _].
+    apply RD.list_minus_spec in General. destruct General as [InQ _].
     apply Forall_forall with (x := v) in QLevels; assumption.
   - apply filter_In in Remain. destruct Remain as [InVs _].
     apply Forall_forall with (x := v) in Vs; assumption.
@@ -845,14 +845,14 @@ Lemma symbolic_general_image_noninterference :
 Proof.
   intros images query context capture vs x y Fixed Fresh Source NotGeneral
     General Image.
-  apply symbolic_list_minus_member in General.
+  apply RD.list_minus_spec in General.
   destruct General as [General NotCapture].
-  apply symbolic_list_minus_member in General.
+  apply RD.list_minus_spec in General.
   destruct General as [InQuery NotContext].
   assert (NotVs : ~ In y vs).
   { intro Y. exact (Fresh y Y InQuery). }
   assert (NotImageCapture : ~ In y (flat_map images capture)).
-  { intro Y. apply NotCapture. apply symbolic_list_minus_member. auto. }
+  { intro Y. apply NotCapture. apply RD.list_minus_spec. auto. }
   assert (Outside : ~ In x vs).
   { intro X. rewrite (Fixed x X) in Image. simpl in Image.
     destruct Image as [E|[]]. subst y. contradiction. }
@@ -861,12 +861,12 @@ Proof.
     + apply NotContext. apply in_flat_map. exists x. auto.
     + assert (Captured : In x (RD.list_minus capture vs)).
       { destruct (in_dec variable_eq_dec x capture) as [A|A].
-        - apply symbolic_list_minus_member. auto.
-        - exfalso. apply NotGeneral. apply symbolic_list_minus_member.
+         - apply RD.list_minus_spec. auto.
+         - exfalso. apply NotGeneral. apply RD.list_minus_spec.
           split.
-          + apply symbolic_list_minus_member. auto.
-          + intro Z. apply symbolic_list_minus_member in Z. tauto. }
-      apply symbolic_list_minus_member in Captured. destruct Captured as [A _].
+           + apply RD.list_minus_spec. auto.
+           + intro Z. apply RD.list_minus_spec in Z. tauto. }
+       apply RD.list_minus_spec in Captured. destruct Captured as [A _].
       apply NotImageCapture. apply in_flat_map. exists x. auto.
   - apply NotImageCapture. apply in_flat_map. exists x. auto.
 Qed.
@@ -1002,8 +1002,8 @@ Proof.
     repeat rewrite in_app_iff in *;
     firstorder eauto using T, in_or_app.
   all: match goal with
-  | H : In ?x (term_logical_support (solution_term ?sigma ?t)) |- _ =>
-      destruct (T _ t sigma x H) as [z [Z I]];
+  | H : In ?member (term_logical_support (solution_term ?sigma ?t)) |- _ =>
+      destruct (T _ t sigma member H) as [z [Z I]];
       exists z; split; [now auto|exact I]
   end.
 Qed.
@@ -1577,10 +1577,12 @@ Proof.
   intros B t. induction t as [x|x|b|c|a IHa d IHd];
     intros env s Sin alpha Model; simpl; try reflexivity.
   - rewrite symbolic_term_support_instantiated, instantiate_lift_runtime.
-    change (term_logical_support (instance alpha (RP.norm_var s Sin x)) =
+    change (term_logical_support
+      (instance alpha (normal_substitution s Sin x)) =
       term_logical_support (alpha x)).
     f_equal.
-    symmetry. exact (normal_instance s (LVar x) (RP.norm_var s Sin x) alpha
+    symmetry.
+    exact (normal_instance s (LVar x) (normal_substitution s Sin x) alpha
       (normal_form_correct s Sin (LVar x)) Model).
   - now rewrite IHa, IHd.
 Qed.
@@ -1900,12 +1902,13 @@ Proof.
   apply Forall_forall. intros t T.
   apply in_map_iff in T. destruct T as [v [E V]]. subst t.
   unfold symbolic_open_eigen_assignment.
-  destruct (symbolic_eigen_index ys v) as [i|] eqn:Index.
+  destruct (Utils.reverse_index variable_eq_dec ys v) as [i|] eqn:Index.
   - split.
     + unfold ids_below. simpl. intros j [E|[]]. subst j.
-      pose proof (symbolic_eigen_index_bound ys v i Index). lia.
+       pose proof (Utils.reverse_index_bound variable_eq_dec ys v i Index).
+       lia.
     + simpl. lia.
-  - exfalso. apply symbolic_eigen_index_spec in V.
+  - exfalso. apply (Utils.reverse_index_spec variable_eq_dec) in V.
     destruct V as [i I]. rewrite Index in I. discriminate.
 Qed.
 
@@ -2115,7 +2118,7 @@ Proof.
   intros old symbolic actual residual t v Idem Factor T V Fixed Absent Live.
   assert (SymbolicFixed : symbolic v = LVar v).
   { eapply symbolic_fixed_term_live; [|exact Live].
-    now apply symbolic_idempotent_instance. }
+    now apply Terms.instance_idempotent_term. }
   assert (ResidualFixed : residual v = LVar v).
   { pose proof (Factor v V) as F. rewrite SymbolicFixed in F.
     simpl in F. now rewrite Fixed in F. }
@@ -2174,13 +2177,13 @@ Proof.
     ~ In v (term_logical_support
       (instance (normal_substitution (store actual) Sactual) t))).
   { intro Occurs. eapply (Preserve t Fresh v V).
-    apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)).
+    apply (proj1 (Terms.runtime_support_occurs _ _)).
     exact Occurs. }
   eapply (symbolic_factor_fixed_fresh_noninterference
     (next_id (snd (RP.allocate_fresh level n s))) symbolic
     (normal_substitution (store actual) Sactual) residual t v);
     [exact (proj2 (proj2 (proj2 Symbolic)))|exact Factor|exact T|
      apply Below; exact V|apply Fixed; exact V|exact ActualAbsent|].
-  apply (proj2 (RuleSearchFreshness.runtime_support_occurs _ _)).
+  apply (proj2 (Terms.runtime_support_occurs _ _)).
   exact Occ.
 Qed.

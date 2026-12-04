@@ -70,7 +70,7 @@ Local Lemma open_context_fact_ready : forall pi key s,
 Proof.
   intros pi key s Fixed start level stop slots typ t Run Code.
   destruct (hm_decl_represented_fact_symbolic_open Cantor.of_nat key s
-    start level stop slots typ hm_open_names_injective Run)
+    start level stop slots typ Cantor.of_nat_inj Run)
     as [opened [OpenFree OpenType]].
   eapply open_context_factor_scheme with
     (mu := fun x => Terms.instance pi (opened x)).
@@ -389,12 +389,12 @@ Proof.
   - intros [E [Expr Typing]].
     assert (NamesWF : proof_term bound level (hm_names keys)).
     { cbn [typeof RuleTranslation.translate_goal solution_goal args3
-        solution_term goal_wf formula_term_wf] in GoalWF.
+        solution_term goal_wf Terms.term_fold] in GoalWF.
       rewrite !solution_term_runtime, Env in GoalWF.
       apply open_runtime_formula_wf_reverse. tauto. }
     assert (TypeWF : proof_term bound level (hm_open_eigen_encode_type T)).
     { cbn [typeof RuleTranslation.translate_goal solution_goal args3
-        solution_term goal_wf formula_term_wf] in GoalWF.
+        solution_term goal_wf Terms.term_fold] in GoalWF.
       rewrite !solution_term_runtime, TypeEq in GoalWF.
       apply open_runtime_formula_wf_reverse. tauto. }
     assert (CanonicalWF : context_wf bound level
@@ -404,7 +404,7 @@ Proof.
       - now apply erase_marked_context_pointwise, ContextRel.
       - now rewrite erase_solution_context, erase_marked_translate_context. }
     destruct (hm_decl_uniform_from_semantic gamma E T Cantor.of_nat keys represented
-      hm_open_eigen_leaf bound level Typing hm_open_names_injective Rep
+      hm_open_eigen_leaf bound level Typing Cantor.of_nat_inj Rep
       CanonicalWF NamesWF
       (proj1 (hm_decl_type_proof_term Cantor.of_nat hm_open_eigen_leaf
         T bound level) TypeWF))
@@ -521,7 +521,7 @@ Proof.
   { apply instance_scoped; [exact Scoped|].
     assert (WF : proof_term (next_id s) level t).
     { apply open_runtime_formula_wf_reverse.
-      cbn [typeof RuleTranslation.translate_goal args3 goal_wf formula_term_wf]
+      cbn [typeof RuleTranslation.translate_goal args3 goal_wf Terms.term_fold]
         in Goal.
       tauto. }
     exact (proj2 WF). }

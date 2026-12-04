@@ -93,10 +93,6 @@ Proof.
   intros tr H. inversion H. reflexivity.
 Qed.
 
-(** В пустом потоке нет ни одного элемента. *)
-Lemma not_in_stream_nil : forall (x : RS.label), ~ in_stream x Nil.
-Proof. intros x H; inversion H. Qed.
-
 (** Непустой поток исполнения раскрывается в фактический шаг и исполнение
     преемника. *)
 Lemma executes_cons_inv : forall (t : RS.search_tree) (lab : RS.label)

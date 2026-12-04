@@ -10,8 +10,8 @@ Require Import tests.RuleSearchInvariantsExamples.
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions RD.derive_wf.
 Print Assumptions match_store_wf_mono.
-Print Assumptions match_term_preserves_store_wf.
-Print Assumptions match_tree_preserves_store_wf.
+Print Assumptions RulePreparationDerive.match_term_preserves_wf.
+Print Assumptions RulePreparationDerive.match_tree_preserves_wf.
 Print Assumptions leaves_norm_wf.
 Print Assumptions RD.prepare_match_store_wf_any.
 Print Assumptions inst_tree_leaves_wf.

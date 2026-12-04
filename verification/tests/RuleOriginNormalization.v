@@ -44,14 +44,9 @@ Proof.
       * unfold counterexample_input; simpl. constructor. reflexivity.
 Qed.
 
-(** После замены закона конкретной производной вторая ветвь недоказуема. *)
-Lemma origin_derived_right_impossible :
-  ~ uniform 0 0
-      [counterexample_derived; counterexample_query_fact; counterexample_input]
-      Empty_set closed_environment (GAtom 1 (Cst 1)).
-Proof. exact counterexample_derived_insufficient. Qed.
-
-(** Тем не менее всё продолжение имеет вывод: выбирается первая ветвь,
+(** По [counterexample_derived_insufficient] после замены закона
+    производной вторая ветвь недоказуема. Тем не менее всё продолжение
+    имеет вывод: выбирается первая ветвь,
     не обращающаяся к отмеченной производной. *)
 Lemma origin_derived_left_demand :
   demand_uniform 0 0

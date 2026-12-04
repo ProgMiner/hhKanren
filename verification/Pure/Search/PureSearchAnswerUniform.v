@@ -7,6 +7,7 @@ Require Import Terms Store Substitution.Substitution
   Pure.Uniform.PureUniformRenaming Pure.Uniform.PureUniformTransport
   Pure.Search.PureSearch Pure.Search.PureSearchInvariants
   Pure.Search.PureSearchStepDeterminism.
+Require TermBinders.
 
 Module PF := PureFormulas.
 Module PS := PureSearch.
@@ -38,15 +39,6 @@ Module PI := PureSearchInvariants.
     синтаксическое равенство термов, которого требуют [U_eq], [UB_fact],
     [UB_rule]. *)
 
-(** Мостик между решённым окружением и применением подстановки. *)
-Corollary instantiate_solution_term_bridge : forall B
-    (env : environment B) (rho : variable -> runtime_term) (t : term B),
-  instantiate (solution_environment rho env) (solution_term rho t) =
-  instance rho (instantiate env t).
-Proof.
-  intros B env rho t; apply instantiate_solution_term.
-Qed.
-
 (** Следствие для пары термов: равенство образов под [rho] даёт
     синтаксическое равенство решённых [instantiate]-образов. *)
 Corollary instantiate_solution_term_eq : forall B
@@ -56,8 +48,8 @@ Corollary instantiate_solution_term_eq : forall B
   instantiate (solution_environment rho env) (solution_term rho b).
 Proof.
   intros B env rho a b E.
-  rewrite (instantiate_solution_term_bridge B env rho a),
-    (instantiate_solution_term_bridge B env rho b). exact E.
+  rewrite (Terms.instantiate_solution_term B env rho a),
+    (Terms.instantiate_solution_term B env rho b). exact E.
 Qed.
 
 (** Одноэлементный список уравнений: модель даёт равенство образов. *)
@@ -108,7 +100,7 @@ Theorem unify_canonical_head_eq : forall B (env : environment B)
   instance (normal_substitution (store out) S) target.
 Proof.
   intros B env head target s out S U.
-  rewrite (instantiate_solution_term_bridge B env
+  rewrite (Terms.instantiate_solution_term B env
     (normal_substitution (store out) S) head).
   exact (unify_equation_equality (instantiate env head) target s out
     (normal_substitution (store out) S) U
@@ -211,16 +203,6 @@ Proof.
     exact XL.
 Qed.
 
-(** Вложение runtime-терма корректно, если корректен сам терм: связанных
-    имён у вложения нет, а свободные переменные сохраняются. Нужно только
-    направление «корректный терм -> корректное вложение». *)
-Lemma formula_term_wf_lift : forall B n level (u : runtime_term),
-  runtime_wf n level u ->
-  formula_term_wf n level (lift_runtime (B := B) u).
-Proof.
-  intros B n level u. exact (proj2 (formula_term_wf_lift_runtime B n level u)).
-Qed.
-
 (** Корректность терма с типизированными связанными переменными сохраняется при
     применении решения ответа: образы логических переменных ограничены и
     допустимы по уровню, а связанные переменные решение не трогает. *)
@@ -235,7 +217,7 @@ Proof.
   induction t as [x|x|b|c|a IHa b IHb]; simpl in W |- *.
   - (* логическая переменная: образ — нормальная форма ответа *)
     destruct W as [X L].
-    apply formula_term_wf_lift. split.
+    apply TermBinders.lift_runtime_wf. split.
     + exact (rho_image_ids_below out S n x FS X).
     + exact (rho_image_scoped out S level x SS L).
   - (* eigen-переменная: решение её не меняет *)
@@ -257,8 +239,8 @@ Qed.
 Lemma rho_term_wf : forall (out : state) (S : store_normalizes (store out))
     n level (t : runtime_term),
   fresh_state out -> scoped_store (store out) ->
-  runtime_wf n level t ->
-  runtime_wf (Nat.max n (next_id out)) level
+  Terms.proof_term n level t ->
+  Terms.proof_term (Nat.max n (next_id out)) level
     (instance (normal_substitution (store out) S) t).
 Proof.
   intros out S n level t FS SS W.

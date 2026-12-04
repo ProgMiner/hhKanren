@@ -1,12 +1,7 @@
 Require Import Terms Substitution.SubstitutionWalk.
 
-(** Петля на себе не допускает конечного walk: индукция по выводу приводит
-    к тому же случаю с меньшим выводом. *)
-Theorem walk_self_loop_no_result : forall s x,
-    StoreImpl.lookup x s = Some (LVar x) -> forall u, ~ walk s (LVar x) u.
-Proof.
-  intros s x L u W.
-  remember (LVar x) as t eqn:E.
-  induction W; inversion E; subst; try congruence.
-  apply IHW; congruence.
-Qed.
+(** Единственная запись связывает переменную с собой; разыменование
+    из неё не даёт конечного результата. *)
+Example cyclic_store_has_no_walk : forall x u,
+    ~ walk (StoreImpl.set x (LVar x) StoreImpl.empty) (LVar x) u.
+Proof. intros; apply walk_self_loop_no_result, StoreImpl.lookup_set_eq. Qed.

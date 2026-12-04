@@ -37,7 +37,7 @@ Lemma hm_application_saved_head_absorption :
       args3 value (hm_names names) (instance pi result).
 Proof.
   intros B env arg alpha pi names value result Abs Ground Saved.
-  rewrite <- (symbolic_satisfies_instance alpha pi Abs (instantiate env arg)).
+  rewrite <- (Terms.instance_absorbs_term pi alpha Abs (instantiate env arg)).
   rewrite Saved. cbn [args3 instance].
   rewrite (hm_ground_expression_instance value Ground pi), hm_names_instance.
   reflexivity.
@@ -57,7 +57,7 @@ Lemma hm_application_open_query_head :
 Proof.
   intros B env expr ns typ alpha pi names value Abs Names Expr.
   cbn [args3 instantiate instance]. rewrite Expr.
-  rewrite <- (symbolic_satisfies_instance alpha pi Abs (instantiate env ns)).
+  rewrite <- (Terms.instance_absorbs_term pi alpha Abs (instantiate env ns)).
   rewrite Names, hm_names_instance. reflexivity.
 Qed.
 
@@ -90,16 +90,6 @@ Proof.
   rewrite (instance_same_below bound
     (fun x => instance residual (model x)) pi expr); auto.
 Qed.
-
-(** Совпадение со старой моделью на её сырой границе сохраняет
-    поглощение канонического входа; образы старой модели не ограничены. *)
-Lemma hm_application_absorbs_same_below :
-    forall bound alpha rho model,
-    symbolic_canonical_shape bound alpha ->
-    guided_absorbs rho alpha ->
-    same_below bound model rho ->
-    guided_absorbs model alpha.
-Proof. exact symbolic_canonical_absorbs_same_below. Qed.
 
 (** Новая модель остаётся моделью исходного хранилища, когда все его
     фактические связи находятся ниже границы выделения layout. *)
@@ -172,7 +162,7 @@ Theorem hm_application_observed_principal_input :
     symbolic_canonical_shape old alpha -> guided_absorbs rho alpha ->
     fresh_state s -> store_below start (store s) ->
     equations_below (next_id s)
-      (hm_local_normalize_work alpha (hm_layout_work out)) ->
+      (equations_instance alpha (hm_layout_work out)) ->
     scoped_store (store s) -> store_normalizes (store s) ->
     scoped_instance rho -> store_model rho (store s) ->
     hm_observed_stack rho names frames local ->
@@ -189,7 +179,7 @@ Theorem hm_application_observed_principal_input :
         (args3 value (hm_names names) (instance rho target))) ->
     hm_layout_expr frames value target start level out ->
     exists result sigma delta pi,
-      unify (hm_local_normalize_work alpha (hm_layout_work out)) s
+      unify (equations_instance alpha (hm_layout_work out)) s
         (Some result) /\
       scoped_instance sigma /\ scoped_instance delta /\ scoped_instance pi /\
       guided_absorbs pi alpha /\
@@ -232,7 +222,7 @@ Theorem hm_application_observed_principal_input_ground_image :
     symbolic_canonical_shape old alpha -> guided_absorbs rho alpha ->
     fresh_state s -> store_below start (store s) ->
     equations_below (next_id s)
-      (hm_local_normalize_work alpha
+      (equations_instance alpha
         ((expr, value) :: hm_layout_work out)) ->
     scoped_store (store s) -> store_normalizes (store s) ->
     scoped_instance rho -> store_model rho (store s) ->
@@ -250,7 +240,7 @@ Theorem hm_application_observed_principal_input_ground_image :
         (args3 value (hm_names names) (instance rho target))) ->
     hm_layout_expr frames value target start level out ->
     exists result sigma delta pi,
-      unify (hm_local_normalize_work alpha
+      unify (equations_instance alpha
         ((expr, value) :: hm_layout_work out)) s (Some result) /\
       scoped_instance sigma /\ scoped_instance delta /\ scoped_instance pi /\
       guided_absorbs pi alpha /\

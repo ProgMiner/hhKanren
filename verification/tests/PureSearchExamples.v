@@ -5,10 +5,8 @@ Require Import Terms Pure.PureFormulas Streams Pure.Search.PureSearchInvariants
   Substitution.SubstitutionLower Unification.Unification
   Unification.UnificationSoundness.
 
-Definition empty_env : environment Empty_set := fun x => match x with end.
-
 Definition one_env (t : runtime_term) : environment (option Empty_set) :=
-  extend_environment t empty_env.
+  extend_environment t closed_environment.
 
 Definition initial_store : state :=
   {| store := StoreImpl.empty; next_id := 0 |}.
@@ -37,13 +35,13 @@ Example implication_captures_environment :
 Proof. constructor. Qed.
 
 Example universal_allocates_rigid_at_new_level :
-  step (Leaf [] empty_env 0 (GForall GTrue) initial_store) Tick
+  step (Leaf [] closed_environment 0 (GForall GTrue) initial_store) Tick
     (Running (Leaf [] (one_env (EVar (0, 1))) 1 GTrue
       {| store := StoreImpl.empty; next_id := 1 |})).
 Proof. constructor. Qed.
 
 Example equality_uses_relational_unification :
-  step (Leaf [] empty_env 0 (GEq (Cst 7) (Cst 7)) initial_store)
+  step (Leaf [] closed_environment 0 (GEq (Cst 7) (Cst 7)) initial_store)
        (Answer initial_store) Stop.
 Proof.
   eapply Step_eq_success; [reflexivity | reflexivity |].
@@ -56,9 +54,9 @@ Proof.
 Qed.
 
 Example disjunction_rotates_after_tick :
-  step (Sum (Leaf [] empty_env 0 GFalse initial_store)
-            (Leaf [] empty_env 0 GTrue initial_store)) Tick
-       (Running (Leaf [] empty_env 0 GTrue initial_store)).
+  step (Sum (Leaf [] closed_environment 0 GFalse initial_store)
+            (Leaf [] closed_environment 0 GTrue initial_store)) Tick
+       (Running (Leaf [] closed_environment 0 GTrue initial_store)).
 Proof. apply Step_sum_stop, Step_false. Qed.
 
 Lemma constant_unifies : forall c s, unify [(Cst c, Cst c)] s (Some s).
@@ -80,7 +78,7 @@ Proof. constructor. Qed.
 
 Definition two_clauses : context :=
   [{| closure_binders := Empty_set; closure_clause := DAtom 1 (Cst 0);
-      closure_env := empty_env |};
+      closure_env := closed_environment |};
    {| closure_binders := option Empty_set;
       closure_clause := DAtom 2 (BVar None);
       closure_env := one_env (Cst 4) |}].
@@ -105,11 +103,12 @@ Example fact_uses_captured_environment :
 Proof. eapply Step_back_atom_success; [reflexivity | apply constant_unifies]. Qed.
 
 Example clause_conjunction_enumerates_both :
-  step (Backchain [] empty_env 0 (DAnd (DAtom 1 (Cst 0)) (DAtom 2 (Cst 4)))
+  step (Backchain [] closed_environment 0
+    (DAnd (DAtom 1 (Cst 0)) (DAtom 2 (Cst 4)))
     2 (Cst 4) initial_store) Tick
-    (Running (Sum (Backchain [] empty_env 0 (DAtom 1 (Cst 0)) 2 (Cst 4)
+    (Running (Sum (Backchain [] closed_environment 0 (DAtom 1 (Cst 0)) 2 (Cst 4)
                     initial_store)
-                  (Backchain [] empty_env 0 (DAtom 2 (Cst 4)) 2 (Cst 4)
+                  (Backchain [] closed_environment 0 (DAtom 2 (Cst 4)) 2 (Cst 4)
                     initial_store))).
 Proof. constructor. Qed.
 
@@ -130,7 +129,8 @@ Proof.
 Qed.
 
 Example mismatched_head_fails_by_unification :
-  step (Backchain [] empty_env 0 (DAtom 2 (Cst 0)) 2 (Cst 1) initial_store)
+  step (Backchain [] closed_environment 0
+    (DAtom 2 (Cst 0)) 2 (Cst 1) initial_store)
     Tick Stop.
 Proof.
   eapply Step_back_atom_failure; [reflexivity |].
@@ -154,10 +154,12 @@ Proof. constructor. Qed.
 Example implication_scope_is_restored_for_continuation :
   step (Product
     (Leaf [{| closure_binders := Empty_set; closure_clause := DAtom 1 (Cst 0);
-              closure_env := empty_env |}] empty_env 0 GTrue initial_store)
-    {| cont_context := []; cont_binders := Empty_set; cont_env := empty_env; cont_level := 0;
+              closure_env := closed_environment |}]
+      closed_environment 0 GTrue initial_store)
+    {| cont_context := []; cont_binders := Empty_set;
+       cont_env := closed_environment; cont_level := 0;
        cont_goal := GAtom 1 (Cst 0) |}) Tick
-    (Running (Leaf [] empty_env 0 (GAtom 1 (Cst 0)) initial_store)).
+    (Running (Leaf [] closed_environment 0 (GAtom 1 (Cst 0)) initial_store)).
 Proof. apply Step_product_answer_stop, Step_true. Qed.
 
 Definition allocated_store : state := {| store := StoreImpl.empty; next_id := 1 |}.
@@ -181,7 +183,7 @@ Qed.
 
 Definition rule_context : context :=
   [{| closure_binders := Empty_set; closure_clause := DAtom 1 (Cst 4);
-      closure_env := empty_env |};
+      closure_env := closed_environment |};
    {| closure_binders := option Empty_set;
       closure_clause := DImplies (GAtom 1 (BVar None)) 2 (BVar None);
       closure_env := one_env (Cst 4) |}].
@@ -189,7 +191,7 @@ Definition rule_context : context :=
 (** The second clause calls the first one. The selection tail alone is
     insufficient: the body must search [rule_context] from its beginning. *)
 Example body_can_use_clause_before_selected_rule :
-  exists tr, executes (Running (Leaf rule_context empty_env 0
+  exists tr, executes (Running (Leaf rule_context closed_environment 0
     (GAtom 2 (Cst 4)) initial_store)) tr /\
     in_stream (Answer initial_store) tr.
 Proof.
@@ -241,7 +243,7 @@ Proof.
 Qed.
 
 Example exists_forall_finite_failure :
-  executes (Running (Leaf [] empty_env 0 exists_forall_eq initial_store))
+  executes (Running (Leaf [] closed_environment 0 exists_forall_eq initial_store))
     (Cons Tick (Cons Tick (Cons Tick Nil))).
 Proof.
   unfold exists_forall_eq.
@@ -290,7 +292,8 @@ Qed.
 Definition eigen_answer : state := put (1, 1) (EVar (0, 1)) two_allocations.
 
 Example forall_exists_has_answer :
-  exists tr, executes (Running (Leaf [] empty_env 0 forall_exists_eq initial_store)) tr /\
+  exists tr, executes
+    (Running (Leaf [] closed_environment 0 forall_exists_eq initial_store)) tr /\
     in_stream (Answer eigen_answer) tr.
 Proof.
   unfold forall_exists_eq.
@@ -317,7 +320,7 @@ Qed.
 (** Both branches inherit the same allocator snapshot; the allocation in
     one alternative does not mutate the other alternative's state. *)
 Example alternatives_reuse_local_fresh_id :
-  executes (Running (Leaf [] empty_env 0
+  executes (Running (Leaf [] closed_environment 0
     (GOr (GExists GTrue) (GExists GTrue)) initial_store))
     (Cons Tick (Cons Tick (Cons Tick
       (Cons (Answer allocated_store)
@@ -349,13 +352,14 @@ Proof.
 Qed.
 
 Example occupied_id_is_allocated_again :
-  step (Leaf [] empty_env 0 bad_forall_eq occupied_store) Tick
+  step (Leaf [] closed_environment 0 bad_forall_eq occupied_store) Tick
     (Running (Leaf [] (one_env (EVar (0, 1))) 1
       (GEq (BVar None) (EVar (0, 1))) occupied_allocated)).
 Proof. apply Step_forall. Qed.
 
 Example insufficient_allocator_aliases_eigen :
-  exists tr, executes (Running (Leaf [] empty_env 0 bad_forall_eq initial_store)) tr /\
+  exists tr, executes
+    (Running (Leaf [] closed_environment 0 bad_forall_eq initial_store)) tr /\
     in_stream (Answer allocated_store) tr.
 Proof.
   unfold bad_forall_eq.
@@ -429,7 +433,7 @@ Qed.
 (** Returning to level zero does not invalidate a level-one binding that
     was legal relative to its own level-one key. *)
 Example inner_binding_survives_outer_continuation :
-    leaf_wf [] empty_env 0 GTrue (singleton_eigen (1, 1) (0, 1)) /\
+    leaf_wf [] closed_environment 0 GTrue (singleton_eigen (1, 1) (0, 1)) /\
     ~ scoped_term 0 (EVar (0, 1)).
 Proof.
   split.
@@ -444,11 +448,13 @@ Qed.
 
 Example inner_answer_resumes_at_outer_level :
     step (Product
-      (Leaf [] empty_env 1 GTrue (singleton_eigen (1, 1) (0, 1)))
-      {| cont_context := []; cont_binders := Empty_set; cont_env := empty_env; cont_level := 0;
+      (Leaf [] closed_environment 1 GTrue (singleton_eigen (1, 1) (0, 1)))
+      {| cont_context := []; cont_binders := Empty_set;
+         cont_env := closed_environment; cont_level := 0;
          cont_goal := GTrue |}) Tick
-      (Running (Leaf [] empty_env 0 GTrue (singleton_eigen (1, 1) (0, 1)))) /\
-    leaf_wf [] empty_env 0 GTrue (singleton_eigen (1, 1) (0, 1)).
+      (Running (Leaf [] closed_environment 0 GTrue
+        (singleton_eigen (1, 1) (0, 1)))) /\
+    leaf_wf [] closed_environment 0 GTrue (singleton_eigen (1, 1) (0, 1)).
 Proof.
   split; [apply Step_product_answer_stop, Step_true|].
   exact (proj1 inner_binding_survives_outer_continuation).
@@ -460,7 +466,8 @@ Print Assumptions inner_answer_resumes_at_outer_level.
 
 Example unequal_constants_have_constructive_step :
   {l : label & {next : configuration &
-    step (Leaf [] empty_env 0 (GEq (Cst 0) (Cst 1)) initial_store) l next}}.
+    step (Leaf [] closed_environment 0 (GEq (Cst 0) (Cst 1)) initial_store)
+      l next}}.
 Proof.
   apply tree_progress. simpl. split; [exact initial_store_wf|].
   split; [constructor|]. split; [intros []|]. simpl; auto.
@@ -472,10 +479,11 @@ Example local_readiness_is_not_preserved :
   exists tree next,
     tree_ready tree /\ step tree Tick (Running next) /\ ~ tree_ready next.
 Proof.
-  exists (Product (Leaf [] empty_env 0 GTrue initial_store)
-    {| cont_context := []; cont_binders := Empty_set; cont_env := empty_env; cont_level := 0;
+  exists (Product (Leaf [] closed_environment 0 GTrue initial_store)
+    {| cont_context := []; cont_binders := Empty_set;
+       cont_env := closed_environment; cont_level := 0;
        cont_goal := GAtom 0 (EVar (0, 1)) |}),
-    (Leaf [] empty_env 0 (GAtom 0 (EVar (0, 1))) initial_store).
+    (Leaf [] closed_environment 0 (GAtom 0 (EVar (0, 1))) initial_store).
   split.
   - simpl. split; [exact initial_store_wf|].
     split; [constructor|]. split; [intros []|constructor].
@@ -491,11 +499,12 @@ Print Assumptions tree_progress.
 Print Assumptions local_readiness_is_not_preserved.
 
 Definition true_continuation : continuation :=
-  {| cont_context := []; cont_binders := Empty_set; cont_env := empty_env; cont_level := 0;
+  {| cont_context := []; cont_binders := Empty_set;
+     cont_env := closed_environment; cont_level := 0;
      cont_goal := GTrue |}.
 
 Example true_left_answer_contract :
-  answer_contract (Leaf [] empty_env 0 GTrue initial_store) 0.
+  answer_contract (Leaf [] closed_environment 0 GTrue initial_store) 0.
 Proof.
   intros u s next R A. inversion R; subst.
   - inversion A; subst. split; [apply initial_store_wf|simpl; auto].
@@ -503,7 +512,8 @@ Proof.
 Qed.
 
 Example true_product_future_ready :
-  future_ready (Product (Leaf [] empty_env 0 GTrue initial_store) true_continuation).
+  future_ready
+    (Product (Leaf [] closed_environment 0 GTrue initial_store) true_continuation).
 Proof.
   intros u R. inversion R; subst.
   - simpl. split; [apply initial_store_wf|].
@@ -518,9 +528,11 @@ Qed.
 
 Example true_product_constructed_trace :
   executes
-    (Running (Product (Leaf [] empty_env 0 GTrue initial_store) true_continuation))
+    (Running (Product (Leaf [] closed_environment 0 GTrue initial_store)
+      true_continuation))
     (ready_trace
-      (Running (Product (Leaf [] empty_env 0 GTrue initial_store) true_continuation))
+      (Running (Product (Leaf [] closed_environment 0 GTrue initial_store)
+        true_continuation))
       true_product_future_ready).
 Proof. apply ready_trace_executes. Qed.
 
@@ -540,7 +552,7 @@ Definition structural_example_goal : goal Empty_set :=
   GAnd (GExists (GEq (BVar None) (Cst 0))) (GOr GTrue GFalse).
 
 Lemma structural_example_wf :
-    leaf_wf [] empty_env 0 structural_example_goal initial_store.
+    leaf_wf [] closed_environment 0 structural_example_goal initial_store.
 Proof.
   unfold leaf_wf, structural_example_goal; simpl.
   split; [apply initial_store_wf|].
@@ -548,12 +560,13 @@ Proof.
 Qed.
 
 Example structural_example_future_ready :
-    future_ready (Leaf [] empty_env 0 structural_example_goal initial_store).
+    future_ready (Leaf [] closed_environment 0 structural_example_goal initial_store).
 Proof. apply leaf_future_ready, structural_example_wf. Qed.
 
 Example structural_example_trace :
-    executes (Running (Leaf [] empty_env 0 structural_example_goal initial_store))
-      (leaf_trace [] empty_env 0 structural_example_goal initial_store
+    executes (Running
+      (Leaf [] closed_environment 0 structural_example_goal initial_store))
+      (leaf_trace [] closed_environment 0 structural_example_goal initial_store
         structural_example_wf).
 Proof. apply leaf_trace_executes. Qed.
 

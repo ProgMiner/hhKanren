@@ -13,15 +13,6 @@ Require Import Terms HM.Program.HMProgram
     «идентификатор, уровень». Это интерпретация типов, а не шаг унификации.
     Она одинакова для типов предоставленных схем и результата запроса. *)
 
-(** Канторов код различает все пары «идентификатор, уровень» без
-    предварительного выбора конечной поддержки. *)
-Lemma hm_open_names_injective :
-  forall x y, Cantor.of_nat x = Cantor.of_nat y -> x = y.
-Proof.
-  intros x y E.
-  now rewrite <- (Cantor.cancel_to_of x), <- (Cantor.cancel_to_of y), E.
-Qed.
-
 (** Чётный идентификатор имени обозначает логический лист, нечётный —
     жёсткий. Уровень обоих листьев берётся из второй компоненты без изменений. *)
 Definition hm_open_eigen_leaf (x : variable) : runtime_term :=
@@ -122,7 +113,7 @@ Proof.
   set (base := open_ids_bound (term_ids (hm_open_eigen_encode_type T))).
   assert (Bound : ids_below base (hm_open_eigen_encode_type T)).
   { intros i I. now apply open_ids_bound_member. }
-  apply (encode_type_injective Cantor.of_nat hm_open_names_injective).
+  apply (encode_type_injective Cantor.of_nat Cantor.of_nat_inj).
   rewrite <- (hm_open_eigen_abstract_encode base T Bound).
   rewrite Code. rewrite hm_open_eigen_abstract_encode; [reflexivity|].
   now rewrite <- Code.
@@ -220,7 +211,7 @@ Proof.
         (t := encode_type Cantor.of_nat (scheme_body s)).
       - apply encode_type_sorted.
       - rewrite Equal. apply hm_open_eigen_encode_sorted.
-      - apply encode_type_occurs; [apply hm_open_names_injective|exact InBody]. }
+      - apply encode_type_occurs; [apply Cantor.of_nat_inj|exact InBody]. }
     destruct (hm_open_eigen_decode_type _ Sorted) as [T E].
     exists T. symmetry. exact E. }
   assert (Agree : forall x, In x (type_fv (scheme_body s)) ->
@@ -233,7 +224,7 @@ Proof.
       destruct (Present x Member) as [a [Lookup Code]]. now rewrite Lookup.
     - assert (Free : In x (scheme_fv s)).
       { apply scheme_fv_spec. split; [exact X|].
-        intro B. apply hm_mem_spec in B. congruence. }
+        intro B. apply existsb_nat_eqb_spec in B. congruence. }
       exact (Fixed x Free). }
   assert (Code : forall t,
     (forall x, In x (type_fv t) ->
@@ -572,13 +563,9 @@ Qed.
     Эти конструкторы различны между собой и не пересекаются с константами,
     кодирующими типы и их конструкторы. *)
 
-(** Булева проверка закрепления имени. *)
-Definition hm_w_protected (p : list nat) (x : nat) : bool :=
-  hm_mem x p.
-
 (** Закреплённые имена кодируются eigen-листьями, прочие — логическими. *)
 Definition hm_w_atom p x : runtime_term :=
-  if hm_w_protected p x then Terms.EVar (x, 0) else LVar (x, 0).
+  if existsb (Nat.eqb x) p then Terms.EVar (x, 0) else LVar (x, 0).
 
 (** Вложение свободной алгебры монотипов в runtime-термы. *)
 Fixpoint hm_w_encode p (t : hm_type) : runtime_term :=
@@ -606,7 +593,7 @@ Fixpoint hm_w_decode (t : runtime_term) : hm_type :=
 Lemma hm_w_decode_encode : forall p t, hm_w_decode (hm_w_encode p t) = t.
 Proof.
   induction t; simpl; try reflexivity.
-  - unfold hm_w_atom. now destruct (hm_w_protected p n).
+  - unfold hm_w_atom. now destruct (existsb (Nat.eqb n) p).
   - now rewrite IHt1, IHt2.
   - now rewrite IHt1, IHt2.
 Qed.
@@ -615,7 +602,7 @@ Qed.
 Lemma hm_w_encode_scoped : forall p t, scoped_term 0 (hm_w_encode p t).
 Proof.
   induction t; cbn [hm_w_encode]; unfold hm_w_atom, tarrow, tpair; simpl;
-    auto; destruct (hm_w_protected p n); simpl; lia.
+    auto; destruct (existsb (Nat.eqb n) p); simpl; lia.
 Qed.
 
 (** Гибкие листья соответствуют незакреплённым именам входного списка. *)
@@ -631,14 +618,14 @@ Lemma hm_w_encode_local : forall p xs t,
   incl (type_fv t) xs ->
   term_leaves_in (hm_w_flex p xs) (hm_w_rigid p xs) (hm_w_encode p t).
 Proof.
-  induction t; intros S; cbn [hm_w_encode type_fv] in *;
+  induction t; intros S; cbn [hm_w_encode hm_type_fold] in *;
     unfold hm_w_atom, tarrow, tpair; simpl; auto.
   - pose proof (S n (or_introl eq_refl)) as X.
-    unfold hm_w_protected, hm_mem. destruct (existsb (Nat.eqb n) p) eqn:B;
-      cbn [term_leaves_in]; unfold hm_w_rigid, hm_w_flex; simpl;
+    destruct (existsb (Nat.eqb n) p) eqn:B;
+      cbn [Terms.term_fold]; unfold hm_w_rigid, hm_w_flex; simpl;
       repeat split; auto.
-    + now apply hm_mem_spec.
-    + intros P. apply hm_mem_spec in P. congruence.
+    + now apply existsb_nat_eqb_spec.
+    + intros P. apply existsb_nat_eqb_spec in P. congruence.
   - repeat split; auto; [apply IHt1|apply IHt2];
       intros x X; apply S, in_or_app; auto.
   - repeat split; auto; [apply IHt1|apply IHt2];
@@ -675,7 +662,7 @@ Lemma hm_w_encode_below : forall p t n,
   (forall x, In x (type_fv t) -> x < n) -> ids_below n (hm_w_encode p t).
 Proof.
   induction t; intros k B; cbn [hm_w_encode] in *.
-  - unfold hm_w_atom. destruct (hm_w_protected p n);
+  - unfold hm_w_atom. destruct (existsb (Nat.eqb n) p);
       intros x [<-|[]]; apply B; now left.
   - intros x [].
   - intros x [].
@@ -699,19 +686,20 @@ Proof.
   induction t; intros theta rho R L.
   - change (Terms.instance rho (hm_w_atom p n) =
       hm_w_encode p (type_subst theta (TVar n))).
-    unfold hm_w_atom at 1. unfold hm_w_protected, hm_mem.
+    unfold hm_w_atom at 1.
     destruct (existsb (Nat.eqb n) p) eqn:B; simpl Terms.instance.
-    + rewrite (R n (or_introl eq_refl)) by now apply hm_mem_spec.
-      cbn [hm_w_encode]. now unfold hm_w_atom, hm_w_protected, hm_mem;
+    + rewrite (R n (or_introl eq_refl)) by now apply existsb_nat_eqb_spec.
+      cbn [hm_w_encode]. now unfold hm_w_atom;
         rewrite B.
-    + apply L; [now left|]. intro P. apply hm_mem_spec in P. congruence.
+    + apply L; [now left|].
+      intro P. apply existsb_nat_eqb_spec in P. congruence.
   - reflexivity.
   - reflexivity.
-  - cbn [hm_w_encode type_subst]. unfold tarrow. simpl.
+  - cbn [hm_w_encode hm_type_fold]. unfold tarrow. simpl.
     rewrite (IHt1 theta rho), (IHt2 theta rho); auto;
       intros x X P; (apply R || apply L); auto;
       simpl; apply in_or_app; auto.
-  - cbn [hm_w_encode type_subst]. unfold tpair. simpl.
+  - cbn [hm_w_encode hm_type_fold]. unfold tpair. simpl.
     rewrite (IHt1 theta rho), (IHt2 theta rho); auto;
       intros x X P; (apply R || apply L); auto;
       simpl; apply in_or_app; auto.
@@ -727,17 +715,18 @@ Lemma hm_w_decode_instance : forall p t theta rho,
   hm_w_decode (Terms.instance rho (hm_w_encode p t)) = type_subst theta t.
 Proof.
   induction t; intros theta rho R L.
-  - cbn [hm_w_encode]. unfold hm_w_atom, hm_w_protected, hm_mem.
+  - cbn [hm_w_encode]. unfold hm_w_atom.
     destruct (existsb (Nat.eqb n) p) eqn:B; simpl Terms.instance.
-    + symmetry. apply R; [now left|now apply hm_mem_spec].
-    + apply L; [now left|]. intro P. apply hm_mem_spec in P. congruence.
+    + symmetry. apply R; [now left|now apply existsb_nat_eqb_spec].
+    + apply L; [now left|].
+      intro P. apply existsb_nat_eqb_spec in P. congruence.
   - reflexivity.
   - reflexivity.
-  - cbn [hm_w_encode type_subst]. unfold tarrow. simpl.
+  - cbn [hm_w_encode hm_type_fold]. unfold tarrow. simpl.
     rewrite (IHt1 theta rho), (IHt2 theta rho); auto;
       intros x X P; (apply R || apply L); auto;
       simpl; apply in_or_app; auto.
-  - cbn [hm_w_encode type_subst]. unfold tpair. simpl.
+  - cbn [hm_w_encode hm_type_fold]. unfold tpair. simpl.
     rewrite (IHt1 theta rho), (IHt2 theta rho); auto;
       intros x X P; (apply R || apply L); auto;
       simpl; apply in_or_app; auto.
@@ -754,14 +743,13 @@ Proof.
   destruct t as [[x k]|[x k]|[]|c|h z]; simpl in T.
   - destruct T as [K [_ N]]. simpl in K. subst k.
     rewrite open_context_repair_fixed by constructor.
-    assert (hm_w_protected p x = false) as B.
-    { unfold hm_w_protected, hm_mem.
-      destruct (existsb (Nat.eqb x) p) eqn:E; auto.
-      apply hm_mem_spec in E. contradiction. }
+    assert (existsb (Nat.eqb x) p = false) as B.
+    { destruct (existsb (Nat.eqb x) p) eqn:E; auto.
+      apply existsb_nat_eqb_spec in E. contradiction. }
     simpl. unfold hm_w_atom. now rewrite B.
   - destruct T as [K [_ P]]. simpl in K, P. subst k.
     rewrite open_context_repair_fixed by (constructor; exact I).
-    apply hm_mem_spec in P. simpl. unfold hm_w_atom, hm_w_protected, hm_mem.
+    apply existsb_nat_eqb_spec in P. simpl. unfold hm_w_atom.
     now rewrite P.
   - do 13 (destruct c as [|c]; [reflexivity|]). reflexivity.
   - destruct h as [[i l]|[i l]|[]|c|h1 h2];

@@ -1,6 +1,7 @@
 From Stdlib Require Import List Arith Lia.
 Require Import Pure.PureSemanticsSolution.
 Require Rule.RuleTranslationContext.
+Require Substitution.Substitution.
 Require Import Terms Store Streams Kripke Substitution.SubstitutionNormal
   Substitution.SubstitutionSemantics
   Pure.PureFormulas Pure.PureSemantics Pure.PureSolution Pure.PureStoreSemantics
@@ -41,11 +42,7 @@ Module RB := RuleSearchBridge.
     с представляющим ответом в каждом исполнении исходного запроса. *)
 
 (** Тип имён тела: добавляем слои [option] снаружи внутрь. *)
-Fixpoint hm_open_forall_binders k (B : Type) : Type :=
-  match k with
-  | 0 => B
-  | S k => hm_open_forall_binders k (option B)
-  end.
+Notation hm_open_forall_binders := Utils.option_iter_tail (only parsing).
 
 (** Закрытие тела последовательностью явных всеобщих целей Rule. *)
 Fixpoint hm_open_forall_close k {B} :
@@ -65,15 +62,12 @@ Definition hm_open_forall_query k e env (t : term (hm_open_forall_binders k
     Empty_set)) : RF.goal Empty_set :=
   hm_open_forall_close k (hm_open_forall_body e env t).
 
-(** Один шаг выделения eigen-имени не трогает хранилище. *)
-Definition hm_open_forall_next s : state :=
-  {| store := store s; next_id := S (next_id s) |}.
-
-(** Состояние после выделения всех параметров. *)
+(** Состояние после выделения всех параметров. Уровень в [fresh] влияет
+    только на отброшенный терм, а не на счётчик или хранилище. *)
 Fixpoint hm_open_forall_state k s : state :=
   match k with
   | 0 => s
-  | S k => hm_open_forall_state k (hm_open_forall_next s)
+  | S k => hm_open_forall_state k (snd (Substitution.fresh 0 s))
   end.
 
 (** Последовательное открытие внешних кванторов в порядке поиска. *)
@@ -83,7 +77,7 @@ Fixpoint hm_open_forall_env k {B} (env : environment B) level s :
   | 0 => env
   | S k => hm_open_forall_env k
       (extend_environment (Terms.EVar (next_id s, S level)) env)
-      (S level) (hm_open_forall_next s)
+      (S level) (snd (Substitution.fresh level s))
   end.
 
 (** Ровно один идентификатор расходуется на каждый параметр. *)
@@ -91,7 +85,7 @@ Lemma hm_open_forall_state_counter : forall k s,
   next_id (hm_open_forall_state k s) = next_id s + k.
 Proof.
   induction k; intros s; simpl; [lia|].
-  rewrite IHk. cbn [hm_open_forall_next next_id]. lia.
+  rewrite IHk. cbn [Substitution.fresh snd next_id]. lia.
 Qed.
 
 (** Хранилище до и после телескопа буквально одно и то же. *)
@@ -250,7 +244,7 @@ Proof.
     as [State [Ctx [Env Goal]]].
   split; [exact State|]. split; [exact Ctx|]. split; [intros []|].
   unfold typeof. cbn [RF.goal_wf].
-  rewrite <- lift_runtime_runtime. apply open_lift_runtime_wf.
+  rewrite <- lift_runtime_runtime. apply TermBinders.lift_runtime_wf.
   eapply instantiate_wf; [exact Goal|exact Env|].
   apply hm_open_forall_body_instantiate.
 Qed.

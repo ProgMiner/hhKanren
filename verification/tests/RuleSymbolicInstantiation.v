@@ -8,7 +8,7 @@ Require Import Terms Store Streams Pure.PureFormulas Pure.PureSolution
   Substitution.Substitution Substitution.SubstitutionNormal
   Unification.Unification Unification.UnificationSoundness
   Unification.UnificationCompleteness Unification.UnificationTermination.
-Require Rule.RuleFormulas Rule.RuleTranslation
+Require Utils Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparationDerive
   Rule.Reduction.Syntactic.RuleReductionSyntacticBridge
   Rule.Derived.RuleDerivedEnvironment Rule.Derived.RuleDerivedTelescope
@@ -277,10 +277,10 @@ Proof.
     (beta := symbolic_identity) (vs := [])
     (a' := RF.GEq (LVar (0, 0)) (Cst 0))
     (d' := RF.DAtom 0 (Cst 0)) (matching := StoreImpl.empty) (next_old := 0).
-  - apply symbolic_identity_scoped.
-  - apply symbolic_identity_scoped.
+  - apply scoped_identity.
+  - apply scoped_identity.
   - apply symbolic_fresh_interference_scoped.
-  - apply symbolic_identity_scoped.
+  - apply scoped_identity.
   - intros x X. simpl in X. lia.
   - intros x X. simpl in X. lia.
   - exact symbolic_bad_prepare.
@@ -313,7 +313,7 @@ Proof.
   discriminate E.
 Qed.
 
-Print Assumptions symbolic_identity_scoped.
+Print Assumptions scoped_identity.
 Print Assumptions symbolic_bad_prepare.
 Print Assumptions symbolic_fresh_interference_scoped.
 Print Assumptions symbolic_bad_rule_derivation.
@@ -349,10 +349,10 @@ Proof.
     (beta := symbolic_identity) (vs := [])
     (a' := RF.GTrue) (d' := RF.DAtom 0 (Cst 0))
     (matching := StoreImpl.empty) (next_old := old).
-  - apply symbolic_identity_scoped.
-  - apply symbolic_identity_scoped.
-  - apply symbolic_identity_scoped.
-  - apply symbolic_identity_scoped.
+  - apply scoped_identity.
+  - apply scoped_identity.
+  - apply scoped_identity.
+  - apply scoped_identity.
   - intros x _. reflexivity.
   - intros x _. reflexivity.
   - apply symbolic_true_prepare.
@@ -487,7 +487,7 @@ Proof.
     + apply symbolic_fresh_interference_scoped.
     + apply symbolic_fresh_interference_scoped.
     + apply symbolic_fresh_interference_scoped.
-    + apply symbolic_identity_scoped.
+    + apply scoped_identity.
     + intros x _. apply symbolic_interference_idempotent.
     + intros x _. apply instance_identity.
     + exact symbolic_chosen_initial_matches.
@@ -511,30 +511,30 @@ Definition symbolic_empty_state : state :=
     [symbolic_prepare] и вычисляет наблюдаемый единственный свободный лист;
     предполагаемое равенство функций оценок нигде не используется. *)
 Lemma symbolic_actual_prepare_rejects :
-  RP.prepare 0 symbolic_empty_state symbolic_empty_normal closed_environment
+  RP.prepare 0 symbolic_empty_state empty_store_normalizes closed_environment
     (@RF.GEq Empty_set (LVar (0, 0)) (Cst 0)) 0
     (@RF.GEq Empty_set (Cst 0) (Cst 0))
     (@RF.DAtom Empty_set 0 (Cst 0)) = None.
 Proof.
-  destruct (RP.prepare 0 symbolic_empty_state symbolic_empty_normal
+  destruct (RP.prepare 0 symbolic_empty_state empty_store_normalizes
     closed_environment (@RF.GEq Empty_set (LVar (0, 0)) (Cst 0)) 0
     (@RF.GEq Empty_set (Cst 0) (Cst 0))
     (@RF.DAtom Empty_set 0 (Cst 0))) as [[[[[vs a] d] matching] prepared]|]
     eqn:Prepare; [|reflexivity].
   pose proof (RulePreparationSymbolic.symbolic_prepare_prepare Empty_set 0 symbolic_empty_state
-    symbolic_empty_normal closed_environment
+    empty_store_normalizes closed_environment
     (RF.GEq (LVar (0, 0)) (Cst 0)) 0 (RF.GEq (Cst 0) (Cst 0))
     (RF.DAtom 0 (Cst 0)) vs a d matching prepared Prepare) as P.
   cbn [symbolic_empty_state] in P.
   unfold RulePreparationSymbolic.symbolic_prepare in P.
-  cbn [Terms.symbolic_fresh RI.open_telescope_goal RI.open_telescope_clause
-    RP.close_goal RP.subst_binders_goal RP.subst_binders_term
+  cbn [Terms.symbolic_fresh RI.open_layers
+     RP.close_goal RP.subst_binders_goal Terms.term_fold
     RD.sigma_subst_goal solution_term symbolic_empty_state] in P.
   rewrite symbolic_empty_normal_pointwise in P.
   discriminate P.
 Qed.
 
-Print Assumptions symbolic_empty_normal.
+Print Assumptions SubstitutionNormal.empty_store_normalizes.
 Print Assumptions symbolic_empty_normal_pointwise.
 Print Assumptions symbolic_actual_prepare_rejects.
 
@@ -550,7 +550,7 @@ Proof.
   - unfold RS.state_wf. split.
     + unfold fresh_state, store_below, symbolic_empty_state. simpl.
       intros x t H. rewrite StoreImpl.lookup_empty in H. discriminate.
-    + split; [exact symbolic_empty_normal|].
+    + split; [exact empty_store_normalizes|].
       unfold scoped_store, symbolic_empty_state. simpl.
       intros x t H. rewrite StoreImpl.lookup_empty in H. discriminate.
   - split; [constructor|]. split.
@@ -569,7 +569,7 @@ Lemma symbolic_actual_reject_step :
       (@RF.DAtom Empty_set 0 (Cst 0)) RF.GTrue symbolic_empty_state)
     RS.RPrepareReject RS.RStop.
 Proof.
-  eapply RS.Step_prepare_reject with (S := symbolic_empty_normal).
+  eapply RS.Step_prepare_reject with (S := empty_store_normalizes).
   apply symbolic_actual_prepare_rejects.
 Qed.
 
@@ -648,7 +648,7 @@ Qed.
     вычисляется на пустом хранилище; это отдельная проверка реализации,
     а не постулирование ответа вложенного поиска. *)
 Example symbolic_actual_nested_prepare :
-  RP.prepare 0 symbolic_empty_state symbolic_empty_normal closed_environment
+  RP.prepare 0 symbolic_empty_state empty_store_normalizes closed_environment
     (RF.GRule RF.GTrue 0 RF.GTrue (RF.DAtom 0 (Cst 0)) RF.GTrue) 0
     (RF.GRule RF.GTrue 0 RF.GTrue (RF.DAtom 0 (Cst 0)) RF.GTrue)
     (RF.DAtom 0 (Cst 0)) =
@@ -668,7 +668,7 @@ Example symbolic_actual_nested_prepare_step :
         (RF.DAtom 0 (Cst 0)) RF.GTrue symbolic_empty_state)
       RS.RTick (RS.RRunning tree).
 Proof.
-  eexists. eapply RS.Step_prepare_success with (S := symbolic_empty_normal).
+  eexists. eapply RS.Step_prepare_success with (S := empty_store_normalizes).
   exact symbolic_actual_nested_prepare.
 Qed.
 
@@ -867,7 +867,7 @@ Print Assumptions symbolic_fresh_absent_environment.
 
 Print Assumptions symbolic_forall_environment.
 Print Assumptions symbolic_forall_eigen_absent_scoped_images.
-Print Assumptions symbolic_forall_operational_step.
+Print Assumptions RuleSearch.Step_forall.
 
 
 (** Оценка с одной старой связью также имеет каноническую форму при
@@ -915,7 +915,8 @@ Qed.
 Lemma symbolic_true_actual_answer_unchanged :
   RS.step (RS.RLeaf [] closed_environment 0 (@RF.GTrue Empty_set)
     symbolic_empty_state) (RS.RAnswer symbolic_empty_state) RS.RStop /\
-  normal_substitution (store symbolic_empty_state) symbolic_empty_normal (0, 0) <>
+  normal_substitution (store symbolic_empty_state) empty_store_normalizes
+    (0, 0) <>
     symbolic_fresh_interference (0, 0).
 Proof.
   split; [apply RS.Step_true|].
@@ -945,7 +946,7 @@ Definition symbolic_plus_goal_wf {B} old level (ctx : RF.context)
 Definition symbolic_plus_back_wf {B} old level (ctx : RF.context)
     (env : environment B) (d : RF.clause B) (t : runtime_term) initial : Prop :=
   RF.context_wf old level ctx /\ environment_wf old level env /\
-  RF.clause_wf old level d /\ runtime_wf old level t /\
+  RF.clause_wf old level d /\ proof_term old level t /\
   symbolic_canonical_shape old initial.
 
 (** Символический вывод и обратная цепочка явно индексируются начальной и
@@ -1178,8 +1179,8 @@ Proof.
   - unfold symbolic_plus_goal_wf. split; [exact CW|].
     split; [exact EW|]. split; [exact I|].
     apply symbolic_identity_canonical_shape.
-  - apply symbolic_identity_scoped.
-  - apply symbolic_identity_scoped.
+  - apply scoped_identity.
+  - apply scoped_identity.
   - intros x _. reflexivity.
 Qed.
 
@@ -1210,8 +1211,8 @@ Proof.
   - apply symbolic_true_prepare.
   - replace (old + 0) with old by lia.
     now apply symbolic_plus_identity_true.
-  - apply symbolic_identity_scoped.
-  - apply symbolic_identity_scoped.
+  - apply scoped_identity.
+  - apply scoped_identity.
   - intros x _. reflexivity.
   - rewrite symbolic_plus_true_derived. exact Continue.
 Qed.
@@ -1426,8 +1427,8 @@ Proof.
     apply symbolic_identity_canonical_shape.
   - apply symbolic_pair_mgu_reflexive.
     apply symbolic_identity_canonical_shape.
-  - apply symbolic_identity_scoped.
-  - apply symbolic_identity_scoped.
+  - apply scoped_identity.
+  - apply scoped_identity.
   - intros x _. reflexivity.
 Qed.
 
@@ -2145,7 +2146,7 @@ Print Assumptions symbolic_actual_mgu_live_renaming.
 
 
 Print Assumptions symbolic_in_map_finite_inverse.
-Print Assumptions symbolic_list_minus_member.
+Print Assumptions Utils.list_minus_spec.
 Print Assumptions symbolic_generalization_finite_rename_membership.
 
 (** Конкретная подготовка выделяет [(0,0)] до выполнения рефлексивного
@@ -2187,7 +2188,7 @@ Proof.
       apply symbolic_identity_canonical_shape.
     + apply symbolic_pair_mgu_fresh_alias.
     + apply symbolic_cross_boundary_scoped.
-    + apply symbolic_identity_scoped.
+    + apply scoped_identity.
     + intros x _. apply instance_identity.
 Qed.
 
@@ -2228,14 +2229,14 @@ Definition symbolic_fixed_fresh_initial_state : state :=
 (** Символическая подготовка выше совпадает с фактической, а получившееся
     состояние в точности имеет границу один и пустой store. *)
 Example symbolic_fixed_fresh_actual_prepare :
-  RP.prepare 0 symbolic_fixed_fresh_initial_state symbolic_empty_normal
+  RP.prepare 0 symbolic_fixed_fresh_initial_state empty_store_normalizes
     closed_environment (@RF.GEq Empty_set (Cst 0) (Cst 0)) 1
     (@RF.GEq (option Empty_set) (Cst 0) (Cst 0))
     (@RF.DAtom (option Empty_set) 1 (BVar None)) =
   Some ([(0, 0)], RF.GEq (Cst 0) (Cst 0),
     RF.DAtom 1 (LVar (0, 0)), StoreImpl.empty, symbolic_empty_state).
 Proof.
-  change (RP.prepare 0 symbolic_fixed_fresh_initial_state symbolic_empty_normal
+  change (RP.prepare 0 symbolic_fixed_fresh_initial_state empty_store_normalizes
     closed_environment (@RF.GEq Empty_set (Cst 0) (Cst 0)) 1
     (@RF.GEq (option Empty_set) (Cst 0) (Cst 0))
     (@RF.DAtom (option Empty_set) 1 (BVar None)) =
@@ -2246,7 +2247,7 @@ Proof.
   - unfold RS.state_wf. split.
     + unfold fresh_state, store_below, symbolic_fixed_fresh_initial_state.
       simpl. intros x t H. rewrite StoreImpl.lookup_empty in H. discriminate.
-    + split; [exact symbolic_empty_normal|].
+    + split; [exact empty_store_normalizes|].
       unfold scoped_store, symbolic_fixed_fresh_initial_state.
       simpl. intros x t H. rewrite StoreImpl.lookup_empty in H. discriminate.
   - apply symbolic_identity_canonical_shape.
@@ -2262,13 +2263,13 @@ Example symbolic_fixed_fresh_actual_query :
     (RS.RLeaf [] closed_environment 0
       (@RF.GEq Empty_set (Cst 0) (Cst 0)) symbolic_empty_state)
     (RS.RAnswer symbolic_empty_state) RS.RStop /\
-  normal_substitution (store symbolic_empty_state) symbolic_empty_normal
+  normal_substitution (store symbolic_empty_state) empty_store_normalizes
     (0, 0) = LVar (0, 0).
 Proof.
   split.
   - eapply RS.Step_eq_success; [reflexivity|reflexivity|].
     split.
-    + apply store_normalizes_normal_work. exact symbolic_empty_normal.
+    + apply store_normalizes_normal_work. exact empty_store_normalizes.
     + eapply Unify_walk; [constructor|constructor|].
       apply Unify_equal. apply Unify_done.
   - apply symbolic_empty_normal_pointwise.
@@ -2314,7 +2315,7 @@ Print Assumptions symbolic_rule_actual_answer_preserves_allocated.
 
 
 
-Print Assumptions symbolic_idempotent_instance.
+Print Assumptions Terms.instance_idempotent_term.
 Print Assumptions symbolic_fixed_term_live.
 Print Assumptions symbolic_factor_fixed_fresh_noninterference.
 
@@ -2403,7 +2404,7 @@ Example symbolic_representation_not_reverse_factor :
   represents_below 1 symbolic_fresh_interference symbolic_empty_state /\
   ~ exists residual,
     SI.symbolic_factor 1
-      (normal_substitution (store symbolic_empty_state) symbolic_empty_normal)
+      (normal_substitution (store symbolic_empty_state) empty_store_normalizes)
       symbolic_fresh_interference residual.
 Proof.
   split; [apply symbolic_interference_canonical_shape|]. split.
@@ -2428,15 +2429,15 @@ Print Assumptions symbolic_representation_not_reverse_factor.
 Theorem symbolic_plus_output_refines_initial :
   (forall old level ctx B env g initial target new outlevel out,
     symbolic_uniform_plus old level ctx B env g initial target new outlevel out ->
-    symbolic_satisfies initial out) /\
+    Terms.instance_absorbs out initial) /\
   (forall old level ctx B env d p t initial target new outlevel out,
     symbolic_back_plus old level ctx B env d p t initial target new outlevel out ->
-    symbolic_satisfies initial out).
+    Terms.instance_absorbs out initial).
 Proof.
   apply symbolic_plus_mutind; intros;
     eauto 8 using symbolic_satisfies_trans, symbolic_pair_mgu_satisfies_initial.
   - unfold symbolic_plus_goal_wf, symbolic_canonical_shape,
-      symbolic_satisfies, instance_absorbs in *. intuition.
+       Terms.instance_absorbs in *. intuition.
 Qed.
 
 (** Согласованная каноническая входная оценка и её уточнение дают модель
@@ -2493,7 +2494,7 @@ Proof.
   intros x. rewrite <- Eq. apply Refine.
 Qed.
 
-Print Assumptions symbolic_satisfies_instance.
+Print Assumptions Terms.instance_absorbs_term.
 Print Assumptions symbolic_satisfies_trans.
 Print Assumptions symbolic_plus_output_refines_initial.
 Print Assumptions symbolic_plus_output_models_input.
@@ -2603,7 +2604,7 @@ Proof.
       * apply symbolic_identity_canonical_shape.
     + exact symbolic_constant_equation_mgu.
     + apply symbolic_fresh_interference_scoped.
-    + apply symbolic_identity_scoped.
+    + apply scoped_identity.
     + intros x _. apply instance_identity.
 Qed.
 
@@ -2755,7 +2756,7 @@ Proof.
     + exact symbolic_fixed_fresh_prepare.
     + exact (proj2 symbolic_fixed_fresh_query_two_answers).
     + apply symbolic_cross_boundary_scoped.
-    + apply symbolic_identity_scoped.
+    + apply scoped_identity.
     + intros x X. simpl in X. lia.
     + destruct symbolic_fixed_fresh_derived_binding_differs as [_ Derived].
       rewrite Derived.
@@ -2768,7 +2769,7 @@ Proof.
         -- split; [intros []|]. split; [exact I|].
            apply symbolic_cross_boundary_canonical_two.
       * apply symbolic_cross_boundary_scoped.
-      * apply symbolic_identity_scoped.
+      * apply scoped_identity.
       * intros x _. apply instance_identity.
   - split.
     + reflexivity.
@@ -2954,7 +2955,7 @@ Lemma symbolic_lowering_fresh_example_unifies :
     (Some symbolic_lowering_fresh_example_out).
 Proof.
   split.
-  - apply store_normalizes_normal_work. exact symbolic_empty_normal.
+  - apply store_normalizes_normal_work. exact empty_store_normalizes.
   - eapply Unify_walk with (a' := LVar (0, 0)) (b' := LVar (1, 1)).
     + apply Walk_free. apply StoreImpl.lookup_empty.
     + apply Walk_free. apply StoreImpl.lookup_empty.
@@ -3003,7 +3004,7 @@ Proof.
   destruct (unify_preserves_store_normalization
     [(LVar (0, 0), LVar (1, 1))]
     symbolic_instance_branch_prepared_state symbolic_lowering_fresh_example_out
-    symbolic_lowering_fresh_example_unifies Fresh Bounds symbolic_empty_normal)
+    symbolic_lowering_fresh_example_unifies Fresh Bounds empty_store_normalizes)
     as [_ [_ [S _]]].
   exists S. split.
   - eapply normal_deterministic.
@@ -3066,7 +3067,7 @@ Theorem symbolic_plus_equality_framed_choice :
       (instance initial (instantiate env a)) ->
     Terms.rt_absent protected
       (instance initial (instantiate env b)) ->
-    scoped_instance target -> symbolic_satisfies initial target ->
+    scoped_instance target -> Terms.instance_absorbs target initial ->
     instance target (instantiate env a) = instance target (instantiate env b) ->
     exists new out,
       symbolic_uniform_plus old level ctx B env (RF.GEq a b) initial target
@@ -3113,7 +3114,7 @@ Theorem symbolic_back_fact_framed_choice :
     Terms.rt_absent protected
       (instance initial (instantiate env h)) ->
     Terms.rt_absent protected (instance initial t) ->
-    scoped_instance target -> symbolic_satisfies initial target ->
+    scoped_instance target -> Terms.instance_absorbs target initial ->
     instance target (instantiate env h) = instance target t ->
     exists new out,
       symbolic_back_plus old level ctx B env (RF.DAtom p h) p t initial target
@@ -3476,7 +3477,7 @@ Theorem framed_plus_equality_choice :
       (instance initial (instantiate env a)) ->
     Terms.rt_absent protected
       (instance initial (instantiate env b)) ->
-    scoped_instance target -> symbolic_satisfies initial target ->
+    scoped_instance target -> Terms.instance_absorbs target initial ->
     instance target (instantiate env a) = instance target (instantiate env b) ->
     exists new out,
       framed_uniform_plus protected old level ctx B env (RF.GEq a b)
@@ -3515,7 +3516,7 @@ Theorem framed_back_fact_choice :
     Terms.rt_absent protected
       (instance initial (instantiate env h)) ->
     Terms.rt_absent protected (instance initial t) ->
-    scoped_instance target -> symbolic_satisfies initial target ->
+    scoped_instance target -> Terms.instance_absorbs target initial ->
     instance target (instantiate env h) = instance target t ->
     exists new out,
       framed_back_plus protected old level ctx B env (RF.DAtom p h) p t
@@ -3836,7 +3837,7 @@ Proof.
   { intros v V InSupport.
     apply (OutputFresh v).
     - apply in_or_app. now right.
-    - apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)).
+    - apply (proj1 (Terms.runtime_support_occurs _ _)).
       exact InSupport. }
   rewrite symbolic_instance_support_flat_map in QFresh, General.
   eapply symbolic_recomputed_capture_general_origin; eauto.
@@ -4056,9 +4057,9 @@ Qed.
 Print Assumptions framed_root_prepared_generalization_origin.
 
 
-Print Assumptions symbolic_eigen_index_spec.
-Print Assumptions symbolic_eigen_index_bound.
-Print Assumptions symbolic_eigen_index_injective.
+Print Assumptions Utils.reverse_index_spec.
+Print Assumptions Utils.reverse_index_bound.
+Print Assumptions Utils.reverse_index_injective.
 Print Assumptions symbolic_open_eigen_avoiding.
 Print Assumptions symbolic_quantified_assignment_map.
 Print Assumptions symbolic_quantified_eigen_witnesses_bounded.
@@ -4684,7 +4685,7 @@ Proof.
         - assert (Absent : Terms.rt_absent vs (LVar z)).
           { intros v V O. inversion O; subst. contradiction. }
           pose proof (ActualClean (LVar z) Absent x Xvs) as No.
-          apply No. apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)).
+          apply No. apply (proj1 (Terms.runtime_support_occurs _ _)).
           exact Image. }
       pose proof (symbolic_unmatched_body_live_in_opened_support B d' env
         (normal_substitution (store actual) Sactual) z x Z Image) as Opened.

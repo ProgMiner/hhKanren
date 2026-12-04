@@ -3,6 +3,7 @@ Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Rule.RuleFormulas
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive.
+Require Rule.RuleSupport.
 
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
@@ -38,54 +39,19 @@ Module RD := RulePreparationDerive.
     лексическом окружении: [LVar] раскрывается подстановкой, [BVar] —
     окружением с последующим применением [theta], [EVar] не добавляет
     логических имён. Порядок и повторы списка сохраняются. *)
-Fixpoint symbolic_term_support {B} (theta : variable -> runtime_term)
-    (env : environment B) (t : term B) : list variable :=
-  match t with
-  | LVar x => term_logical_support (theta x)
-  | EVar _ => []
-  | BVar b => term_logical_support (instance theta (env b))
-  | Cst _ => []
-  | Con a b =>
-      symbolic_term_support theta env a ++ symbolic_term_support theta env b
-  end.
+Notation symbolic_term_support theta env :=
+  (RuleSupport.term_support_by theta%function (instance theta%function) env)
+  (only parsing).
 
 (** Взаимный обход списков имён цели и программной формулы охватывает все
     части вложенного [GRule]. При входе под квантор или телескоп новое
     связанное имя получает константу, не вносящую свободных логических
     имён; внешние значения окружения сохраняются. Это приём вычисления
     списка, а не раскрытие квантора в самой формуле. *)
-Fixpoint symbolic_goal_support {B} (theta : variable -> runtime_term)
-    (env : environment B) (g : RF.goal B) : list variable :=
-  match g in RF.goal B0 return environment B0 -> list variable with
-  | RF.GAtom _ t => fun e => symbolic_term_support theta e t
-  | RF.GEq a b => fun e =>
-      symbolic_term_support theta e a ++ symbolic_term_support theta e b
-  | RF.GTrue | RF.GFalse => fun _ => []
-  | RF.GAnd a b | RF.GOr a b => fun e =>
-      symbolic_goal_support theta e a ++ symbolic_goal_support theta e b
-  | RF.GExists a | RF.GForall a => fun e =>
-      symbolic_goal_support theta
-        (fun x => match x with None => Cst 0 | Some b => e b end) a
-  | RF.GImplies d a => fun e =>
-      symbolic_clause_support theta e d ++ symbolic_goal_support theta e a
-  | RF.GRule q n a d k => fun e =>
-      symbolic_goal_support theta e q ++
-      symbolic_goal_support theta (RD.env_binders n e) a ++
-      symbolic_clause_support theta (RD.env_binders n e) d ++
-      symbolic_goal_support theta e k
-  end env
-with symbolic_clause_support {B} (theta : variable -> runtime_term)
-    (env : environment B) (d : RF.clause B) : list variable :=
-  match d in RF.clause B0 return environment B0 -> list variable with
-  | RF.DAtom _ t => fun e => symbolic_term_support theta e t
-  | RF.DImplies g _ t => fun e =>
-      symbolic_goal_support theta e g ++ symbolic_term_support theta e t
-  | RF.DForall a => fun e =>
-      symbolic_clause_support theta
-        (fun x => match x with None => Cst 0 | Some b => e b end) a
-  | RF.DAnd a b => fun e =>
-      symbolic_clause_support theta e a ++ symbolic_clause_support theta e b
-  end env.
+Notation symbolic_goal_support theta :=
+  (RuleSupport.goal_support_by theta (instance theta)) (only parsing).
+Notation symbolic_clause_support theta :=
+  (RuleSupport.clause_support_by theta (instance theta)) (only parsing).
 
 (** Список логических имён образов программных формул лексического
     контекста после [theta], с конкатенацией списков замыканий. *)
@@ -145,7 +111,7 @@ Proof.
   assert (Minus : forall xs,
     RD.list_minus xs (symbolic_context_support theta ctx) =
     RD.list_minus xs (symbolic_context_support theta ctx')).
-  { intro xs. unfold RD.list_minus. apply filter_ext. intro x.
+  { intro xs. unfold Utils.list_minus. apply filter_ext. intro x.
     specialize (Same x).
     destruct (in_dec variable_eq_dec x (symbolic_context_support theta ctx)),
       (in_dec variable_eq_dec x (symbolic_context_support theta ctx'));
@@ -220,6 +186,5 @@ Proof.
   rewrite !symbolic_context_support_normal.
   rewrite !(proj1 symbolic_support_normal),
     !(proj2 symbolic_support_normal).
-  rewrite (proj2 RD.bridge_norm_sigma_subst).
   reflexivity.
 Qed.

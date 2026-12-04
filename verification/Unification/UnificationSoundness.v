@@ -22,10 +22,6 @@ Definition work_sound_property work s result : Prop :=
       store_model rho (store s) /\ equations_model rho work
   end.
 
-(** Та же корректность для списка, начинающегося уравнением голов. *)
-Definition heads_sound_property a b todo s result : Prop :=
-  work_sound_property ((a, b) :: todo) s result.
-
 (** Выводы для списка и для уже разыменованных голов сохраняют
     удовлетворимость исходных связей и уравнений в каждой модели
     успешного результата. *)
@@ -33,9 +29,9 @@ Lemma unify_sound_mutual :
   (forall work s r, unify_work work s r -> work_sound_property work s r) /\
   (forall a b todo s r, unify_heads a b todo s r ->
     lower_head_free s a -> lower_head_free s b ->
-    heads_sound_property a b todo s r).
+    work_sound_property ((a, b) :: todo) s r).
 Proof.
-  apply unify_mutind; unfold heads_sound_property, work_sound_property;
+  apply unify_mutind; unfold work_sound_property;
     simpl; intros; try exact I.
   - split; auto. constructor.
   - destruct result; simpl in *; auto.
@@ -57,7 +53,7 @@ Proof.
     { rewrite (lower_lookup_target _ _ _ _ _ l).
       apply H0 with (y := x); reflexivity. }
     assert (M' : store_model rho (store s')).
-    { eapply store_model_restrict; [apply lookup_extends_put; exact Fresh|exact M]. }
+    { eapply store_model_restrict; [apply lookup_extends_cons; exact Fresh|exact M]. }
     destruct ((proj1 (lower_sound_mutual x)) _ _ _ l rho M') as [Ms Et].
     split; [exact Ms|]. constructor; [|exact E]. simpl.
     rewrite Et. apply M; apply StoreImpl.lookup_set_eq.
@@ -67,7 +63,7 @@ Proof.
     { rewrite (lower_lookup_target _ _ _ _ _ l).
       apply H1 with (y := x); reflexivity. }
     assert (M' : store_model rho (store s')).
-    { eapply store_model_restrict; [apply lookup_extends_put; exact Fresh|exact M]. }
+    { eapply store_model_restrict; [apply lookup_extends_cons; exact Fresh|exact M]. }
     destruct ((proj1 (lower_sound_mutual x)) _ _ _ l rho M') as [Ms Et].
     split; [exact Ms|]. constructor; [|exact E]. simpl.
     rewrite Et. symmetry; apply M; apply StoreImpl.lookup_set_eq.
@@ -118,10 +114,6 @@ Definition work_extension_property work s result :=
         scoped_instance q
   end.
 
-(** Инвариант продолжения для списка, начинающегося заданными головами. *)
-Definition heads_extension_property a b todo s result :=
-  work_extension_property ((a,b)::todo) s result.
-
 (** Продолжение решения через связь и последующий поиск строится поэтапно:
     [bind_solution_extension] из [SubstitutionLower] продолжает модель через
     связь, затем переносим уравнения хвоста и составляем совпадения ниже границ. *)
@@ -151,9 +143,9 @@ Qed.
 Lemma unify_extension_mutual :
   (forall work s r, unify_work work s r -> work_extension_property work s r) /\
   (forall a b todo s r, unify_heads a b todo s r ->
-    heads_extension_property a b todo s r).
+     work_extension_property ((a, b) :: todo) s r).
 Proof.
-  apply unify_mutind; unfold heads_extension_property, work_extension_property;
+  apply unify_mutind; unfold work_extension_property;
     simpl; intros; try exact I.
   - exists rho; split; [assumption|]. split; [lia|].
     split; [unfold same_below; auto|auto].

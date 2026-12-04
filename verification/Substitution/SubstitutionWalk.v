@@ -25,6 +25,45 @@ Inductive walk (s : StoreImpl.t) : runtime_term -> runtime_term -> Prop :=
 (** Пара является головой: компоненты здесь не обходятся. *)
 | Walk_pair : forall a b, walk s (Con a b) (Con a b).
 
+(** Петля на себе не допускает конечного walk: индукция по выводу приводит
+    к тому же случаю с меньшим выводом. *)
+Theorem walk_self_loop_no_result : forall s x,
+    StoreImpl.lookup x s = Some (LVar x) -> forall u, ~ walk s (LVar x) u.
+Proof.
+  intros s x L u W.
+  remember (LVar x) as t eqn:E.
+  induction W; inversion E; subst; try congruence.
+  apply IHW; congruence.
+Qed.
+
+(** Добавление связи свободного [x] заменяет в результате [walk] лишь головной
+    корень [x] на [u], если [u] свободен в новом хранилище. Это применение
+    одношаговой подстановки [instance_single] к голове. Индукция по пути
+    сохраняет прежние связи и отдельно разбирает свободный конечный корень. *)
+Lemma walk_bind_root : forall s x u t h,
+    StoreImpl.lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
+    walk s t h ->
+    walk (StoreImpl.set x u s) t
+      (match h with LVar y => instance_single x u y | _ => h end).
+Proof.
+  intros s x u t h Free U W; induction W; simpl.
+  - unfold instance_single.
+    destruct (variable_eq_dec x0 x) as [E|E].
+    + subst. eapply Walk_bound; [apply StoreImpl.lookup_set_eq|].
+      destruct u as [v|v|z|c|a b].
+      * apply Walk_free, U, Occurs_variable.
+      * constructor.
+      * destruct z.
+      * constructor.
+      * constructor.
+    + apply Walk_free. now rewrite StoreImpl.lookup_set_neq.
+  - eapply Walk_bound; [|exact IHW].
+    rewrite StoreImpl.lookup_set_neq; [exact H|congruence].
+  - constructor.
+  - constructor.
+  - constructor.
+Qed.
+
 (** Разыменование использует только допустимые видимые записи. *)
 Lemma walk_leaves_in : forall L R s t u,
   walk s t u -> store_leaves_in L R s ->
@@ -338,7 +377,7 @@ Lemma walk_root_rename : forall s old fresh t u,
 Proof.
   intros s old fresh t u Ne Old Fresh W.
   induction W; simpl.
-  - unfold root_rename. destruct (variable_eq_dec x old) as [E|E].
+  - unfold instance_single. destruct (variable_eq_dec x old) as [E|E].
     + subst x. eapply Walk_bound; [apply StoreImpl.lookup_set_eq|].
       apply Walk_free. rewrite StoreImpl.lookup_set_neq; [exact Fresh|congruence].
     + apply Walk_free. now rewrite StoreImpl.lookup_set_neq.

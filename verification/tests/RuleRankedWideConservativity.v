@@ -11,6 +11,7 @@ Require Rule.Preparation.RulePreparation Rule.MatchingSyntax.RuleMatchingSyntax
   Rule.Search.RuleSearch Rule.Search.Invariants.RuleSearchInvariants
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Unification.Unification.
 Require Import Rule.Preparation.RulePreparationSymbolic.
+Require Import tests.RuleTestTraversals.
 
 Module RF := RuleFormulas.
 Module RD := RulePreparationDerive.
@@ -182,33 +183,6 @@ Inductive conservativity_source : symbolic_formula -> Prop :=
     conservativity_source parent -> symbolic_child parent child ->
     conservativity_source child.
 
-(** Вычислимый список непосредственных подформул полного синтаксиса. *)
-Definition conservativity_children (f : symbolic_formula) : list symbolic_formula :=
-  match f with
-  | Symbolic_goal _ g =>
-      match g with
-      | RF.GAnd a b | RF.GOr a b => [Symbolic_goal _ a; Symbolic_goal _ b]
-      | RF.GExists a | RF.GForall a => [Symbolic_goal _ a]
-      | RF.GImplies d a => [Symbolic_clause _ d; Symbolic_goal _ a]
-      | RF.GRule q _ a d k =>
-          [Symbolic_goal _ q; Symbolic_goal _ a; Symbolic_clause _ d;
-           Symbolic_goal _ k]
-      | _ => []
-      end
-  | Symbolic_clause _ d =>
-      match d with
-      | RF.DImplies g _ _ => [Symbolic_goal _ g]
-      | RF.DForall a => [Symbolic_clause _ a]
-      | RF.DAnd a b => [Symbolic_clause _ a; Symbolic_clause _ b]
-      | _ => []
-      end
-  end.
-
-(** Каждая непосредственная подформула входит в вычисленный список. *)
-Lemma conservativity_child_in_children : forall parent child,
-  symbolic_child parent child -> In child (conservativity_children parent).
-Proof. intros parent child H. destruct H; simpl; auto. Qed.
-
 (** Все исходные узлы, включая посылку в типе с дополнительным связующим. *)
 Definition conservativity_source_nodes : list symbolic_formula :=
   [Symbolic_goal Empty_set (@conservativity_r Empty_set);
@@ -228,10 +202,10 @@ Lemma conservativity_nodes_closed : forall f child,
   In child conservativity_source_nodes.
 Proof.
   intros f child Member Child.
-  apply conservativity_child_in_children in Child.
+  apply test_symbolic_child_in_children in Child.
   unfold conservativity_source_nodes in Member.
   repeat destruct Member as [E|Member]; try contradiction;
-    subst f; cbn [conservativity_children conservativity_r conservativity_s]
+    subst f; cbn [test_symbolic_children conservativity_r conservativity_s]
       in Child;
     repeat destruct Child as [E|Child]; try contradiction;
     subst child; unfold conservativity_source_nodes, conservativity_r,
@@ -279,7 +253,7 @@ Proof.
     | context [match ?result with Some _ => _ | None => _ end] =>
         destruct result eqn:Matched
     end; try discriminate; inversion Prepare; subst;
-    cbn [RI.open_telescope_clause RI.open_clause RI.rename_open_clause];
+    cbn [RI.open_layers RI.open_clause RI.rename_open_clause];
     constructor.
 Qed.
 
@@ -366,7 +340,7 @@ Proof.
   unfold RS.leaf_wf. split; [apply conservativity_initial_wf|].
   split; [constructor|]. split; [intros []|].
   cbn [conservativity_r conservativity_s RF.goal_wf RF.clause_wf
-    PureFormulas.formula_term_wf]. tauto.
+    Terms.term_fold]. tauto.
 Qed.
 
 (** Нормализация не меняет логическое имя, отсутствующее в хранилище. *)
@@ -396,13 +370,14 @@ Proof.
       [|reflexivity].
     exfalso. destruct (Below _ _ E) as [H _]. simpl in H. lia. }
   unfold RP.prepare, RP.match_closed_goals.
-  cbn [RP.allocate_fresh RI.open_telescope_goal RI.open_telescope_clause
+  cbn [RP.allocate_fresh RI.open_layers
     RI.open_goal RI.open_clause RI.rename_open_goal RI.rename_open_clause
-    RI.rename_open_term RP.close_goal RP.subst_binders_goal
-    RP.subst_binders_clause RP.subst_binders_term RP.norm_goal RP.norm_clause
-    RP.norm_term RP.norm_var].
+     Terms.term_fold RP.close_goal RP.subst_binders_goal
+      RP.subst_binders_clause
+     RuleInstantiation.sigma_subst_goal RuleInstantiation.sigma_subst_clause
+     Terms.solution_term normal_substitution].
   cbv beta iota zeta delta [fst snd hd map lift_runtime
-    RP.subst_binders_term RP.norm_term RP.norm_var].
+      Terms.term_fold Terms.solution_term normal_substitution].
   rewrite (conservativity_normal_fresh _ Sn _ Fresh).
   unfold MS.match_goal_full, MS.build_gpair, MS.match_gpair, MS.env_opening.
   cbn. rewrite StoreImpl.lookup_empty.
@@ -428,8 +403,9 @@ Lemma conservativity_real_derive_r : forall B (env : environment B) s
 Proof.
   intros B env s Sn v ctx.
   unfold RD.derive_ctx, RD.derive, store_lookup_instance.
-  cbv beta iota zeta delta [RD.goal_free_norm RD.clause_free_norm
-    RD.term_free_norm RD.list_minus app filter RD.sigma_subst_clause
+   cbv beta iota zeta delta [RuleSupport.goal_support_by
+       RuleSupport.clause_support_by Terms.term_fold
+      Utils.list_minus app filter RD.sigma_subst_clause
     solution_term].
   rewrite StoreImpl.lookup_set_eq.
   reflexivity.
@@ -468,17 +444,9 @@ Fixpoint conservativity_goal_shape {B} (g : RF.goal B) : Prop :=
   | _ => False
   end.
 
-(** Активные программные формулы являются фактами. *)
-Definition conservativity_clause_shape {B} (d : RF.clause B) : Prop :=
-  match d with RF.DAtom _ _ => True | _ => False end.
-
-(** Каждый элемент активного контекста является фактом. *)
-Definition conservativity_context_shape (ctx : RF.context) : Prop :=
-  Forall (fun c => conservativity_clause_shape (RF.closure_clause c)) ctx.
-
 (** Сохранённое продолжение фиксирует результат соответствующей подготовки. *)
 Definition conservativity_cont_shape (k : RS.rule_continuation) : Prop :=
-  conservativity_context_shape (RS.rr_context k) /\
+  test_context_has_only_facts (RS.rr_context k) /\
   ((RS.rr_query k = RF.GTrue /\
     RS.rr_open_premise k = RF.GTrue /\
     RS.rr_open_conclusion k = RF.DAtom 0 (Cst 0) /\
@@ -497,13 +465,13 @@ Definition conservativity_cont_shape (k : RS.rule_continuation) : Prop :=
 Fixpoint conservativity_tree_shape (t : RS.search_tree) : Prop :=
   match t with
   | RS.RLeaf ctx _ _ g _ =>
-      conservativity_context_shape ctx /\ conservativity_goal_shape g
+      test_context_has_only_facts ctx /\ conservativity_goal_shape g
   | RS.RSelect ctx rest _ _ _ _ =>
-      conservativity_context_shape ctx /\ conservativity_context_shape rest
+      test_context_has_only_facts ctx /\ test_context_has_only_facts rest
   | RS.RBackchain ctx _ _ d _ _ _ =>
-      conservativity_context_shape ctx /\ conservativity_clause_shape d
+      test_context_has_only_facts ctx /\ test_clause_is_fact d
   | RS.RPrepare ctx _ _ q n a d k _ =>
-      conservativity_context_shape ctx /\ conservativity_rule_shape q n a d k
+      test_context_has_only_facts ctx /\ conservativity_rule_shape q n a d k
   | RS.RSum lhs rhs => conservativity_tree_shape lhs /\ conservativity_tree_shape rhs
   | RS.RProduct _ _ => False
   | RS.RRuleProduct lhs k =>
@@ -516,7 +484,7 @@ Lemma conservativity_initial_tree_shape :
     (RS.RLeaf [] closed_environment 0 (@conservativity_r Empty_set)
       conservativity_initial).
 Proof.
-  cbn [conservativity_tree_shape conservativity_context_shape
+  cbn [conservativity_tree_shape test_context_has_only_facts
     conservativity_goal_shape conservativity_r conservativity_rule_shape].
   repeat constructor.
 Qed.
@@ -537,7 +505,7 @@ Proof.
       RS.rr_match_store RS.rr_continuation].
     rewrite conservativity_real_derive_s.
     split; [|exact I].
-    unfold conservativity_context_shape in *. constructor; [exact I|exact Ctx].
+    unfold test_context_has_only_facts in *. constructor; [exact I|exact Ctx].
   - destruct Rshape as [-> [-> [-> [-> [-> ->]]]]].
     unfold RS.resume_rule.
     cbv beta iota zeta delta [RS.rr_context RS.rr_binders RS.rr_env RS.rr_level
@@ -545,7 +513,7 @@ Proof.
       RS.rr_match_store RS.rr_continuation].
     rewrite conservativity_real_derive_r.
     split.
-    + unfold conservativity_context_shape in *. constructor; [exact I|exact Ctx].
+    + unfold test_context_has_only_facts in *. constructor; [exact I|exact Ctx].
     + cbn [conservativity_goal_shape conservativity_s conservativity_rule_shape].
       repeat constructor.
 Qed.
@@ -562,7 +530,7 @@ Lemma conservativity_step_shape : forall t lab next,
 Proof.
   intros t lab next Step. induction Step; intros bound Structural Shape;
     cbn [conservativity_tree_shape conservativity_goal_shape
-      conservativity_clause_shape RuleSearchInvariants.tree_structural] in *;
+      test_clause_is_fact RuleSearchInvariants.tree_structural] in *;
     try tauto.
   - destruct Shape as [Ctx Form].
     destruct n as [|[|n]]; cbn [conservativity_rule_shape] in Form;
@@ -584,7 +552,7 @@ Proof.
       * unfold conservativity_cont_shape. cbn. split; [exact Ctx|].
         right. exists (next_id s, level). repeat split; reflexivity.
   - destruct Shape as [Ctx Remaining].
-    unfold conservativity_context_shape in Remaining.
+    unfold test_context_has_only_facts in Remaining.
     inversion Remaining; subst. cbn in *. tauto.
   - destruct Structural as [L R]. destruct Shape as [Lshape Rshape].
     split; [exact Rshape|]. eapply IHStep; eassumption.
@@ -921,7 +889,7 @@ Proof.
     by (intros []).
   assert (GW : RF.goal_wf 0 0 (@conservativity_r Empty_set)).
   { cbn [conservativity_r conservativity_s RF.goal_wf RF.clause_wf
-      PureFormulas.formula_term_wf]. tauto. }
+      Terms.term_fold]. tauto. }
   unfold conservativity_r in GW.
   specialize (Local CW EW GW
     (fun x => LVar x) [(0, 0)]
@@ -987,7 +955,7 @@ Proof.
   - constructor.
   - intros [].
   - cbn [conservativity_r conservativity_s RF.goal_wf RF.clause_wf
-      PureFormulas.formula_term_wf]. tauto.
+      Terms.term_fold]. tauto.
 Qed.
 
 (** Строгое разделение условий: корректный начальный лист с исходным

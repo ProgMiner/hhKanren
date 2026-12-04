@@ -17,18 +17,6 @@ Require Import Substitution.SubstitutionCanonical.
     уравнениям layout: для этого нужны происхождение таблицы и согласование
     читаемых портов. *)
 
-(** Канонический вход поглощается любой оценкой, совпадающей со старой
-    оценкой ниже границы на всех уровнях. Над границей вход тождественен;
-    под ней его образы целиком лежат ниже границы. Никакая ограниченность
-    значений старой оценки не требуется. *)
-Lemma hm_cover_absorbs_same_below :
-    forall bound alpha rho model,
-    symbolic_canonical_shape bound alpha ->
-    guided_absorbs rho alpha ->
-    same_below bound model rho ->
-    guided_absorbs model alpha.
-Proof. exact symbolic_canonical_absorbs_same_below. Qed.
-
 (** Кодированная таблица определяет глобально допустимую модель, которая
     сохраняет все старые ID на всех уровнях и поглощает канонический
     pre-allocation вход. Равенства уравнений и происхождение таблицы из
@@ -119,7 +107,7 @@ Qed.
     уровней произвольных других переменных. *)
 Lemma hm_cover_wf_instance_leaves :
     forall bound level t rho x,
-    runtime_wf bound level t -> scoped_instance rho ->
+    proof_term bound level t -> scoped_instance rho ->
     In x (hm_cover_term_leaves (instance rho t)) ->
     hm_cover_leaf_level x <= level.
 Proof.
@@ -132,7 +120,7 @@ Qed.
     неизменный образ в конечном кодировании молодых имён. *)
 Corollary hm_cover_wf_instance_encoded_identity :
     forall bound level t rho base values,
-    runtime_wf bound level t -> scoped_instance rho ->
+    proof_term bound level t -> scoped_instance rho ->
     hm_cover_encode base (hm_cover_young_values level values)
       (instance rho t) = instance rho t.
 Proof.
@@ -165,7 +153,7 @@ Qed.
     ни готового покрытия продолжения. *)
 Theorem hm_cover_encoded_lift_equations :
     forall work rename late old base xs,
-    equations_model late (hm_cover_layout_rename_work rename work) ->
+    equations_model late (equations_instance rename work) ->
     (forall a b, In (a, b) work ->
       forall x, In x (term_logical_support a ++ term_logical_support b) ->
         old x = hm_cover_encode base xs (instance late (rename x))) ->
@@ -274,7 +262,7 @@ Theorem hm_cover_encoded_model_from_late :
     guided_absorbs rho alpha -> scoped_instance rho ->
     NoDup keys ->
     Forall (fun x => bound <= fst x /\ level <= snd x) keys ->
-    equations_model late (hm_cover_layout_rename_work rename work) ->
+    equations_model late (equations_instance rename work) ->
     let table := hm_cover_late_value_table keys rename late in
     let xs := hm_cover_young_values level (map snd table) in
     (forall a b, In (a, b) work ->
@@ -385,9 +373,9 @@ Qed.
     без предположения о глобальной допустимости подстановки. *)
 Lemma hm_cover_logical_image_runtime_wf :
     forall t theta bound level x,
-    runtime_wf bound level (instance theta t) ->
+    proof_term bound level (instance theta t) ->
     In x (term_logical_support t) ->
-    runtime_wf bound level (theta x).
+    proof_term bound level (theta x).
 Proof.
   induction t as [y|y|y|c|a IHa b IHb];
     intros theta bound level x WF Used; simpl in Used.
@@ -395,7 +383,7 @@ Proof.
   - contradiction.
   - destruct y.
   - contradiction.
-  - apply in_app_or in Used. unfold runtime_wf, proof_term in WF.
+  - apply in_app_or in Used. unfold proof_term in WF.
     cbn [instance] in WF. destruct WF as [IDs Scope].
     apply ids_below_pair in IDs. simpl in Scope.
     destruct IDs as [IDsA IDsB]. destruct Scope as [ScopeA ScopeB].
@@ -409,7 +397,7 @@ Qed.
     идентификаторы других образов здесь не ограничиваются. *)
 Corollary hm_cover_read_port_encoded_identity :
     forall t theta bound level x base values,
-    runtime_wf bound level (instance theta t) ->
+    proof_term bound level (instance theta t) ->
     In x (term_logical_support t) ->
     hm_cover_encode base (hm_cover_young_values level values) (theta x) =
       theta x.

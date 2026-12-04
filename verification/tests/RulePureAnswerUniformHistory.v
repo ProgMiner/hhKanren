@@ -15,101 +15,9 @@ Require Import Pure.Search.PureSearchAnswerUniform.
 
 (** * Исторические локальные случаи чистого поиска
 
-    Локальные обёртки и частные случаи сохранены отдельно от основного
-    доказательства. Общий вывод ответов построен в [RuleReductionSyntacticUniformReduction]. *)
-
-(** Введение импликации: вывод тела в расширенном контексте. *)
-Lemma uniform_implies_intro : forall n level d B (e : environment B)
-    (c : PF.clause B) (g : PF.goal B),
-  uniform n level
-    ({| PF.closure_binders := B; PF.closure_clause := c;
-        PF.closure_env := e |} :: d) B e g ->
-  uniform n level d B e (PF.GImplies c g).
-Proof. intros; now apply U_implies. Qed.
-
-(** Введение конъюнкции: нужны оба вывода. *)
-Lemma uniform_and_intro : forall n level d B (e : environment B)
-    (a b : PF.goal B),
-  uniform n level d B e a -> uniform n level d B e b ->
-  uniform n level d B e (PF.GAnd a b).
-Proof. intros; now apply U_and. Qed.
-
-(** Введение дизъюнкции: достаточно одной из ветвей. *)
-Lemma uniform_or_l_intro : forall n level d B (e : environment B)
-    (a b : PF.goal B),
-  uniform n level d B e a -> uniform n level d B e (PF.GOr a b).
-Proof. intros; now apply U_or_l. Qed.
-
-(** Введение дизъюнкции по правой ветви. *)
-Lemma uniform_or_r_intro : forall n level d B (e : environment B)
-    (a b : PF.goal B),
-  uniform n level d B e b -> uniform n level d B e (PF.GOr a b).
-Proof. intros; now apply U_or_r. Qed.
-
-(** Введение существования: выбранный свидетель должен быть допустимым
-    [proof_term], тело выводится в расширенном окружении. *)
-Lemma uniform_exists_intro : forall n level d B (e : environment B)
-    (g : PF.goal (option B)) (t : runtime_term),
-  proof_term n level t ->
-  uniform n level d (option B) (extend_environment t e) g ->
-  uniform n level d B e (PF.GExists g).
-Proof. intros n level d B e g t P U. now apply U_exists with (t := t). Qed.
-
-(** Введение всеобщности: собственная корректность секвенции передаётся явно,
-    тело выводится на следующем уровне и с увеличенной границей. *)
-Lemma uniform_forall_intro : forall n level d B (e : environment B)
-    (g : PF.goal (option B)),
-  context_wf n level d -> environment_wf n level e ->
-  goal_wf n level (PF.GForall g) ->
-  uniform (S n) (S level) d (option B)
-    (extend_environment (EVar (n, S level)) e) g ->
-  uniform n level d B e (PF.GForall g).
-Proof. intros; now apply U_forall. Qed.
-
-(** Введение атома: выбранное замыкание контекста и обратный вывод по нему. *)
-Lemma uniform_atom_intro : forall n level d B (e : environment B)
-    (p : nat) (t : term B) (c : PF.closure),
-  In c d ->
-  uniform_back n level d (PF.closure_binders c) (PF.closure_env c)
-    (PF.closure_clause c) p (instantiate e t) ->
-  uniform n level d B e (PF.GAtom p t).
-Proof. intros n level d B e p t c I U. now apply U_atom with (c := c). Qed.
-
-(** Введение правила обратного вывода: совпадение головы и вывод тела. *)
-Lemma uniform_back_rule_intro : forall n level d B (e : environment B)
-    (g : PF.goal B) (p : nat) (head : term B) (t : runtime_term),
-  instantiate e head = t -> uniform n level d B e g ->
-  uniform_back n level d B e (PF.DImplies g p head) p t.
-Proof. intros; now apply UB_rule. Qed.
-
-(** Введение конъюнкции программных формул в обратном выводе (левая и правая
-    компоненты). *)
-Lemma uniform_back_and_l_intro : forall n level d B (e : environment B)
-    (a b : PF.clause B) (p : nat) (t : runtime_term),
-  uniform_back n level d B e a p t ->
-  uniform_back n level d B e (PF.DAnd a b) p t.
-Proof. intros; now apply UB_and_l. Qed.
-
-(** Правая компонента конъюнкции программных формул. *)
-Lemma uniform_back_and_r_intro : forall n level d B (e : environment B)
-    (a b : PF.clause B) (p : nat) (t : runtime_term),
-  uniform_back n level d B e b p t ->
-  uniform_back n level d B e (PF.DAnd a b) p t.
-Proof. intros; now apply UB_and_r. Qed.
-
-(** Введение всеобщей программной формулы: специализация допустимым
-    свидетелем. *)
-Lemma uniform_back_forall_intro : forall n level d B (e : environment B)
-    (c : PF.clause (option B)) (p : nat) (t : runtime_term)
-    (witness : runtime_term),
-  proof_term n level witness ->
-  uniform_back n level d (option B) (extend_environment witness e) c p t ->
-  uniform_back n level d B e (PF.DForall c) p t.
-Proof.
-  intros n level d B e c p t witness P U.
-  now apply UB_forall with (witness := witness).
-Qed.
-
+    Частные случаи проверяют связь шагов поиска с конструкторами чистого
+    вывода. Общий вывод ответов построен в
+    [RuleReductionSyntacticUniformReduction]. *)
 
 (** Истина: вывод [U_true] не требует посылок. *)
 Theorem leaf_true_uniform : forall B (d : PF.context) (env : environment B)
@@ -296,17 +204,6 @@ Corollary uniform_back_or_step : forall n level d B (env : environment B)
 Proof. intros n level d B env a b [U|U]; [now apply U_or_l|now apply U_or_r]. Qed.
 
 (** Проверка оснований сохранённых локальных случаев. *)
-Print Assumptions uniform_implies_intro.
-Print Assumptions uniform_and_intro.
-Print Assumptions uniform_or_l_intro.
-Print Assumptions uniform_or_r_intro.
-Print Assumptions uniform_exists_intro.
-Print Assumptions uniform_forall_intro.
-Print Assumptions uniform_atom_intro.
-Print Assumptions uniform_back_rule_intro.
-Print Assumptions uniform_back_and_l_intro.
-Print Assumptions uniform_back_and_r_intro.
-Print Assumptions uniform_back_forall_intro.
 Print Assumptions leaf_true_uniform.
 Print Assumptions leaf_rules_uniform.
 Print Assumptions leaf_answer_uniform.

@@ -25,10 +25,6 @@ Module RD := RulePreparationDerive.
     замаскировать. Доказанная часть — [law_forward_telescope] и
     семантические леммы о нормализации, подстановке и телескопе. *)
 
-(** Хранилище [σX], читаемое [derive]: связь выделенной переменной её
-    образом, свободные имена — собой. *)
-Definition derive_sigma := store_lookup_instance.
-
 (** Связь «ответ запроса даёт посылку в σX-инстанциации». Если запрос [q]
     истинен во всех моделях хранилища ответа, то σX-образ открытой посылки
     [a'] истинен в σ-составной оценке. Такая связь мотивирована уравнением
@@ -50,7 +46,7 @@ Definition sigma_premise_link (M : kripke_model) : Prop :=
      SubstitutionSemantics.realizes M rho (store s') ->
      forces_goal M w
        (environment_valuation M
-          (substituted_valuation M rho (derive_sigma sigma)) env)
+           (substituted_valuation M rho (store_lookup_instance sigma)) env)
        (RT.translate_goal a')).
 
 (** Семантика замыкания производной программной формулы: если нормализованный
@@ -117,7 +113,7 @@ Definition derive_forward_sound_fixed (M : kripke_model) : Prop :=
     forces_clause M w (environment_valuation M rho env)
       (RT.translate_clause
         (RP.norm_clause (store s') S'
-           (RD.sigma_subst_clause (derive_sigma sigma) d'))).
+            (RD.sigma_subst_clause (store_lookup_instance sigma) d'))).
 
 (** Замечание о свежести формул. Помимо явно перечисленных условий
     инвариант опирается на стандартную корректность исполнения: [q], [a],

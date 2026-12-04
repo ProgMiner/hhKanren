@@ -5,11 +5,11 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
 Require Import Rule.Preparation.RulePreparationDerive.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
-Print Assumptions list_minus_spec.
+Print Assumptions Utils.list_minus_spec.
 Print Assumptions derive_remain_spec.
 Print Assumptions derive_structure.
 Print Assumptions derive_wf.
-Print Assumptions list_minus_spec.
+Print Assumptions Utils.list_minus_spec.
 Print Assumptions derive_remain_spec.
 Print Assumptions derive_structure.
 Print Assumptions closure_free_support_spec.

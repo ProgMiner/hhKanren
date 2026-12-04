@@ -98,7 +98,7 @@ Qed.
     действует так же, как нормальная подстановка выходного хранилища. *)
 Lemma bounded_answer_instance :
   forall out (Sout : store_normalizes (store out)) n level t,
-  PF.runtime_wf n level t ->
+  Terms.proof_term n level t ->
   instance (bounded_answer_substitution out Sout n level) t =
   instance (normal_substitution (store out) Sout) t.
 Proof.
@@ -151,11 +151,6 @@ Definition scoped_agree (n level : nat)
     eigen-переменной всеобщности и не затрагивает имена других уровней.
     Общая операция допускает и имена разных уровней. *)
 Notation eigen_swap := rename_exchange_variable (only parsing).
-
-(** Перестановка обратна самой себе, даже если оба имени совпадают. *)
-Lemma eigen_swap_involution : forall a b x,
-  eigen_swap a b (eigen_swap a b x) = x.
-Proof. exact rename_exchange_variable_involutive. Qed.
 
 (** При одинаковом уровне переставляемых имён уровень любого имени
     сохраняется, а имена другого уровня остаются неподвижными. *)
@@ -240,8 +235,8 @@ Qed.
 Lemma swap_runtime_wf :
   forall t n level a b,
   fst a < n -> fst b < n -> snd a = snd b ->
-  PF.runtime_wf n level t ->
-  PF.runtime_wf n level (rename_full_term (eigen_swap a b) t).
+  Terms.proof_term n level t ->
+  Terms.proof_term n level (rename_full_term (eigen_swap a b) t).
 Proof.
   intros t n level a b A Bnd Same W.
   eapply rename_full_proof_term;
@@ -465,7 +460,7 @@ Qed.
     совпадения, включая окружения замыканий. *)
 Lemma instance_scoped_agree :
   forall t n level rho sigma,
-  PF.runtime_wf n level t -> scoped_agree n level rho sigma ->
+  Terms.proof_term n level t -> scoped_agree n level rho sigma ->
   instance rho t = instance sigma t.
 Proof.
   intros t. induction t as [x|x|z|c|a IHa b IHb];
@@ -1462,7 +1457,7 @@ Proof.
       apply Forall_forall with (x := selected) in SelectedWF;
         [|exact InSelected].
       destruct SelectedWF as [Wec Wcl].
-      assert (TargetWF : PureFormulas.runtime_wf (next_id s) level
+      assert (TargetWF : Terms.proof_term (next_id s) level
         (instantiate env t0)).
       { eapply PF.instantiate_wf; eauto. }
       assert (BackWF : RS.backchain_wf ctx (RF.closure_env selected) level

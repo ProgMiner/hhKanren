@@ -18,6 +18,7 @@ Require Import Terms Pure.PureFormulas Pure.PureSolution
 Require Rule.RuleFormulas Rule.Preparation.RulePreparation
   Rule.MatchingSyntax.RuleMatchingSyntax.
 Require Rule.Preparation.RulePreparationSymbolic.
+Require Utils.
 Require Import Substitution.SubstitutionCanonical.
 
 Module RD := RulePreparationDerive.
@@ -36,13 +37,9 @@ Module RP := RulePreparation.
     имён; eigen-имена не запрещаются. *)
 
 (** Ограничение подстановки заранее выбранным конечным списком имён. *)
-Definition open_context_ground_on (xs : list variable)
-    (rho : variable -> runtime_term) (x : variable) : runtime_term :=
-  if in_dec variable_eq_dec x xs then rho x else LVar x.
-
-(** Проверка, что имя не будет заменено ограниченной подстановкой. *)
-Local Definition open_context_keep (xs : list variable) (x : variable) :=
-  if in_dec variable_eq_dec x xs then false else true.
+Notation "'open_context_ground_on' xs rho" :=
+  (HMCoverGeneralization.hm_cover_parallel xs symbolic_identity rho)
+  (at level 10, xs at level 9, rho at level 9, only parsing).
 
 (** Если образ терма жёсткий, образ каждого его логического листа также
     жёсткий. Жёсткие термы здесь могут содержать eigen-имена. *)
@@ -69,50 +66,25 @@ Lemma open_context_ground_on_term : forall t rho,
     instance rho t.
 Proof.
   intros t rho. apply hm_fact_instance_support. intros x Member.
-  unfold open_context_ground_on.
+  unfold hm_cover_parallel.
   destruct (in_dec variable_eq_dec x (term_logical_support t)); tauto.
 Qed.
 
 (** После жёсткого заполнения поддержка теряется только на выбранных
     именах; относительный порядок и кратность других имён сохраняются. *)
-Local Lemma open_context_support_filter : forall holes rho xs,
+Local Lemma open_context_support_minus : forall holes rho xs,
     (forall x, In x holes -> term_logical_support (rho x) = []) ->
     flat_map (fun x => term_logical_support
       (open_context_ground_on holes rho x)) xs =
-    filter (open_context_keep holes) xs.
+    RD.list_minus xs holes.
 Proof.
   intros holes rho xs Ground. induction xs as [|x xs IH]; [reflexivity|].
+  unfold Utils.list_minus in *.
   cbn [flat_map filter]. rewrite IH.
-  unfold open_context_ground_on, open_context_keep at 1 2.
+  unfold hm_cover_parallel at 1.
   destruct (in_dec variable_eq_dec x holes) as [InX|NotX]; simpl.
   - now rewrite Ground.
   - reflexivity.
-Qed.
-
-(** Вычитание и удаление из обеих поддержек согласованы. *)
-Local Lemma open_context_minus_filter : forall keep xs ys,
-    RD.list_minus (filter keep xs) (filter keep ys) =
-    filter keep (RD.list_minus xs ys).
-Proof.
-  intros keep xs ys. induction xs as [|x xs IH]; [reflexivity|].
-  unfold RD.list_minus in *. cbn [filter]. destruct (keep x) eqn:Keep.
-  - assert (Member : In x (filter keep ys) <-> In x ys).
-    { rewrite filter_In, Keep. tauto. }
-    simpl. destruct (in_dec variable_eq_dec x (filter keep ys)),
-      (in_dec variable_eq_dec x ys); try tauto; simpl;
-      now rewrite ?Keep, IH.
-  - destruct (in_dec variable_eq_dec x ys); simpl; now rewrite ?Keep, IH.
-Qed.
-
-(** Если второй список полностью сохраняется, его можно не фильтровать
-    в вычитании. *)
-Local Lemma open_context_filter_all :
-    forall (keep : variable -> bool) xs,
-    (forall x, In x xs -> keep x = true) -> filter keep xs = xs.
-Proof.
-  intros keep xs. induction xs as [|x xs IH]; intro All; [reflexivity|].
-  simpl. rewrite All by now left. f_equal. apply IH.
-  intros y InY. apply All. now right.
 Qed.
 
 (** Специализация только захваченных имён не изменяет вычисленный
@@ -130,29 +102,22 @@ Proof.
   cbn zeta. unfold hm_cover_quantified, hm_cover_captured.
   rewrite !(proj1 symbolic_formula_support_compose),
     (proj2 symbolic_formula_support_compose), symbolic_context_support_compose.
-  rewrite !open_context_support_filter by exact Ground.
-  set (keep := open_context_keep holes).
-  assert (KeepVS : filter keep vs = vs).
-  { apply open_context_filter_all. intros x InX.
-    unfold keep, open_context_keep.
-    destruct (in_dec variable_eq_dec x holes) as [Hole|NotHole];
-      [|reflexivity].
+  rewrite !open_context_support_minus by exact Ground.
+  assert (KeepVS : RD.list_minus vs holes = vs).
+  { apply Utils.list_minus_disjoint. intros x InX Hole.
     apply Captured, RD.list_minus_spec in Hole. tauto. }
-  rewrite <- filter_app.
+  rewrite <- Utils.list_minus_app.
   rewrite <- KeepVS at 1.
-  rewrite !open_context_minus_filter.
+  rewrite !Utils.list_minus_common_removal.
   assert (KeepGeneral : forall x, In x
     (RD.list_minus
       (RD.list_minus (SG.symbolic_goal_support theta env q)
         (SG.symbolic_context_support theta ctx))
       (RD.list_minus (SG.symbolic_goal_support theta env a ++
-        SG.symbolic_clause_support theta env d) vs)) -> keep x = true).
-  { intros x General. apply RD.list_minus_spec in General.
-    unfold keep, open_context_keep.
-    destruct (in_dec variable_eq_dec x holes) as [Hole|NotHole];
-      [|reflexivity].
-    apply Captured in Hole. exact (False_rect _ (proj2 General Hole)). }
-  rewrite open_context_filter_all by exact KeepGeneral. reflexivity.
+         SG.symbolic_clause_support theta env d) vs)) -> ~ In x holes).
+  { intros x General Hole. apply RD.list_minus_spec in General.
+    apply Captured in Hole. exact (proj2 General Hole). }
+  rewrite Utils.list_minus_disjoint by exact KeepGeneral. reflexivity.
 Qed.
 
 (** Все логические дыры фактической среды [let] входят в захваченную
@@ -175,8 +140,8 @@ Proof.
   intros x InX. unfold hm_cover_captured. apply RD.list_minus_spec.
   split.
   - unfold typeof, binding_fact, args3.
-    cbn [SG.symbolic_goal_support SG.symbolic_clause_support
-      SG.symbolic_term_support].
+     cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+        Terms.term_fold].
     apply in_or_app. left. apply in_or_app. right.
     apply in_or_app. left. exact InX.
   - intros [<-|[]]. contradiction.
@@ -225,7 +190,7 @@ Qed.
 (** Если специализация фиксирует закрываемое имя, а остальные либо
     фиксирует, либо заменяет жёстко, она коммутирует с закрытием терма. *)
 Local Lemma open_context_close_term_ground :
-    forall B (t : term B) x sh ms sigma,
+    forall B (t : term B) x (sh : B -> option B) (ms : RD.mstream B) sigma,
     (forall y, sigma y = LVar y \/ term_logical_support (sigma y) = []) ->
     sigma x = LVar x ->
     RD.closeTerm x sh ms (solution_term sigma t) =
@@ -329,13 +294,13 @@ Proof.
   eapply eq_trans; [apply f_equal; exact TypeEq|].
   apply open_context_close_many_ground.
   - exact I.
-  - intros x. unfold ground, open_context_ground_on.
+  - intros x. unfold ground, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x (term_logical_support ns))
       as [InX|NotX]; [right|now left].
     apply (open_context_ground_image_support ns rho); [|exact InX].
     unfold ns.
     rewrite Names. apply hm_cover_names_logical_empty.
-  - intros x Quantified. unfold ground, open_context_ground_on.
+  - intros x Quantified. unfold ground, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x (term_logical_support ns))
       as [InX|NotX]; [|reflexivity].
     exfalso. apply (hm_cover_captured_not_quantified
@@ -372,7 +337,7 @@ Local Lemma open_context_instance_leaf_below : forall t rho old,
     forall x, In x (term_logical_support t) -> ids_below old (rho x).
 Proof.
   induction t as [y|y|[]|c|a IHa b IHb]; intros rho old Below x Member;
-    cbn [instance term_logical_support] in *; try contradiction.
+    cbn [instance term_fold] in *; try contradiction.
   - destruct Member as [<-|[]]. exact Below.
   - apply ids_below_pair in Below as [A B].
     apply in_app_or in Member as [InA|InB]; eauto.
@@ -398,7 +363,7 @@ Lemma open_context_ground_on_absorbed : forall holes rho,
     (forall x, In x holes -> term_logical_support (rho x) = []) ->
     guided_absorbs rho (open_context_ground_on holes rho).
 Proof.
-  intros holes rho Ground x. unfold open_context_ground_on.
+  intros holes rho Ground x. unfold hm_cover_parallel.
   destruct (in_dec variable_eq_dec x holes) as [InX|NotX]; [|reflexivity].
   apply open_context_ground_fixed, Ground; exact InX.
 Qed.
@@ -435,13 +400,13 @@ Proof.
   { unfold current. now apply open_context_instance_below. }
   assert (HoleBelow : forall x, In x holes -> fst x < old).
   { intros x X. apply CurrentBelow. eapply occurs_id_in_term_ids.
-    now apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)). }
+    now apply (proj1 (Terms.runtime_support_occurs _ _)). }
   assert (GroundScoped : scoped_instance ground).
-  { intros x. unfold ground, open_context_ground_on.
+  { intros x. unfold ground, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x holes);
       [apply Scoped|apply scoped_identity]. }
   assert (GroundBelow : forall x, fst x < old -> ids_below old (ground x)).
-  { intros x Old. unfold ground, open_context_ground_on.
+  { intros x Old. unfold ground, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x holes) as [InX|NotX].
     - eapply (open_context_instance_leaf_below current rho); [|exact InX].
       now rewrite Image.
@@ -453,18 +418,17 @@ Proof.
     + intros x Old. apply open_context_instance_below; auto.
     + split.
       * intros x New. rewrite Fresh by exact New. simpl.
-        unfold ground, open_context_ground_on.
+        unfold ground, hm_cover_parallel.
         destruct (in_dec variable_eq_dec x holes) as [InX|NotX]; [|reflexivity].
         pose proof (HoleBelow x InX). lia.
       * intros x. rewrite <- (instance_identity (instance ground (theta x)))
           at 2.
         apply hm_fact_instance_support. intros y Member.
         rewrite symbolic_instance_support_flat_map in Member.
-        unfold ground in Member. rewrite open_context_support_filter in Member
-          by exact Ground. apply filter_In in Member as [InY Keep].
+        unfold ground in Member. rewrite open_context_support_minus in Member
+          by exact Ground. apply RD.list_minus_spec in Member as [InY Keep].
         rewrite (open_context_instance_fixed_leaf _ _ (Idem x) y InY).
-        simpl. unfold ground, open_context_ground_on.
-        unfold open_context_keep in Keep.
+        simpl. unfold ground, hm_cover_parallel, symbolic_identity.
         destruct (in_dec variable_eq_dec y holes); congruence.
   - split.
     + intros x. rewrite <- instance_compose, Idem. reflexivity.
@@ -497,7 +461,7 @@ Lemma open_context_ground_on_absorbed_by : forall t rho sigma,
     guided_absorbs sigma
       (open_context_ground_on (term_logical_support t) rho).
 Proof.
-  intros t rho sigma Ground Same x. unfold open_context_ground_on.
+  intros t rho sigma Ground Same x. unfold hm_cover_parallel.
   destruct (in_dec variable_eq_dec x (term_logical_support t)) as [X|X];
     [|reflexivity].
   rewrite open_context_ground_fixed; [|eapply open_context_ground_image_support;
@@ -749,7 +713,7 @@ Proof.
   set (ground := open_context_ground_on (term_logical_support cur) sigma).
   assert (ProofTerm : forall x, fst x < n -> snd x <= l ->
     proof_term n l (ground x)).
-  { intros x Old Level. unfold ground, open_context_ground_on.
+  { intros x Old Level. unfold ground, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x (term_logical_support cur)) as [X|X].
     - split.
       + apply (open_context_instance_leaf_below cur sigma n);
@@ -780,8 +744,8 @@ Proof.
   apply in_flat_map in Member as [y [InY InX]].
   eapply (Away y x); [|exact Fresh|].
   - apply IDs, occurs_id_in_term_ids.
-    now apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)).
-  - now apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)).
+    now apply (proj1 (Terms.runtime_support_occurs _ _)).
+  - now apply (proj1 (Terms.runtime_support_occurs _ _)).
 Qed.
 
 (** При заполнении дыр старой среды свежие имена остаются неподвижными,
@@ -804,14 +768,14 @@ Proof.
     now rewrite Image. }
   split.
   - intros x Fresh. rewrite ((proj1 Frame) x Fresh). simpl.
-    unfold open_context_ground_on.
+    unfold hm_cover_parallel.
     destruct (in_dec variable_eq_dec x holes) as [X|_]; [|reflexivity].
     exfalso. eapply open_context_frame_avoids_term; eauto.
   - intros x v Old Fresh Occurs.
     apply (proj2 Frame x v Old Fresh).
-    apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)).
-    apply (proj2 (RuleSearchFreshness.runtime_support_occurs _ _)) in Occurs.
+    apply (proj1 (Terms.runtime_support_occurs _ _)).
+    apply (proj2 (Terms.runtime_support_occurs _ _)) in Occurs.
     rewrite symbolic_instance_support_flat_map in Occurs.
-    rewrite open_context_support_filter in Occurs by exact Ground.
-    now apply filter_In in Occurs as [? _].
+    rewrite open_context_support_minus in Occurs by exact Ground.
+    now apply RD.list_minus_spec in Occurs as [? _].
 Qed.

@@ -533,7 +533,7 @@ Definition guard_rename_agree (M : kripke_model) {B C} (f : B -> C)
 Lemma guard_rename_agree_extend : forall (M : kripke_model) B C (f : B -> C)
     (x : individual M) (rho : valuation M B) (sigma : valuation M C),
     guard_rename_agree M f rho sigma ->
-    guard_rename_agree M (guard_lift f) (extend M x rho) (extend M x sigma).
+    guard_rename_agree M (option_map f) (extend M x rho) (extend M x sigma).
 Proof.
   intros M B C f x rho sigma [L [E B']]; split; [|split].
   - intros x0; simpl; exact (L x0).

@@ -78,7 +78,7 @@ Corollary prepare_match_image_store_read : forall B (level : nat) (s : state)
     (vs : list variable) (a' : RF.goal B) (d' : RF.clause B)
     (sigma : StoreImpl.t) (s' : state),
   RP.prepare level s S env q n a d = Some (vs, a', d', sigma, s') ->
-  forall x, M.match_image vs sigma x = store_read sigma x.
+  forall x, M.match_image vs sigma x = store_lookup_instance sigma x.
 Proof.
   intros B level s S env q n a d vs a' d' sigma s' H x.
   apply match_image_reads_store.
@@ -146,12 +146,13 @@ Qed.
 (** Нормализация переменной [cx] даёт константу, а не саму переменную:
     [norm_term] не тождествен. *)
 Lemma norm_not_identity :
-  RP.norm_term (B := Empty_set) cstore cstore_normalizes (LVar cx) = Cst 1.
+   RP.norm_term cstore cstore_normalizes (LVar cx : runtime_term) = Cst 1.
 Proof.
   assert (E : normal_form cstore cstore_normalizes (LVar cx) = Cst 1).
   { apply (proj1 (normal_iff_normal_form cstore cstore_normalizes
       (LVar cx) (Cst 1))). exact cstore_normal_cx. }
-  cbn [RP.norm_term]. unfold RP.norm_var. rewrite E. reflexivity.
+   cbn [Terms.solution_term]. unfold normal_substitution. rewrite E.
+   reflexivity.
 Qed.
 
 (** Первое дерево: равенство с переменной [cx]. *)
@@ -165,16 +166,16 @@ Definition ctq : RP.goal_tree Empty_set :=
 
 (** Нормализованные деревья совпадают. *)
 Lemma cta_norm_eq_ctq : RP.tree_map_term
-    (RP.norm_term (B := Empty_set) cstore cstore_normalizes) cta =
-  RP.tree_map_term (RP.norm_term (B := Empty_set) cstore cstore_normalizes) ctq.
+     (RP.norm_term cstore cstore_normalizes) cta =
+   RP.tree_map_term (RP.norm_term cstore cstore_normalizes) ctq.
 Proof.
   unfold cta, ctq.
   change (RP.GTEq (B := Empty_set)
-            (RP.norm_term (B := Empty_set) cstore cstore_normalizes (LVar cx))
-            (RP.norm_term (B := Empty_set) cstore cstore_normalizes (Cst 0)) =
+             (RP.norm_term cstore cstore_normalizes (LVar cx))
+             (RP.norm_term cstore cstore_normalizes (Cst 0)) =
           RP.GTEq (B := Empty_set)
-            (RP.norm_term (B := Empty_set) cstore cstore_normalizes (Cst 1))
-            (RP.norm_term (B := Empty_set) cstore cstore_normalizes (Cst 0))).
+             (RP.norm_term cstore cstore_normalizes (Cst 1))
+             (RP.norm_term cstore cstore_normalizes (Cst 0))).
   rewrite norm_not_identity. reflexivity.
 Qed.
 
@@ -197,17 +198,17 @@ Theorem unnormalized_form_fails :
   exists (s : StoreImpl.t) (S : store_normalizes s)
     (ta tq : RP.goal_tree Empty_set),
     RP.tree_instance (fun v => LVar v)
-      (RP.tree_map_term (RP.norm_term (B := Empty_set) s S) ta) =
-    RP.tree_map_term (RP.norm_term (B := Empty_set) s S) tq /\
+       (RP.tree_map_term (RP.norm_term s S) ta) =
+     RP.tree_map_term (RP.norm_term s S) tq /\
     RP.tree_instance (fun v => LVar v) ta <> tq.
 Proof.
   exists cstore, cstore_normalizes, cta, ctq.
   split.
   - (* тождественная подстановка не меняет нормализованный образ *)
     assert (Hid : RP.tree_instance (fun v => LVar v)
-        (RP.tree_map_term (RP.norm_term (B := Empty_set) cstore
+         (RP.tree_map_term (RP.norm_term cstore
           cstore_normalizes) cta) =
-        RP.tree_map_term (RP.norm_term (B := Empty_set) cstore
+         RP.tree_map_term (RP.norm_term cstore
           cstore_normalizes) cta).
     { apply tree_instance_identity. intros v O. reflexivity. }
     rewrite Hid. exact cta_norm_eq_ctq.
@@ -222,19 +223,20 @@ Qed.
 Theorem norm_instance_do_not_commute :
   exists (s : StoreImpl.t) (S : store_normalizes s)
     (rho : variable -> runtime_term),
-    instance rho (RP.norm_term (B := Empty_set) s S (LVar cy)) = LVar cx /\
-    RP.norm_term (B := Empty_set) s S (instance rho (LVar cy)) = Cst 1.
+     instance rho (RP.norm_term s S (LVar cy)) = LVar cx /\
+     RP.norm_term s S (instance rho (LVar cy)) = Cst 1.
 Proof.
   exists cstore, cstore_normalizes,
     (fun v => if variable_eq_dec v cy then LVar cx else LVar v).
   split.
   - (* нормализация свободной [cy] оставляет её собой *)
-    assert (N1 : RP.norm_term (B := Empty_set) cstore cstore_normalizes
-        (LVar cy) = LVar cy).
+     assert (N1 : RP.norm_term cstore cstore_normalizes
+         (LVar cy : runtime_term) = LVar cy).
     { assert (E : normal_form cstore cstore_normalizes (LVar cy) = LVar cy).
       { apply (proj1 (normal_iff_normal_form cstore cstore_normalizes
           (LVar cy) (LVar cy))). exact cstore_normal_cy. }
-      cbn [RP.norm_term]. unfold RP.norm_var. rewrite E. reflexivity. }
+       cbn [Terms.solution_term]. unfold normal_substitution.
+      rewrite E. reflexivity. }
     rewrite N1. unfold instance. simpl.
     destruct (variable_eq_dec cy cy) as [E|NE]; [|congruence].
     destruct (variable_eq_dec cy cy) as [E2|NE2]; [|congruence].
@@ -247,4 +249,3 @@ Proof.
 Qed.
 
 End Counterexample.
-

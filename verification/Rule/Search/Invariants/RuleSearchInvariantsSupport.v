@@ -30,11 +30,6 @@ Module M := Matching.
 
 Notation match_store_wf := RD.store_wf_invariant (only parsing).
 
-(** Пустое хранилище корректно при любой границе и уровне. *)
-Lemma match_store_wf_empty : forall bound level,
-  match_store_wf bound level StoreImpl.empty.
-Proof. exact RD.store_wf_invariant_empty. Qed.
-
 (** Инвариант хранилища образов монотонен по границе и уровню. *)
 Lemma match_store_wf_mono : forall sigma n m k l,
   n <= m -> k <= l -> match_store_wf n k sigma -> match_store_wf m l sigma.
@@ -42,18 +37,6 @@ Proof.
   intros sigma n m k l N L W x t Lu.
   eapply PureFormulas.runtime_wf_mono; [exact N|exact L|exact (W x t Lu)].
 Qed.
-
-(** Сопоставление термов сохраняет инвариант хранилища образов: новая
-    связь есть либо прежняя связь, либо сам субъект [b], либо его часть.
-    Требуется корректность именно субъекта [b] — правой стороны
-    сопоставления, то есть образа запроса. Используем инвариант подготовки. *)
-Lemma match_term_preserves_store_wf : forall bindable (a b : runtime_term)
-    (s out : StoreImpl.t) n level,
-  M.match_term bindable a b s = Some out ->
-  PureFormulas.runtime_wf n level b ->
-  match_store_wf n level s ->
-  match_store_wf n level out.
-Proof. exact RD.match_term_preserves_wf. Qed.
 
 (** ** Листья дерева поддерживаемого фрагмента
 
@@ -64,22 +47,10 @@ Proof. exact RD.match_term_preserves_wf. Qed.
 
 Notation leaves_wf := RD.tree_wf_leaves (only parsing).
 
-(** Обход дерева сопоставлением сохраняет инвариант хранилища образов:
-    на листьях применяется лемма для [match_term], на ветвях — индукция
-    с корректными листьями дерева-субъекта (второго аргумента). *)
-Lemma match_tree_preserves_store_wf : forall bindable
-    (x y : RP.goal_tree Empty_set)
-    (s out : StoreImpl.t) n level,
-  RP.match_tree bindable x y s = Some out ->
-  leaves_wf n level y ->
-  match_store_wf n level s ->
-  match_store_wf n level out.
-Proof. exact RD.match_tree_preserves_wf. Qed.
-
-(** ** Связь проверок [formula_term_wf] и [runtime_wf]
+(** ** Связь проверок [formula_term_wf] и [proof_term]
 
     Для runtime-термов (тип имён [Empty_set]) проверка корректности
-    формулы совпадает с проверкой [runtime_wf]; различие только в форме
+    формулы совпадает с проверкой [proof_term]; различие только в форме
     записи списка идентификаторов. *)
 
 Lemma formula_term_wf_unfolded : forall n level (t : runtime_term),

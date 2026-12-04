@@ -85,24 +85,34 @@ Lemma hm_names_fresh_id : forall xs (k : variable),
     ~ In (fst k) (map fst xs) -> ~ In (fst k) (term_ids (hm_names xs)).
 Proof. intros xs k H. rewrite hm_names_ids. exact H. Qed.
 
-(** Ослабление типа связанных имён для закрытого runtime-терма. *)
-Definition hm_under_binder (t : runtime_term) : term (option Empty_set) :=
-  RuleGuard.guard_rename_term (fun x : Empty_set => match x with end) t.
+(** Подъём закрытого терма совпадает с переименованием его пустого
+    множества связанных имён. *)
+Lemma hm_under_binder_lift : forall t,
+    RuleGuard.guard_rename_term (fun x : Empty_set => match x with end) t =
+      lift_runtime (B := option Empty_set) t.
+Proof.
+  induction t as [x|x|x|n|a IHa b IHb]; simpl; try reflexivity.
+  - destruct x.
+  - now rewrite IHa, IHb.
+Qed.
 
 (** Подъём под связующее сохраняет все свободные логические переменные,
     поэтому переменные значения не становятся связанным параметром типа. *)
 Lemma hm_under_binder_support : forall t,
-    term_logical_support (hm_under_binder t) = term_logical_support t.
+    term_logical_support (lift_runtime (B := option Empty_set) t) =
+      term_logical_support t.
 Proof.
   intros t; induction t as [x|x|x|n|a IHa b IHb];
-    cbn [hm_under_binder RuleGuard.guard_rename_term term_logical_support];
+    cbn [lift_runtime term_fold];
     try reflexivity.
-  unfold hm_under_binder in IHa, IHb. now rewrite IHa, IHb.
+  - destruct x.
+  - now rewrite IHa, IHb.
 Qed.
 
 (** Список eigen-имён не привносит логические переменные в закон. *)
 Lemma hm_names_logical_support : forall xs,
-    term_logical_support (hm_under_binder (hm_names xs)) = [].
+    term_logical_support (lift_runtime (B := option Empty_set) (hm_names xs)) =
+      [].
 Proof.
   intros xs. rewrite hm_under_binder_support.
   induction xs as [|x xs IH]; simpl; auto.
@@ -113,8 +123,8 @@ Qed.
     окружение содержит только eigen-имена. *)
 Lemma hm_let_premise_support : forall value names,
     term_logical_support
-      (args3 (hm_under_binder value)
-        (hm_under_binder (hm_names names)) v0) =
+       (args3 (lift_runtime value) (lift_runtime (hm_names names))
+         (@v0 Empty_set)) =
     term_logical_support value.
 Proof.
   intros. unfold args3, v0. simpl.
@@ -130,7 +140,7 @@ Definition hm_let_law (value : runtime_term) (old_names : list variable)
     (key : variable) : RF.clause Empty_set :=
   RF.DForall
     (RF.DImplies
-      (typeof (hm_under_binder value) (hm_under_binder (hm_names old_names))
+      (typeof (lift_runtime value) (lift_runtime (hm_names old_names))
         v0)
       hm_binding (Con (EVar key) v0)).
 
@@ -141,7 +151,7 @@ Lemma hm_let_law_exact : forall value names key,
     hm_let_law value names key =
     RF.DForall
       (RF.DImplies
-        (typeof (hm_under_binder value) (hm_under_binder (hm_names names))
+        (typeof (lift_runtime value) (lift_runtime (hm_names names))
           v0)
         hm_binding (Con (EVar key) v0)).
 Proof. reflexivity. Qed.

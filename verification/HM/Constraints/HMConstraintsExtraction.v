@@ -84,13 +84,6 @@ Proof.
   now exists value.
 Qed.
 
-(** Фактический программный закон [let] фиксирует именно переданный RHS. *)
-Lemma hm_let_law_at : forall value older key,
-    hm_ground_expression value ->
-    hm_lexical_law_at older key value closed_environment
-      (marked_translate_clause (hm_let_law value older key)).
-Proof. exact HMLexicalStack.hm_let_law_at. Qed.
-
 (** Фактическое замыкание мономорфного параметра имеет единственную
     атомарную голову с фиксированным ключом и образом символического типа. *)
 Definition hm_constraint_mono_closure (rho : variable -> runtime_term)

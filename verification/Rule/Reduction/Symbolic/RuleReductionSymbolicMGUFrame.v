@@ -304,16 +304,6 @@ Proof.
   - apply in_map.
 Qed.
 
-(** Членство в проектном вычитании выражается обычной разностью множеств;
-    порядок и кратность списка при этом не отождествляются. *)
-Lemma symbolic_list_minus_member :
-  forall x xs ys,
-    In x (RD.list_minus xs ys) <-> In x xs /\ ~ In x ys.
-Proof.
-  intros x xs ys. unfold RD.list_minus. rewrite filter_In.
-  destruct (in_dec variable_eq_dec x ys); simpl; intuition discriminate.
-Qed.
-
 (** Конечная алгебра именно тех операций, из которых строится список
     кванторов [symbolic_derived]. Если четыре списка поддержек и список
     выделенных имён переименованы согласованно, а домен matcher перенесён
@@ -343,7 +333,7 @@ Theorem symbolic_generalization_finite_rename_membership :
 Proof.
   intros rename inverse query context captured fresh remain remain' x X Inv R.
   cbn zeta. rewrite !nodup_In, !in_app_iff, !filter_In.
-  rewrite !symbolic_list_minus_member.
+  rewrite !RD.list_minus_spec.
   assert (Q : In (rename x) (map rename query) <-> In x query).
   { apply symbolic_in_map_finite_inverse with (inverse := inverse); [exact X|].
     intros y Y. apply Inv. repeat rewrite in_app_iff. tauto. }
@@ -464,14 +454,14 @@ Theorem symbolic_generalized_image_origin :
       In y (images x).
 Proof.
   intros images query context captured y General.
-  apply symbolic_list_minus_member in General.
+  apply RD.list_minus_spec in General.
   destruct General as [G NotCaptured].
-  apply symbolic_list_minus_member in G.
+  apply RD.list_minus_spec in G.
   destruct G as [Q NotContext].
   apply in_flat_map in Q. destruct Q as [x [X Y]].
   exists x. split; [|exact Y].
-  apply symbolic_list_minus_member. split.
-  - apply symbolic_list_minus_member. split; [exact X|].
+  apply RD.list_minus_spec. split.
+  - apply RD.list_minus_spec. split; [exact X|].
     intro C. eapply (symbolic_support_exclusion_propagates
       images context x y C NotContext). exact Y.
   - intro C. eapply (symbolic_support_exclusion_propagates

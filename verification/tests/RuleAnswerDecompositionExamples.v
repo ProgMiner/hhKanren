@@ -9,7 +9,7 @@ Module RF := RuleFormulas.
 Module RS := RuleSearch.
 
 Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerDecomposition.
-Require Import tests.SubstitutionWalkSelfLoop.
+
 (** ** 6. Контрпримеры: без инварианта готовности сборка неверна
 
     Достаточность [future_ready] доказана выше. Покажем, что её нельзя

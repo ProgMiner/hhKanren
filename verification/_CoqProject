@@ -1,4 +1,5 @@
 -Q . ""
+Utils.v
 Terms.v
 TermBinders.v
 TermGroundCoding.v
@@ -70,6 +71,7 @@ Pure/Uniform/PureUniformBoundedCut.v
 Pure/Search/PureSearchAnswerUniform.v
 Rule/RuleFormulas.v
 Rule/RuleInstantiation.v
+Rule/RuleSupport.v
 Rule/RuleClosing.v
 Rule/RuleClosingOpening.v
 Rule/RuleGuard.v
@@ -181,6 +183,7 @@ tests/RuleLexicalSaturation.v
 tests/RuleDependencyGraphExamples.v
 tests/RuleUniformPlus.v
 tests/RuleQuantitativeDerived.v
+tests/RuleTestTraversals.v
 tests/RuleContextProgress.v
 tests/RuleOriginNormalization.v
 tests/RuleQuantitativeProgress.v

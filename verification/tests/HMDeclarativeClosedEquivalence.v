@@ -107,7 +107,7 @@ Proof.
   assert (TypeWF : proof_term bound level
     (Terms.instance rho (encode_type names t))).
   { cbn [hm_query typeof RuleTranslation.translate_goal solution_goal args3
-      solution_term goal_wf formula_term_wf hnil] in SolvedGoal.
+      solution_term goal_wf Terms.term_fold hnil] in SolvedGoal.
     rewrite !solution_term_runtime in SolvedGoal.
     apply open_runtime_formula_wf_reverse. tauto. }
   destruct (HMDeclarativeSoundnessInduction.hm_declarative_uniform_sound

@@ -1,6 +1,7 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
+Require Import Utils Terms Pure.PureFormulas HM.Program.HMProgram
+  HM.Lexical.HMLexical
   HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalStack
   HM.Constraints.HMConstraintsExtraction HM.Constraints.HMConstraintsWitness
   HM.Constraints.HMConstraintsObservation

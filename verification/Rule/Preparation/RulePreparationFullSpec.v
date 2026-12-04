@@ -44,7 +44,7 @@ Lemma term_occurs_wf_bound : forall B (t : term B) bound level x,
   PF.formula_term_wf bound level t -> TS.occurs_syntax x t -> fst x < bound.
 Proof.
   intros B t; induction t; intros bound level x W O;
-    cbn [PF.formula_term_wf TS.occurs_syntax] in *; try contradiction.
+    cbn [Terms.term_fold TS.occurs_syntax] in *; try contradiction.
   - subst. tauto.
   - destruct W, O; eauto.
 Qed.

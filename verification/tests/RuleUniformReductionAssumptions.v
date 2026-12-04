@@ -9,6 +9,7 @@ Require Import Terms Store Streams Substitution.Substitution
   Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
   Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.
 Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
+Require Renaming.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions rule_chain_uniform_answer_coverage.
@@ -19,7 +20,7 @@ Print Assumptions bounded_answer_substitution_wf.
 Print Assumptions bounded_canonical_lookup_factor.
 Print Assumptions canonical_uniform_transport.
 Print Assumptions canonical_context_wf.
-Print Assumptions eigen_swap_involution.
+Print Assumptions Renaming.rename_exchange_variable_involutive.
 Print Assumptions eigen_swap_levels.
 Print Assumptions eigen_swap_below.
 Print Assumptions swap_runtime_wf.

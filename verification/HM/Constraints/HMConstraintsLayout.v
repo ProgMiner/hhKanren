@@ -1,10 +1,12 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram
-  HM.Lexical.HMLexical HM.Lexical.HMLexicalStack HM.Constraints.HMConstraintsExtraction
+  HM.Lexical.HMLexical HM.Lexical.HMLexicalStack HM.Lexical.HMLexicalEnvironment
+  HM.Lexical.HMLexicalSuppliedFrames HM.Constraints.HMConstraintsExtraction
   HM.Constraints.HMConstraintsWitness.
 Require Import Unification.UnificationEquations.
 Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform.
+Require Rule.RuleFormulas.
 
 (** * Структурное расположение слотов фактной схемы
 
@@ -21,15 +23,22 @@ Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform.
     могут задавать несравнимые результаты. Это ограничение формы одной
     программной формулы, а не запрет повторных обращений к переменной
     выражения. *)
-Fixpoint hm_layout_linear_fact (key : variable) {B}
-    (env : environment B) (c : marked_clause B) : Prop :=
-  (match c in marked_clause C return environment C -> Prop with
-   | MDAtom p head => fun e =>
-       p = hm_binding /\ exists typ, instantiate e head = Con (EVar key) typ
-   | MDForall body => fun e =>
-       forall w, hm_layout_linear_fact key (extend_environment w e) body
-   | _ => fun _ => False
-   end) env.
+Notation hm_layout_linear_fact := (hm_linear_environment_keyed false)
+  (only parsing).
+
+(** Перевод предоставленного телескопа даёт линейный факт для любого
+    окружения: его eigen-ключ записан непосредственно в голове. *)
+Lemma hm_layout_supplied_binding_translate :
+    forall B (c : RuleFormulas.clause B) key (env : environment B),
+    hm_supplied_binding key c ->
+    hm_layout_linear_fact key env (marked_translate_clause c).
+Proof.
+  intros B c. induction c; intros key env Shape; simpl in *;
+    try contradiction.
+  - destruct Shape as [-> [typ ->]]. split; [reflexivity|].
+    eexists. reflexivity.
+  - intros w. now apply IHc.
+Qed.
 
 (** Вычисление телескопа резервирует по одному ID на каждый [forall],
     включая вакуумный; уровень каждого слота равен уровню мира открытия.
@@ -93,7 +102,7 @@ Lemma hm_layout_linear_is_fact :
     hm_layout_linear_fact key env c -> hm_lexical_fact_tree key env c.
 Proof.
   intros B c. induction c; intros env key Shape;
-    cbn [hm_layout_linear_fact hm_lexical_fact_tree] in *; auto;
+    cbn [hm_linear_environment_keyed hm_lexical_fact_tree] in *; auto;
     try contradiction.
 Qed.
 
@@ -130,7 +139,7 @@ Lemma hm_layout_linear_fact_total :
       hm_layout_fact c env key start level = Some (stop, slots, typ).
 Proof.
   intros B c. induction c; intros env key start level Shape;
-    cbn [hm_layout_linear_fact hm_layout_fact] in *; try contradiction.
+    cbn [hm_linear_environment_keyed hm_layout_fact] in *; try contradiction.
   - destruct Shape as [P [typ Head]]. subst n.
     destruct (Nat.eq_dec hm_binding hm_binding); [|contradiction].
     rewrite Head. destruct (variable_eq_dec key key); [|contradiction].

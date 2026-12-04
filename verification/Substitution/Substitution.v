@@ -173,12 +173,6 @@ Proof.
       eapply store_model_transport; eauto.
 Qed.
 
-(** put расширяет хранилище при отсутствующем ключе; применяется предыдущая лемма. *)
-Lemma lookup_extends_put : forall x t s,
-    StoreImpl.lookup x (store s) = None ->
-    lookup_extends (store s) (store (put x t s)).
-Proof. intros; now apply lookup_extends_cons. Qed.
-
 (** При переходе к расширению появляются новые уравнения, но старые не исчезают.
     Поэтому модель расширенного хранилища можно ограничить исходным. *)
 Lemma store_model_restrict : forall rho s out,
@@ -216,13 +210,6 @@ Proof.
     + subst y. rewrite StoreImpl.lookup_set_eq in L. inversion L; subst; exact H.
     + rewrite StoreImpl.lookup_set_neq in L by exact E. now apply M.
 Qed.
-
-(** Критерий модели для put при свободном ключе следует из store_model_cons. *)
-Lemma store_model_put : forall rho x t s,
-    StoreImpl.lookup x (store s) = None ->
-    store_model rho (store (put x t s)) <->
-    rho x = instance rho t /\ store_model rho (store s).
-Proof. intros; now apply store_model_cons. Qed.
 
 (** Значение каждой видимой связи допустимо в области видимости её ключа.
     Это отдельный инвариант, не вытекающий из свежести идентификаторов. *)

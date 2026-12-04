@@ -260,13 +260,13 @@ Local Ltac sample_unify :=
   cbv beta iota zeta fix delta [Terms.instantiate extend_environment args3
     hvar hzero hcons hnil tint hm_names v0 v1 v2 v3 binding_fact fresh fst snd
     sample_start_state next_id close_many close_body closeCen closeTerm
-    lift_runtime encode_type sample_names Gen gen_vars type_fv env_fv];
+    lift_runtime encode_type sample_names Gen gen_vars hm_type_fold env_fv];
   split; [apply store_normalizes_normal_work; sample_normalizes|
     sample_unify_work].
 
 (** Локальные проверки границ в конкретных состояниях этой ветви. *)
 Local Ltac sample_runtime_wf :=
-  unfold runtime_wf, proof_term, ids_below; simpl; split;
+  unfold proof_term, ids_below; simpl; split;
   [ intros ? H; repeat destruct H as [H|H]; try contradiction; subst; lia
   | intuition lia ].
 
@@ -329,14 +329,14 @@ Proof.
            ++ unfold sample_poly_context. now left.
             ++ cbn [sample_poly_frame hm_open_context_scheme_frame
                  sigma_subst_clause hm_decl_scheme_frame closure_binders
-                closure_clause closure_env Gen gen_vars type_fv env_fv filter
-                nodup sample_names map close_many].
+                 closure_clause closure_env Gen gen_vars hm_type_fold env_fv
+                 filter nodup sample_names map close_many].
               apply certificate_back_forall.
               eapply Cert_back_answer, RS.Step_back_atom_success;
                 [reflexivity|sample_unify].
   - intros N. unfold normal_substitution.
     apply (proj1 (normal_iff_normal_form _ _ _ _)).
-    unfold encode_expr, hm_index, hvar, hzero.
+    unfold hm_expr_fold, hm_index, hvar, hzero.
     sample_normal.
 Qed.
 
@@ -424,7 +424,7 @@ Proof.
       split; [intros []|].
       vm_compute. repeat split; lia.
     - split; [intros []|].
-      cbn [q typeof args3 RS.RF.goal_wf formula_term_wf sample_start_state].
+      cbn [q typeof args3 RS.RF.goal_wf Terms.term_fold sample_start_state].
       repeat split; simpl; lia. }
   assert (Scoped : scoped_instance rho).
   { intros [i l]. destruct i as [|[|[|i]]], l; simpl; repeat split; lia. }
@@ -513,7 +513,7 @@ Proof.
     - do 2 (constructor; [split; [intros []|vm_compute; repeat split; lia]|]).
       apply hm_raw_program_wf.
     - split; [intros []|].
-      cbn [q typeof args3 RS.RF.goal_wf formula_term_wf sample_start_state].
+      cbn [q typeof args3 RS.RF.goal_wf Terms.term_fold sample_start_state].
       repeat split; simpl; lia. }
   assert (Scoped : scoped_instance rho).
   { unfold rho. intros [i l]. destruct i as [|[|i]], l;

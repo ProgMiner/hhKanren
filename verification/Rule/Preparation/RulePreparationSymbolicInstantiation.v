@@ -188,7 +188,7 @@ Lemma symbolic_open_telescope_solution :
 Proof.
   split; intros n; induction n as [|n IH]; intros B f ts rho Fix;
     [reflexivity| |reflexivity|];
-    cbn [RI.open_telescope_goal RI.open_telescope_clause];
+    cbn [RI.open_layers];
     rewrite <- IH by (intros y Y; apply Fix;
       destruct ts; simpl in *; auto);
     unfold RI.open_goal, RI.open_clause;
@@ -238,10 +238,6 @@ Proof.
     (RD.sigma_subst_goal (fun x => instance initial (alpha x))
       (RP.close_goal env q)) StoreImpl.empty); reflexivity.
 Qed.
-
-(** Пустое хранилище конструктивно нормализуется. *)
-Lemma symbolic_empty_normal : store_normalizes StoreImpl.empty.
-Proof. exact empty_store_normalizes. Defined.
 
 (** Каноническая нормальная подстановка пустого хранилища поточечно
     тождественна. Это следует из единственности наблюдения нормальной формы

@@ -19,7 +19,7 @@ Require Import tests.RuleSyntacticReductionAlternative.
 
 (** КОНТРПРИМЕР к наивной форме pass_cons (условие «не глубокая
     дорожка» на [c]): при [qs = [y]] и [c = None] (условие
-    [c <> iter_opt 1 None] выполнено) левая часть равна [w], правая —
+    [c <> RF.binders_outer 1 None] выполнено) левая часть равна [w], правая —
     [theta y]. Вычисления проверены [reflexivity]. Значит нужно
     условие Some-головности позиции. *)
 Example env_tele_pass_cons_naive_false_l : forall theta (y : variable)
@@ -37,7 +37,7 @@ Proof. intros. reflexivity. Qed.
 (** КОНТРПРИМЕР к прозрачности с условием Some-головности: [qs = [y]],
     [P = Some None] — это w-дорожка самого расширения. Вычисления
     доказаны [reflexivity]. Значит нужно условие отличия от глубокой
-    дорожки [iter_opt (length qs) None]. *)
+    дорожки [RF.binders_outer (length qs) None]. *)
 Example env_tele_transparent_headed_false_l : forall theta (y : variable),
   env_tele theta [y] (extend_environment (Cst 0) closed_environment)
     (@Some (option Empty_set) (@None Empty_set)) = Cst 0.
@@ -62,19 +62,19 @@ Lemma env_tele_head_two_correct : forall (x1 x2 : variable) (b : nat),
   = Con (LVar x1) (Con (LVar x2) (Cst 100)).
 Proof.
   intros x1 x2 b Ne.
-  cbn [tele_head env_tele RD.closeTerm sh_iter ms_iter binders_opt_back
+  cbn [tele_head env_tele Terms.term_fold sh_iter ms_iter binders_opt_back
     instantiate length].
   destruct (variable_eq_dec x1 x2) as [E1a|E1a]; try congruence.
   destruct (variable_eq_dec x2 x1) as [E1b|E1b]; try congruence.
   destruct (variable_eq_dec x1 x1) as [_|E1c]; try congruence.
   destruct (variable_eq_dec x2 x2) as [_|E1d]; try congruence.
-  cbn [tele_head env_tele RD.closeTerm sh_iter ms_iter binders_opt_back
+  cbn [tele_head env_tele Terms.term_fold sh_iter ms_iter binders_opt_back
     instantiate length].
   destruct (variable_eq_dec x1 x2) as [E2a|E2a]; try congruence.
   destruct (variable_eq_dec x2 x1) as [E2b|E2b]; try congruence.
   destruct (variable_eq_dec x1 x1) as [_|E2c]; try congruence.
   destruct (variable_eq_dec x2 x2) as [_|E2d]; try congruence.
-  cbn [tele_head env_tele RD.closeTerm sh_iter ms_iter binders_opt_back
+  cbn [tele_head env_tele Terms.term_fold sh_iter ms_iter binders_opt_back
     instantiate length].
   destruct (variable_eq_dec x1 x2) as [E3a|E3a]; try congruence.
   destruct (variable_eq_dec x2 x1) as [E3b|E3b]; try congruence.

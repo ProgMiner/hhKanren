@@ -76,7 +76,7 @@ Theorem hm_reachable_indexed_rule_query_witness :
     exists names locals key b typ value result pi delta bpi hpi rpi,
       ctx = locals ++ hm_context /\
       hm_family_origin_stack names locals /\
-      d = binding_fact (BVar (hm_telescope_outer n b)) typ /\
+      d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ /\
       env b = EVar key /\
       instance alpha (instantiate env arg) =
         args3 value (hm_names names) result /\

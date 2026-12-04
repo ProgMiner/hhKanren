@@ -28,19 +28,11 @@ Require Import Terms Pure.PureFormulas.
 
 (** [binders n B] добавляет ровно [n] различных связанных имён к [B].
     Каждое новое имя представлено своим слоем [None]. *)
-Fixpoint binders (n : nat) (B : Type) : Type :=
-  match n with
-  | O => B
-  | S n' => option (binders n' B)
-  end.
+Notation binders := Utils.option_iter (only parsing).
 
 (** Внешнее имя проходит под [n] связующих, получая по слою [Some]
     на каждый квантор. Базовый тип имени может сам быть [option]. *)
-Fixpoint binders_outer (n : nat) {B : Type} (b : B) : binders n B :=
-  match n with
-  | O => b
-  | S k => Some (binders_outer k b)
-  end.
+Notation binders_outer := Utils.option_iter_embed (only parsing).
 
 (** Цели и программные формулы определяются взаимно. *)
 Inductive goal : Type -> Type :=
@@ -161,7 +153,7 @@ Lemma embed_wf :
       clause_wf n l (embed_clause d) <-> PureFormulas.clause_wf n l d).
 Proof.
   apply PureFormulas.formula_mutual_ind; simpl; intros;
-    unfold formula_term_wf in *;
+    cbn [Terms.term_fold] in *;
     repeat match goal with
     | H : forall n l : nat, _ <-> _ |- _ => progress rewrite H
     end; tauto.

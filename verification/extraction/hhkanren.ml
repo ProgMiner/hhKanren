@@ -79,23 +79,22 @@ let rec write buf = function
         write buf x) items;
       Buffer.add_char buf ')'
 
-let atom s = Atom s
-let tagged tag args = List (atom tag :: args)
+let tagged tag args = List (Atom tag :: args)
 
 let rec write_w_type = function
-  | Kernel.TInt -> atom "int"
-  | Kernel.TBool -> atom "bool"
-  | Kernel.TVar n -> tagged "var" [atom (number n)]
+  | Kernel.TInt -> Atom "int"
+  | Kernel.TBool -> Atom "bool"
+  | Kernel.TVar n -> tagged "var" [Atom (number n)]
   | Kernel.TArrow (x, y) -> tagged "arrow" [write_w_type x; write_w_type y]
   | Kernel.TPair (x, y) -> tagged "pair" [write_w_type x; write_w_type y]
 
-let variable tag (i, level) = tagged tag [atom (number i); atom (number level)]
+let variable tag (i, level) = tagged tag [Atom (number i); Atom (number level)]
 
 let rec raw_term (t : Kernel.runtime_term) =
   match t with
   | Kernel.LVar v -> variable "logic" v
   | Kernel.EVar v -> variable "eigen" v
-  | Kernel.Cst c -> tagged "cst" [atom (number c)]
+  | Kernel.Cst c -> tagged "cst" [Atom (number c)]
   | Kernel.Con (x, y) -> tagged "con" [raw_term x; raw_term y]
   | Kernel.BVar _ -> .
 
@@ -113,8 +112,8 @@ let rec read_hm_type (t : Kernel.runtime_term) =
   match t with
   | Kernel.LVar v -> Some (variable "logic" v)
   | Kernel.EVar v -> Some (variable "eigen" v)
-  | Kernel.Cst c when c = int_tag -> Some (atom "int")
-  | Kernel.Cst c when c = bool_tag -> Some (atom "bool")
+  | Kernel.Cst c when c = int_tag -> Some (Atom "int")
+  | Kernel.Cst c when c = bool_tag -> Some (Atom "bool")
   | Kernel.Con (Kernel.Cst c, Kernel.Con (x, y))
       when c = arrow_tag || c = pair_tag ->
       (match read_hm_type x, read_hm_type y with
@@ -134,7 +133,7 @@ let print_hm_type t =
 let dispatch run_hm = function
   | List [Atom "w"; e] ->
       (match Kernel.hm_w_infer [] (expression e) with
-       | None -> atom "none"
+       | None -> Atom "none"
        | Some t -> tagged "ok" [write_w_type t])
   | List [Atom "hm"; Atom fuel; e] ->
       (match run_hm with
@@ -150,7 +149,7 @@ let serve run_hm =
   let render line =
     let reply =
       try dispatch run_hm (parse line)
-      with Input_error reason -> tagged "error" [atom reason]
+      with Input_error reason -> tagged "error" [Atom reason]
     in
     let buf = Buffer.create 128 in
     write buf reply;

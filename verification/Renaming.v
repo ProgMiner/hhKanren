@@ -156,16 +156,10 @@ Qed.
 
 (** Переименование имён eigen-переменных не затрагивает логические и связанные
     переменные; оно определено для произвольного типа связанного имени. *)
-Fixpoint rename_full_term {B} (f : variable -> variable) (t : term B)
-    : term B :=
-  match t with
-  | LVar x => LVar x
-  | EVar x => EVar (f x)
-  | BVar x => BVar x
-  | Cst c => Cst c
-  | Con a b => Con (rename_full_term f a)
-                   (rename_full_term f b)
-  end.
+Notation rename_full_term f :=
+  (term_fold (fun x => LVar x) (fun x => EVar (f x))
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Инъективность переименования имён переносится на термы любого типа [B].
     Индукция сравнивает конструкторы; в случае eigen-переменной применяется
@@ -313,15 +307,10 @@ Proof.
 Qed.
 
 (** Переименование одинаково обрабатывает оба свободных пространства имён. *)
-Fixpoint search_rename_term {B} (f : variable -> variable) (t : term B)
-    : term B :=
-  match t with
-  | LVar x => LVar (f x)
-  | EVar x => EVar (f x)
-  | BVar x => BVar x
-  | Cst c => Cst c
-  | Con a b => Con (search_rename_term f a) (search_rename_term f b)
-  end.
+Notation search_rename_term f :=
+  (term_fold (fun x => LVar (f x)) (fun x => EVar (f x))
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Инъективность имён сохраняет синтаксическое различие термов; связанные
     имена не переименовываются и не требуют разрешимого равенства. *)

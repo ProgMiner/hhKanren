@@ -271,7 +271,7 @@ Qed.
 (** Runtime-проверка совпадает с проверкой формульного терма. *)
 Lemma runtime_formula_wf : forall n level (t : runtime_term),
   PureFormulas.formula_term_wf n level t <->
-  PureFormulas.runtime_wf n level t.
+  Terms.proof_term n level t.
 Proof.
   intros n level t; induction t as [x|x|b|c|a IHa b IHb];
     simpl.

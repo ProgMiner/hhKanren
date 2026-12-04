@@ -51,7 +51,7 @@ Lemma hm_decl_mono_frame_support :
 Proof.
   intros names renamed mu key t Agree.
   cbn [hm_decl_scheme_frame mono RD.close_many binding_fact
-    SG.symbolic_clause_support SG.symbolic_term_support].
+      RuleSupport.clause_support_by Terms.term_fold].
   change (SG.symbolic_term_support mu closed_environment
     (lift_runtime (encode_type names t)) = map renamed (type_fv t)).
   rewrite symbolic_term_support_instantiated, instantiate_lift_runtime.

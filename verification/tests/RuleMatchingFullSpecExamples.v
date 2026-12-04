@@ -1,4 +1,4 @@
-From Stdlib Require Import List.
+From Stdlib Require Import List Logic.Eqdep_dec.
 Import ListNotations.
 Require Import Terms Store Rule.RuleFormulas
   Rule.MatchingSyntax.RuleMatchingSyntax
@@ -122,8 +122,8 @@ Print Assumptions Spec.match_term_full_complete_with_binders.
 Print Assumptions Spec.match_term_full_exact_new_domain.
 Print Assumptions Spec.pair_domain.
 Print Assumptions Spec.pair_sound_after_extension.
-Print Assumptions Spec.nat_path_unique.
-Print Assumptions Spec.nat_index_pair_inj.
+Print Assumptions UIP_dec.
+Print Assumptions inj_pair2_eq_dec.
 Print Assumptions Spec.shape_transforms.
 Print Assumptions Spec.build_shape_complete.
 Print Assumptions Spec.solutions_build_pairs.

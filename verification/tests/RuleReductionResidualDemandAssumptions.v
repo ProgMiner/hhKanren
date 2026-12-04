@@ -1,6 +1,7 @@
 Require Import tests.RuleReductionDemandResidual.
+Require Terms.
 
-Print Assumptions residual_member_max.
+Print Assumptions Utils.finite_nat_max_member.
 Print Assumptions residual_restrict_agree.
 Print Assumptions residual_finite_restrict_wf.
 Print Assumptions residual_restrict_goal.
@@ -11,8 +12,8 @@ Print Assumptions residual_restrict_context_supported.
 Print Assumptions residual_restrict_environment_wf.
 Print Assumptions residual_restrict_context_wf.
 Print Assumptions residual_finite_bounded_uniform.
-Print Assumptions residual_rectangle_member.
-Print Assumptions residual_runtime_support_rectangle.
+Print Assumptions Terms.variable_rectangle_member.
+Print Assumptions Terms.runtime_support_rectangle.
 Print Assumptions residual_sequent_support_covers.
 Print Assumptions residual_scoped_bounded_uniform.
 Print Assumptions residual_raise_bounded_back.

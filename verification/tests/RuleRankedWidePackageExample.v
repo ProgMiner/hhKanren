@@ -9,26 +9,18 @@ Require Import Terms Store Streams Substitution.Substitution
   tests.RuleSearchCompletenessWide
   Rule.Derived.RuleDerivedTelescope.
 Require Import Rule.Preparation.RulePreparationSymbolic.
+Require Import tests.RuleTestTraversals.
+Require TermBinders.
+
+Local Notation hm_matching_weaken :=
+  (TermBinders.guard_rename_term Some) (only parsing).
 
 Module RF := RuleFormulas.
-
-(** Пара и стрелка кодируются одним конструктором термов. *)
-Definition pkg_pair {B} (x y : term B) : term B := Con x y.
 
 (** Предикаты различаются номерами, а аргументы произвольной арности
     представлены вложенными парами. *)
 Definition pkg_offer {B} (c h : term B) : RF.goal B :=
-  RF.GAtom 0 (pkg_pair c h).
-
-(** Поднятие внешних имён через один локальный квантор. *)
-Fixpoint pkg_lift {B} (t : term B) : term (option B) :=
-  match t with
-  | LVar x => LVar x
-  | EVar x => EVar x
-  | BVar x => BVar (Some x)
-  | Cst x => Cst x
-  | Con a b => Con (pkg_lift a) (pkg_lift b)
-  end.
+  RF.GAtom 0 (Con c h).
 
 (** Произведение факта и правила использует одно и то же имя носителя.
     Внутренний [None] обозначает тип, а [Some None] — носитель. *)
@@ -36,29 +28,29 @@ Definition pkg_package {B} (c h : term B) : RF.clause B :=
   RF.DAnd
     (RF.DForall
       (RF.DAtom 1
-        (pkg_pair (pkg_pair (pkg_lift c) (pkg_lift h))
-          (pkg_pair (BVar None) (BVar None)))))
+        (Con (Con (hm_matching_weaken c) (hm_matching_weaken h))
+          (Con (BVar None) (BVar None)))))
     (RF.DForall
       (RF.DImplies
         (RF.GAnd
           (RF.GAtom 1
-            (pkg_pair (pkg_pair (pkg_lift c) (pkg_lift h))
-              (pkg_pair (BVar None) (BVar None))))
+            (Con (Con (hm_matching_weaken c) (hm_matching_weaken h))
+              (Con (BVar None) (BVar None))))
           (RF.GAtom 3 (BVar None)))
-        2 (pkg_pair (pkg_lift c) (BVar None)))).
+        2 (Con (hm_matching_weaken c) (BVar None)))).
 
 (** В исходной ветви требуются два конкретных факта. *)
 Definition pkg_fast {B} (c : term B) : RF.goal B :=
   RF.GAnd
-    (RF.GAtom 1 (pkg_pair (pkg_pair c (pkg_pair c (Cst 2)))
-      (pkg_pair (Cst 2) (Cst 2))))
-    (RF.GAtom 1 (pkg_pair (pkg_pair c (pkg_pair c (Cst 3)))
-      (pkg_pair (Cst 3) (Cst 3)))).
+    (RF.GAtom 1 (Con (Con c (Con c (Cst 2)))
+      (Con (Cst 2) (Cst 2))))
+    (RF.GAtom 1 (Con (Con c (Con c (Cst 3)))
+      (Con (Cst 3) (Cst 3)))).
 
 (** Публичная ветвь использует выведенное правило и оба допустимых типа. *)
 Definition pkg_public {B} (c : term B) : RF.goal B :=
-  RF.GAnd (RF.GAtom 2 (pkg_pair c (Cst 2)))
-    (RF.GAtom 2 (pkg_pair c (Cst 3))).
+  RF.GAnd (RF.GAtom 2 (Con c (Cst 2)))
+    (RF.GAtom 2 (Con c (Cst 3))).
 
 (** Внешние логические переменные не связаны квантором правила. *)
 Definition pkg_rule : RF.goal Empty_set :=
@@ -83,7 +75,7 @@ Definition pkg_producer (c : nat) : RF.closure :=
      RF.closure_clause := RF.DForall
        (RF.DImplies
          (RF.GAnd (RF.GAtom 3 (Cst 2)) (RF.GAtom 3 (Cst 3)))
-         0 (pkg_pair (Cst c) (BVar None)));
+         0 (Con (Cst c) (BVar None)));
      RF.closure_env := closed_environment |}.
 
 (** Исходная программа содержит оба типа и оба производителя. *)
@@ -102,7 +94,7 @@ Example pkg_prepare_identity :
     pkg_package (LVar (0, 0)) (LVar (2, 0)),
     StoreImpl.set (2, 0) (LVar (1, 0)) StoreImpl.empty).
 Proof.
-  unfold symbolic_prepare, pkg_offer, pkg_pair, pkg_package.
+  unfold symbolic_prepare, pkg_offer, pkg_package.
   cbn. rewrite StoreImpl.lookup_empty. reflexivity.
 Qed.
 
@@ -132,7 +124,7 @@ Example pkg_prepare_noncanonical :
     pkg_offer (LVar (0, 0)) (LVar (2, 0)),
     pkg_package (LVar (0, 0)) (LVar (2, 0)), StoreImpl.empty).
 Proof.
-  unfold symbolic_prepare, pkg_offer, pkg_pair, pkg_package,
+  unfold symbolic_prepare, pkg_offer, pkg_package,
     pkg_noncanonical.
   cbn. reflexivity.
 Qed.
@@ -176,7 +168,7 @@ Example pkg_noncanonical_derived :
     (pkg_package (Cst 0) (Cst 9)).
 Proof.
   unfold RulePreparationSymbolicGeneralization.symbolic_derived, pkg_theta,
-    pkg_offer, pkg_pair, pkg_package.
+    pkg_offer, pkg_package.
   cbn. repeat rewrite StoreImpl.lookup_empty. reflexivity.
 Qed.
 
@@ -255,7 +247,7 @@ Print Assumptions pkg_open_test_rank_zero.
 
 (** Поднятие runtime-терма не вводит связанных имён. *)
 Lemma pkg_lift_runtime : forall B (t : runtime_term),
-  pkg_lift (lift_runtime (B := B) t) = lift_runtime t.
+  hm_matching_weaken (lift_runtime (B := B) t) = lift_runtime t.
 Proof.
   intros B t. induction t as [x|x|x|x|a IHa b IHb]; simpl;
     try reflexivity; try contradiction. now rewrite IHa, IHb.
@@ -273,7 +265,7 @@ Proof.
   intros rho c h. unfold pkg_package.
   rewrite !pkg_lift_runtime.
   cbn [RuleTranslation.translate_clause RuleTranslation.translate_goal
-    solution_clause solution_goal solution_term pkg_pair].
+    solution_clause solution_goal solution_term].
   rewrite !RuleReductionSyntacticMatchTransport.solution_term_lift_runtime.
   reflexivity.
 Qed.
@@ -331,7 +323,7 @@ Proof.
   intros rho c h. unfold pkg_package.
   rewrite !pkg_lift_runtime.
   cbn [marked_translate_clause marked_translate_goal
-    marked_solution_clause marked_solution_goal solution_term pkg_pair].
+    marked_solution_clause marked_solution_goal solution_term].
   rewrite !RuleReductionSyntacticMatchTransport.solution_term_lift_runtime.
   reflexivity.
 Qed.
@@ -456,7 +448,7 @@ Proof.
   exists 12. simpl. apply RU_or_r.
   apply (RU_and 10 0 0 bound level ctx Empty_set closed_environment false).
   all: eapply RU_atom with (c := pkg_one_closed rho c); [exact Pack|].
-  all: unfold pkg_one_closed, pkg_package, pkg_pair; cbn.
+  all: unfold pkg_one_closed, pkg_package; cbn.
   all: eapply RUB_forall with (witness := Cst 4);
     [split; [intros i I; contradiction|exact I]|].
   all: apply RUB_and_r.
@@ -465,7 +457,7 @@ Proof.
   all: eapply RUB_rule; [reflexivity|].
   all: eapply (RU_and 4 0 0 bound level ctx _ _ false).
   all: try (eapply RU_atom with (c := pkg_one_closed rho c);
-    [exact Pack|]; unfold pkg_one_closed, pkg_package, pkg_pair; cbn;
+    [exact Pack|]; unfold pkg_one_closed, pkg_package; cbn;
     eapply RUB_forall with (witness := Cst 4);
     [split; [intros i I; contradiction|exact I]|];
     apply RUB_and_l; eapply RUB_forall with (witness := Cst _);
@@ -507,7 +499,7 @@ Proof.
   exists 12. simpl. apply RU_or_r.
   apply (RU_and 10 0 0 bound level ctx Empty_set closed_environment false).
   all: eapply RU_atom with (c := pkg_mixed_closed rho c); [exact Pack|].
-  all: unfold pkg_mixed_closed, pkg_package, pkg_pair; cbn.
+  all: unfold pkg_mixed_closed, pkg_package; cbn.
   all: eapply RUB_forall with (witness := Cst 4);
     [split; [intros i I; contradiction|exact I]|].
   all: apply RUB_and_r.
@@ -516,7 +508,7 @@ Proof.
   all: eapply RUB_rule; [reflexivity|].
   all: eapply (RU_and 4 0 0 bound level ctx _ _ false).
   all: try (eapply RU_atom with (c := pkg_mixed_closed rho c);
-    [exact Pack|]; unfold pkg_mixed_closed, pkg_package, pkg_pair; cbn;
+    [exact Pack|]; unfold pkg_mixed_closed, pkg_package; cbn;
     eapply RUB_forall with (witness := Cst 4);
     [split; [intros i I; contradiction|exact I]|];
     apply RUB_and_l; eapply RUB_forall with (witness := Cst _);
@@ -615,7 +607,8 @@ Print Assumptions pkg_open_fact_back.
     от значения нового связанного имени. *)
 Lemma pkg_instantiate_lift :
   forall B (t : term B) (env : environment B) w,
-  instantiate (extend_environment w env) (pkg_lift t) = instantiate env t.
+  instantiate (extend_environment w env) (hm_matching_weaken t) =
+  instantiate env t.
 Proof.
   intros B t. induction t; intros env w; simpl; try reflexivity.
   now rewrite IHt1, IHt2.
@@ -668,10 +661,11 @@ Print Assumptions pkg_env_public_rank_zero.
 
 (** Закрытие имени коммутирует с подъёмом терма через внутренний квантор. *)
 Lemma pkg_close_lift :
-  forall B (t : term B) x sh ms,
-  RulePreparationDerive.closeTerm x (RulePreparationDerive.shLift sh)
-    (RulePreparationDerive.ms_lift ms) (pkg_lift t) =
-  pkg_lift (RulePreparationDerive.closeTerm x sh ms t).
+  forall B (t : term B) x (sh : B -> option B)
+    (ms : RulePreparationDerive.mstream B),
+  RulePreparationDerive.closeTerm x (option_map sh)
+    (RulePreparationDerive.ms_lift ms) (hm_matching_weaken t) =
+  hm_matching_weaken (RulePreparationDerive.closeTerm x sh ms t).
 Proof.
   intros B t. induction t; intros x sh ms; simpl; try reflexivity.
   - destruct (variable_eq_dec v x); reflexivity.
@@ -681,11 +675,12 @@ Qed.
 (** Закрытие сохраняет парную структуру Package и преобразует носитель
     одинаково в обеих компонентах. *)
 Lemma pkg_close_package :
-  forall B (h : term B) c x sh ms,
+  forall B (h : term B) c x (sh : B -> option B)
+    (ms : RulePreparationDerive.mstream B),
   RulePreparationDerive.closeCen x sh ms (pkg_package (Cst c) h) =
   pkg_package (Cst c) (RulePreparationDerive.closeTerm x sh ms h).
 Proof.
-  intros. unfold pkg_package, pkg_pair. simpl.
+  intros. unfold pkg_package. simpl.
   now rewrite !pkg_close_lift.
 Qed.
 
@@ -727,7 +722,8 @@ Print Assumptions pkg_shape_close_many.
 (** Логическая подстановка коммутирует с подъёмом связанных имён. *)
 Lemma pkg_solution_lift :
   forall B (t : term B) rho,
-  solution_term rho (pkg_lift t) = pkg_lift (solution_term rho t).
+  solution_term rho (hm_matching_weaken t) =
+  hm_matching_weaken (solution_term rho t).
 Proof.
   intros B t. induction t; intros rho; simpl; try reflexivity.
   - symmetry. apply pkg_lift_runtime.
@@ -741,7 +737,7 @@ Lemma pkg_marked_solution_general :
     (marked_translate_clause (pkg_package (Cst c) h)) =
   marked_translate_clause (pkg_package (Cst c) (solution_term rho h)).
 Proof.
-  intros. unfold pkg_package, pkg_pair. simpl.
+  intros. unfold pkg_package. simpl.
   now rewrite !pkg_solution_lift.
 Qed.
 
@@ -931,7 +927,7 @@ Lemma pkg_sigma_package :
   RulePreparationDerive.sigma_subst_clause rho (pkg_package c h) =
   pkg_package (solution_term rho c) (solution_term rho h).
 Proof.
-  intros. unfold pkg_package, pkg_pair. simpl.
+  intros. unfold pkg_package. simpl.
   now rewrite !pkg_solution_lift.
 Qed.
 
@@ -1064,7 +1060,7 @@ Qed.
 Lemma pkg_rule_old_bound : forall old level,
   RF.goal_wf old level pkg_rule -> 2 <= old.
 Proof.
-  intros old level W. unfold pkg_rule, pkg_offer, pkg_pair in W.
+  intros old level W. unfold pkg_rule, pkg_offer in W.
   simpl in W. intuition lia.
 Qed.
 
@@ -1752,19 +1748,10 @@ Qed.
 
 Print Assumptions pkg_pure_offer_back.
 
-(** Головы чистой программной формулы в том же порядке, что и в
-    расширенном синтаксисе. *)
-Fixpoint pkg_pure_heads {B} (d : PureFormulas.clause B) : list nat :=
-  match d with
-  | PureFormulas.DAtom p _ | PureFormulas.DImplies _ p _ => [p]
-  | PureFormulas.DForall body => pkg_pure_heads body
-  | PureFormulas.DAnd a b => pkg_pure_heads a ++ pkg_pure_heads b
-  end.
-
 (** Перевод и подстановка не изменяют множество возможных голов. *)
 Lemma pkg_pure_heads_translation :
   forall B (d : RF.clause B) rho,
-  pkg_pure_heads (solution_clause rho (RuleTranslation.translate_clause d)) =
+  test_pure_heads (solution_clause rho (RuleTranslation.translate_clause d)) =
     pkg_heads d.
 Proof.
   fix IH 2. intros B d rho. destruct d; simpl; try reflexivity.
@@ -1772,17 +1759,8 @@ Proof.
   - now rewrite !IH.
 Qed.
 
-(** Обратная цепочка выбирает один из предикатов программной формулы. *)
-Lemma pkg_pure_back_head :
-  forall bound level ctx B (env : environment B) d p t,
-  uniform_back bound level ctx B env d p t -> In p (pkg_pure_heads d).
-Proof.
-  intros bound level ctx B env d p t Back.
-  induction Back; simpl; auto using in_or_app.
-Qed.
-
 Print Assumptions pkg_pure_heads_translation.
-Print Assumptions pkg_pure_back_head.
+Print Assumptions test_uniform_back_head.
 
 (** Произвольный вывод запроса в контексте достижимых формул выбирает
     красный или синий тег и предъявляет обратные цепочки обоих атомов OK.
@@ -1823,7 +1801,7 @@ Proof.
   unfold solution_closure, RuleTranslationContext.translate_closure in Back.
   simpl in Back.
   rewrite !instantiate_lift_runtime in Back.
-  pose proof (pkg_pure_back_head _ _ _ _ _ _ _ _ Back) as Head.
+  pose proof (test_uniform_back_head _ _ _ _ _ _ _ _ Back) as Head.
   rewrite pkg_pure_heads_translation in Head.
   destruct (pkg_reachable_offer_ok_source _ _ (Reach source Member)
     (or_introl Head)) as [_ Policy].
@@ -1941,7 +1919,7 @@ Proof.
   destruct source as [B d env]. simpl in *.
   unfold solution_closure, RuleTranslationContext.translate_closure in Back.
   simpl in Back.
-  pose proof (pkg_pure_back_head _ _ _ _ _ _ _ _ Back) as Head.
+  pose proof (test_uniform_back_head _ _ _ _ _ _ _ _ Back) as Head.
   rewrite pkg_pure_heads_translation in Head.
   destruct (pkg_reachable_ok_exact B d (Reach _ Member) Head) as [Eq|Eq];
     subst d; pose proof (pkg_pure_fact_observation _ _ _ _ _ _ _ _ Back) as Obs;
@@ -2124,7 +2102,7 @@ Proof.
     (solution_environment residual (solution_environment theta closed_environment)))
     as [height Test].
   exists height. fold out.
-  cbn [marked_translate_goal marked_solution_goal pkg_fast pkg_public pkg_pair
+  cbn [marked_translate_goal marked_solution_goal pkg_fast pkg_public
     solution_term]. now rewrite Color.
 Qed.
 
@@ -2216,9 +2194,9 @@ Lemma pkg_prepare_empty_env :
     (pkg_package (LVar (0, 0)) (BVar None)).
 Proof.
   intros. unfold symbolic_prepare, symbolic_fresh.
-  cbn [pkg_offer pkg_pair RuleInstantiation.open_telescope_goal
+  cbn [pkg_offer RuleInstantiation.open_layers
     RuleInstantiation.open_goal RuleInstantiation.rename_open_goal
-    RuleInstantiation.rename_open_term
+     Terms.term_fold
     RulePreparation.close_goal RulePreparationDerive.sigma_subst_goal].
   reflexivity.
 Qed.
@@ -2247,10 +2225,9 @@ Proof.
   destruct (pkg_prepare_opened old level initial vs a d matching Prep)
     as [V [A D]]. subst vs a d.
   unfold RulePreparationSymbolicGeneralization.symbolic_derived.
-  cbn [RulePreparationSymbolicGeneralization.symbolic_goal_support
-    RulePreparationSymbolicGeneralization.symbolic_clause_support
-    RulePreparationSymbolicGeneralization.symbolic_term_support pkg_offer pkg_package
-    pkg_pair pkg_lift].
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+      pkg_offer pkg_package
+    Terms.term_fold].
   reflexivity.
 Qed.
 
@@ -2567,17 +2544,18 @@ Proof.
   { eapply normal_ids_below; [apply normal_form_correct|exact Below|].
     unfold ids_below. simpl. intros i [E|[]]. subst i. exact Old. }
   unfold RulePreparation.prepare, RulePreparation.match_closed_goals.
-  cbn [RulePreparation.allocate_fresh RuleInstantiation.open_telescope_goal
-    RuleInstantiation.open_telescope_clause RuleInstantiation.open_goal
+  cbn [RulePreparation.allocate_fresh RuleInstantiation.open_layers
+     RuleInstantiation.open_goal
     RuleInstantiation.open_clause RuleInstantiation.rename_open_goal
-    RuleInstantiation.rename_open_clause RuleInstantiation.rename_open_term
-    pkg_offer pkg_pair RulePreparation.close_goal
+     RuleInstantiation.rename_open_clause Terms.term_fold
+    pkg_offer RulePreparation.close_goal
     RulePreparation.subst_binders_goal RulePreparation.subst_binders_clause
-    RulePreparation.subst_binders_term RulePreparation.norm_goal
-    RulePreparation.norm_clause RulePreparation.norm_term RulePreparation.norm_var].
+      RuleInstantiation.sigma_subst_goal
+     RuleInstantiation.sigma_subst_clause Terms.solution_term
+     normal_substitution].
   cbv beta iota zeta delta [fst snd hd map lift_runtime
-    RulePreparation.subst_binders_term RulePreparation.norm_term
-    RulePreparation.norm_var].
+      Terms.term_fold Terms.solution_term
+    normal_substitution].
   rewrite (pkg_normal_fresh _ Sn _ Fresh).
   unfold RuleMatchingSyntax.match_goal_full, RuleMatchingSyntax.build_gpair,
     RuleMatchingSyntax.match_gpair, RuleMatchingSyntax.env_opening.
@@ -2729,18 +2707,15 @@ Example pkg_red_derived_without_anchor :
     (pkg_package (Cst 0) (LVar (1, 0))).
 Proof.
   unfold RulePreparationSymbolicGeneralization.symbolic_derived.
-  cbn [RulePreparationSymbolicGeneralization.symbolic_goal_support
-    RulePreparationSymbolicGeneralization.symbolic_clause_support
-    RulePreparationSymbolicGeneralization.symbolic_context_support
-    RulePreparationSymbolicGeneralization.symbolic_term_support
-    pkg_offer pkg_package pkg_pair pkg_program pkg_ok pkg_producer
-    pkg_lift pkg_red_open].
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+     RulePreparationSymbolicGeneralization.symbolic_context_support
+    pkg_offer pkg_package pkg_program pkg_ok pkg_producer
+    Terms.term_fold pkg_red_open].
   cbv [pkg_red_open].
   cbn [RulePreparationSymbolicGeneralization.symbolic_context_support
-    RulePreparationSymbolicGeneralization.symbolic_clause_support
-    RulePreparationSymbolicGeneralization.symbolic_goal_support
-    RulePreparationSymbolicGeneralization.symbolic_term_support pkg_program pkg_ok
-    pkg_producer pkg_pair pkg_lift pkg_package
+     RuleSupport.clause_support_by RuleSupport.goal_support_by
+      pkg_program pkg_ok
+    pkg_producer Terms.term_fold pkg_package
     RulePreparationDerive.sigma_subst_clause solution_term].
   repeat rewrite StoreImpl.lookup_set_eq.
   repeat rewrite StoreImpl.lookup_set_neq by discriminate.
@@ -2764,18 +2739,15 @@ Example pkg_red_derived_with_anchor :
   pkg_package (Cst 0) (LVar (1, 0)).
 Proof.
   unfold RulePreparationSymbolicGeneralization.symbolic_derived.
-  cbn [RulePreparationSymbolicGeneralization.symbolic_goal_support
-    RulePreparationSymbolicGeneralization.symbolic_clause_support
-    RulePreparationSymbolicGeneralization.symbolic_context_support
-    RulePreparationSymbolicGeneralization.symbolic_term_support
-    pkg_offer pkg_package pkg_pair pkg_program pkg_ok pkg_producer
-    pkg_anchor_closure pkg_lift pkg_red_open].
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+     RulePreparationSymbolicGeneralization.symbolic_context_support
+    pkg_offer pkg_package pkg_program pkg_ok pkg_producer
+    pkg_anchor_closure Terms.term_fold pkg_red_open].
   cbv [pkg_red_open].
   cbn [RulePreparationSymbolicGeneralization.symbolic_context_support
-    RulePreparationSymbolicGeneralization.symbolic_clause_support
-    RulePreparationSymbolicGeneralization.symbolic_goal_support
-    RulePreparationSymbolicGeneralization.symbolic_term_support pkg_anchor_closure
-    pkg_program pkg_ok pkg_producer pkg_pair pkg_lift pkg_package
+     RuleSupport.clause_support_by RuleSupport.goal_support_by
+      pkg_anchor_closure
+    pkg_program pkg_ok pkg_producer Terms.term_fold pkg_package
     RulePreparationDerive.sigma_subst_clause solution_term].
   repeat rewrite StoreImpl.lookup_set_eq.
   repeat rewrite StoreImpl.lookup_set_neq by discriminate.
@@ -2926,7 +2898,7 @@ Lemma pkg_initial_safe_tree :
 Proof.
   unfold pkg_safe_tree, pkg_safe_context, pkg_safe_clause, pkg_safe_goal,
     pkg_program, pkg_ok, pkg_producer, pkg_root, pkg_rule, pkg_offer,
-    pkg_package, pkg_fast, pkg_public, pkg_pair.
+    pkg_package, pkg_fast, pkg_public.
   simpl. repeat constructor.
 Qed.
 
@@ -3075,13 +3047,13 @@ Proof.
   - split.
     + unfold RF.context_wf, pkg_program.
       repeat (constructor;
-        [unfold RF.closure_wf, pkg_ok, pkg_producer, pkg_pair;
+        [unfold RF.closure_wf, pkg_ok, pkg_producer;
          simpl; split; [intros []|]; simpl; tauto|]).
       constructor.
     + split.
       * intros [].
       * unfold pkg_root, pkg_rule, pkg_offer, pkg_package, pkg_fast,
-          pkg_public, pkg_pair, pkg_initial_state.
+          pkg_public, pkg_initial_state.
         simpl. intuition lia.
 Qed.
 
@@ -3218,10 +3190,10 @@ Proof.
   simpl. apply U_and.
   all: eapply U_atom with (c := pkg_pure_law rho); [exact Law|].
   all: unfold pkg_pure_law, RuleTranslation.law,
-    RuleTranslation.guard_close, pkg_offer, pkg_package, pkg_pair in *.
+    RuleTranslation.guard_close, pkg_offer, pkg_package in *.
   all: cbn [RuleTranslation.translate_goal RuleTranslation.translate_clause
-    RuleGuard.pure_guard RuleGuard.guard_rename_goal RuleGuard.guard_rename_term
-    solution_clause solution_goal solution_term pkg_lift].
+    RuleGuard.pure_guard RuleGuard.guard_rename_goal Terms.term_fold
+    solution_clause solution_goal solution_term].
   all: rewrite Color; simpl.
   all: eapply UB_forall with (witness := Con (Cst c) (Cst _)).
   1,3: split; [intros i I; contradiction|simpl; auto].
@@ -3247,7 +3219,7 @@ Lemma pkg_uniform_rule_from_program :
     (solution_goal rho (RuleTranslation.translate_goal pkg_rule)).
 Proof.
   intros rho c z bound level ctx Color Z W Prod Ok2 Ok3.
-  cbn [pkg_rule RuleTranslation.translate_goal solution_goal pkg_offer pkg_pair
+  cbn [pkg_rule RuleTranslation.translate_goal solution_goal pkg_offer
     solution_term]. rewrite Color, Z. simpl.
   apply U_and.
   - eapply pkg_uniform_offer_from_program; eassumption.
@@ -3261,7 +3233,7 @@ Proof.
       (RuleTranslation.translate_goal (pkg_fast (LVar (0, 0)))))
       with (RuleTranslation.translate_goal (@pkg_fast Empty_set (Cst c))).
     2: { cbn [pkg_fast RuleTranslation.translate_goal solution_goal
-           solution_term pkg_pair]. now rewrite Color. }
+           solution_term]. now rewrite Color. }
     eapply pkg_uniform_fast_from_law with (rho := rho).
     + exact Color.
     + now left.

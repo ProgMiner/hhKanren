@@ -78,18 +78,19 @@ Lemma derived_example_prepare :
 Proof.
   unfold RP.prepare, derived_example_initial, derived_example_answer.
   cbn [RP.allocate_fresh fst snd map
-    RuleInstantiation.open_telescope_goal
-    RuleInstantiation.open_telescope_clause
+    RuleInstantiation.open_layers
     RuleInstantiation.rename_open_goal RuleInstantiation.rename_open_clause
-    RuleInstantiation.rename_open_term].
+     Terms.term_fold].
   cbn [RuleInstantiation.open_goal RuleInstantiation.open_clause
     RuleInstantiation.rename_open_goal RuleInstantiation.rename_open_clause
-    RuleInstantiation.rename_open_term hd next_id store].
+     Terms.term_fold hd next_id store].
   unfold RP.match_closed_goals.
-  cbn [RP.close_goal RP.subst_binders_goal RP.subst_binders_term RP.norm_goal
-    RP.norm_term RP.norm_var].
-  cbn [lift_runtime RP.subst_binders_term RP.norm_term RP.norm_var].
-  unfold RP.norm_var.
+    cbn [RP.close_goal RP.subst_binders_goal Terms.term_fold
+     RuleInstantiation.sigma_subst_goal Terms.solution_term
+     normal_substitution].
+    cbn [lift_runtime Terms.term_fold Terms.solution_term
+     normal_substitution].
+  unfold normal_substitution.
   rewrite !derived_example_normal_form.
   unfold RuleMatchingSyntax.match_goal_full.
   cbn [lift_runtime RuleMatchingSyntax.build_gpair].
@@ -113,20 +114,21 @@ Proof.
   unfold RD.derive_ctx, RD.derive, store_lookup_instance,
     RD.context_free_support,
     derived_example_context, derived_example_answer.
-  cbn [flat_map store RD.goal_free_norm RD.clause_free_norm RD.term_free_norm].
+   cbn [flat_map store RuleSupport.goal_support_by RuleSupport.clause_support_by
+      Terms.term_fold].
   rewrite !derived_example_normal_form.
-  cbn [term_logical_support RD.list_minus filter nodup app].
+  cbn [term_fold Utils.list_minus filter nodup app].
   rewrite StoreImpl.lookup_set_eq.
-  cbn [RD.sigma_subst_clause solution_term RP.norm_clause RP.norm_term].
+   cbn [RD.sigma_subst_clause Terms.solution_term].
   rewrite StoreImpl.lookup_set_eq.
   unfold RD.closure_free_support.
   cbn [RF.closure_env RF.closure_clause].
-  cbn [RD.clause_free_norm RD.term_free_norm].
+    cbn [RuleSupport.clause_support_by Terms.term_fold].
   rewrite !derived_example_normal_form.
-  cbn [term_logical_support RD.list_minus filter nodup app
+  cbn [term_fold Utils.list_minus filter nodup app
     variable_eq_dec in_dec].
-  cbn [RD.close_many RP.norm_term lift_runtime].
-  unfold RP.norm_var. rewrite derived_example_normal_form. reflexivity.
+   cbn [RD.close_many Terms.solution_term lift_runtime].
+  unfold normal_substitution. rewrite derived_example_normal_form. reflexivity.
 Qed.
 
 (** Чистый образ закона [forall x. 0(x) => 1(x)]. *)
@@ -187,7 +189,7 @@ Proof.
       (DForall (DImplies (GAtom 0 (BVar None)) 1 (BVar None))) 1
       (instantiate e t)).
     eapply UB_forall with (witness := LVar (0, 0)).
-    + unfold runtime_wf, proof_term, ids_below. simpl.
+    + unfold proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; lia|lia].
     + eapply UB_rule.
       * simpl. exact E.
@@ -245,7 +247,7 @@ Proof.
         end e).
     { intros. destruct H0; simpl; auto. }
     pose proof (Obs _ _ _ _ _ _ _ _ B) as E. simpl in E. subst w.
-    unfold runtime_wf, proof_term, ids_below in W. simpl in W.
+    unfold proof_term, ids_below in W. simpl in W.
     destruct W as [W _]. specialize (W 0 (or_introl eq_refl)). lia.
   - change (uniform_back 0 0 [derived_example_law; derived_example_fact]
       Empty_set closed_environment (DAtom 0 (LVar (0, 0))) 1

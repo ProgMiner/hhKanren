@@ -53,7 +53,7 @@ Fixpoint hm_saved_goal {B} (names : list variable) (pending : option variable)
         hm_saved_goal (key :: names) None e alpha k
   | RF.GRule q n a d k => fun e =>
       exists key b typ, pending = Some key /\
-        d = binding_fact (BVar (hm_telescope_outer n b)) typ /\
+        d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ /\
         e b = EVar key /\ hm_saved_goal names None e alpha q /\
         hm_saved_goal (key :: names) None e alpha k
   | _ => fun _ => True
@@ -80,7 +80,8 @@ Qed.
 (** Поднятие внешнего имени через телескоп инъективно. *)
 Lemma hm_saved_telescope_outer_injective :
     forall n B (b c : B),
-    hm_telescope_outer n b = hm_telescope_outer n c -> b = c.
+    RuleFormulas.binders_outer n b = RuleFormulas.binders_outer n c ->
+    b = c.
 Proof.
   induction n as [|n IH]; intros B b c Equal; simpl in Equal.
   - exact Equal.

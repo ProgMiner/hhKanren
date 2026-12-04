@@ -11,12 +11,6 @@ Require Import Terms Substitution.Substitution Substitution.SubstitutionNormal
     результата запроса; сами по себе они не строят ни такого результата,
     ни направляющего выбора с требуемыми свойствами. *)
 
-(** Композиция допустимых подстановок сохраняет уровни eigen-переменных. *)
-Lemma guided_compose_scoped : forall outer inner,
-  scoped_instance outer -> scoped_instance inner ->
-  scoped_instance (compose_instance outer inner).
-Proof. intros; now apply scoped_instance_compose. Qed.
-
 (** Последовательная факторизация не требует ограниченности образов. *)
 Lemma guided_factor_compose : forall p rho pi mu delta gamma,
   symbolic_factor p rho pi delta ->
@@ -62,7 +56,7 @@ Proof.
   { now apply guided_compose_absorbs. }
   assert (H : symbolic_factor p rho mu (compose_instance delta gamma)).
   { eapply guided_factor_compose; eauto. }
-  split; [now apply guided_compose_scoped|].
+  split; [now apply scoped_instance_compose|].
   split; [exact H|].
   split; [exact B|]. eapply guided_factor_same_below; eauto.
 Qed.
@@ -75,12 +69,6 @@ Proof.
   rewrite (M x t L), instance_compose. reflexivity.
 Qed.
 
-(** Поглощение на переменных распространяется на любой runtime-терм. *)
-Lemma guided_absorbs_term : forall rho sigma,
-  instance_absorbs rho sigma ->
-  forall t, instance rho (instance sigma t) = instance rho t.
-Proof. exact instance_absorbs_term. Qed.
-
 (** Поглощение канонической подстановки эквивалентно модели исходного
     нормализуемого хранилища; равенство функций не используется. *)
 Lemma guided_normal_absorbs_iff : forall st (N : store_normalizes st) rho,
@@ -89,7 +77,7 @@ Proof.
   intros st N rho; split.
   - intros A x t L.
     rewrite <- (A x), (normal_substitution_is_model st N x t L).
-    now apply guided_absorbs_term.
+    now apply instance_absorbs_term.
   - intros M x.
     now apply SubstitutionNormal.model_absorbs_normal_substitution.
 Qed.

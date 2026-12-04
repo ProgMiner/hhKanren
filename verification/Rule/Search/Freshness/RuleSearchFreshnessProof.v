@@ -207,7 +207,7 @@ Proof.
     + intro b. destruct b as [b'|].
       * exact (B4 b').
       * intros v I O.
-        apply (runtime_support_occurs _ v) in O.
+        apply (Terms.runtime_support_occurs _ v) in O.
         cbn in O. destruct O as [Ew|[]]. subst v.
         specialize (B1 _ I). cbn in B1. lia.
     + cbn in B5. exact B5.
@@ -313,7 +313,7 @@ Proof.
     + intro b. destruct b as [b'|].
       * exact (B4 b').
       * intros v I O.
-        apply (runtime_support_occurs _ v) in O.
+        apply (Terms.runtime_support_occurs _ v) in O.
         cbn in O. destruct O as [Ew|[]]. subst v.
         specialize (B1 _ I). cbn in B1. lia.
     + exact B5.

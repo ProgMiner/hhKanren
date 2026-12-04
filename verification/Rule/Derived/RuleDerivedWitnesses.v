@@ -198,9 +198,9 @@ Lemma quantified_witness_assignment_wf : forall n l xs ws,
 Proof.
   intros n l xs; induction xs as [|y ys IH]; intros ws W x;
     destruct ws as [|w rest]; simpl.
-  - unfold runtime_wf, proof_term, ids_below. simpl. split; firstorder.
-  - unfold runtime_wf, proof_term, ids_below. simpl. split; firstorder.
-  - unfold runtime_wf, proof_term, ids_below. simpl. split; firstorder.
+  - unfold proof_term, ids_below. simpl. split; firstorder.
+  - unfold proof_term, ids_below. simpl. split; firstorder.
+  - unfold proof_term, ids_below. simpl. split; firstorder.
   - inversion W as [|? ? Ww Wr]; subst.
     destruct (variable_eq_dec x y); [exact Ww|].
     apply IH. exact Wr.
@@ -562,13 +562,13 @@ Lemma match_after_normal_formulas :
     store_absent vs s -> store_model mu s ->
     solution_goal mu
       (solution_goal (Matching.Matching.match_image vs sigma)
-        (RuleReductionSyntacticMatching.goal_map_norm s S g)) =
+         (solution_goal (normal_substitution s S) g)) =
     solution_goal mu (solution_goal (Matching.Matching.match_image vs sigma) g)) /\
   (forall B (d : clause B), forall s (S : store_normalizes s) vs sigma mu,
     store_absent vs s -> store_model mu s ->
     solution_clause mu
       (solution_clause (Matching.Matching.match_image vs sigma)
-        (RuleReductionSyntacticMatching.clause_map_norm s S d)) =
+         (solution_clause (normal_substitution s S) d)) =
     solution_clause mu
       (solution_clause (Matching.Matching.match_image vs sigma) d)).
 Proof.

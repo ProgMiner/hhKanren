@@ -374,7 +374,8 @@ Proof.
     cbn [hm_family_position_fresh hm_family_goal_fresh] in Fresh.
     destruct Fresh as [_ [_ [_ [b' [typ' [key' [Shape' [Key' Fresh]]]]]]]].
     rewrite Shape in Shape'. unfold binding_fact in Shape'.
-    assert (Outer : hm_telescope_outer n b = hm_telescope_outer n b')
+    assert (Outer :
+      RuleFormulas.binders_outer n b = RuleFormulas.binders_outer n b')
       by congruence.
     apply hm_saved_telescope_outer_injective in Outer. subst b'.
     rewrite Key in Key'. inversion Key'; subst key'.

@@ -149,7 +149,7 @@ Proof.
   destruct (proj2 (proj2 (proj2 Position)))
     as (b & typ & key & Shape & Key & Fresh).
   unfold hm_cover_let_binding, binding_fact, v2 in Shape.
-  cbn [hm_telescope_outer RuleFormulas.binders_outer] in Shape.
+  cbn [RuleFormulas.binders_outer] in Shape.
   pose proof (f_equal hm_complete_clause_binding_name Shape) as Name.
   cbn [hm_complete_clause_binding_name] in Name.
   inversion Name. subst b.

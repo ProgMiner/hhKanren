@@ -222,14 +222,10 @@ Proof.
   unfold hm_unify_runtime_subst, hm_unify_names. reflexivity.
 Qed.
 
-(** Конечная поддержка декларативной системы содержит свободные имена
-    обеих сторон каждого уравнения. *)
-Definition hm_unify_work_fv := hm_equations_fv.
-
 (** Любое имя стороны любого уравнения входит в общую поддержку системы. *)
 Lemma hm_unify_work_fv_member : forall work a b x,
   In (a, b) work -> In x (type_fv a) \/ In x (type_fv b) ->
-  In x (hm_unify_work_fv work).
+  In x (hm_equations_fv work).
 Proof.
   intros work a b x Equation Side.
   apply (hm_equations_fv_member work a b Equation), in_or_app, Side.
@@ -251,7 +247,7 @@ Theorem hm_unify_finite_principal :
       work) ->
   exists bound principal,
     initial <= bound /\
-    (forall x, In x (hm_unify_work_fv work) -> x < bound) /\
+    (forall x, In x (hm_equations_fv work) -> x < bound) /\
     Forall (fun ab =>
       type_subst principal (fst ab) = type_subst principal (snd ab)) work /\
     (forall solution,
@@ -263,12 +259,14 @@ Theorem hm_unify_finite_principal :
             type_subst residual (type_subst principal (TVar x))).
 Proof.
   intros work initial HasModel.
-  set (base := S (Nat.max initial (names_bound (hm_unify_work_fv work)))).
+  set (base := S (Nat.max initial (Utils.finite_nat_max
+    (hm_equations_fv work)))).
   destruct (hm_unify_encoded_principal work base HasModel)
     as [bound [sigma [Above [Scoped [Model [Decode Factor]]]]]].
   destruct (hm_unify_collect_principal bound sigma Decode) as [principal Images].
-  assert (VarBound : forall x, In x (hm_unify_work_fv work) -> x < bound).
-  { intros x X. pose proof (names_bound_spec _ _ X). unfold base in Above. lia. }
+  assert (VarBound : forall x, In x (hm_equations_fv work) -> x < bound).
+  { intros x X. pose proof (Utils.finite_nat_max_member _ _ X).
+    unfold base in Above. lia. }
   assert (WorkModel : Forall (fun ab =>
     type_subst principal (fst ab) = type_subst principal (snd ab)) work).
   { apply Forall_forall. intros [a b] Equation. simpl.
@@ -308,7 +306,7 @@ Theorem hm_unify_finite_relative_principal :
     (forall x, In x protected -> type_subst fixed (TVar x) = TVar x)) ->
   exists bound principal,
     initial <= bound /\
-    (forall x, In x (hm_unify_work_fv work ++ protected) -> x < bound) /\
+    (forall x, In x (hm_equations_fv work ++ protected) -> x < bound) /\
     Forall (fun ab =>
       type_subst principal (fst ab) = type_subst principal (snd ab)) work /\
     (forall x, In x protected ->
@@ -327,7 +325,7 @@ Theorem hm_unify_finite_relative_principal :
 Proof.
   intros work protected initial [fixed [Model Fixed]].
   set (base := S (Nat.max initial
-    (names_bound (hm_unify_work_fv work ++ protected)))).
+    (Utils.finite_nat_max (hm_equations_fv work ++ protected)))).
   set (ports := map hm_unify_names protected).
   destruct (hm_decl_relative_empty_above (hm_unify_encode_work work) ports
     (hm_unify_runtime_subst fixed) base (hm_unify_encode_work_sorted work)
@@ -339,9 +337,10 @@ Proof.
         (encode_type hm_unify_names (type_subst fixed (TVar x))));
       rewrite (Fixed x X); constructor))
     as [bound [pi [Above [Scoped [Equations [Ports [Sorted Relative]]]]]]].
-  assert (Below : forall x, In x (hm_unify_work_fv work ++ protected) ->
+  assert (Below : forall x, In x (hm_equations_fv work ++ protected) ->
     x < bound).
-  { intros x X. pose proof (names_bound_spec _ _ X). unfold base in Above. lia. }
+  { intros x X. pose proof (Utils.finite_nat_max_member _ _ X).
+    unfold base in Above. lia. }
   destruct (hm_unify_collect_principal bound pi) as [principal Images].
   { intros x X. apply hm_unify_decode_level_zero.
     - apply Sorted. exact X.
@@ -369,7 +368,7 @@ Proof.
       - unfold hm_unify_encode_work. apply in_map_iff.
         exists (a, b). simpl. auto. }
     assert (Agree : forall t,
-      (forall x, In x (type_fv t) -> In x (hm_unify_work_fv work)) ->
+      (forall x, In x (type_fv t) -> In x (hm_equations_fv work)) ->
       Terms.instance pi (encode_type hm_unify_names t) =
       encode_type hm_unify_names (type_subst principal t)).
     { intros t Support. apply hm_decl_type_subst_encoded_agree.
@@ -477,16 +476,16 @@ Corollary hm_unify_principal_context_ports :
           type_subst residual (type_subst principal result)).
 Proof.
   intros g result work HasModel.
-  set (initial := S (names_bound (env_fv g ++ type_fv result))).
+  set (initial := S (Utils.finite_nat_max (env_fv g ++ type_fv result))).
   destruct (hm_unify_finite_principal_vector work initial HasModel)
     as [bound [principal [Above [Equations Factor]]]].
   exists principal. split; [exact Equations|].
   intros solution Solution. destruct (Factor solution Solution) as [residual F].
   exists residual. split.
   - intros x X. apply F. intros y Y. simpl in Y. destruct Y as [E|[]]. subst y.
-    pose proof (names_bound_spec (env_fv g ++ type_fv result) x
+    pose proof (Utils.finite_nat_max_member (env_fv g ++ type_fv result) x
       ltac:(apply in_or_app; now left)). unfold initial in Above. lia.
   - apply F. intros x X.
-    pose proof (names_bound_spec (env_fv g ++ type_fv result) x
+    pose proof (Utils.finite_nat_max_member (env_fv g ++ type_fv result) x
       ltac:(apply in_or_app; now right)). unfold initial in Above. lia.
 Qed.

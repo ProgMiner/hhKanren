@@ -133,7 +133,7 @@ Proof.
       change (In x (SG.symbolic_clause_support (fun x => LVar x)
         (RuleFormulas.closure_env raw) (RuleFormulas.closure_clause raw))) in X.
       unfold raw in X.
-      rewrite hm_decl_scheme_frame_support in X by apply hm_open_names_injective.
+      rewrite hm_decl_scheme_frame_support in X by apply Cantor.of_nat_inj.
       apply in_flat_map in X as [y [Y X]].
       simpl in X. destruct X as [<-|[]].
       apply Fixed. unfold env_fv. apply in_flat_map.
@@ -165,7 +165,7 @@ Qed.
     буквально неизменной. *)
 Local Lemma open_context_supplied_binding : forall B
     (d : RuleFormulas.clause B) key mu,
-  hm_decl_eigen_linear key d ->
+  hm_supplied_binding key d ->
   hm_supplied_binding key (RulePreparationDerive.sigma_subst_clause mu d).
 Proof.
   intros B d. induction d; intros key mu Shape; simpl in *;
@@ -190,6 +190,6 @@ Proof.
     constructor.
     + apply IH; [exact Tail|now injection Length].
     + exact Fresh.
-    + apply open_context_supplied_binding, hm_decl_eigen_linear_close_many.
+    + apply open_context_supplied_binding, hm_supplied_binding_close_many.
       split; [reflexivity|eexists; reflexivity].
 Qed.

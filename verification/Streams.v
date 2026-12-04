@@ -64,6 +64,10 @@ Section Stream.
 
   #[local] Hint Constructors in_stream : core.
 
+  (** В пустом потоке нет ни одного элемента. *)
+  Lemma not_in_stream_nil : forall (x : A), ~ in_stream x Nil.
+  Proof. intros x H; inversion H. Qed.
+
   (** Принадлежность переносится между поэлементно равными потоками; индукция
       по позиции элемента синхронно раскрывает оба потока. *)
   Lemma in_equal_streams
@@ -95,6 +99,15 @@ Section Stream.
                                 interleave Nil s s'
   | interCons : forall h t s rs (INTER : interleave s t rs),
                                 interleave (Cons h t) s (Cons h rs).
+
+  (** Чередование с пустым вторым потоком сохраняет наблюдения первого. *)
+  Lemma interleave_right_nil : forall a b,
+      equal_streams a b -> interleave a Nil b.
+  Proof.
+    intros a b E. inversion E; subst.
+    - constructor. constructor.
+    - constructor. constructor. assumption.
+  Qed.
 
   (** Каждый элемент результата принадлежит одному из входов; индукция по
       его позиции отслеживает перестановку входов при каждом шаге. *)

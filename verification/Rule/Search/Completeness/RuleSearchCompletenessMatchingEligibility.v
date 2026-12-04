@@ -508,11 +508,11 @@ Proof.
     end.
     constructor.
     apply (proj2 (RuleSearchSchedulingFairness.sum_executes_in _ _ _ _ _ r
-      RuleSearchSchedulingStepDeterminism.functional_step_relation Left Right H1)).
+      RuleSearchSchedulingStepDeterminism.step_unique Left Right H1)).
     destruct Member as [Equal|Member].
     + subst c. left. eapply in_equal_streams; [|exact In].
-      eapply RuleSearchSchedulingFairness.executes_unique; eauto using
-        RuleSearchSchedulingStepDeterminism.functional_step_relation.
+      eapply (RuleSearchSchedulingFairness.executes_unique
+        RuleSearchSchedulingStepDeterminism.step_unique); eauto.
     + right. eapply IH; eauto.
 Qed.
 

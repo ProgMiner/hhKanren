@@ -1,4 +1,4 @@
-From Stdlib Require Import List Lia.
+From Stdlib Require Import List Lia Logic.Eqdep_dec.
 Import ListNotations.
 Require Import Terms Store Substitution.Substitution Matching.Matching
   Rule.RuleFormulas Rule.MatchingSyntax.RuleMatchingSyntax
@@ -216,69 +216,6 @@ Proof.
     exact Shapes.
 Qed.
 
-(** Канонический путь равенства натуральных чисел выбирается разрешимым
-    сравнением; невозможная ветвь устраняется предъявленным равенством. *)
-Definition nat_path (n m : nat) (p : n = m) : n = m :=
-  match PeanoNat.Nat.eq_dec n m with
-  | left e => e
-  | right ne => False_rect _ (ne p)
-  end.
-
-(** Выбранный путь не зависит от исходного доказательства равенства. *)
-Lemma nat_path_constant : forall n m (p q : n = m),
-  nat_path n m p = nat_path n m q.
-Proof.
-  intros n m p q; unfold nat_path.
-  destruct (PeanoNat.Nat.eq_dec n m); [reflexivity|contradiction].
-Qed.
-
-(** Канонический путь, нормализованный в начальной точке, совпадает с
-    исходным путём. Доказательство использует только устранение равенства. *)
-Lemma nat_path_normalized : forall n m (p : n = m),
-  eq_trans (eq_sym (nat_path n n eq_refl)) (nat_path n m p) = p.
-Proof.
-  intros n m p; destruct p.
-  apply eq_trans_sym_inv_l.
-Qed.
-
-(** Для натуральных чисел равенства единственны конструктивно. *)
-Lemma nat_path_unique : forall (n m : nat) (p q : n = m), p = q.
-Proof.
-  intros n m p q.
-  rewrite <- (nat_path_normalized n m p), <- (nat_path_normalized n m q).
-  rewrite (nat_path_constant n m p q). reflexivity.
-Qed.
-
-(** Проекция значения зависимой пары на фиксированную длину телескопа. *)
-Definition nat_index_value (P : nat -> Type) (n : nat)
-    (p : {m : nat & P m}) : option (P n) :=
-  match p with
-  | existT _ m value =>
-      match PeanoNat.Nat.eq_dec n m with
-      | left e => Some (eq_rect m P value n (eq_sym e))
-      | right _ => None
-      end
-  end.
-
-(** Проекция зависимой пары с известной длиной возвращает её значение. *)
-Lemma nat_index_value_same : forall P n (v : P n),
-  nat_index_value P n (existT P n v) = Some v.
-Proof.
-  intros P n v. unfold nat_index_value.
-  destruct (PeanoNat.Nat.eq_dec n n) as [E|E]; [|contradiction].
-  rewrite (nat_path_unique n n E eq_refl). reflexivity.
-Qed.
-
-(** Равенство зависимых пар одинаковой длины даёт равенство значений;
-    доказательство конструктивно и не использует аксиому [Eqdep]. *)
-Lemma nat_index_pair_inj : forall (P : nat -> Type) n (a b : P n),
-  existT P n a = existT P n b -> a = b.
-Proof.
-  intros P n a b H.
-  pose proof (f_equal (nat_index_value P n) H) as E.
-  rewrite !nat_index_value_same in E. now injection E.
-Qed.
-
 (** Однослойное представление целей с параметром, а не индексом [B].
     Оно позволяет разбирать равенство конструкторов через обычные проекции. *)
 Inductive goal_layer (B : Type) : Type :=
@@ -459,7 +396,7 @@ Lemma occurs_syntax_support : forall B (a : term B) x,
   TS.occurs_syntax x a <-> In x (term_logical_support a).
 Proof.
   intros B a; induction a as [y|y|z|c|a IHa b IHb]; intros x;
-    cbn [term_logical_support TS.occurs_syntax].
+    cbn [term_fold TS.occurs_syntax].
   - simpl. intuition congruence.
   - tauto.
   - tauto.
@@ -762,7 +699,8 @@ Proof.
   end.
   all: try match goal with
   | H : existT _ _ _ = existT _ _ _ |- _ =>
-      apply nat_index_pair_inj in H; inversion H; clear H
+      apply (inj_pair2_eq_dec nat PeanoNat.Nat.eq_dec) in H;
+      inversion H; clear H
   end.
   all: try match goal with
   | |- context [PeanoNat.Nat.eq_dec ?n ?n] =>
@@ -781,7 +719,7 @@ Proof.
       destruct T as [Z [R A2]]; rewrite R
   end.
   all: try solve [eauto using match_term_full_complete_with_binders].
-  apply nat_index_pair_inj in H8.
+  apply (inj_pair2_eq_dec nat PeanoNat.Nat.eq_dec) in H8.
   repeat match goal with
   | A : MC.store_agrees ?xs ?rho ?s |-
       context [match ?f with Some _ => _ | None => None end] =>

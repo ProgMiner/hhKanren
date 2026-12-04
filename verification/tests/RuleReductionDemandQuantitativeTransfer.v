@@ -1,7 +1,7 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Rule.RuleTranslationContext.
-Require Import Terms Store Substitution.Substitution
+Require Import Utils Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal
   Pure.PureFormulas Pure.PureSolution Pure.Uniform.PureUniform
   Pure.Uniform.PureUniformTransport Pure.Uniform.PureUniformCut
@@ -594,7 +594,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H1 x)).
-      * unfold runtime_wf, proof_term, ids_below. simpl.
+      * unfold proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + simpl in H2. exact ((proj1 formulas_wf_mono) _ g n (S n) l (S l)
         (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) H2).
@@ -602,7 +602,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e' x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H5 x)).
-      * unfold runtime_wf, proof_term, ids_below. simpl.
+      * unfold proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + intros [x|] X; simpl.
       * apply H6. simpl. apply outer_binder_support_some. exact X.
@@ -927,14 +927,14 @@ Proof.
     + eapply (context_wf_mono D n (S n) l (S l)); [lia|lia|exact H1].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H2].
-      * unfold runtime_wf, proof_term, ids_below. simpl.
+      * unfold proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + eapply (proj1 formulas_wf_mono _ g1 n (S n) l (S l));
         [lia|lia|exact H3].
     + eapply (context_wf_mono d n (S n) l (S l)); [lia|lia|exact H4].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H5].
-      * unfold runtime_wf, proof_term, ids_below. simpl.
+      * unfold proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + apply full_env_lift_wf. intros z.
       eapply (formula_term_wf_mono _ _ n (S n) l (S l));

@@ -123,13 +123,14 @@ Lemma legacy_derive_value :
   RF.DAtom 0 (LVar (100, 0)).
 Proof.
   intros S. unfold RD.derive_ctx, RD.derive, store_lookup_instance.
-  unfold RD.context_free_support, RD.list_minus, RD.close_many.
-  cbn [RD.goal_free_norm RD.clause_free_norm RD.term_free_norm
+  unfold RD.context_free_support, Utils.list_minus, RD.close_many.
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
      MF.sigma_subst_clause MF.sigma_subst_goal
-    RP.norm_clause RP.norm_goal RP.norm_term
-    Terms.solution_term Terms.lift_runtime Terms.term_logical_support].
+     RuleInstantiation.sigma_subst_clause RuleInstantiation.sigma_subst_goal
+     Terms.solution_term
+    Terms.solution_term Terms.lift_runtime Terms.term_fold].
   rewrite StoreImpl.lookup_set_eq.
-  cbn [RP.norm_term Terms.solution_term Terms.lift_runtime].
+   cbn [Terms.solution_term Terms.lift_runtime].
   rewrite !legacy_normal_form_free.
   cbn [Terms.lift_runtime].
   vm_compute.
@@ -166,7 +167,7 @@ Proof.
   pose proof (MW (0, 0) (LVar (100, 0))
     (StoreImpl.lookup_set_eq (0, 0) (LVar (100, 0)) StoreImpl.empty))
     as Wf.
-  unfold PureFormulas.runtime_wf, proof_term, ids_below in Wf.
+  unfold proof_term, ids_below in Wf.
   destruct Wf as [B _].
   assert (100 < 1) as Bad by (apply B; simpl; auto).
   lia.

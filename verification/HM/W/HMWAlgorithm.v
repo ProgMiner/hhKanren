@@ -1,6 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Terms.
+Require Terms Utils.
 Require Import HM.Declarative.HMDeclarativeSyntax
   HM.Declarative.HMDeclarativeTyping HM.Declarative.HMDeclarativeSubstitution
   HM.Declarative.Completeness.HMDeclarativeCompletenessSchemeTransfer
@@ -29,7 +29,7 @@ Definition hm_w_var_type (n : nat) (s : hm_scheme) : hm_type :=
 
 (** Следующее свободное имя строго выше уже выданных имён. *)
 Definition hm_w_next (n : nat) (t : hm_type) : nat :=
-  Nat.max n (Terms.open_ids_bound (type_fv t)).
+  Nat.max n (Utils.open_ids_bound (type_fv t)).
 
 (** Успешное исполнение W. Правый подвывод получает окружение после
     подстановки левого. В применении решается одно уравнение, а в [let]
@@ -63,8 +63,7 @@ Inductive hm_w_run (solve : hm_w_solver) (r : list nat) :
     hm_w_run solve r g (ELet e f) n (subst_compose d s) u k.
 
 (** Листья типа покрываются запасом и не встречаются среди запрещённых. *)
-Definition hm_w_live (k : nat) (avoid xs : list nat) : Prop :=
-  forall x, In x xs -> x < k /\ ~ In x avoid.
+Notation hm_w_live := Utils.nat_list_bounded_avoiding (only parsing).
 
 (** Любой живой лист имени имеет живые образы. Это используется и для
     имён, не входящих в текущий контекст, но ожидающих унификации. *)
@@ -95,10 +94,8 @@ Proof.
   destruct (T x X). eapply S; eauto.
 Qed.
 
-(** Ограничение живости монотонно по счётчику. *)
-Local Lemma w_live_weaken n k a xs :
-  n <= k -> hm_w_live n a xs -> hm_w_live k a xs.
-Proof. firstorder lia. Qed.
+Local Notation w_live_weaken := Utils.nat_list_bounded_avoiding_mono
+  (only parsing).
 
 (** Пустая подстановка ничего не меняет. *)
 Local Lemma w_live_nil k a : hm_w_live_subst k a [].
@@ -223,19 +220,19 @@ Local Lemma w_var_live g n v x q :
 Proof.
   intros At G V y Y. split.
   - unfold hm_w_next. eapply Nat.lt_le_trans.
-    + exact (Terms.open_ids_bound_member _ _ Y).
+    + exact (Utils.open_ids_bound_member _ _ Y).
     + apply Nat.le_max_r.
   - unfold hm_w_var_type in Y.
     apply type_subst_fv_spec in Y as (z & Z & Y).
     simpl in Y. rewrite subst_lookup_freshen in Y.
     destruct (existsb (Nat.eqb z) (scheme_bound q)) eqn:B;
       simpl in Y; destruct Y as [<-|[]].
-    + intros A. apply (fresh_name_not_in (hm_w_var_avoid n q) z).
+    + intros A. apply (Utils.fresh_name_not_in (hm_w_var_avoid n q) z).
       unfold hm_w_var_avoid. apply in_or_app. left. apply in_seq.
       split; [lia|exact (V _ A)].
     + assert (Free : In z (scheme_fv q)).
       { apply scheme_fv_spec. split; [exact Z|].
-        intros F. apply hm_mem_spec in F. congruence. }
+        intros F. apply existsb_nat_eqb_spec in F. congruence. }
       exact (proj2 (G z (w_member_fv g q (nth_error_In _ _ At) z Free))).
 Qed.
 
@@ -246,7 +243,7 @@ Proof.
   unfold instantiate, hm_w_var_type. apply instantiate_type_as_subst.
   intros x X B. rewrite subst_lookup_freshen.
   destruct (existsb (Nat.eqb x) (scheme_bound q)) eqn:E; [|reflexivity].
-  apply hm_mem_spec in E. contradiction.
+  apply existsb_nat_eqb_spec in E. contradiction.
 Qed.
 
 (** Образы имён, ещё не выданных к концу исполнения, тождественны. *)
@@ -318,9 +315,8 @@ Proof.
 Qed.
 
 (** Объединение поддержек живых типов сохраняет живость. *)
-Local Lemma w_live_app k v xs ys :
-  hm_w_live k v (xs ++ ys) <-> hm_w_live k v xs /\ hm_w_live k v ys.
-Proof. unfold hm_w_live. setoid_rewrite in_app_iff. firstorder. Qed.
+Local Notation w_live_app := Utils.nat_list_bounded_avoiding_app
+  (only parsing).
 
 (** Успешные подвыводы сохраняют совместимость счётчика и кванторов
     при всех последующих уточнениях. *)
@@ -531,7 +527,7 @@ Proof.
     try (f_equal; [apply IHt1|apply IHt2]; intros x X;
       apply F, in_or_app; auto).
   destruct (existsb (Nat.eqb n) b) eqn:E; [|reflexivity].
-  apply hm_mem_spec in E. exfalso. exact (F n (or_introl eq_refl) E).
+  apply existsb_nat_eqb_spec in E. exfalso. exact (F n (or_introl eq_refl) E).
 Qed.
 
 (** Смешанное инстанцирование после безопасной подстановки схемы
@@ -551,7 +547,7 @@ Proof.
       destruct (subst_lookup n s) as [u|] eqn:S.
       * apply w_transfer_free. intros y Y.
         eapply Safe; [now left| |exact S|exact Y].
-        intros N. apply hm_mem_spec in N. congruence.
+        intros N. apply existsb_nat_eqb_spec in N. congruence.
       * simpl. now rewrite B.
   - f_equal; [apply IHt1|apply IHt2]; intros x u y X N S Y;
       eapply Safe; eauto using in_or_app.
@@ -650,7 +646,7 @@ Proof.
     induction t; simpl in *; try reflexivity.
     + destruct (existsb (Nat.eqb n) b) eqn:B; [reflexivity|].
       apply (Agree n); [now left|].
-      intros N. apply hm_mem_spec in N. congruence.
+      intros N. apply existsb_nat_eqb_spec in N. congruence.
     + f_equal; [apply IHt1|apply IHt2]; intros x X N; apply Agree;
         [apply in_or_app; now left|exact N|apply in_or_app; now right|exact N].
     + f_equal; [apply IHt1|apply IHt2]; intros x X N; apply Agree;

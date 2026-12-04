@@ -1,6 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
-Require Import Terms Pure.PureFormulas HM.Program.HMProgram
+Require Import Utils Terms Pure.PureFormulas HM.Program.HMProgram
   HM.Lexical.HMLexicalLookup HM.Lexical.HMLexicalReplay
   HM.Lexical.HMLexicalStack HM.Constraints.HMConstraintsExtraction.
 Require Import Unification.Unification HM.Lexical.HMLexical.
@@ -283,28 +283,33 @@ Proof.
 Qed.
 
 (** Конечная граница списка старых ID, не меньшая заданной границы. *)
-Definition hm_fact_support_ceiling (n : nat) (xs : list variable) : nat :=
-  fold_right Nat.max n (map fst xs).
+Notation hm_fact_support_ceiling :=
+  (fun (n : nat) (xs : list variable) =>
+    Nat.max n (Utils.finite_nat_max (map fst xs))) (only parsing).
+
+(** Выбранная граница совпадает с максимумом свёртки, начинающейся с
+    заданной границы, включая случай пустой поддержки. *)
+Lemma hm_fact_support_ceiling_fold : forall xs n,
+    hm_fact_support_ceiling n xs = fold_right Nat.max n (map fst xs).
+Proof.
+  induction xs as [|x xs IH]; intros n.
+  - apply Nat.max_0_r.
+  - change (Nat.max n (Nat.max (fst x) (Utils.finite_nat_max (map fst xs))) =
+      Nat.max (fst x) (fold_right Nat.max n (map fst xs))).
+    now rewrite <- IH, !Nat.max_assoc, (Nat.max_comm n (fst x)).
+Qed.
 
 (** Исходная граница не превосходит вычисленной границы. *)
 Lemma hm_fact_support_ceiling_base : forall xs n,
     n <= hm_fact_support_ceiling n xs.
-Proof.
-  induction xs as [|x xs IH]; intros n.
-  - unfold hm_fact_support_ceiling. simpl. lia.
-  - unfold hm_fact_support_ceiling in *. simpl in *.
-    specialize (IH n). lia.
-Qed.
+Proof. intros; apply Nat.le_max_l. Qed.
 
 (** Каждый ID из конечной поддержки не превосходит её границы. *)
 Lemma hm_fact_support_ceiling_member : forall xs n x,
     In x xs -> fst x <= hm_fact_support_ceiling n xs.
 Proof.
-  induction xs as [|a xs IH]; intros n x Member; simpl in Member.
-  - contradiction.
-  - unfold hm_fact_support_ceiling in *. simpl in *.
-    destruct Member as [<-|Member]; [apply Nat.le_max_l|].
-    specialize (IH n x Member). lia.
+  intros xs n x Member. eapply Nat.le_trans; [|apply Nat.le_max_r].
+  apply finite_nat_max_member. now apply in_map.
 Qed.
 
 (** Любая трасса имеет конкретное конечное scoped-расширение модели:
@@ -407,42 +412,22 @@ Proof.
   exists model, vars, symbolic. repeat split; auto.
 Qed.
 
-(** Фактное дерево не содержит тел правил; это чисто синтаксическое
-    условие не ограничивает термы в головах и значения кванторов. *)
-Fixpoint hm_fact_no_rules {B} (c : marked_clause B) : Prop :=
-  match c with
-  | MDAtom _ _ => True
-  | MDImplies _ _ _ => False
-  | MDForall body => hm_fact_no_rules body
-  | MDAnd a b => hm_fact_no_rules a /\ hm_fact_no_rules b
-  end.
-
 (** Каждое лексическое фактное дерево не содержит тел правил. *)
 Lemma hm_fact_lexical_no_rules :
     forall B (c : marked_clause B) env key,
-    hm_lexical_fact_tree key env c -> hm_fact_no_rules c.
+    hm_lexical_fact_tree key env c -> hm_marked_fact_only c.
 Proof.
   intros B c. induction c; intros env key Shape;
-    cbn [hm_lexical_fact_tree hm_fact_no_rules] in *; auto.
+    cbn [hm_lexical_fact_tree hm_marked_fact_only] in *; auto.
   - eapply IHc. apply (Shape (Cst 0)).
   - destruct Shape. split; eauto.
-Qed.
-
-(** Одновременная подстановка не добавляет тел правил в фактное дерево. *)
-Lemma hm_fact_no_rules_solution :
-    forall B (c : marked_clause B) rho,
-    hm_fact_no_rules c -> hm_fact_no_rules (marked_solution_clause rho c).
-Proof.
-  intros B c. induction c; intros rho Shape;
-    cbn [hm_fact_no_rules marked_solution_clause] in *; auto.
-  - destruct Shape. split; auto.
 Qed.
 
 (** Обратный вывод по дереву без правил выбирает фактную ветвь даже без
     какой-либо гипотезы о прообразах его конкретных свидетелей. *)
 Lemma hm_fact_no_rules_back_choice :
     forall h r n l ctx B (env : environment B) c key typ,
-    hm_fact_no_rules c ->
+    hm_marked_fact_only c ->
     ranked_uniform_back h r n l ctx B env c hm_binding
       (Con (EVar key) typ) ->
     hm_constraint_fact B env c key typ.
@@ -452,7 +437,7 @@ Proof.
   remember (Con (EVar key) typ) as target eqn:T.
   revert key typ P T Shape.
   induction Back; intros key typ P T Shape; subst p t;
-    cbn [hm_fact_no_rules] in Shape; try contradiction.
+    cbn [hm_marked_fact_only] in Shape; try contradiction.
   - apply hm_cf_atom. assumption.
   - destruct Shape as [Left Right].
     apply hm_cf_left. eapply IHBack; eauto.
@@ -483,8 +468,8 @@ Theorem hm_fact_ranked_back_fresh_lift :
       (forall x, In x (hm_fact_closure_support c env) -> model x = rho x).
 Proof.
   intros h r n l ctx B env c key rho typ Shape Scoped Back old_bound.
-  assert (Free : hm_fact_no_rules (marked_solution_clause rho c)).
-  { apply hm_fact_no_rules_solution. eapply hm_fact_lexical_no_rules; eauto. }
+  assert (Free : hm_marked_fact_only (marked_solution_clause rho c)).
+  { apply hm_marked_fact_only_solution. eapply hm_fact_lexical_no_rules; eauto. }
   pose proof (hm_fact_no_rules_back_choice h r n l ctx B
     (solution_environment rho env) (marked_solution_clause rho c)
     key typ Free Back) as Choice.

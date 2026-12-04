@@ -198,11 +198,3 @@ Proof.
     + exists (Running left'); now apply Step_sum_stop.
     + exists (Running (Sum left' right')); now apply Step_sum_more.
 Qed.
-
-(** Нефинальный ответ левой ветви запускает продолжение параллельно остатку
-    поиска. Утверждение непосредственно следует из конструктора шага. *)
-Lemma product_spawns : forall left left' k s,
-    step left (Answer s) (Running left') ->
-    step (Product left k) Tick
-      (Running (Sum (resume k s) (Product left' k))).
-Proof. intros; now apply Step_product_answer_more. Qed.

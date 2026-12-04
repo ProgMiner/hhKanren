@@ -282,10 +282,3 @@ Proof.
     (step_graph_of_step _ _ _ H1) (step_graph_of_step _ _ _ H2)) as E.
   now injection E.
 Qed.
-
-(** Готовое условие функциональности перехода, используемое
-    доказательствами справедливости. *)
-Theorem functional_step_relation : RSF.functional_step_relation.
-Proof.
-  intros t l1 c1 l2 c2 H1 H2. eapply step_unique; eassumption.
-Qed.

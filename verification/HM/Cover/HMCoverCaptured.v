@@ -30,9 +30,9 @@ Lemma hm_cover_ground_expression_logical_empty :
     forall t, hm_ground_expression t -> term_logical_support t = [].
 Proof.
   intros t Ground. induction Ground;
-    cbn [hint hbool hvar hlam happ hpair hlet term_logical_support] in *;
+    cbn [hint hbool hvar hlam happ hpair hlet term_fold] in *;
     try reflexivity; try now rewrite ?IHGround, ?IHGround1, ?IHGround2.
-  induction i; cbn [hm_index hzero hsucc term_logical_support] in *;
+  induction i; cbn [hm_index hzero hsucc term_fold] in *;
     [reflexivity|exact IHi].
 Qed.
 
@@ -41,7 +41,7 @@ Qed.
 Lemma hm_cover_names_logical_empty :
     forall names, term_logical_support (hm_names names) = [].
 Proof.
-  induction names; cbn [hm_names hnil hcons term_logical_support] in *; auto.
+  induction names; cbn [hm_names hnil hcons term_fold] in *; auto.
 Qed.
 
 (** У открытого закона с ground RHS, жёсткими именами среды и жёстким
@@ -80,10 +80,11 @@ Proof.
   unfold hm_cover_captured in Captured.
   apply RD.list_minus_spec in Captured as [Used Absent].
   unfold typeof, binding_fact, args3 in Used.
-  cbn [SG.symbolic_goal_support SG.symbolic_clause_support
-    SG.symbolic_term_support] in Used.
+  cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+    Terms.term_fold] in Used.
+  cbv beta in Used.
   rewrite Expr, Names, Key, Fresh in Used.
-  cbn [instance term_logical_support] in Used.
+  cbn [instance term_fold] in Used.
   rewrite GroundSupport, NamesSupport in Used.
   simpl in Used. destruct Used as [Equal|[Equal|[]]];
     subst x; contradiction.
@@ -108,9 +109,9 @@ Proof.
       destruct run eqn:Match
   end; try discriminate.
   inversion Prepare; subst.
-  cbn [Terms.symbolic_fresh RI.open_telescope_goal RI.open_telescope_clause
+  cbn [Terms.symbolic_fresh RI.open_layers
     RI.open_goal RI.open_clause RI.rename_open_goal RI.rename_open_clause
-    RI.rename_open_term hm_cover_let_premise hm_cover_let_binding
+    Terms.term_fold hm_cover_let_premise hm_cover_let_binding
     typeof binding_fact args3 v0 v1 v2 v3 v4 v5 v6].
   unfold Terms.symbolic_fresh. cbn [seq map lift_runtime].
   unfold typeof, binding_fact, args3, v1, v3, v5.
@@ -205,9 +206,9 @@ Lemma hm_cover_let_query_slot_support :
 Proof.
   intros B env mu slot x Output Used.
   unfold hm_cover_let_query, typeof, args3.
-  cbn [SG.symbolic_goal_support SG.symbolic_term_support].
+    cbn [RuleSupport.goal_support_by Terms.term_fold].
   cbn [instantiate v0] in Output.
-  cbn [v0 SG.symbolic_term_support].
+    cbn [v0 Terms.term_fold].
   rewrite Output. simpl.
   apply in_or_app. right. apply in_or_app. now right.
 Qed.

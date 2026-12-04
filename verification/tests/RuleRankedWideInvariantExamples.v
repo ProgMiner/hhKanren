@@ -15,6 +15,7 @@ Require Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
   Unification.Unification.
 Require Import Rule.Preparation.RulePreparationSymbolic.
+Require Import tests.RuleTestTraversals.
 
 Module RF := RuleFormulas.
 
@@ -122,33 +123,6 @@ Inductive example_source : symbolic_formula -> Prop :=
 | example_source_child : forall parent child,
     example_source parent -> symbolic_child parent child -> example_source child.
 
-(** Вычислимый список непосредственных подформул. *)
-Definition example_children (f : symbolic_formula) : list symbolic_formula :=
-  match f with
-  | Symbolic_goal _ g =>
-      match g with
-      | RF.GAnd a b | RF.GOr a b => [Symbolic_goal _ a; Symbolic_goal _ b]
-      | RF.GExists a | RF.GForall a => [Symbolic_goal _ a]
-      | RF.GImplies d a => [Symbolic_clause _ d; Symbolic_goal _ a]
-      | RF.GRule q _ a d k =>
-          [Symbolic_goal _ q; Symbolic_goal _ a; Symbolic_clause _ d;
-           Symbolic_goal _ k]
-      | _ => []
-      end
-  | Symbolic_clause _ d =>
-      match d with
-      | RF.DImplies g _ _ => [Symbolic_goal _ g]
-      | RF.DForall a => [Symbolic_clause _ a]
-      | RF.DAnd a b => [Symbolic_clause _ a; Symbolic_clause _ b]
-      | _ => []
-      end
-  end.
-
-(** Индуктивное отношение подформулы включено в вычислимый список. *)
-Lemma example_child_in_children : forall parent child,
-  symbolic_child parent child -> In child (example_children parent).
-Proof. intros parent child H. destruct H; simpl; auto. Qed.
-
 (** Все узлы исходного дерева явно перечислены. *)
 Definition example_source_nodes : list symbolic_formula :=
   [Symbolic_goal Empty_set (@example_rule Empty_set);
@@ -162,10 +136,10 @@ Lemma example_source_nodes_closed : forall f child,
   In child example_source_nodes.
 Proof.
   intros f child Member Child.
-  apply example_child_in_children in Child.
+  apply test_symbolic_child_in_children in Child.
   unfold example_source_nodes in Member.
   repeat destruct Member as [E|Member]; try contradiction;
-    subst f; cbn [example_children example_rule example_fact example_atom]
+    subst f; cbn [test_symbolic_children example_rule example_fact example_atom]
       in Child;
     repeat destruct Child as [E|Child]; try contradiction;
     subst child; unfold example_source_nodes, example_rule, example_fact,
@@ -378,7 +352,7 @@ Proof.
   unfold RuleSearch.leaf_wf. split; [apply example_initial_wf|].
   split; [constructor|]. split; [intros []|].
   cbn [example_rule example_fact example_atom RF.goal_wf RF.clause_wf
-    PureFormulas.formula_term_wf]. tauto.
+    Terms.term_fold]. tauto.
 Qed.
 
 (** Производное замыкание, добавляемое в пустую программу. *)
@@ -448,17 +422,9 @@ Definition example_goal_shape {B} (g : RF.goal B) : Prop :=
   | _ => False
   end.
 
-(** Активные программные формулы являются фактами. *)
-Definition example_clause_shape {B} (d : RF.clause B) : Prop :=
-  match d with RF.DAtom _ _ => True | _ => False end.
-
-(** Контекст содержит только факты. *)
-Definition example_context_shape (ctx : RF.context) : Prop :=
-  Forall (fun c => example_clause_shape (RF.closure_clause c)) ctx.
-
 (** Сохранённое продолжение содержит точный результат подготовки. *)
 Definition example_cont_shape (k : RuleSearch.rule_continuation) : Prop :=
-  example_context_shape (RuleSearch.rr_context k) /\
+  test_context_has_only_facts (RuleSearch.rr_context k) /\
   RuleSearch.rr_query k = RF.GTrue /\
   RuleSearch.rr_open_premise k = RF.GTrue /\
   RuleSearch.rr_open_conclusion k = example_fact /\
@@ -470,13 +436,13 @@ Definition example_cont_shape (k : RuleSearch.rule_continuation) : Prop :=
 Fixpoint example_tree_shape (t : RuleSearch.search_tree) : Prop :=
   match t with
   | RuleSearch.RLeaf ctx _ _ g _ =>
-      example_context_shape ctx /\ example_goal_shape g
+      test_context_has_only_facts ctx /\ example_goal_shape g
   | RuleSearch.RSelect ctx rest _ _ _ _ =>
-      example_context_shape ctx /\ example_context_shape rest
+      test_context_has_only_facts ctx /\ test_context_has_only_facts rest
   | RuleSearch.RBackchain ctx _ _ d _ _ _ =>
-      example_context_shape ctx /\ example_clause_shape d
+      test_context_has_only_facts ctx /\ test_clause_is_fact d
   | RuleSearch.RPrepare ctx _ _ q n a d k _ =>
-      example_context_shape ctx /\ example_rule_shape q n a d k
+      test_context_has_only_facts ctx /\ example_rule_shape q n a d k
   | RuleSearch.RSum lhs rhs => example_tree_shape lhs /\ example_tree_shape rhs
   | RuleSearch.RProduct _ _ => False
   | RuleSearch.RRuleProduct lhs k =>
@@ -488,7 +454,7 @@ Lemma example_initial_shape :
   example_tree_shape (RuleSearch.RLeaf [] Terms.closed_environment 0
     (@example_rule Empty_set) example_initial).
 Proof.
-  cbn [example_tree_shape example_context_shape example_goal_shape
+  cbn [example_tree_shape test_context_has_only_facts example_goal_shape
     example_rule example_rule_shape]. repeat constructor.
 Qed.
 
@@ -515,7 +481,7 @@ Proof.
     RuleSearch.rr_match_store RuleSearch.rr_continuation].
   rewrite example_real_derive.
   split; [|exact I].
-  unfold example_context_shape in *. constructor; [exact I|exact Ctx].
+  unfold test_context_has_only_facts in *. constructor; [exact I|exact Ctx].
 Qed.
 
 (** Один переход сохраняет форму дерева и его активных продолжений. *)
@@ -529,7 +495,7 @@ Lemma example_step_shape : forall t lab next,
   end.
 Proof.
   intros t lab next Step. induction Step; intros bound Structural Shape;
-    cbn [example_tree_shape example_goal_shape example_clause_shape
+    cbn [example_tree_shape example_goal_shape test_clause_is_fact
       RuleSearchInvariants.tree_structural] in *; try tauto.
   - destruct n as [|n]; cbn [example_rule_shape] in Shape; try tauto.
     destruct Shape as [Ctx [-> [-> [-> ->]]]].
@@ -539,7 +505,7 @@ Proof.
     + split; [exact Ctx|exact I].
     + unfold example_cont_shape. cbn. repeat split; assumption || reflexivity.
   - destruct Shape as [Ctx Remaining].
-    unfold example_context_shape in Remaining.
+    unfold test_context_has_only_facts in Remaining.
     inversion Remaining; subst. cbn in *. tauto.
   - destruct Structural as [L R]. destruct Shape as [Lshape Rshape].
     split; [exact Rshape|]. eapply IHStep; eassumption.

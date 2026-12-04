@@ -47,7 +47,7 @@ Section StoreContextSemantics.
       имён хранилища и на всех eigen-переменных. *)
   Lemma supported_store_realizes : forall B (rho sigma : valuation M B)
       s observed,
-      support_in (store_logical_support s) observed ->
+      List.incl (store_logical_support s) observed ->
       (forall x, In x observed -> logical_value M rho x = logical_value M sigma x) ->
       (forall z, eigen_value M rho z = eigen_value M sigma z) ->
       realizes sigma s -> realizes rho s.
@@ -57,7 +57,7 @@ Section StoreContextSemantics.
     { apply StoreImpl.keys_spec; eauto. }
     assert (X : In x observed).
     { apply S; unfold store_logical_support; apply in_or_app; auto. }
-    assert (T : support_in (term_logical_support t) observed).
+    assert (T : List.incl (term_logical_support t) observed).
     { intros y Y; apply S; unfold store_logical_support; apply in_or_app; right.
       apply in_flat_map; exists x; split; [exact Key|]. now rewrite Lookup. }
     assert (Eval : eval_runtime M rho t = eval_runtime M sigma t).

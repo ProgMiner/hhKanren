@@ -30,33 +30,9 @@ Module M := Matching.
     Сопоставление сравнивает связанные имена строго по равенству. Разрешимость
     равенства для [B] передаётся вызывающим кодом и поднимается на [option] и
     [RF.binders]. *)
-Definition eq_dec (B : Type) := forall x y : B, {x = y} + {x <> y}.
-
-(** Под квантором [None] обозначает вновь связанное имя, а [Some b] —
-    прежнее имя. Сравнение различает эти случаи и использует [beq] для
-    прежних имён. *)
-Definition option_eq_dec {B} (beq : eq_dec B) : eq_dec (option B).
-Proof.
-  intros [x|] [y|]; simpl.
-  - destruct (beq x y) as [E|NE].
-    + left. f_equal. exact E.
-    + right. intro H. injection H as H1. exact (NE H1).
-  - right; congruence.  - right; congruence.  - left; reflexivity.
-Defined.
-
-(** Для телескопа из [n] связующих операторов сравнение поднимается
-    последовательно, по одному оператору. *)
-Fixpoint binders_eq_dec {B} (beq : eq_dec B) :
-  forall n, eq_dec (RF.binders n B).
-Proof.
-  induction n as [|n IH]; simpl.
-  - exact beq.
-  - intros [x|] [y|]; simpl.
-    + destruct (IH x y) as [E|NE].
-      * left. f_equal. exact E.
-      * right. intro H. injection H as H1. exact (NE H1).
-    + right; congruence.  + right; congruence.  + left; reflexivity.
-Defined.
+Notation eq_dec := Utils.decidable_eq (only parsing).
+Notation option_eq_dec := Utils.option_eq_dec (only parsing).
+Notation binders_eq_dec := Utils.option_iter_eq_dec (only parsing).
 
 (** ** Зависимые пары формул
 

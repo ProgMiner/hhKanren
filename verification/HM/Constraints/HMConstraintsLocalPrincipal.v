@@ -19,34 +19,21 @@ Module SI := RulePreparationSymbolicInterface.
     только из конечности системы. Этот переход сам по себе не строит
     вывод запроса и не утверждает теорему о типизации HM. *)
 
-(** Одновременное применение фиксированного входа к обеим сторонам
-    каждого уравнения конечной системы. *)
-Definition hm_local_normalize_work := equations_instance.
-
-(** Модель нормализованной системы в точности соответствует модели
-    исходной системы при композиции оценок. Все runtime-термы, включая
-    произвольные конструкторы и уровни, рассматриваются без ограничений. *)
-Lemma hm_local_normalized_model_compose :
-    forall work alpha sigma,
-    equations_model sigma (hm_local_normalize_work alpha work) <->
-    equations_model (fun x => instance sigma (alpha x)) work.
-Proof. exact equations_model_instance. Qed.
-
 (** Модель исходной системы, глобально поглощающая [alpha], решает и
     нормализованную систему. Её образы не обязаны быть ограниченными по ID. *)
 Lemma hm_local_absorbing_model_normalized :
     forall work alpha model,
     guided_absorbs model alpha ->
     equations_model model work ->
-    equations_model model (hm_local_normalize_work alpha work).
+    equations_model model (equations_instance alpha work).
 Proof.
   intros work alpha model Abs Model.
-  unfold equations_model, hm_local_normalize_work, equations_instance in *.
+  unfold equations_model, equations_instance in *.
   apply Forall_forall. intros [a b] Member.
   apply in_map_iff in Member. destruct Member as [[x y] [Equal InWork]].
   simpl in Equal. inversion Equal; subst a b.
   apply Forall_forall with (x := (x, y)) in Model; [|exact InWork].
-  simpl in *. rewrite !(symbolic_satisfies_instance alpha model Abs).
+  simpl in *. rewrite !(Terms.instance_absorbs_term model alpha Abs).
   exact Model.
 Qed.
 
@@ -190,12 +177,12 @@ Theorem hm_local_normalized_principal_input :
     old + n <= next_id s ->
     symbolic_canonical_shape old alpha -> guided_absorbs rho alpha ->
     fresh_state s ->
-    equations_below (next_id s) (hm_local_normalize_work alpha work) ->
+    equations_below (next_id s) (equations_instance alpha work) ->
     scoped_store (store s) -> store_normalizes (store s) ->
     scoped_instance rho -> store_model rho (store s) ->
     equations_model rho work ->
     exists out sigma delta pi,
-      unify (hm_local_normalize_work alpha work) s (Some out) /\
+      unify (equations_instance alpha work) s (Some out) /\
       scoped_instance sigma /\ scoped_instance delta /\ scoped_instance pi /\
       guided_absorbs pi alpha /\ SI.symbolic_factor (old + n) rho pi delta /\
       (forall x, pi x = instance sigma (alpha x)) /\
@@ -207,10 +194,10 @@ Theorem hm_local_normalized_principal_input :
 Proof.
   intros work s old n alpha rho Limit Canon Abs Fresh Below Scope Normal
     Scoped Model Equations.
-  assert (Normalized : equations_model rho (hm_local_normalize_work alpha work)).
+  assert (Normalized : equations_model rho (equations_instance alpha work)).
   { now apply hm_local_absorbing_model_normalized. }
   destruct (hm_local_finite_principal_input
-    (hm_local_normalize_work alpha work) s old n alpha rho
+    (equations_instance alpha work) s old n alpha rho
     Limit Canon Abs Fresh Below Scope Normal Scoped Model Normalized)
     as (out & sigma & delta & pi & Run & SigmaScoped & SigmaOut & SigmaIn &
       SigmaEq & DeltaScoped & DeltaOut & PiScoped & PiAbs & Factor &
@@ -225,7 +212,7 @@ Proof.
   split; [exact PiDef|].
   split.
   - assert (ModelPi : equations_model (fun x => instance sigma (alpha x)) work).
-    { apply (proj1 (hm_local_normalized_model_compose work alpha sigma)).
+    { apply (proj1 (equations_model_instance work alpha sigma)).
       exact SigmaEq. }
     unfold equations_model in *.
     eapply Forall_impl; [|exact ModelPi].

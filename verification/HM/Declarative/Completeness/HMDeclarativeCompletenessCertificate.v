@@ -2,7 +2,8 @@ From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas Unification.Unification
   HM.Program.HMProgram HM.Lexical.HMLexical HM.Lexical.HMLexicalReplay
-  HM.Lexical.HMLexicalStack HM.Constraints.HMConstraintsExtraction
+  HM.Lexical.HMLexicalStack HM.Lexical.HMLexicalSuppliedFrames
+  HM.Constraints.HMConstraintsExtraction
   HM.Constraints.HMConstraintsLayout HM.Constraints.HMConstraintsObservation
   HM.Constraints.HMConstraintsCanonical HM.Constraints.HMConstraintsLinear
   HM.Constraints.HMConstraintsWitness HM.Cover.HMCoverLayoutLift
@@ -34,49 +35,6 @@ Module RD := RulePreparationDerive.
     части покрываются одной схемой. Здесь используется принципиальность
     вычислимого W, но не его сравнение с поиском. *)
 
-(** Одноатомный телескоп с жёстким eigen-ключом представлен явно, без
-    ограничения на тип атома или на его свободные логические имена. *)
-Fixpoint hm_decl_eigen_linear {B} (key : variable) (c : RF.clause B) : Prop :=
-  match c with
-  | RF.DAtom p head =>
-      p = hm_binding /\ exists typ, head = Con (Terms.EVar key) typ
-  | RF.DForall body => hm_decl_eigen_linear key body
-  | _ => False
-  end.
-
-(** Закрытие логической переменной не изменяет жёсткий eigen-ключ. *)
-Lemma hm_decl_eigen_linear_close : forall B (c : RF.clause B) key,
-  hm_decl_eigen_linear key c -> forall x sh ms,
-    hm_decl_eigen_linear key (RD.closeCen x sh ms c).
-Proof.
-  intros B c. induction c; intros key Shape x sh ms; simpl in *;
-    try contradiction.
-  - destruct Shape as [-> [typ ->]]. split; [reflexivity|eexists; reflexivity].
-  - now apply IHc.
-Qed.
-
-(** Конечное закрытие схемы сохраняет её одноатомную линейную форму. *)
-Lemma hm_decl_eigen_linear_close_many : forall xs B (c : RF.clause B) key,
-  hm_decl_eigen_linear key c ->
-  hm_decl_eigen_linear key (RD.close_many xs c).
-Proof.
-  induction xs as [|x xs IH]; intros B c key Shape.
-  - exact Shape.
-  - unfold RD.close_many in *. simpl. unfold RD.close_body.
-    apply hm_decl_eigen_linear_close. now apply IH.
-Qed.
-
-(** Перевод такого телескопа даёт линейный факт для любого окружения. *)
-Lemma hm_decl_eigen_linear_translate : forall B (c : RF.clause B) key env,
-  hm_decl_eigen_linear key c ->
-  hm_layout_linear_fact key env (marked_translate_clause c).
-Proof.
-  intros B c. induction c; intros key env Shape; simpl in *; try contradiction.
-  - destruct Shape as [-> [typ ->]]. split; [reflexivity|].
-    exists (Terms.instantiate env typ). reflexivity.
-  - intros w. now apply IHc.
-Qed.
-
 (** Каждый фактический кадр представленной схемы линеен при любых именах
     типов; повторные обращения к схеме этим не ограничиваются. *)
 Lemma hm_decl_represented_frame_linear : forall names key s,
@@ -85,8 +43,8 @@ Lemma hm_decl_represented_frame_linear : forall names key s,
     (marked_body (marked_translate_closure (hm_decl_scheme_frame names key s))).
 Proof.
   intros names key s. cbn [marked_translate_closure hm_decl_scheme_frame].
-  apply hm_decl_eigen_linear_translate.
-  apply hm_decl_eigen_linear_close_many. unfold binding_fact. simpl.
+  apply hm_layout_supplied_binding_translate.
+  apply hm_supplied_binding_close_many. unfold binding_fact. simpl.
   split; [reflexivity|eexists; reflexivity].
 Qed.
 
@@ -309,28 +267,18 @@ Proof.
   eapply IH. exact Tail.
 Qed.
 
-(** Число внешних кванторов фактного телескопа. *)
-Definition hm_decl_fact_depth {B} := @hm_layout_fact_depth B.
-
-(** Успешное раскрытие резервирует ровно по слоту на внешний квантор. *)
-Lemma hm_decl_layout_fact_depth : forall B (c : marked_clause B)
-  env key start level stop slots typ,
-  hm_layout_fact c env key start level = Some (stop, slots, typ) ->
-  length slots = hm_decl_fact_depth c.
-Proof. exact hm_layout_fact_length. Qed.
-
 (** Закрытие одного логического имени не изменяет число уже имевшихся
     внешних кванторов клаузы. *)
 Lemma hm_decl_close_preserves_fact_depth : forall B (c : RF.clause B) x sh ms,
-  hm_decl_fact_depth (marked_translate_clause (RD.closeCen x sh ms c)) =
-  hm_decl_fact_depth (marked_translate_clause c).
+  hm_layout_fact_depth (marked_translate_clause (RD.closeCen x sh ms c)) =
+  hm_layout_fact_depth (marked_translate_clause c).
 Proof.
   intros B c. induction c; intros x sh ms; simpl; auto.
 Qed.
 
 (** Закрытие списка имён добавляет в телескоп по одному квантору на имя. *)
 Lemma hm_decl_close_many_fact_depth : forall xs B (head : term B) pred,
-  hm_decl_fact_depth
+  hm_layout_fact_depth
     (marked_translate_clause (RD.close_many xs (RF.DAtom pred head))) =
   length xs.
 Proof.
@@ -372,7 +320,7 @@ Proof.
   assert (Length : length (map (fun v => (LVar v : runtime_term)) slots) =
     length qs).
   { rewrite length_map.
-    rewrite (hm_decl_layout_fact_depth _ _ _ _ _ _ _ _ _ Run').
+    rewrite (hm_layout_fact_length _ _ _ _ _ _ _ _ _ Run').
     unfold d. apply hm_decl_close_many_fact_depth. }
   assert (Valid : Forall (proof_term stop level) (map LVar slots)).
   { apply Forall_forall. intros w W.
@@ -395,8 +343,8 @@ Proof.
         (key := key).
       apply hm_layout_linear_is_fact.
       unfold d, qs, head.
-      apply hm_decl_eigen_linear_translate.
-      apply hm_decl_eigen_linear_close_many. simpl.
+       apply hm_layout_supplied_binding_translate.
+       apply hm_supplied_binding_close_many. simpl.
       split; [reflexivity|eexists; reflexivity]. }
     rewrite <- Identity, (proj2 erase_marked_solution), (proj2 erase_marked_translate).
     unfold d, assignment.
@@ -420,8 +368,8 @@ Proof.
   { now apply hm_decl_fact_vector_trace with (n := stop) (level := level). }
   assert (Linear : hm_layout_linear_fact key closed_environment
     (marked_translate_clause d)).
-  { unfold d, qs, head. apply hm_decl_eigen_linear_translate.
-    apply hm_decl_eigen_linear_close_many. simpl.
+   { unfold d, qs, head. apply hm_layout_supplied_binding_translate.
+     apply hm_supplied_binding_close_many. simpl.
     split; [reflexivity|eexists; reflexivity]. }
   assert (Equal : typ =
     Terms.instance assignment (encode_type names (scheme_body s))).

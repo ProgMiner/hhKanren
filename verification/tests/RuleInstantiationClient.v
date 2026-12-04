@@ -18,7 +18,7 @@ Module RI := RuleInstantiation.
 (** Единичное открытие корректной цели корректным runtime-термом сохраняет
     корректность: подставляемая константа корректна при любых границах. *)
 Example opened_goal_stays_wf : forall (t : runtime_term),
-  PureFormulas.runtime_wf 0 0 t ->
+  proof_term 0 0 t ->
   RF.goal_wf 0 0 (RI.open_goal (B := Empty_set) t (RF.GExists (RF.GEq (BVar None) (Cst 0)))).
 Proof.
   intros t RW. exact (RI.open_goal_wf Empty_set t
@@ -30,29 +30,30 @@ Qed.
     границе, покрывающей оба образа. *)
 Example opened_telescope_stays_wf :
   RF.goal_wf 1 0
-    (RI.open_telescope_goal (B := Empty_set) (Cst 0) [LVar (0, 0); Cst 7] 2
+    (RI.open_layers RF.goal (@RI.open_goal) (B := Empty_set)
+      (Cst 0) [LVar (0, 0); Cst 7] 2
        (RF.GEq (BVar None) (BVar (Some None)))).
 Proof.
   apply RI.open_telescope_goal_wf.
   - reflexivity.
   - exact (RI.runtime_wf_cst 1 0 0).
   - constructor; [|constructor; [|constructor]].
-    + unfold PureFormulas.runtime_wf, proof_term; simpl; split.
+    + unfold proof_term; simpl; split.
       * intros j [E|[]]; subst; auto.
       * simpl; auto.
-    + unfold PureFormulas.runtime_wf, proof_term; simpl; split; [intros j []|exact I].
+    + unfold proof_term; simpl; split; [intros j []|exact I].
   - split; exact I.
 Qed.
 
 (** Проверка вычисления телескопа на конкретных термах: первый элемент
     замещает внешний слой, второй — глубинный, константы сохраняются. *)
 Example telescope_computes :
-  RI.open_telescope_goal (B := nat) (Cst 0) [Cst 1; Cst 2] 2
+  RI.open_layers RF.goal (@RI.open_goal) (B := nat) (Cst 0) [Cst 1; Cst 2] 2
     (RF.GEq (BVar None) (Con (BVar (Some None)) (Cst 3))) =
   RF.GEq (Cst 1) (Con (Cst 2) (Cst 3)).
 Proof.
-  cbn [RI.open_telescope_goal tl hd RI.open_goal RI.rename_open_goal
-    RI.rename_open_term].
+  cbn [RI.open_layers tl hd RI.open_goal RI.rename_open_goal
+     Terms.term_fold].
   now rewrite RI.rename_open_term_lift_runtime.
 Qed.
 

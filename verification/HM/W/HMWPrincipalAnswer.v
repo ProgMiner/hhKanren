@@ -46,19 +46,6 @@ Local Definition hm_w_type_query local keys E level bound q :
     RS.configuration :=
   RS.RRunning (hm_w_type_root local keys E level bound q).
 
-(** Модель только результирующей позиции. Остальные логические
-    переменные при такой интерпретации не меняются. *)
-Definition hm_w_query_model := instance_single.
-
-(** Значение выделенной позиции — заданный код результата. *)
-Lemma hm_w_query_model_at : forall q u, hm_w_query_model q u q = u.
-Proof. exact instance_single_at. Qed.
-
-(** Достаточно проверить область видимости в выделенной позиции. *)
-Lemma hm_w_query_model_scoped : forall q u,
-  scoped_term (snd q) u -> scoped_instance (hm_w_query_model q u).
-Proof. exact instance_single_scoped. Qed.
-
 (** Корректность корня, форма стека и его неподвижное декларативное
     представление. В частности, все интерпретации, использованные при
     сравнении ответов, оставляют представление одного и того же Γ. *)
@@ -76,7 +63,7 @@ Definition hm_w_fixed_query local keys gamma E level bound q : Prop :=
     или списка его ключей не совпадает с ID результата. *)
 Theorem hm_w_fixed_query_fresh_port : forall local keys gamma E level n,
   RF.context_wf n level (local ++ hm_context) ->
-  runtime_wf n level (hm_names keys) ->
+  proof_term n level (hm_names keys) ->
   hm_supplied_frames keys local ->
   (forall rho, hm_open_context_representation rho (hm_names keys)
     local gamma keys) ->
@@ -105,7 +92,7 @@ Qed.
 Corollary hm_w_fixed_query_rigid_fresh_port :
   forall local keys gamma E level n,
   RF.context_wf n level (local ++ hm_context) ->
-  runtime_wf n level (hm_names keys) ->
+  proof_term n level (hm_names keys) ->
   hm_supplied_frames keys local ->
   (forall rho, hm_open_context_representation rho (hm_names keys)
     local gamma keys) ->
@@ -150,22 +137,22 @@ Local Lemma hm_w_fixed_query_instance_trace_iff :
   (hm_w_accepts gamma E T <->
     exists out, in_stream (RS.RAnswer out) tr /\
       represents_below bound
-        (hm_w_query_model q (hm_open_eigen_encode_type T)) out).
+        (instance_single q (hm_open_eigen_encode_type T)) out).
 Proof.
   intros local keys gamma E level bound q tr T
     (Old & Root & Stack & Rep) Run Scope.
-  set (rho := hm_w_query_model q (hm_open_eigen_encode_type T)).
+  set (rho := instance_single q (hm_open_eigen_encode_type T)).
   assert (Expr : Terms.instance rho (encode_expr E) = encode_expr E)
     by (apply hm_ground_expression_instance, encode_expr_ground).
   assert (TypeEq : Terms.instance rho (LVar q) =
-    hm_open_eigen_encode_type T) by apply hm_w_query_model_at.
+    hm_open_eigen_encode_type T) by apply instance_single_at.
   split.
   - intro Accepted.
     apply (proj1 (hm_w_iff_fohh_answer local (hm_names keys) (encode_expr E)
       (LVar q) gamma E T keys level (hm_w_query_initial bound)
       empty_store_normalizes rho Stack (Rep rho) Expr TypeEq Root
       ltac:(intros x t L; rewrite StoreImpl.lookup_empty in L; discriminate)
-      (hm_w_query_model_scoped _ _ Scope)) Accepted tr Run).
+      (instance_single_scoped _ _ Scope)) Accepted tr Run).
   - intros [out [Answer Represents]]. apply hm_w_accepts_iff_typing.
     destruct (hm_open_context_represented_answer_declarative
       local (hm_names keys) (encode_expr E) (LVar q) gamma T keys level
@@ -186,7 +173,7 @@ Theorem hm_w_fixed_query_instance_iff :
   (hm_w_accepts gamma E T <->
     exists out, search_answer (hm_w_type_root local keys E level bound q)
       out /\ represents_below bound
-        (hm_w_query_model q (hm_open_eigen_encode_type T)) out).
+        (instance_single q (hm_open_eigen_encode_type T)) out).
 Proof.
   intros local keys gamma E level bound q T Fixed Scope. split.
   - intro Typed. pose proof Fixed as (_ & Root & _).
@@ -220,12 +207,12 @@ Theorem hm_w_fixed_query_one_answer_covers :
   scoped_term (snd q) (hm_open_eigen_encode_type p) ->
   exists out, search_answer (hm_w_type_root local keys E level bound q)
     out /\
-    represents_below bound (hm_w_query_model q (hm_open_eigen_encode_type p))
+    represents_below bound (instance_single q (hm_open_eigen_encode_type p))
       out /\
     forall T, scoped_term (snd q) (hm_open_eigen_encode_type T) ->
       (HMDeclarativeSyntax.instance (Gen gamma p) T <->
         represents_below bound
-          (hm_w_query_model q (hm_open_eigen_encode_type T)) out).
+          (instance_single q (hm_open_eigen_encode_type T)) out).
 Proof.
   intros local keys gamma E level bound q p Root Unique W Scope.
   assert (Accepted : hm_w_accepts gamma E p)
@@ -248,14 +235,14 @@ Qed.
 Lemma hm_w_query_result_factors : forall bound q out u
     (N : store_normalizes (store out)),
   fst q < bound ->
-  represents_below bound (hm_w_query_model q u) out ->
+  represents_below bound (instance_single q u) out ->
   exists delta, scoped_instance delta /\ store_model delta (store out) /\
     Terms.instance delta (normal_substitution (store out) N q) = u.
 Proof.
   intros bound q out u N Old Represented.
-  rewrite <- (hm_w_query_model_at q u).
+  rewrite <- (instance_single_at q u).
   exact (represents_below_normal_result bound q out
-    (hm_w_query_model q u) N Old Represented).
+    (instance_single q u) N Old Represented).
 Qed.
 
 (** Для фактического ответа нормальное чтение порта допустимо по уровню.
@@ -365,7 +352,7 @@ Theorem hm_w_fixed_query_principal_answer :
         HMDeclarativeSyntax.instance (Gen gamma A) T) /\
       (HMDeclarativeSyntax.instance (Gen gamma p) T <->
         represents_below bound
-          (hm_w_query_model q (hm_open_eigen_encode_type
+          (instance_single q (hm_open_eigen_encode_type
             (hm_w_compact_type gamma bound T))) out).
 Proof.
   intros local keys gamma E level bound q p Fixed Rigid Unique W.
@@ -381,7 +368,7 @@ Proof.
    destruct (hm_w_fixed_query_readback_from_repair local keys gamma E level
      bound q out N Fixed Unique Answer Scoped Typed) as [A [Code TypedA]].
   assert (Cover : forall T, hm_has_type gamma E T <->
-    represents_below bound (hm_w_query_model q (hm_open_eigen_encode_type
+    represents_below bound (instance_single q (hm_open_eigen_encode_type
       (hm_w_compact_type gamma bound T))) out).
   { intros T.
     pose proof (hm_w_fixed_query_instance_iff local keys gamma E level
@@ -474,7 +461,7 @@ Theorem hm_w_fixed_query_answer_set :
         forall T,
           (HMDeclarativeSyntax.instance (Gen gamma p) T <->
             represents_below bound
-              (hm_w_query_model q (hm_open_eigen_encode_type
+              (instance_single q (hm_open_eigen_encode_type
                 (hm_w_compact_type gamma bound T))) out)
   end.
 Proof.

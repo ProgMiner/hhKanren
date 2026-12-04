@@ -1,5 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
+Require Utils.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalStack HM.Lexical.HMLexicalReplay HM.Lexical.HMLexicalLookup
   HM.Constraints.HMConstraintsExtraction
@@ -51,7 +52,7 @@ Qed.
 Lemma hm_fact_back_environment_observe :
     forall h r n level ctx B (env : environment B) c p target,
     ranked_uniform_back h r n level ctx B env c p target ->
-    hm_fact_no_rules c ->
+    hm_marked_fact_only c ->
     forall env',
     (forall b, In b (clause_binder_support (erase_clause c)) ->
       env b = env' b) ->
@@ -59,7 +60,7 @@ Lemma hm_fact_back_environment_observe :
 Proof.
   intros h r n level ctx B env c p target Back.
   induction Back; intros Shape env' Agree;
-    cbn [hm_fact_no_rules] in Shape; try contradiction.
+    cbn [hm_marked_fact_only] in Shape; try contradiction.
   - apply RUB_fact.
     rewrite <- H. symmetry.
     apply instantiate_binder_support_agree. exact Agree.
@@ -70,7 +71,7 @@ Proof.
   - eapply RUB_forall; [exact H|].
     apply IHBack; [exact Shape|].
     intros [z|] Member; simpl; auto.
-    apply Agree. simpl. now apply outer_binder_support_some.
+    apply Agree. simpl. now apply Utils.outer_binder_support_some.
 Qed.
 
 (** Упакованная версия предыдущей леммы: только выбранное фактное
@@ -97,7 +98,7 @@ Qed.
 Theorem hm_no_rules_back_observed_closure :
     forall h r n level ctx actual symbolic p target,
     hm_observed_closure actual symbolic ->
-    hm_fact_no_rules (marked_body symbolic) ->
+    hm_marked_fact_only (marked_body symbolic) ->
     ranked_uniform_back h r n level ctx (marked_binders actual)
       (marked_env actual) (marked_body actual) p target ->
     ranked_uniform_back h r n level ctx (marked_binders symbolic)
@@ -484,10 +485,10 @@ Proof.
       (keys & older & prefix & suffix & later & tail & lawKey & selected &
        Names & KeysLen & Frames & PrefixLen & Old & LaterLen & TailStack & LawAt).
     assert (NameAt : nth_error names i = Some lawKey).
-    { rewrite Names, <- KeysLen. apply hm_layout_nth_after_prefix. }
+    { rewrite Names, <- KeysLen. apply Utils.nth_error_after_prefix. }
     rewrite At in NameAt. inversion NameAt; subst lawKey.
     assert (SelectedAt : nth_error old i = Some selected).
-    { rewrite Old, <- LaterLen. apply hm_layout_nth_after_prefix. }
+    { rewrite Old, <- LaterLen. apply Utils.nth_error_after_prefix. }
     rewrite Actual in SelectedAt. inversion SelectedAt; subst selected.
     assert (TailLexical : hm_lexical_stack older tail /\ ~ In key older).
     { apply (hm_lexical_stack_split_tail keys later older tail key actual).
@@ -768,13 +769,6 @@ Proof.
   eapply hm_lambda_scope_all_mono_types. exact BodyScope.
 Qed.
 
-(** Совместимость прежних имён формы с фиксированным RHS. *)
-Lemma hm_observed_lexical_law_at_bridge :
-    forall B (c : marked_clause B) env names key value,
-    HMLexicalStack.hm_lexical_law_at names key value env c ->
-    HMConstraintsExtraction.hm_lexical_law_at names key value env c.
-Proof. auto. Qed.
-
 (** Индукционный шаг открытого [let]. Запрос и тело извлекаются из
     настоящей помеченной конъюнкции, а тело получает наблюдательный
     закон с тем же RHS и ровно старым хвостом имён. Модель не меняется:
@@ -1047,9 +1041,9 @@ Proof.
   assert (SymbolicFact : hm_lexical_fact_tree key
       (marked_env symbolic) (marked_body symbolic)).
   { now apply hm_layout_linear_is_fact. }
-  assert (NoRules : hm_fact_no_rules
+  assert (NoRules : hm_marked_fact_only
       (marked_body (marked_solution_closure model symbolic))).
-  { simpl. apply hm_fact_no_rules_solution.
+  { simpl. apply hm_marked_fact_only_solution.
     eapply hm_fact_lexical_no_rules. exact SymbolicFact. }
   pose proof (hm_no_rules_back_observed_closure h r n level ctx actual
     (marked_solution_closure model symbolic) hm_binding

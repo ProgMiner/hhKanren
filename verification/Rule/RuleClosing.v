@@ -47,11 +47,8 @@ Definition fresh_nameD {B} (n : nat) : RF.binders n (option B) :=
     имён занимают значения [Some^j None] при [j < k], поэтому маркер
     [Some^k None] свободен от коллизий в кванторных рамках; под
     телескопом [GRule] глубина композируется с телескопом. *)
-Fixpoint markerN {B} (k : nat) : RF.binders k (option B) :=
-  match k with
-  | O => None
-  | S k' => Some (markerN k')
-  end.
+Definition markerN {B} (k : nat) : RF.binders k (option B) :=
+  RF.binders_outer k None.
 
 (** Структурное отображение
     [option (binders n B) -> binders n (option B)]: при [n = 0] оно
@@ -66,19 +63,9 @@ Fixpoint swapRep {B} (n : nat) : option (RF.binders n B) -> RF.binders n (option
                      end
   end.
 
-(** Сдвиг прежних имён на один новый внешний связанный слой. Под
-    обычным слоем [option]: [None] (имя ближайшего связанного слоя)
-    сохраняется, [Some b] поднимается в [Some (sh b)]. Под телескопом
-    из [n] слоёв: слои телескопа сохраняются, к ядру применяется [sh];
-    результат — с внешним слоем [option] (перестановка скобок
-    выполняется переименованием [swapRep]). *)
-Definition shLift {B} (sh : B -> option B) : option B -> option (option B) :=
-  fun o => match o with
-           | None => None
-           | Some b => Some (sh b)
-           end.
-
-(** Сдвиг под телескопом в представлении с внешним слоем [option]. *)
+(** Сдвиг под телескопом сохраняет его слои и применяет [sh] к ядру.
+    В результате новый слой [option] находится снаружи; нужную
+    перестановку слоёв задаёт [swapRep]. *)
 Fixpoint shTele {B} (n : nat) (sh : B -> option B)
     : RF.binders n B -> option (RF.binders n B) :=
   match n with
@@ -92,29 +79,13 @@ Fixpoint shTele {B} (n : nat) (sh : B -> option B)
 (** Поток маркеров: на каждой глубине [k] — имя нового связанного
     слоя [binders k (option B)] (значение [Some^k None]). Подъём через
     квантор: [ms ↦ fun k => Some (ms k)]; через телескоп [n] слоёв:
-    [ms ↦ fun k => iterSome k (teleSome n (ms O))], где телескопные
+    [ms ↦ fun k => RF.binders_outer k (teleOpt n (ms O))], где телескопные
     слои маркера лежат ближе к ядру, чем слои глубины. *)
 Definition mstream (B : Type) := forall k : nat, RF.binders k (option B).
 
 (** Поднимает поток маркеров под один квантор. *)
 Definition ms_lift {B} (ms : mstream B) : mstream (option B) :=
   fun k => binders_map k (fun o : option B => Some o) (ms k).
-
-(** Помещает значение за [k] слоёв [Some]. *)
-Fixpoint iterSome {B} (k : nat) (x : option B) : RF.binders k (option B) :=
-  match k with
-  | O => x
-  | S k' => Some (iterSome k' x)
-  end.
-
-(** Помещение телескопного маркера (значение [option (binders n B)])
-    на ядро [k] слоёв глубины: [k] слоёв поверх [n] телескопных. *)
-Fixpoint iterTele {B} (k : nat) {n : nat}
-    : option (RF.binders n B) -> RF.binders k (option (RF.binders n B)) :=
-  match k with
-  | O => fun x => x
-  | S k' => fun x => Some (iterTele k' x)
-  end.
 
 (** Маркер у ядра телескопа из [n] слоёв: [n] слоёв [Some] поверх
     данного значения ядра, сразу в типе [option (binders n B)]. *)
@@ -128,28 +99,24 @@ Fixpoint teleOpt {B} (n : nat) (x : option B) : option (RF.binders n B) :=
     под телескопом — [k] слоёв глубины, затем [n] телескопных слоёв,
     затем ядро [ms O]. *)
 Definition ms_tele {B} (n : nat) (ms : mstream B) : mstream (RF.binders n B) :=
-  fun k => iterTele k (teleOpt n (ms O)).
+  fun k => RF.binders_outer k (teleOpt n (ms O)).
 
 (** Термовый обход закрытия: [LVar x] заменяется маркером текущей
     глубины [ms O]; прежние имена сдвигаются отображением [sh]
     (сохранение внутренних связанных имён, подъём свободных). Тип
     имён — произвольный [B] (обход индекс-общий, без переносов
     типов). *)
-Fixpoint closeTerm {B} (x : variable) (sh : B -> option B)
-    (ms : mstream B) (t : term B) : term (option B) :=
-  match t with
-  | LVar y => if variable_eq_dec y x then BVar (ms O) else LVar y
-  | EVar y => EVar y
-  | BVar b => BVar (sh b)
-  | Cst c => Cst c
-  | Con a b => Con (closeTerm x sh ms a) (closeTerm x sh ms b)
-  end.
+Notation closeTerm x sh ms :=
+  (term_fold
+    (fun y => if variable_eq_dec y x then BVar ((ms : mstream _) O) else LVar y)
+    (fun y => EVar y) (fun b => BVar (sh b)) (fun c => Cst c)
+    (fun a b => Con a b)) (only parsing).
 
 (** Обход целей закрытия: под кванторами поток поднимается [ms_lift];
     под телескопом [GRule] посылка и заключение обходятся потоком
     [ms_tele n ms], дающим маркер у ядра телескопа, а перенос нового
     слоя [option] с позиции сразу за телескопом на его ядро выполняет
-    вычислимое переименование [swapB n] через общий [rename_open]
+     вычислимое переименование [swapRep n] через общий [rename_open]
     (отображение нигде не [None], дефолт не используется). *)
 Fixpoint closeGen {B} (x : variable) (sh : B -> option B)
     (ms : mstream B) (g : RF.goal B) : RF.goal (option B) :=
@@ -166,9 +133,9 @@ Fixpoint closeGen {B} (x : variable) (sh : B -> option B)
   | RF.GOr a b => fun sm => RF.GOr (closeGen x (fst sm) (snd sm) a)
       (closeGen x (fst sm) (snd sm) b)
   | RF.GExists a => fun sm =>
-      RF.GExists (closeGen x (shLift (fst sm)) (ms_lift (snd sm)) a)
+      RF.GExists (closeGen x (option_map (fst sm)) (ms_lift (snd sm)) a)
   | RF.GForall a => fun sm =>
-      RF.GForall (closeGen x (shLift (fst sm)) (ms_lift (snd sm)) a)
+      RF.GForall (closeGen x (option_map (fst sm)) (ms_lift (snd sm)) a)
   | RF.GImplies d a => fun sm =>
       RF.GImplies (closeCen x (fst sm) (snd sm) d)
         (closeGen x (fst sm) (snd sm) a)
@@ -190,32 +157,22 @@ with closeCen {B} (x : variable) (sh : B -> option B)
       RF.DImplies (closeGen x (fst sm) (snd sm) g) p
         (closeTerm x (fst sm) (snd sm) t)
   | RF.DForall d => fun sm =>
-      RF.DForall (closeCen x (shLift (fst sm)) (ms_lift (snd sm)) d)
+      RF.DForall (closeCen x (option_map (fst sm)) (ms_lift (snd sm)) d)
   | RF.DAnd d e => fun sm => RF.DAnd (closeCen x (fst sm) (snd sm) d)
       (closeCen x (fst sm) (snd sm) e)
   end) (sh, ms).
 
-(** Корневой поток выбирает маркер нового слоя на каждой глубине. *)
-Definition ms_root {B} : mstream B := fun k => markerN k.
-
-(** Обратный перенос: снятие слоёв телескопа до ядра с возвратом
-    [option]: значение [Some^n None] (маркер) даёт [None], прочие
-    имена — с восстановленными слоями. Вычислимо по [n]. *)
-Fixpoint peelToOption {B} (n : nat) : RF.binders n (option B) -> option (RF.binders n B) :=
-  match n with
-  | O => fun b => b
-  | S n' => fun b => match b with
-                     | None => Some None
-                     | Some b' => match peelToOption n' b' with
-                                  | None => None
-                                  | Some c => Some (Some c)
-                                  end
-                     end
-  end.
+(** Детектор маркера — тождественная частичная карта, поднятая через
+    [n] слоёв. Ядро [None] даёт [None], а [None] любого внешнего слоя
+    остаётся именем. *)
+Definition peelToOption {B} (n : nat)
+    : RF.binders n (option B) -> option (RF.binders n B) :=
+  RI.binders_pmap n (fun b => b).
 
 (** Детектор распознаёт маркер; индукция снимает слои [Some]. *)
 Lemma peelToOption_marker : forall n B, peelToOption n (@markerN B n) = None.
 Proof.
+  unfold peelToOption, markerN.
   induction n as [|n IHn]; intros B; simpl.
   - reflexivity.
   - rewrite IHn. reflexivity.
@@ -226,6 +183,7 @@ Qed.
 Lemma peelToOption_some : forall n B (b : RF.binders n B),
   peelToOption n (binders_map n (@Some B) b) = Some b.
 Proof.
+  unfold peelToOption.
   induction n as [|n IHn]; intros B b; simpl.
   - reflexivity.
   - destruct b as [b'|]; simpl.
@@ -261,22 +219,12 @@ Proof.
   intros B v d. reflexivity.
 Qed.
 
-(** Перенос слоя [option] с ядра [k]-телескопа на ядро [n]-телескопа:
-    телескопные [None] (связанные имена [GRule]) сохраняются, маркер
-    на ядре [k] даёт [None]. Используется в фузии для вложенных
-    телескопов. *)
-Fixpoint unswapN {B} (n k : nat)
-    : RF.binders n (RF.binders k (option B)) -> option (RF.binders n (RF.binders k B)) :=
-  match n with
-  | O => fun b => peelToOption k b
-  | S n' => fun b => match b with
-                     | None => Some None
-                     | Some b' => match unswapN n' k b' with
-                                  | None => None
-                                  | Some c => Some (Some c)
-                                  end
-                     end
-  end.
+(** Поднимает детектор [k] слоёв через внешний телескоп [n].
+    Внешние имена сохраняются, а маркер в ядре даёт [None]. *)
+Definition unswapN {B} (n k : nat)
+    : RF.binders n (RF.binders k (option B)) ->
+      option (RF.binders n (RF.binders k B)) :=
+  RI.binders_pmap n (peelToOption k).
 
 (** Закрытие одной логической переменной: обход [closeCen] с корневым
     носителем (сдвиг [Some], маркер [None]) заменяет вхождения [x]
@@ -286,7 +234,7 @@ Fixpoint unswapN {B} (n k : nat)
     исключён. *)
 Definition close_body {B} (x : variable) (d : RF.clause B)
     : RF.clause (option B) :=
-  closeCen x (@Some B) ms_root d.
+  closeCen x (@Some B) markerN d.
 
 (** Закрытие списка переменных: голова списка получает внешний квантор,
     как в ориентире ([quantified[0]] — внешний в [close] Python-версии

@@ -7,7 +7,7 @@ Require Import Terms Store Streams Pure.PureFormulas Pure.PureSolution
   Substitution.Substitution Substitution.SubstitutionNormal
   Unification.Unification Unification.UnificationSoundness
   Unification.UnificationCompleteness Unification.UnificationTermination.
-Require Rule.RuleFormulas Rule.RuleTranslation
+Require Utils Rule.RuleFormulas Rule.RuleTranslation
   Rule.Preparation.RulePreparationDerive
   Rule.Reduction.Syntactic.RuleReductionSyntacticBridge
   Rule.Derived.RuleDerivedEnvironment Rule.Derived.RuleDerivedTelescope
@@ -66,64 +66,11 @@ Proof.
     + apply IHb. intros v V. apply Fixed. apply in_or_app. now right.
 Qed.
 
-(** Обратный индекс имени в конечном списке символических кванторов:
-    позиция головы равна длине хвоста. Это позволяет использовать
-    последовательные свежие eigen-ID независимо от порядка списка. *)
-Fixpoint symbolic_eigen_index (ys : list variable) (v : variable) : option nat :=
-  match ys with
-  | [] => None
-  | y :: rest =>
-      if variable_eq_dec v y then Some (length rest)
-      else symbolic_eigen_index rest v
-  end.
-
-(** Индекс существует в точности для имени списка и строго меньше его
-    длины. Повторы здесь не запрещаются. *)
-Lemma symbolic_eigen_index_spec :
-  forall ys v, In v ys <-> exists i, symbolic_eigen_index ys v = Some i.
-Proof.
-  induction ys as [|y ys IH]; intros v; simpl.
-  - split; [contradiction|intros [i H]; discriminate].
-  - destruct (variable_eq_dec v y) as [E|E].
-    + split; [intros _; eauto|intros _; now left].
-    + rewrite IH. split.
-      * intros [H|H]; [congruence|exact H].
-      * intros H. now right.
-Qed.
-
-(** Найденный индекс всегда ограничен длиной конечного списка. *)
-Lemma symbolic_eigen_index_bound :
-  forall ys v i, symbolic_eigen_index ys v = Some i -> i < length ys.
-Proof.
-  induction ys as [|y ys IH]; intros v i H; simpl in *; [discriminate|].
-  destruct (variable_eq_dec v y).
-  - inversion H; subst. lia.
-  - specialize (IH v i H). lia.
-Qed.
-
-(** Попарно различные имена получают разные eigen-ID; доказательство
-    конструктивно и не зависит от выбора представления кванторов. *)
-Lemma symbolic_eigen_index_injective :
-  forall ys, NoDup ys -> forall x y i,
-    symbolic_eigen_index ys x = Some i ->
-    symbolic_eigen_index ys y = Some i -> x = y.
-Proof.
-  induction ys as [|z ys IH]; intros ND x y i X Y; simpl in *;
-    [discriminate|].
-  destruct (variable_eq_dec x z) as [XZ|XZ];
-    destruct (variable_eq_dec y z) as [YZ|YZ].
-  - congruence.
-  - inversion X; subst i. pose proof (symbolic_eigen_index_bound ys y _ Y). lia.
-  - inversion Y; subst i. pose proof (symbolic_eigen_index_bound ys x _ X). lia.
-  - inversion ND as [|? ? _ Tail]; subst.
-    eapply IH; eauto.
-Qed.
-
 (** Подстановка одновременно заменяет выбранные логические имена на
     eigen-переменные заданного уровня; остальные имена остаются прежними. *)
 Definition symbolic_open_eigen_assignment
     (ys : list variable) (base level : nat) (v : variable) : runtime_term :=
-  match symbolic_eigen_index ys v with
+  match Utils.reverse_index variable_eq_dec ys v with
   | Some i => EVar (base + i, level)
   | None => LVar v
   end.
@@ -135,8 +82,10 @@ Lemma symbolic_open_eigen_outside :
     ~ In x ys -> symbolic_open_eigen_assignment ys base level x = LVar x.
 Proof.
   intros ys base level x NotIn. unfold symbolic_open_eigen_assignment.
-  destruct (symbolic_eigen_index ys x) as [i|] eqn:E; [|reflexivity].
-  exfalso. apply NotIn. apply symbolic_eigen_index_spec. now exists i.
+  destruct (Utils.reverse_index variable_eq_dec ys x) as [i|] eqn:E;
+    [|reflexivity].
+  exfalso. apply NotIn. apply (Utils.reverse_index_spec variable_eq_dec).
+  now exists i.
 Qed.
 
 (** Если term не содержит открываемых имён, eigen-открытие не меняет его.
@@ -193,17 +142,7 @@ Proof.
   intros ys base level t Scoped.
   eapply symbolic_instance_scoped_at_level; [exact Scoped|].
   intros x X. unfold symbolic_open_eigen_assignment.
-  destruct (symbolic_eigen_index ys x); simpl; lia.
-Qed.
-
-(** Для произвольного конечного списка натуральных ID конструктивно
-    выбирается общая строгая граница. *)
-Lemma symbolic_finite_nats_bound :
-  forall xs : list nat, exists bound, forall x, In x xs -> x < bound.
-Proof.
-  induction xs as [|x xs [n IH]].
-  - exists 0. intros y [].
-  - exists (S (Nat.max x n)). intros y [E|I]; [subst y|specialize (IH y I)]; lia.
+  destruct (Utils.reverse_index variable_eq_dec ys x); simpl; lia.
 Qed.
 
 (** Список конкретных runtime-термов всегда имеет общую конечную границу
@@ -212,8 +151,8 @@ Lemma symbolic_finite_terms_ids_bound :
   forall ts : list runtime_term, exists bound, Forall (ids_below bound) ts.
 Proof.
   intros ts.
-  destruct (symbolic_finite_nats_bound (flat_map term_ids ts)) as [bound B].
-  exists bound. apply Forall_forall. intros t T i I. apply B.
+  exists (open_ids_bound (flat_map term_ids ts)).
+  apply Forall_forall. intros t T i I. apply open_ids_bound_member.
   apply in_flat_map. exists t. auto.
 Qed.
 

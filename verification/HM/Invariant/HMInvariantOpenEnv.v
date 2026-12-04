@@ -262,11 +262,11 @@ Proof.
     as (TauScoped & TauAbs & TauFactor & TauExpr & TauModel & TauPrincipal).
   set (tau := fun x => instance pi (strong x)) in *.
   assert (TauNames : instance tau ns = hm_names names).
-  { rewrite <- (symbolic_satisfies_instance strong tau TauAbs ns).
+  { rewrite <- (Terms.instance_absorbs_term tau strong TauAbs ns).
     now rewrite StrongNames, hm_names_instance. }
   assert (TauWeak : guided_absorbs tau alpha).
   { intros x.
-    rewrite <- (symbolic_satisfies_instance strong tau TauAbs (alpha x)).
+    rewrite <- (Terms.instance_absorbs_term tau strong TauAbs (alpha x)).
     now rewrite StrongWeak, TauAbs. }
   assert (TauQuery : ranked_uniform hpi rpi bpi level
     (marked_solution_context tau (marked_translate_context ctx)) _
@@ -312,7 +312,7 @@ Proof.
     { eapply ids_below_mono; [|exact NamesBound]. lia. }
     rewrite <- (instance_same_below _ _ _ _ ID Same). exact TauNames. }
   assert (MuImage : instance gamma (instance mu ns) = hm_names names).
-  { rewrite (symbolic_satisfies_instance mu gamma GammaAbs). exact GammaNames. }
+  { rewrite (Terms.instance_absorbs_term gamma mu GammaAbs). exact GammaNames. }
   assert (IDsM : ids_below m (hm_names names)).
   { eapply ids_below_mono; [|exact IDs]. lia. }
   assert (NsM : ids_below m ns).
@@ -323,7 +323,7 @@ Proof.
     MuCanon GammaAbs GammaScoped NsM IDsM Rigid GammaNames)
     as (StrongMuCanon & StrongMuAbs & GammaStrongMu & StrongMuNames).
   assert (AlphaImage : instance rho (instance alpha ns) = hm_names names).
-  { rewrite (symbolic_satisfies_instance alpha rho Abs). exact SavedNames. }
+  { rewrite (Terms.instance_absorbs_term rho alpha Abs). exact SavedNames. }
   destruct (open_context_ground_refinement old ns _ alpha mu rho gamma NsOld
     MuFactor AlphaImage MuImage Rigid) as [MuRefine FactorTransport].
   pose proof (open_context_ground_fresh_frame old 1 level mu gamma ns

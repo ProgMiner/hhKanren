@@ -118,8 +118,8 @@ Proof.
   unfold symbolic_prepare in Prepared. cbn in Prepared.
   inversion Prepared; subst.
   cbn zeta. unfold SG.symbolic_derived.
-  cbn [SG.symbolic_goal_support SG.symbolic_clause_support
-    SG.symbolic_term_support SG.symbolic_context_support SG.RD.list_minus].
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+       Terms.term_fold SG.symbolic_context_support Utils.list_minus].
   cbn [RuleTranslation.translate_clause solution_context solution_closure
     solution_goal solution_term].
   eapply U_atom; [now left|]. apply UB_fact. reflexivity.
@@ -179,8 +179,9 @@ Proof.
         unfold symbolic_prepare in Prep; cbn in Prep; inversion Prep; subst
     end.
     unfold plus_reachable_shape, SG.symbolic_derived.
-    cbn [SG.symbolic_goal_support SG.symbolic_clause_support
-      SG.symbolic_term_support SG.symbolic_context_support SG.RD.list_minus].
+     cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+         Terms.term_fold SG.symbolic_context_support
+        Utils.list_minus].
     reflexivity.
 Qed.
 
@@ -284,18 +285,9 @@ Proof.
     + apply U_implies. constructor.
 Qed.
 
-(** После точного символического push внешний ghost-закон нельзя просто
-    удалить из выбранного запроса вложенного правила: конкретная производная
-    и оба исходных факта не выводят [Q(1)]. Обобщённый инвариант под
-    произвольным ghost-префиксом не следует из этого примера и не вводится. *)
-Theorem plus_ghost_query_not_admissible :
-  ~ uniform 0 0
-      (Sound.translate_context (Lex.lexical_derived_closure ::
-        Lex.lexical_program))
-      Empty_set closed_environment (RuleTranslation.translate_goal Lex.lexical_right).
-Proof. exact Lex.lexical_pushed_right_impossible. Qed.
-
-(** То же препятствие возникает после настоящей подготовки и конкретного
+(** [Lex.lexical_pushed_right_impossible] показывает, что после
+    символического push производная и исходные факты не выводят [Q(1)].
+    То же препятствие возникает после настоящей подготовки и конкретного
     конечного ответа внешнего запроса. Этот ответ представляет тождественное
     решение, а [derive_ctx] уже вычислена по нему; невозможность вложенного
     запроса сохраняется на произвольных границах и уровнях. Наличие другого

@@ -445,25 +445,15 @@ Definition closure_fresh (vs : list variable) (c : RF.closure) : Prop :=
 Definition ctx_fresh (vs : list variable) (ctx : RF.context) : Prop :=
   Forall (closure_fresh vs) ctx.
 
-(** Совместимое имя спецификации вхождения для runtime-термов из [Terms]. *)
-Lemma runtime_support_occurs : forall (t : runtime_term) (x : variable),
-    In x (term_logical_support t) <-> occurs x t.
-Proof. exact Terms.runtime_support_occurs. Qed.
-
 (** Для runtime-термов индуктивная и списочная проверки свежести
     пропозиционально эквивалентны. *)
 Lemma rt_absent_term_fresh : forall vs t,
     rt_absent vs t <-> term_fresh vs t.
 Proof.
   intros vs t; split; intros H v I J.
-  - apply (H v I). apply runtime_support_occurs; exact J.
-  - apply (H v I). apply runtime_support_occurs; exact J.
+  - apply (H v I). apply Terms.runtime_support_occurs; exact J.
+  - apply (H v I). apply Terms.runtime_support_occurs; exact J.
 Qed.
-
-(** Та же эквивалентность с явно выписанной списочной проверкой. *)
-Lemma rt_absent_support : forall vs t,
-    rt_absent vs t <-> forall v, In v vs -> ~ In v (term_logical_support t).
-Proof. exact rt_absent_term_fresh. Qed.
 
 (** Список логических переменных [lift_runtime] совпадает со списком
     исходного терма. *)
@@ -604,7 +594,7 @@ Proof.
     assert (Hx : rt_absent vs (LVar x)).
     { intros w Jw O; inversion O; subst.
       apply (T x Jw). simpl. left. reflexivity. }
-    intros v I J. apply runtime_support_occurs in J.
+    intros v I J. apply Terms.runtime_support_occurs in J.
     exact (normal_absent s (LVar x) (normal_form s S (LVar x)) vs
       (normal_form_correct s S (LVar x)) Hx A v I J).
   - exact T.
@@ -686,17 +676,19 @@ Proof.
     intros vs T A.
   - intros v I O. simpl in O.
     pose proof (norm_term_absent s S Empty_set t vs
-      (proj1 (rt_absent_support vs t) T) A) as H.
-    apply (proj2 (runtime_support_occurs (RP.norm_term s S t) v)) in O.
+      (proj1 (rt_absent_term_fresh vs t) T) A) as H.
+    apply (proj2 (Terms.runtime_support_occurs (RP.norm_term s S t) v)) in O.
     exact (H v I O).
   - intros v I O. simpl in O. destruct O as [O|O].
     + pose proof (norm_term_absent s S Empty_set a vs
-        (proj1 (rt_absent_support vs a) (fun w J Wo => T w J (or_introl Wo))) A) as H.
-      apply (proj2 (runtime_support_occurs (RP.norm_term s S a) v)) in O.
+        (proj1 (rt_absent_term_fresh vs a)
+          (fun w J Wo => T w J (or_introl Wo))) A) as H.
+      apply (proj2 (Terms.runtime_support_occurs (RP.norm_term s S a) v)) in O.
       exact (H v I O).
     + pose proof (norm_term_absent s S Empty_set b vs
-        (proj1 (rt_absent_support vs b) (fun w J Wo => T w J (or_intror Wo))) A) as H.
-      apply (proj2 (runtime_support_occurs (RP.norm_term s S b) v)) in O.
+        (proj1 (rt_absent_term_fresh vs b)
+          (fun w J Wo => T w J (or_intror Wo))) A) as H.
+      apply (proj2 (Terms.runtime_support_occurs (RP.norm_term s S b) v)) in O.
       exact (H v I O).
   - intros v I O; simpl in O; exact O.
   - intros v I O; simpl in O; exact O.
@@ -714,24 +706,22 @@ Qed.
     [tree_absent] нужен список всех логических переменных дерева,
     входящих в его листья. *)
 
-Fixpoint tree_support (x : RP.goal_tree Empty_set) : list variable :=
-  match x with
-  | RP.GTAtom _ t => term_logical_support t
-  | RP.GTEq a b => term_logical_support a ++ term_logical_support b
-  | RP.GTTrue | RP.GTFalse => []
-  | RP.GTAnd x1 x2 | RP.GTOr x1 x2 =>
-      tree_support x1 ++ tree_support x2
-  end.
+(** Собирает имена в порядке листьев слева направо, сохраняя повторы. *)
+Notation tree_support :=
+  (@RP.goal_tree_fold Empty_set (list variable)
+    (fun _ t => term_logical_support t)
+    (fun a b => term_logical_support a ++ term_logical_support b)
+    [] [] (@app variable) (@app variable)) (only parsing).
 
 Lemma tree_support_occurs : forall x v,
     In v (tree_support x) <-> RP.tree_occurs v x.
 Proof.
   intros x; induction x as [p t|a b| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
     intros v; simpl.
-  - apply runtime_support_occurs.
+  - apply Terms.runtime_support_occurs.
   - rewrite in_app_iff. split.
-    + intros [H|H]; [left|right]; [apply runtime_support_occurs|apply runtime_support_occurs]; exact H.
-    + intros [H|H]; [left|right]; [apply runtime_support_occurs|apply runtime_support_occurs]; exact H.
+    + intros [H|H]; [left|right]; apply Terms.runtime_support_occurs; exact H.
+    + intros [H|H]; [left|right]; apply Terms.runtime_support_occurs; exact H.
   - tauto.
   - tauto.
   - rewrite in_app_iff. split.
@@ -1013,10 +1003,10 @@ End FreshTrace.
 
 Lemma runtime_wf_term_fresh : forall vs bound level (t : runtime_term),
     (forall v, In v vs -> bound <= fst v) ->
-    PureFormulas.runtime_wf bound level t -> term_fresh vs t.
+    Terms.proof_term bound level t -> term_fresh vs t.
 Proof.
   intros vs bound level t Above [B S] v I J.
-  apply (proj1 (runtime_support_occurs t v)) in J.
+  apply (proj1 (Terms.runtime_support_occurs t v)) in J.
   pose proof (occurs_id_in_term_ids t v J) as Oi.
   pose proof (B _ Oi) as Lb.
   pose proof (Above v I) as La. lia.
@@ -1027,7 +1017,7 @@ Lemma env_fresh_of_wf : forall vs B bound level (env : environment B),
     @PureFormulas.environment_wf B bound level env -> env_fresh vs env.
 Proof.
   intros vs B bound level env Above E b v I J.
-  apply (proj2 (runtime_support_occurs (env b) v)) in J.
+  apply (proj2 (Terms.runtime_support_occurs (env b) v)) in J.
   exact (runtime_wf_term_fresh vs bound level (env b) Above (E b) v I J).
 Qed.
 

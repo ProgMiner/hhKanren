@@ -149,7 +149,7 @@ Section BoundedAgreement.
         logical_value M rho x = logical_value M sigma x) ->
       (forall x, snd x <= level ->
         eigen_value M rho x = eigen_value M sigma x) ->
-      (forall t, runtime_wf n level t ->
+      (forall t, Terms.proof_term n level t ->
         eval_runtime M rho t = eval_runtime M sigma t) ->
       forces_context M w rho d -> forces_context M w sigma d.
   Proof.
@@ -178,7 +178,7 @@ Section BoundedAgreement.
       (forces_context M w rho d <-> forces_context M w sigma d).
   Proof.
     intros d w rho sigma n level W L E.
-    assert (Eval : forall t, runtime_wf n level t ->
+    assert (Eval : forall t, Terms.proof_term n level t ->
         eval_runtime M rho t = eval_runtime M sigma t).
     { intros t [Ids _]. eapply bounded_runtime_eval; eauto. }
     split; eapply bounded_context_transport; try eassumption;
@@ -204,7 +204,7 @@ Proof.
       eigen_value M rho x = eigen_value M r x).
   { intros x X. unfold r; simpl.
     destruct (variable_eq_dec x (i, S level)); [subst; simpl in X; lia|auto]. }
-  assert (Eval : forall t, runtime_wf n level t ->
+  assert (Eval : forall t, Terms.proof_term n level t ->
       eval_runtime M rho t = eval_runtime M r t).
   { intros t [_ Scope]. symmetry. unfold r.
     eapply scoped_eigen_update; [exact Scope|simpl; lia]. }

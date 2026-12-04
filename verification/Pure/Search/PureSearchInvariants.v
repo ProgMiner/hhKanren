@@ -29,13 +29,13 @@ Definition backchain_wf {B} d (env : environment B) level
   state_wf s /\ context_wf (next_id s) level d /\
   environment_wf (next_id s) level env /\
   clause_wf (next_id s) level clause /\
-  runtime_wf (next_id s) level target.
+  Terms.proof_term (next_id s) level target.
 (** При выборе правила корректны состояние, полный и оставшийся контексты,
     а также аргумент искомого атома. *)
 Definition select_wf d remaining level target s :=
   state_wf s /\ context_wf (next_id s) level d /\
   context_wf (next_id s) level remaining /\
-  runtime_wf (next_id s) level target.
+  Terms.proof_term (next_id s) level target.
 (** Продолжение корректно при границе, если его сохранённые контекст,
     окружение и цель корректны на сохранённом уровне. *)
 Definition continuation_wf bound (k : continuation) :=

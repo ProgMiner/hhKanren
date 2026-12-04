@@ -49,44 +49,33 @@ Fixpoint hm_cover_leaf_index (x : hm_cover_leaf) (xs : list hm_cover_leaf)
 
 (** Закодированными становятся только выбранные листья; остальные имена и
     исходные константы сохраняются. Значения констант начинаются с [base]. *)
-Fixpoint hm_cover_encode (base : nat) (xs : list hm_cover_leaf)
-    (t : runtime_term) : runtime_term :=
-  match t with
-  | LVar x =>
-      match hm_cover_leaf_index (hm_cover_logical x) xs with
-      | Some i => Cst (base + i) | None => LVar x end
-  | EVar x =>
-      match hm_cover_leaf_index (hm_cover_eigen x) xs with
-      | Some i => Cst (base + i) | None => EVar x end
-  | BVar x => match x with end
-  | Cst c => Cst c
-  | Con a b => Con (hm_cover_encode base xs a) (hm_cover_encode base xs b)
-  end.
+Notation hm_cover_encode base xs :=
+  (@Terms.term_fold Empty_set runtime_term
+    (fun leaf_name => match hm_cover_leaf_index (hm_cover_logical leaf_name) xs
+      with Some i => Cst (base + i) | None => LVar leaf_name end)
+    (fun leaf_name => match hm_cover_leaf_index (hm_cover_eigen leaf_name) xs
+      with Some i => Cst (base + i) | None => EVar leaf_name end)
+    (fun empty_name => match empty_name with end)
+    (fun c => Cst c) (fun a b => Con a b)) (only parsing).
 
 (** Декодирование распознаёт только выделенный интервал констант. *)
-Fixpoint hm_cover_decode (base : nat) (xs : list hm_cover_leaf)
-    (t : runtime_term) : runtime_term :=
-  match t with
-  | LVar x => LVar x
-  | EVar x => EVar x
-  | BVar x => match x with end
-  | Cst c =>
-      if base <=? c then
+Notation hm_cover_decode base xs :=
+  (@Terms.term_fold Empty_set runtime_term
+    (fun leaf_name => LVar leaf_name) (fun leaf_name => EVar leaf_name)
+    (fun empty_name => match empty_name with end)
+    (fun c => if base <=? c then
         match nth_error xs (c - base) with
         | Some x => hm_cover_leaf_term x | None => Cst c end
-      else Cst c
-  | Con a b => Con (hm_cover_decode base xs a) (hm_cover_decode base xs b)
-  end.
+      else Cst c)
+    (fun a b => Con a b)) (only parsing).
 
 (** Список кодируемых листьев учитывает обе ветви любого [Con]. *)
-Fixpoint hm_cover_term_leaves (t : runtime_term) : list hm_cover_leaf :=
-  match t with
-  | LVar x => [hm_cover_logical x]
-  | EVar x => [hm_cover_eigen x]
-  | BVar x => match x with end
-  | Cst _ => []
-  | Con a b => hm_cover_term_leaves a ++ hm_cover_term_leaves b
-  end.
+Notation hm_cover_term_leaves :=
+  (@Terms.term_fold Empty_set (list hm_cover_leaf)
+    (fun leaf_name => [hm_cover_logical leaf_name])
+    (fun leaf_name => [hm_cover_eigen leaf_name])
+    (fun empty_name => match empty_name with end) (fun _ => [])
+    (fun xs ys => xs ++ ys)) (only parsing).
 
 (** Найденное положение действительно указывает на искомый лист. *)
 Lemma hm_cover_leaf_index_sound :

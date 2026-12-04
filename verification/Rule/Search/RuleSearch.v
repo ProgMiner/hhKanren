@@ -286,14 +286,14 @@ Definition backchain_wf {B} (ctx : RF.context) (env : environment B)
   state_wf s /\ RF.context_wf (next_id s) level ctx /\
   @PureFormulas.environment_wf B (next_id s) level env /\
   RF.clause_wf (next_id s) level d /\
-  PureFormulas.runtime_wf (next_id s) level target.
+  Terms.proof_term (next_id s) level target.
 
 (** Корректность выбора правила включает полный и оставшийся контексты. *)
 Definition select_wf (ctx remaining : RF.context) (level : nat)
     (target : runtime_term) (s : state) : Prop :=
   state_wf s /\ RF.context_wf (next_id s) level ctx /\
   RF.context_wf (next_id s) level remaining /\
-  PureFormulas.runtime_wf (next_id s) level target.
+  Terms.proof_term (next_id s) level target.
 
 (** Все сконструированные узлы поиска локально пригодны к следующему шагу.
     Для произведений проверяется активная левая ветвь: возобновление будет
@@ -316,6 +316,17 @@ Inductive tree_reaches : search_tree -> search_tree -> Prop :=
 | Reaches_refl : forall t, tree_reaches t t
 | Reaches_step : forall t l u v,
     step t l (RRunning u) -> tree_reaches u v -> tree_reaches t v.
+
+(** Достижимость транзитивна: конечные продолжающиеся префиксы можно
+    склеить. *)
+Lemma tree_reaches_trans : forall a b c,
+    tree_reaches a b -> tree_reaches b c -> tree_reaches a c.
+Proof.
+  intros a b c H. revert c.
+  induction H; intros c Hbc.
+  - exact Hbc.
+  - eapply Reaches_step; [exact H|]. eapply IHtree_reaches; exact Hbc.
+Qed.
 
 (** Для бесконечной трассы требуется готовность каждого конечного
     продолжения. Это явный сертификат трассы, а не обещание завершения. *)

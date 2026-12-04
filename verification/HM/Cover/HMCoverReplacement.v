@@ -183,20 +183,6 @@ Proof.
     eapply RUB_forall; eauto.
 Qed.
 
-(** Замена одного фактического фокуса может уменьшить его ранг:
-    например, вместо использования тела закона выбирается фактная схема.
-    Новая высота не ограничена заранее. *)
-Definition hm_cover_focused_replacement_nonincreasing
-    (law : marked_closure) : Prop :=
-  forall source target,
-    hm_cover_context_replacement law source target ->
-    forall h r n level B (env : environment B) p arg,
-    ranked_uniform_back h r n level source
-      (marked_binders law) (marked_env law) (marked_body law)
-      p (instantiate env arg) ->
-    exists h' r', r' <= r /\
-      ranked_uniform h' r' n level target B env (MGAtom p arg).
-
 (** Для любой метки конъюнкции уменьшение рангов её ветвей не увеличивает
     ранг родителя. В помеченном случае единица сохраняется. *)
 Lemma hm_cover_conjunction_rank_mono :
@@ -207,61 +193,6 @@ Proof.
   intros tag a b a' b' A B.
   pose proof (Nat.max_le_compat _ _ _ _ A B) as Bound.
   destruct tag; cbn [conjunction_rank]; lia.
-Qed.
-
-(** Взаимный перенос при неувеличении ранга каждого отдельного обращения
-    к закону. Высоты ветвей выбираются независимо, затем согласуются по
-    максимуму; вложенные помеченные правила учитываются точно. *)
-Theorem hm_cover_ranked_replacement_nonincreasing :
-    forall law, hm_cover_focused_replacement_nonincreasing law ->
-    (forall h r n level source B (env : environment B) g,
-      ranked_uniform h r n level source B env g ->
-      forall target, hm_cover_context_replacement law source target ->
-        exists h' r', r' <= r /\ ranked_uniform h' r' n level target B env g) /\
-    (forall h r n level source B (env : environment B) d p t,
-      ranked_uniform_back h r n level source B env d p t ->
-      forall target, hm_cover_context_replacement law source target ->
-        exists h' r', r' <= r /\
-          ranked_uniform_back h' r' n level target B env d p t).
-Proof.
-  intros law Focus.
-  apply ranked_uniform_mutind; intros.
-  - exists h, 0. split; [lia|constructor].
-  - exists h, 0. split; [lia|now apply RU_eq].
-  - destruct (H _ H1) as (ha & ra & Ra & A).
-    destruct (H0 _ H1) as (hb & rb & Rb & B0).
-    exists (S (Nat.max ha hb)), (conjunction_rank tag ra rb).
-    split; [now apply hm_cover_conjunction_rank_mono|].
-    apply RU_and.
-    + eapply (proj1 hm_cover_ranked_height_monotone); [exact A|]. lia.
-    + eapply (proj1 hm_cover_ranked_height_monotone); [exact B0|]. lia.
-  - destruct (H _ H0) as (height & rank & Bound & D).
-    exists (S height), rank. split; [exact Bound|now apply RU_or_l].
-  - destruct (H _ H0) as (height & rank & Bound & D).
-    exists (S height), rank. split; [exact Bound|now apply RU_or_r].
-  - destruct (H _ H0) as (height & rank & Bound & D).
-    exists (S height), rank. split; [exact Bound|]. eapply RU_exists; eauto.
-  - destruct (H _ H0) as (height & rank & Bound & D).
-    exists (S height), rank. split; [exact Bound|].
-    apply RU_forall; auto. eapply (proj2 H0); exact c.
-  - destruct (H _ (hm_cover_context_replacement_cons _ _ _ _ H0))
-      as (height & rank & Bound & D).
-    exists (S height), rank. split; [exact Bound|now apply RU_implies].
-  - destruct (proj1 H0 c i) as [Equal|Present].
-    + subst c. eapply Focus; eauto.
-    + destruct (H _ H0) as (height & rank & Bound & D).
-      exists (S height), rank. split; [exact Bound|].
-      eapply RU_atom; eauto.
-  - exists h, 0. split; [lia|now apply RUB_fact].
-  - destruct (H _ H0) as (height & rank & Bound & D).
-    exists (S height), rank. split; [exact Bound|].
-    apply RUB_rule; assumption.
-  - destruct (H _ H0) as (height & rank & Bound & D).
-    exists (S height), rank. split; [exact Bound|now apply RUB_and_l].
-  - destruct (H _ H0) as (height & rank & Bound & D).
-    exists (S height), rank. split; [exact Bound|now apply RUB_and_r].
-  - destruct (H _ H0) as (height & rank & Bound & D).
-    exists (S height), rank. split; [exact Bound|]. eapply RUB_forall; eauto.
 Qed.
 
 (** Политика задаёт допустимые пары контекстов: она должна поддерживать
@@ -342,6 +273,29 @@ Proof.
     exists (S height), rank. split; [exact Bound|now apply RUB_and_r].
   - destruct (H _ H0) as (height & rank & Bound & D).
     exists (S height), rank. split; [exact Bound|]. eapply RUB_forall; eauto.
+Qed.
+
+(** Для всех допустимых замен контекста достаточно, чтобы ранг каждого
+    фактического обращения к закону не увеличивался. Общий перенос с
+    политикой даёт тот же вывод без заранее установленной границы высоты. *)
+Corollary hm_cover_ranked_replacement_nonincreasing :
+    forall law, hm_cover_focused_policy law (hm_cover_context_replacement law) ->
+    (forall h r n level source B (env : environment B) g,
+      ranked_uniform h r n level source B env g ->
+      forall target, hm_cover_context_replacement law source target ->
+        exists h' r', r' <= r /\ ranked_uniform h' r' n level target B env g) /\
+    (forall h r n level source B (env : environment B) d p t,
+      ranked_uniform_back h r n level source B env d p t ->
+      forall target, hm_cover_context_replacement law source target ->
+        exists h' r', r' <= r /\
+          ranked_uniform_back h' r' n level target B env d p t).
+Proof.
+  intros law Focus.
+  apply (hm_cover_ranked_replacement_with_policy law
+    (hm_cover_context_replacement law)); [|exact Focus].
+  split.
+  - intros source target H. exact H.
+  - exact (hm_cover_context_replacement_cons law).
 Qed.
 
 (** Политика с конкретной производной требует её присутствия в каждом

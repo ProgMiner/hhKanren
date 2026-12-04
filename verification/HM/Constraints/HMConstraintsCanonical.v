@@ -1,5 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
+Require Utils.
 Require Import Terms HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Constraints.HMConstraintsExtraction HM.Constraints.HMConstraintsLayout
   HM.Constraints.HMConstraintsLinear HM.Constraints.HMConstraintsWitness
@@ -19,29 +20,6 @@ Proof.
   induction i as [|i IH]; intros [|j] E;
     cbn [hm_index hzero hsucc] in E; try discriminate; auto.
   inversion E. f_equal. now apply IH.
-Qed.
-
-(** Элемент сразу после префикса выбирается по длине этого префикса. *)
-Lemma hm_layout_nth_after_prefix :
-    forall (A : Type) (prefix : list A) x tail,
-    nth_error (prefix ++ x :: tail) (length prefix) = Some x.
-Proof.
-  intros A prefix. induction prefix; intros x tail; simpl; auto.
-Qed.
-
-(** Два разреза одного списка на одной позиции имеют один элемент и
-    одинаковый суффикс; равенство функций или доказательств не требуется. *)
-Lemma hm_layout_split_unique :
-    forall (A : Type) (left right : list A) x y xs ys,
-    length left = length right ->
-    left ++ x :: xs = right ++ y :: ys -> x = y /\ xs = ys.
-Proof.
-  intros A left. induction left as [|a left IH];
-    intros [|b right] x y xs ys Length Equal; simpl in *;
-    try discriminate.
-  - now inversion Equal.
-  - injection Equal as Head Tail.
-    exact (IH right x y xs ys ltac:(lia) Tail).
 Qed.
 
 (** Структурная лексическая связность не проверяет разрешимость типовых
@@ -136,11 +114,11 @@ Proof.
   all: try congruence.
   all: try match goal with
        | E : nth_error (?pre ++ ?x :: ?tail) (length ?pre) = Some ?y |- _ =>
-           rewrite hm_layout_nth_after_prefix in E; discriminate
+           rewrite Utils.nth_error_after_prefix in E; discriminate
        end.
   - rewrite H in H3. inversion H3; subst.
     rewrite H1 in H6. inversion H6. reflexivity.
-  - destruct (hm_layout_split_unique _ prefix0 prefix
+  - destruct (Utils.list_split_unique _ prefix0 prefix
       (hm_claw value0) (hm_claw value) older0 older H1 H0) as [E Tail].
     inversion E; subst. apply IHLayout. eexists; eassumption.
   - specialize (IHLayout _ ltac:(eexists; eassumption)). now subst.

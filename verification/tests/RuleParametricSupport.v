@@ -49,17 +49,6 @@ Lemma support_image_prefix : forall n extra fresh,
   parametric_prefix n (support_image extra fresh).
 Proof. induction n; intros; simpl; f_equal; auto. Qed.
 
-(** Максимум конечного семейства ограничений. *)
-Definition prefix_max (ns : list nat) : nat := fold_right Nat.max 0 ns.
-
-(** Каждый индекс конечного семейства ограничен его максимумом. *)
-Lemma prefix_member_bound : forall ns n, In n ns -> n <= prefix_max ns.
-Proof.
-  induction ns as [|a ns IH]; intros n H; simpl in *; [contradiction|].
-  destruct H as [<-|H]; [apply Nat.le_max_l|].
-  eapply Nat.le_trans; [apply IH; exact H|apply Nat.le_max_r].
-Qed.
-
 (** Один параметрический представитель, тождественная подстановка,
     факторизует любую допустимую целевую подстановку на всех старых именах
     и уровнях. Это свойство термов само по себе не переносит вывод и не
@@ -81,11 +70,11 @@ Theorem finite_prefix_constraints_scoped : forall ns fresh old,
   exists sigma,
     scoped_instance sigma /\
     RulePreparationSymbolicInterface.symbolic_factor old sigma (fun x => LVar x) sigma /\
-    sigma (0, 0) = support_image (prefix_max ns) fresh /\
+    sigma (0, 0) = support_image (finite_nat_max ns) fresh /\
     forall n, In n ns -> prefix_constraint n (sigma (0, 0)).
 Proof.
   intros ns fresh old.
-  exists (support_solution (prefix_max ns) fresh).
+  exists (support_solution (finite_nat_max ns) fresh).
   split; [apply support_solution_scoped|].
   split; [intros x H; reflexivity|].
   split.
@@ -94,9 +83,9 @@ Proof.
   -
   intros n H. unfold support_solution.
   destruct (variable_eq_dec (0, 0) (0, 0)); [|contradiction].
-  pose proof (prefix_member_bound ns n H) as Bound.
-  exists (support_image (prefix_max ns - n) fresh).
-  replace (prefix_max ns) with (n + (prefix_max ns - n)) at 1 by lia.
+   pose proof (finite_nat_max_member ns n H) as Bound.
+   exists (support_image (finite_nat_max ns - n) fresh).
+   replace (finite_nat_max ns) with (n + (finite_nat_max ns - n)) at 1 by lia.
   apply support_image_prefix.
 Qed.
 
@@ -121,10 +110,10 @@ Proof.
   split.
   - intro t. exists (S (support_spine t)).
     intro H. apply prefix_constraint_depth in H. lia.
-  - intro ns. exists (support_image (prefix_max ns) 0).
-    intros n H. pose proof (prefix_member_bound ns n H) as Bound.
-    exists (support_image (prefix_max ns - n) 0).
-    replace (prefix_max ns) with (n + (prefix_max ns - n)) at 1 by lia.
+  - intro ns. exists (support_image (finite_nat_max ns) 0).
+    intros n H. pose proof (finite_nat_max_member ns n H) as Bound.
+    exists (support_image (finite_nat_max ns - n) 0).
+    replace (finite_nat_max ns) with (n + (finite_nat_max ns - n)) at 1 by lia.
     apply support_image_prefix.
 Qed.
 

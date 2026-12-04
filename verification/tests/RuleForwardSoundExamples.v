@@ -25,10 +25,8 @@ Require Import tests.RulePreparationForwardSound.
     истинен ровно на нуле. Область замкнута относительно пар по построению
     (пара — сумма), а предикат не зависит от мира. *)
 
-Definition counter_world : Type := unit.
-
 Definition counter_model : kripke_model :=
-  {| world := counter_world;
+  {| world := unit;
      future := fun _ _ => True;
      future_refl := fun _ => I;
      future_trans := fun _ _ _ _ _ => I;
@@ -123,8 +121,9 @@ Lemma norm_term_empty : forall (S : store_normalizes StoreImpl.empty)
     B (t : term B),
   RP.norm_term StoreImpl.empty S t = t.
 Proof.
-  intros S B t. induction t as [x|x|b|c|a IHa b IHb]; cbn [RP.norm_term].
-  - unfold RP.norm_var. rewrite normal_form_empty. reflexivity.
+   intros S B t. induction t as [x|x|b|c|a IHa b IHb];
+     cbn [Terms.solution_term].
+  - unfold normal_substitution. rewrite normal_form_empty. reflexivity.
   - reflexivity.
   - reflexivity.
   - reflexivity.
@@ -147,10 +146,11 @@ Lemma counter_prepare :
 Proof.
   assert (Ea : RP.allocate_fresh 0 1 counter_state
     = ([(0,0)], counter_state_mid)) by reflexivity.
-  assert (Ea' : RI.open_telescope_goal (B := Empty_set) (Cst 0)
+  assert (Ea' : RI.open_layers RF.goal (@RI.open_goal) (B := Empty_set) (Cst 0)
       [LVar (0,0)] 1 (RF.GAtom 0 (BVar None))
       = RF.GAtom 0 (LVar (0,0))) by reflexivity.
-  assert (Ed' : RI.open_telescope_clause (B := Empty_set) (Cst 0)
+  assert (Ed' :
+    RI.open_layers RF.clause (@RI.open_clause) (B := Empty_set) (Cst 0)
       [LVar (0,0)] 1 (RF.DAtom 5 (BVar None))
       = RF.DAtom 5 (LVar (0,0))) by reflexivity.
   unfold RP.prepare.
@@ -159,7 +159,8 @@ Proof.
   rewrite Ea', Ed'.
   cbn [store].
   unfold RP.match_closed_goals.
-  cbn [RP.close_goal RP.subst_binders_goal RP.subst_binders_term RP.norm_goal].
+    cbn [RP.close_goal RP.subst_binders_goal Terms.term_fold
+     RuleInstantiation.sigma_subst_goal].
   rewrite !norm_term_empty.
   unfold RuleMatchingSyntax.match_goal_full.
   cbn [RuleMatchingSyntax.build_gpair
@@ -190,13 +191,15 @@ Proof.
     RD.context_free_support,
     counter_state_answer, counter_match_store.
   cbn [flat_map store].
-  cbn [RD.goal_free_norm RD.clause_free_norm RD.term_free_norm].
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+      Terms.term_fold].
   rewrite normal_form_answer.
-  cbn [RD.list_minus filter nodup RD.sigma_subst_clause
-       solution_term lift_runtime RP.norm_clause RP.norm_term RD.close_many
-       term_logical_support].
+  cbn [Utils.list_minus filter nodup RD.sigma_subst_clause
+        solution_term lift_runtime RuleInstantiation.sigma_subst_clause
+        RD.close_many
+       term_fold].
   rewrite StoreImpl.lookup_set_eq.
-  cbn [app nodup lift_runtime RP.norm_term].
+   cbn [app nodup lift_runtime Terms.solution_term].
   change (RF.DAtom (B := Empty_set) 5 (Cst 7) =
           RF.DAtom (B := Empty_set) 5 (Cst 7)).
   reflexivity.

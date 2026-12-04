@@ -20,8 +20,8 @@ Fixpoint guard_rename_goal {B C} (f : B -> C) (g : goal B) : goal C :=
   | GFalse => fun _ => GFalse
   | GAnd g h => fun f => GAnd (guard_rename_goal f g) (guard_rename_goal f h)
   | GOr g h => fun f => GOr (guard_rename_goal f g) (guard_rename_goal f h)
-  | GExists g => fun f => GExists (guard_rename_goal (guard_lift f) g)
-  | GForall g => fun f => GForall (guard_rename_goal (guard_lift f) g)
+  | GExists g => fun f => GExists (guard_rename_goal (option_map f) g)
+  | GForall g => fun f => GForall (guard_rename_goal (option_map f) g)
   | GImplies d g => fun f => GImplies (guard_rename_clause f d)
                                 (guard_rename_goal f g)
   end) f
@@ -31,7 +31,7 @@ with guard_rename_clause {B C} (f : B -> C) (d : clause B) : clause C :=
   | DAtom p t => fun f => DAtom p (guard_rename_term f t)
   | DImplies g p t => fun f => DImplies (guard_rename_goal f g) p
                                     (guard_rename_term f t)
-  | DForall d => fun f => DForall (guard_rename_clause (guard_lift f) d)
+  | DForall d => fun f => DForall (guard_rename_clause (option_map f) d)
   | DAnd d e => fun f => DAnd (guard_rename_clause f d) (guard_rename_clause f e)
   end) f.
 

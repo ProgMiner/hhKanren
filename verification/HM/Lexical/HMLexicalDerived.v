@@ -119,7 +119,7 @@ Proof.
   intros B c. induction c; intros b H x sh ms; simpl in *.
   - destruct H as [-> [u ->]]. split; [reflexivity|eexists; reflexivity].
   - destruct H as [-> [u ->]]. split; [reflexivity|eexists; reflexivity].
-  - exact (IHc (Some b) H x (RD.shLift sh) (RD.ms_lift ms)).
+  - exact (IHc (Some b) H x (option_map sh) (RD.ms_lift ms)).
   - contradiction.
 Qed.
 

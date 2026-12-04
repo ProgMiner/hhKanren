@@ -39,12 +39,12 @@ Proof. reflexivity. Qed.
 (** Телескоп из двух свежих переменных открывает оба слоя в порядке
     внешнего слоя первым: [None] получает голову списка, [Some None] — хвост. *)
 Example open_telescope_two_layers : forall t0 t1 : runtime_term,
-  open_telescope_goal (B := nat) (Cst 0) [t0; t1] 2
+  open_layers RF.goal (@open_goal) (B := nat) (Cst 0) [t0; t1] 2
     (RF.GEq (BVar None) (BVar (Some None))) =
   RF.GEq (lift_runtime t0) (lift_runtime t1).
 Proof.
   intros t0 t1.
-  cbn [open_telescope_goal tl hd open_goal rename_open_goal rename_open_term].
+  cbn [open_layers tl hd open_goal rename_open_goal Terms.term_fold].
   now rewrite rename_open_term_lift_runtime.
 Qed.
 
@@ -53,7 +53,7 @@ Qed.
     которым связанное имя [GRule] оказывается на глубине один и заменяется,
     а имя внутреннего квантора сохраняется. *)
 Example open_telescope_avoids_capture : forall t0 : runtime_term,
-  open_telescope_goal (B := nat) (Cst 0) [t0] 1
+  open_layers RF.goal (@open_goal) (B := nat) (Cst 0) [t0] 1
     (RF.GExists (RF.GEq (BVar None) (BVar (Some None)))) =
   RF.GExists (RF.GEq (BVar None) (lift_runtime t0)).
 Proof. reflexivity. Qed.

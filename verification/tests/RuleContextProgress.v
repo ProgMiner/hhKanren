@@ -6,6 +6,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic.
 Require Import Rule.Preparation.RulePreparationSymbolic.
+Require Import tests.RuleTestTraversals.
 
 Module RF := RuleFormulas.
 Module SG := RulePreparationSymbolicGeneralization.
@@ -140,7 +141,7 @@ Proof.
   eapply U_atom.
   - simpl. left. reflexivity.
   - simpl. eapply UB_forall with (witness := LVar (0, 0)).
-    + unfold runtime_wf, proof_term, ids_below. simpl.
+    + unfold proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; auto|auto].
     + apply UB_fact. reflexivity.
 Qed.
@@ -167,7 +168,7 @@ Proof.
   eapply U_atom with (c := progress_before_closure); [now left|].
   unfold progress_before_closure. simpl.
   eapply UB_forall with (witness := Cst 0).
-  - unfold runtime_wf, proof_term, ids_below. simpl.
+  - unfold proof_term, ids_below. simpl.
     split; [intros i []|exact I].
   - apply UB_fact. reflexivity.
 Qed.
@@ -186,22 +187,6 @@ Proof.
   intros n l ctx B e d p t H. destruct H; simpl; auto.
 Qed.
 
-(** Список предикатов, встречающихся в головах программной формулы. *)
-Fixpoint progress_heads {B} (d : PureFormulas.clause B) : list nat :=
-  match d with
-  | PureFormulas.DAtom p _ | PureFormulas.DImplies _ p _ => [p]
-  | PureFormulas.DForall d => progress_heads d
-  | PureFormulas.DAnd a b => progress_heads a ++ progress_heads b
-  end.
-
-(** Обратная цепочка всегда выбирает один из предикатов головы. *)
-Lemma progress_back_head :
-  forall n l ctx B (e : environment B) d p t,
-  uniform_back n l ctx B e d p t -> In p (progress_heads d).
-Proof.
-  intros n l ctx B e d p t H. induction H; simpl; auto using in_or_app.
-Qed.
-
 (** В расширенном контексте константный экземпляр недоказуем. *)
 Lemma progress_after_cannot_prove_constant :
   ~ uniform 1 0 (progress_after_closure ::
@@ -215,6 +200,8 @@ Proof.
   - apply progress_back_atom_observation in Back.
     unfold progress_after_closure in Back. simpl in Back.
     destruct Back as [_ E]. discriminate.
-  - apply progress_back_head in Back. simpl in Back. intuition discriminate.
-  - apply progress_back_head in Back. simpl in Back. intuition discriminate.
+  - apply test_uniform_back_head in Back. simpl in Back.
+    intuition discriminate.
+  - apply test_uniform_back_head in Back. simpl in Back.
+    intuition discriminate.
 Qed.

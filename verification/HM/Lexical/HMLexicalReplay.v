@@ -176,6 +176,17 @@ Fixpoint hm_marked_fact_only {B} (c : marked_clause B) : Prop :=
   | MDAnd a b => hm_marked_fact_only a /\ hm_marked_fact_only b
   end.
 
+(** Одновременная подстановка не добавляет тел правил в фактное дерево. *)
+Lemma hm_marked_fact_only_solution :
+    forall B (c : marked_clause B) rho,
+    hm_marked_fact_only c ->
+    hm_marked_fact_only (marked_solution_clause rho c).
+Proof.
+  intros B c. induction c; intros rho Shape;
+    cbn [hm_marked_fact_only marked_solution_clause] in *; auto.
+  - destruct Shape. split; auto.
+Qed.
+
 (** Фокусирование на фактной клаузе вообще не обращается к контексту,
     поэтому переносится в любой контекст с теми же рангом и высотой. *)
 Lemma hm_marked_fact_only_back_replay :

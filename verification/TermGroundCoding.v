@@ -34,35 +34,24 @@ Qed.
 
 (** Термы без свободных логических переменных; связанные и eigen-переменные
     разрешены. Это условие не требует замкнутости терма. *)
-Fixpoint herbrand_no_logical {B} (t : term B) : Prop :=
-  match t with
-  | LVar _ => False
-  | Con a b => herbrand_no_logical a /\ herbrand_no_logical b
-  | _ => True
-  end.
+Notation herbrand_no_logical :=
+  (@Terms.term_fold _ Prop (fun _ => False) (fun _ => True)
+    (fun _ => True) (fun _ => True) and)
+  (only parsing).
 
 (** Одновременная подстановка одной и той же константы вместо каждой
     логической переменной не затрагивает связанные и eigen-переменные. *)
-Fixpoint herbrand_ground_term {B} (t : term B) : term B :=
-  match t with
-  | LVar _ => Cst 0
-  | EVar x => EVar x
-  | BVar x => BVar x
-  | Cst c => Cst c
-  | Con a b => Con (herbrand_ground_term a) (herbrand_ground_term b)
-  end.
+Notation herbrand_ground_term :=
+  (Terms.term_fold (fun _ => Cst 0) (fun x => EVar x)
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Ground-кодирование двух пространств свободных имён eigen-переменными;
     функции выбираются отдельно, поэтому совпадения контролируются явно. *)
-Fixpoint open_encode_term {B} (fl fe : variable -> variable) (t : term B)
-    : term B :=
-  match t with
-  | LVar x => EVar (fl x)
-  | EVar x => EVar (fe x)
-  | BVar x => BVar x
-  | Cst c => Cst c
-  | Con a b => Con (open_encode_term fl fe a) (open_encode_term fl fe b)
-  end.
+Notation open_encode_term :=
+  (fun fl fe => Terms.term_fold (fun x => EVar (fl x)) (fun x => EVar (fe x))
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Eigen-имя с уровнем не выше [level] декодируется по чётности
     идентификатора. У имени более высокого уровня, введённого при спуске
@@ -76,14 +65,11 @@ Definition open_decode_eigen n level (x : variable) : runtime_term :=
 (** Декодирование сохраняет конструкторы и связанные переменные; логические
     переменные в произвольных внутренних свидетелях заменяются константой.
     Кодированные термы не содержат таких переменных. *)
-Fixpoint open_decode_term {B} n level (t : term B) : term B :=
-  match t with
-  | LVar _ => Cst 0
-  | EVar x => lift_runtime (open_decode_eigen n level x)
-  | BVar b => BVar b
-  | Cst c => Cst c
-  | Con a b => Con (open_decode_term n level a) (open_decode_term n level b)
-  end.
+Notation open_decode_term :=
+  (fun n level => Terms.term_fold (fun _ => Cst 0)
+    (fun x => lift_runtime (open_decode_eigen n level x))
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Подстановка не создаёт свободных логических имён. *)
 Lemma herbrand_ground_no_logical : forall B (t : term B),
@@ -161,7 +147,7 @@ Qed.
 
 (** Вложение runtime-терма коммутирует с его декодированием. *)
 Lemma open_decode_lift_runtime : forall B t n level,
-    @open_decode_term B n level (lift_runtime t) =
+    open_decode_term n level (@lift_runtime B t) =
     lift_runtime (open_decode_term n level t).
 Proof.
   intros B t; induction t as [x|x|x|c|a IH b IH']; intros n level;
@@ -245,10 +231,10 @@ Lemma open_decode_formula_term_wf : forall B (t : term B) n level depth,
 Proof.
   intros B t; induction t as [x|x|x|c|a IH b IH'];
     intros n level depth W; simpl in *; try exact I.
-  - apply open_lift_runtime_wf.
+  - apply lift_runtime_wf.
     pose proof (formula_term_wf_to_runtime (EVar x) _ _ W) as P.
     pose proof (open_decode_proof_term (EVar x) n level depth P) as Q.
-    cbn [open_decode_term] in Q. now rewrite lift_runtime_runtime in Q.
+    cbn [Terms.term_fold] in Q. now rewrite lift_runtime_runtime in Q.
   - destruct W as [A B0]. split; [apply IH|apply IH']; auto.
 Qed.
 

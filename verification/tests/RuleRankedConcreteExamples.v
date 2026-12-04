@@ -154,7 +154,7 @@ Proof. reflexivity. Qed.
 (** Терму запроса разрешено быть свидетелем на границе семь и уровне ноль. *)
 Lemma concrete_term_wf : proof_term 7 0 concrete_term.
 Proof.
-  unfold concrete_term, runtime_wf, proof_term, ids_below.
+  unfold concrete_term, proof_term, ids_below.
   simpl. split; [intros i H; intuition subst; lia|repeat split; lia].
 Qed.
 

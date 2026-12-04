@@ -11,7 +11,7 @@ Require Import Terms Store Substitution.Substitution
     с пустой средой; точное утверждение задаётся его предпосылками ниже. *)
 Corollary match_term_model_complete_empty : forall bindable a b rho,
     rigid_fix rho bindable ->
-    idempotent rho ->
+    instance_absorbs rho rho ->
     b = instance rho a ->
     exists out, match_term bindable a b StoreImpl.empty = Some out /\
       store_model rho out.

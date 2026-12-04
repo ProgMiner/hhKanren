@@ -62,7 +62,8 @@ Proof.
     intros Hr Ft; unfold term_fresh in *; intros v I K.
   - (* LVar *)
     cbn in K. rewrite lift_runtime_logical_support in K.
-    apply (runtime_support_occurs (rho y) v) in K.    exact (Hr y (fun Iy => Ft y Iy (or_introl eq_refl)) v I K).
+    apply (Terms.runtime_support_occurs (rho y) v) in K.
+    exact (Hr y (fun Iy => Ft y Iy (or_introl eq_refl)) v I K).
   - (* [EVar] не добавляет имён в список логических переменных *)
     cbn in K. exact K.
   - (* [BVar] не добавляет имён в список логических переменных *)
@@ -99,7 +100,7 @@ Proof.
     cbn in K. destruct (pm b) as [c0|]; cbn in K.
     + exact K.
     + rewrite lift_runtime_logical_support in K.
-      exact (proj1 (rt_absent_support vs t0) Ht v I K).
+      exact (proj1 (rt_absent_term_fresh vs t0) Ht v I K).
   - (* Cst *)
     cbn in K. exact K.
   - (* Con *)
@@ -114,7 +115,8 @@ Qed.
     переменную [BVar] (не входящую в список логических имён), прочие имена
     сохраняются, значит свежесть сохраняется безусловно. *)
 
-Lemma closeTerm_fresh : forall B (t : term B) vs x sh ms,
+Lemma closeTerm_fresh : forall B (t : term B) vs x
+    (sh : B -> option B) (ms : RuleClosing.mstream B),
   term_fresh vs t ->
   term_fresh vs (RD.closeTerm x sh ms t).
 Proof.
@@ -414,14 +416,14 @@ Proof.
     split; [apply IHd | apply IHe]; assumption.
 Qed.
 
-(** [close_body] — частный случай [closeCen] с [Some] и [ms_root]. *)
+(** [close_body] — частный случай [closeCen] с [Some] и [markerN]. *)
 
 Lemma close_body_fresh : forall B (d : RF.clause B) vs x,
   clause_fresh vs d ->
   clause_fresh vs (RD.close_body x d).
 Proof.
   intros B d vs x Fd.
-  exact (proj2 (close_fresh vs) B d x (@Some B) RD.ms_root Fd).
+  exact (proj2 (close_fresh vs) B d x (@Some B) RuleClosing.markerN Fd).
 Qed.
 
 (** [close_many] — свёртка [close_body]; свежесть сохраняется на каждом
@@ -607,7 +609,7 @@ Proof.
     + apply Forall_forall. intros v I.
       apply in_map_iff in I. destruct I as [v0 [Ev0 Iv0]]. subst v.
       intros w Iw O.
-      apply (runtime_support_occurs (LVar v0) w) in O.
+      apply (Terms.runtime_support_occurs (LVar v0) w) in O.
       cbn in O. destruct O as [Ew|[]]. subst w.
       pose proof (allocate_fresh_above level n s v0 Iv0) as A.
       pose proof (Below v0 Iw) as Bw. lia.
@@ -617,7 +619,7 @@ Proof.
     + apply Forall_forall. intros v I.
       apply in_map_iff in I. destruct I as [v0 [Ev0 Iv0]]. subst v.
       intros w Iw O.
-      apply (runtime_support_occurs (LVar v0) w) in O.
+      apply (Terms.runtime_support_occurs (LVar v0) w) in O.
       cbn in O. destruct O as [Ew|[]]. subst w.
       pose proof (allocate_fresh_above level n s v0 Iv0) as A.
       pose proof (Below v0 Iw) as Bw. lia.
@@ -631,7 +633,7 @@ Lemma term_good_fresh : forall B (t : term B) vs,
   term_fresh vs t.
 Proof.
   intros B t; induction t; intros vs; unfold term_fresh in *;
-    cbn [FI.term_good term_logical_support] in *.
+    cbn [FI.term_good term_fold] in *.
   - firstorder congruence.
   - firstorder.
   - firstorder.
@@ -678,7 +680,7 @@ Proof.
     eapply (proj1 FI.subst_binders_formulas_good B q).
     - intros b. apply (proj2 (term_good_fresh _ _ _)).
       unfold term_fresh.
-      exact (proj1 (rt_absent_support outer (env b)) (Env b)).
+      exact (proj1 (rt_absent_term_fresh outer (env b)) (Env b)).
     - apply (proj2 (proj1 formula_good_fresh _ _ _)); exact Q. }
   assert (Query : FI.goal_good (fun x => ~ In x outer) (fun _ => True)
     (RP.norm_goal (store s) S (RP.close_goal env q))).
@@ -697,7 +699,7 @@ Proof.
     intros x t Lookup. rewrite StoreImpl.lookup_empty in Lookup.
     discriminate. }
   intros x t Lookup.
-  apply (proj2 (rt_absent_support outer t)).
+  apply (proj2 (rt_absent_term_fresh outer t)).
   change (term_fresh outer t).
   apply (proj1 (term_good_fresh _ _ _)). eapply Good; exact Lookup.
 Qed.

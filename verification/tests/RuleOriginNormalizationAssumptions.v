@@ -1,5 +1,7 @@
 Require Import tests.RuleOriginNormalization.
+Require tests.RuleSymbolicInterfaceExamples.
 
 Print Assumptions origin_source_right_demand.
-Print Assumptions origin_derived_right_impossible.
+Print Assumptions
+  RuleSymbolicInterfaceExamples.counterexample_derived_insufficient.
 Print Assumptions origin_derived_left_demand.

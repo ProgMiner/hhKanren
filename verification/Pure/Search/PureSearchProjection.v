@@ -111,7 +111,7 @@ Section RelationalSemantics.
       in_stream (Answer out) trace ->
       projected_answer (store out) observed terms ->
       projection_holds w rho observed terms -> valuation_in M w rho ->
-      support_in (goal_logical_support g) observed ->
+      List.incl (goal_logical_support g) observed ->
       environment_support_in env (goal_binder_support g) observed ->
       context_support_in d observed ->
       forces_context w rho d ->
@@ -151,8 +151,8 @@ Section RelationalSemantics.
       in_stream (Answer out) trace ->
       projected_answer (store out) observed terms ->
       projection_holds w rho observed terms -> valuation_in M w rho ->
-      support_in (store_logical_support (store s)) observed ->
-      support_in (goal_logical_support g) observed ->
+      List.incl (store_logical_support (store s)) observed ->
+      List.incl (goal_logical_support g) observed ->
       environment_support_in env (goal_binder_support g) observed ->
       context_support_in d observed -> forces_context w rho d ->
       state_wf out /\

@@ -734,7 +734,7 @@ Theorem ranked_substitute_scoped_finite :
   (forall h rank n l ctx B (env : environment B) c p t rho,
     ranked_uniform_back h rank n l ctx B env c p t ->
     context_wf n l (erase_context ctx) -> environment_wf n l env ->
-    clause_wf n l (erase_clause c) -> runtime_wf n l t ->
+    clause_wf n l (erase_clause c) -> Terms.proof_term n l t ->
     (forall x, fst x < n -> snd x <= l -> proof_term n l (rho x)) ->
     ranked_uniform_back h rank n l (marked_solution_context rho ctx) B
       (solution_environment rho env) (marked_solution_clause rho c) p

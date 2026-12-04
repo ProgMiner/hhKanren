@@ -248,12 +248,12 @@ Proof.
   { cbn [args3 instantiate instance] in Head. now inversion Head. }
   assert (TypeHead : instance pi (instantiate env typ) = instance pi target).
   { cbn [args3 instantiate instance] in Head. now inversion Head. }
-  assert (RawNames : runtime_wf old level (instantiate env ns)).
+  assert (RawNames : proof_term old level (instantiate env ns)).
   { eapply instantiate_wf; [|exact RawEnv|reflexivity].
-    cbn [RF.goal_wf args3 formula_term_wf] in RawGoal. tauto. }
-  assert (RawType : runtime_wf old level (instantiate env typ)).
+    cbn [RF.goal_wf args3 Terms.term_fold] in RawGoal. tauto. }
+  assert (RawType : proof_term old level (instantiate env typ)).
   { eapply instantiate_wf; [|exact RawEnv|reflexivity].
-    cbn [RF.goal_wf args3 formula_term_wf] in RawGoal. tauto. }
+    cbn [RF.goal_wf args3 Terms.term_fold] in RawGoal. tauto. }
   pose proof (open_rectangle_instance_wf (instantiate env ns) old level pi
     PiScoped RawNames) as NamesWF.
   pose proof (open_rectangle_instance_wf (instantiate env typ) old level pi

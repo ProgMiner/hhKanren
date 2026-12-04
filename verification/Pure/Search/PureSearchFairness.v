@@ -39,15 +39,6 @@ Section Fairness.
       constructor; [reflexivity|]. eapply CIH; eassumption.
   Qed.
 
-  (** Чередование с пустым вторым потоком сохраняет первый поток. *)
-  Lemma interleave_right_nil : forall (a b : @stream label),
-      equal_streams a b -> interleave a Nil b.
-  Proof.
-    intros a b E. inversion E; subst.
-    - constructor. constructor.
-    - constructor. constructor. assumption.
-  Qed.
-
   (** Поток суммы чередует потоки её двух ветвей. *)
   Lemma sum_executes_interleave : forall left right a b out,
       executes (Running left) a -> executes (Running right) b ->

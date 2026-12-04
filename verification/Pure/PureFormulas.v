@@ -1,26 +1,22 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms.
-Require TermBinders.
+Require TermBinders Utils.
 
 (** Обозначения для корректности термов и свойств открытия из термового
     слоя. *)
-Notation formula_term_wf :=
-  TermBinders.formula_term_wf (only parsing).
-Notation runtime_wf :=
-  TermBinders.runtime_wf (only parsing).
+Notation formula_term_wf bound level :=
+  (TermBinders.formula_term_wf bound level) (only parsing).
 Notation formula_term_wf_lift_runtime :=
   TermBinders.formula_term_wf_lift_runtime (only parsing).
 Notation lift_runtime_formula_wf :=
   TermBinders.lift_runtime_formula_wf (only parsing).
 Notation lift_runtime_wf :=
   TermBinders.lift_runtime_wf (only parsing).
-Notation open_lift_runtime_wf :=
-  TermBinders.open_lift_runtime_wf (only parsing).
 Notation formula_term_wf_mono :=
   TermBinders.formula_term_wf_mono (only parsing).
 Notation runtime_wf_mono :=
-  TermBinders.runtime_wf_mono (only parsing).
+  Terms.runtime_wf_mono (only parsing).
 Notation open_rectangle_instance_wf :=
   Terms.open_rectangle_instance_wf (only parsing).
 
@@ -103,11 +99,6 @@ with clause_mutual_ind := Induction for clause Sort Prop.
 (** Объединённый принцип выдаёт оба утверждения как одну конъюнкцию. *)
 Combined Scheme formula_mutual_ind from goal_mutual_ind, clause_mutual_ind.
 
-(** При выходе из-под квантора отбрасываем его [None] и снимаем [Some]
-    с индексов внешних связанных переменных. *)
-Definition outer_binder_support {B} (xs : list (option B)) : list B :=
-  flat_map (fun x => match x with Some b => [b] | None => [] end) xs.
-
 (** Используя список связанных имён терма из [Terms], взаимно собираем встречающиеся
     внешние связанные имена цели и программной формулы. Под квантором
     удаляется его собственное имя; повторы в списках сохраняются. *)
@@ -117,7 +108,7 @@ Fixpoint goal_binder_support {B} (g : goal B) : list B :=
   | GEq t u => term_binder_support t ++ term_binder_support u
   | GTrue | GFalse => []
   | GAnd a b | GOr a b => goal_binder_support a ++ goal_binder_support b
-  | GExists a | GForall a => outer_binder_support (goal_binder_support a)
+  | GExists a | GForall a => Utils.outer_binder_support (goal_binder_support a)
   | GImplies d a => clause_binder_support d ++ goal_binder_support a
   end
 (** Внешние связанные имена программной формулы вычисляются аналогично. *)
@@ -125,18 +116,9 @@ with clause_binder_support {B} (d : clause B) : list B :=
   match d with
   | DAtom _ t => term_binder_support t
   | DImplies g _ t => goal_binder_support g ++ term_binder_support t
-  | DForall a => outer_binder_support (clause_binder_support a)
+  | DForall a => Utils.outer_binder_support (clause_binder_support a)
   | DAnd a b => clause_binder_support a ++ clause_binder_support b
   end.
-
-(** Вхождение [Some b] под квантором даёт вхождение [b] во внешнем списке.
-    Доказательство выбирает [Some b] в определении [flat_map]. *)
-Lemma outer_binder_support_some : forall B (xs : list (option B)) b,
-    In (Some b) xs -> In b (outer_binder_support xs).
-Proof.
-  intros B xs b H. unfold outer_binder_support.
-  apply in_flat_map. exists (Some b); simpl; auto.
-Qed.
 
 (** Взаимная рекурсия собирает список встречающихся логических имён цели и
     программной формулы, включая формулы под кванторами и в импликациях;
@@ -193,9 +175,19 @@ Definition extend_environment {B} (t : runtime_term) (env : environment B)
     : environment (option B) :=
   fun x => match x with None => t | Some y => env y end.
 
+(** Подстановка и расширение окружения коммутируют поточечно: новое имя
+    получает образ свидетеля, прежние значения подставляются независимо. *)
+Lemma solution_environment_extend_pointwise : forall rho B
+    (e : environment B) t x,
+    solution_environment rho (extend_environment t e) x =
+    extend_environment (instance rho t) (solution_environment rho e) x.
+Proof.
+  intros rho B e t [y|]; reflexivity.
+Qed.
+
 (** Каждый образ связанного имени окружения является корректным термом. *)
 Definition environment_wf {B} bound level (env : environment B) :=
-  forall x, runtime_wf bound level (env x).
+  forall x, proof_term bound level (env x).
 
 (** Замыкание корректно, когда корректны его окружение и программная формула. *)
 Definition closure_wf bound level (c : closure) :=
@@ -234,16 +226,25 @@ Proof.
     intuition eauto using formula_term_wf_mono.
 Qed.
 
+(** Увеличение границ сохраняет корректность замыкания: значения окружения
+    и программная формула проверяются монотонно. *)
+Lemma closure_wf_mono : forall c n m k l,
+    n <= m -> k <= l -> closure_wf n k c -> closure_wf m l c.
+Proof.
+  intros [B q e] n m k l N L [E C]. simpl in *.
+  split.
+  - intros x. eapply runtime_wf_mono; eauto.
+  - eapply (proj2 formulas_wf_mono); eauto.
+Qed.
+
 (** Увеличение границы и уровня сохраняет корректность контекста. Для каждого
-    замыкания применяем монотонность термов окружения и программной формулы. *)
+    замыкания применяем монотонность его корректности. *)
 Lemma context_wf_mono : forall d n m k l,
     n <= m -> k <= l -> context_wf n k d -> context_wf m l d.
 Proof.
   intros d n m k l N L D. unfold context_wf in *.
-  eapply Forall_impl; [|exact D]. intros [B p env] [E P]; simpl in *.
-  split.
-  - intros x. eapply runtime_wf_mono; eauto.
-  - eapply (proj2 formulas_wf_mono); eauto.
+  eapply Forall_impl; [|exact D]. intros c W.
+  exact (closure_wf_mono c n m k l N L W).
 Qed.
 
 (** Инстанцирование корректного терма в корректном окружении даёт корректный
@@ -251,7 +252,7 @@ Qed.
 Lemma instantiate_wf : forall {B} (t : term B) env n level u,
     formula_term_wf n level t ->
     environment_wf n level env -> instantiate env t = u ->
-    runtime_wf n level u.
+    proof_term n level u.
 Proof.
   intros B t; induction t as [x|x|i|c|a IHa b IHb];
     intros env n level u W E I; simpl in *.
@@ -276,6 +277,6 @@ Proof. intros; eexists; reflexivity. Qed.
 (** Наблюдаемы логические переменные программных формул и используемых
     значений окружений контекста. *)
 Definition context_support_in (d : context) observed :=
-  Forall (fun c => support_in (clause_logical_support (closure_clause c))
+  Forall (fun c => List.incl (clause_logical_support (closure_clause c))
     observed /\ environment_support_in (closure_env c)
       (clause_binder_support (closure_clause c)) observed) d.

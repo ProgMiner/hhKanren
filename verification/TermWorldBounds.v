@@ -14,14 +14,11 @@ Require Import Terms TermBinders.
 
 (** Все логические переменные и новые eigen-переменные отображаются в
     константу; прежние eigen-переменные и структура пар сохраняются. *)
-Fixpoint small_world_term (old : nat) (t : runtime_term) : runtime_term :=
-  match t with
-  | LVar _ => Cst 0
-  | EVar x => if lt_dec (fst x) old then EVar x else Cst 0
-  | BVar x => match x with end
-  | Cst c => Cst c
-  | Con a b => Con (small_world_term old a) (small_world_term old b)
-  end.
+Notation small_world_term :=
+  (fun old => @Terms.term_fold Empty_set runtime_term
+    (fun _ => Cst 0) (fun x => if lt_dec (fst x) old then EVar x else Cst 0)
+    (fun x => match x with end) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Образ любого терма имеет идентификаторы строго ниже старой границы,
     независимо от величины идентификаторов исходного терма. *)
@@ -87,8 +84,8 @@ Qed.
 (** Инстанцирование старого корректного runtime-терма сжатым решением
     сохраняет и старую границу, и исходный уровень. *)
 Lemma small_world_instance_wf : forall old level rho t,
-  scoped_instance rho -> runtime_wf old level t ->
-  runtime_wf old level (instance (small_world_solution old rho) t).
+  scoped_instance rho -> proof_term old level t ->
+  proof_term old level (instance (small_world_solution old rho) t).
 Proof.
   intros old level rho t Scoped [Ids Levels].
   rewrite <- (small_world_instance_old old rho t Ids).
@@ -129,16 +126,11 @@ Definition small_world_depth_eigen old source depth (x : variable) :
 
 (** Отображение действует гомоморфно на runtime-термы; логические имена
     по-прежнему сжимаются в константу. *)
-Fixpoint small_world_depth_term old source depth (t : runtime_term) :
-    runtime_term :=
-  match t with
-  | LVar _ => Cst 0
-  | EVar x => small_world_depth_eigen old source depth x
-  | BVar x => match x with end
-  | Cst c => Cst c
-  | Con a b => Con (small_world_depth_term old source depth a)
-      (small_world_depth_term old source depth b)
-  end.
+Notation small_world_depth_term :=
+  (fun old source depth => @Terms.term_fold Empty_set runtime_term
+    (fun _ => Cst 0) (fun x => small_world_depth_eigen old source depth x)
+    (fun x => match x with end) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Любое отображённое eigen-имя лежит ниже целевой границы текущей глубины. *)
 Lemma small_world_depth_eigen_ids : forall old source depth x,
@@ -262,16 +254,11 @@ Qed.
 
 (** Отображение терма формулы сохраняет связанные имена буквально; свободное
     eigen-имя может перейти как в имя, так и в константу. *)
-Fixpoint small_world_depth_formula_term {B} old source depth (t : term B) :
-    term B :=
-  match t with
-  | LVar _ => Cst 0
-  | EVar x => lift_runtime (small_world_depth_eigen old source depth x)
-  | BVar x => BVar x
-  | Cst c => Cst c
-  | Con a b => Con (small_world_depth_formula_term old source depth a)
-      (small_world_depth_formula_term old source depth b)
-  end.
+Notation small_world_depth_formula_term :=
+  (fun old source depth => Terms.term_fold (fun _ => Cst 0)
+    (fun x => lift_runtime (small_world_depth_eigen old source depth x))
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Окружение отображается поточечно; его тип связанных имён не меняется. *)
 Definition small_world_depth_environment {B} old source depth
@@ -353,20 +340,14 @@ Qed.
 (** ** Ограничение свидетеля по идентификаторам и уровням *)
 
 (** Недопустимые листья заменяются константой; допустимые сохраняются. *)
-Fixpoint bound_term (n l : nat) (t : runtime_term) : runtime_term :=
-  match t with
-  | LVar x =>
-      if lt_dec (fst x) n then
-        if le_dec (snd x) l then LVar x else Cst 0
-      else Cst 0
-  | EVar x =>
-      if lt_dec (fst x) n then
-        if le_dec (snd x) l then EVar x else Cst 0
-      else Cst 0
-  | BVar x => match x with end
-  | Cst c => Cst c
-  | Con a b => Con (bound_term n l a) (bound_term n l b)
-  end.
+Notation bound_term :=
+  (fun n l => @Terms.term_fold Empty_set runtime_term
+    (fun x => if lt_dec (fst x) n then
+      if le_dec (snd x) l then LVar x else Cst 0 else Cst 0)
+    (fun x => if lt_dec (fst x) n then
+      if le_dec (snd x) l then EVar x else Cst 0 else Cst 0)
+    (fun x => match x with end) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Очистка всегда даёт допустимый свидетель. *)
 Lemma bound_term_valid :

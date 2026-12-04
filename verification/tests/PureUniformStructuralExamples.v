@@ -25,7 +25,7 @@ Definition bad_closure : closure :=
     идентификатор [0] нарушают проверку терма головы. *)
 Lemma bad_closure_not_wf : ~ closure_wf 0 0 bad_closure.
 Proof.
-  intros [_ C]. simpl in C. unfold formula_term_wf in C. simpl in C. lia.
+  intros [_ C]. simpl in C. cbn [Terms.term_fold] in C. lia.
 Qed.
 
 (** Контекст из одного такого замыкания некорректен. *)

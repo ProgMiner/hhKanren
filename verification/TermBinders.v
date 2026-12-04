@@ -14,28 +14,23 @@ Require Import Terms.
     чтобы идентификаторы свободных имён были строго ниже границы, а уровни
     не превосходили [level]. Допустимость связанного имени определяется
     типом [B]; терм, подставляемый при раскрытии, проверяется отдельно. *)
-Fixpoint formula_term_wf {B} (bound level : nat) (t : term B) : Prop :=
-  match t with
-  | LVar x | EVar x => fst x < bound /\ snd x <= level
-  | BVar _ => True
-  | Cst _ => True
-  | Con a b => formula_term_wf bound level a /\
-               formula_term_wf bound level b
-  end.
-
-(** Runtime-терм корректен относительно границы имён и уровня видимости. *)
-Definition runtime_wf := proof_term.
+Notation formula_term_wf bound level :=
+  (@Terms.term_fold _ Prop
+    (fun x => fst x < bound /\ snd x <= level)
+    (fun x => fst x < bound /\ snd x <= level)
+    (fun _ => True) (fun _ => True) and)
+  (only parsing).
 
 (** Корректность вставленного runtime-терма совпадает с его корректностью
     как терма без связанных имён: вложение [lift_runtime] сохраняет обе
-    компоненты определения [runtime_wf]. Индукция разбирает конструкторы
+    компоненты определения [proof_term]. Индукция разбирает конструкторы
     терма; список идентификаторов пары раскладывается по компонентам. *)
 Lemma formula_term_wf_lift_runtime : forall B n level (t : runtime_term),
   formula_term_wf n level (@lift_runtime B t) <->
-  runtime_wf n level t.
+  proof_term n level t.
 Proof.
   intros B n level t; induction t as [x|x|x|c|a IHa b IHb];
-    unfold runtime_wf, proof_term in *; simpl in *.
+    unfold proof_term in *; simpl in *.
   - split.
     + intros [A L]; split; [|exact L]. intros i [E|[]]; subst; exact A.
     + intros [A L]; split; auto. apply (A (fst x)); simpl; auto.
@@ -55,12 +50,12 @@ Proof.
         intros i IA. exact (AB i (in_or_app _ _ _ (or_introl IA))).
       * apply (proj2 IHb). split; [|exact SB].
         intros i IB. exact (AB i (in_or_app _ _ _ (or_intror IB))).
-Qed.
+ Qed.
 
 (** При пустом типе связанных имён вложение тождественно, поэтому обе
     проверки корректности применимы к самому runtime-терму. *)
 Lemma formula_term_wf_runtime : forall (t : runtime_term) n level,
-    formula_term_wf n level t <-> runtime_wf n level t.
+    formula_term_wf n level t <-> proof_term n level t.
 Proof.
   intros t n level.
   rewrite <- (lift_runtime_runtime t) at 1.
@@ -69,7 +64,7 @@ Qed.
 
 (** Проверка терма с пустым типом связанных имён даёт runtime-проверку. *)
 Lemma formula_term_wf_to_runtime : forall (t : runtime_term) n level,
-    formula_term_wf n level t -> runtime_wf n level t.
+    formula_term_wf n level t -> proof_term n level t.
 Proof.
   intros t n level. exact (proj1 (formula_term_wf_runtime t n level)).
 Qed.
@@ -94,18 +89,10 @@ Qed.
 
 (** Достаточно корректности исходного runtime-терма. *)
 Lemma lift_runtime_wf : forall n l B (u : runtime_term),
-  runtime_wf n l u ->
+  proof_term n l u ->
   formula_term_wf n l (@lift_runtime B u).
 Proof.
   intros n l B u. exact (proj2 (formula_term_wf_lift_runtime B n l u)).
-Qed.
-
-(** Вложение runtime-терма в произвольный тип связанных имён сохраняет
-    корректность идентификаторов и уровней. *)
-Lemma open_lift_runtime_wf : forall B t n level,
-    runtime_wf n level t -> formula_term_wf n level (@lift_runtime B t).
-Proof.
-  intros B t n level. exact (proj2 (formula_term_wf_lift_runtime B n level t)).
 Qed.
 
 (** Увеличение границы и уровня сохраняет корректность терма. Индукция по
@@ -133,29 +120,11 @@ Proof.
     + eapply formula_term_wf_mono; [| |exact D]; lia.
 Qed.
 
-(** Корректный runtime-терм остаётся корректным при увеличении обеих границ;
-    отдельно применяются монотонность идентификаторов и области видимости. *)
-Lemma runtime_wf_mono : forall t n m k l,
-    n <= m -> k <= l -> runtime_wf n k t -> runtime_wf m l t.
-Proof.
-  intros t n m k l N L [B S]; split.
-  - eapply ids_below_mono; eauto.
-  - eapply scoped_term_mono; eauto.
-Qed.
-
-(** Поднятие отображения связанных имён под один квантор. *)
-Definition guard_lift {B C} (f : B -> C) (x : option B) : option C :=
-  match x with None => None | Some b => Some (f b) end.
-
 (** Переименование только связанных имён терма. *)
-Fixpoint guard_rename_term {B C} (f : B -> C) (t : term B) : term C :=
-  match t with
-  | LVar x => LVar x
-  | EVar x => EVar x
-  | BVar b => BVar (f b)
-  | Cst n => Cst n
-  | Con t u => Con (guard_rename_term f t) (guard_rename_term f u)
-  end.
+Notation guard_rename_term f :=
+  (term_fold (fun x => LVar x) (fun x => EVar x)
+    (fun b => BVar (f b)) (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** Переименование связанных имён сохраняет корректность терма. *)
 Lemma guard_rename_term_wf : forall B C (t : term B) (f : B -> C) n l,
@@ -165,42 +134,31 @@ Proof.
   now rewrite IHt1, IHt2.
 Qed.
 
-(** Поднятие частичного отображения под один квантор: новое связанное имя
-    [None] сохраняется, прежние имена обрабатываются рекурсивно, а результат
-    поднимается ещё одним слоем [Some]. *)
-Definition lift_pmap {B C} (pm : B -> option C) : option B -> option (option C) :=
-  fun x => match x with
-           | None => Some None
-           | Some y => match pm y with
-                       | None => None
-                       | Some c => Some (Some c)
-                       end
-           end.
+(** Подстановка окружения в терм с сохранением остальных листьев. *)
+Notation subst_binders_term env :=
+  (Terms.term_fold (fun x => LVar x) (fun x => EVar x)
+    env (fun c => Cst c) (fun a b => Con a b))
+  (only parsing).
 
 (** ** Открытие термов
 
     Заменяемые листья [BVar b] с [pm b = None] превращаются во вставленный
     runtime-терм [lift_runtime t]; остальные связанные имена переименовываются
     по [pm], свободные переменные и конструкторы сохраняются. *)
-Fixpoint rename_open_term {B C} (pm : B -> option C) (t : runtime_term)
-    (u : term B) : term C :=
-  match u with
-  | LVar x => LVar x
-  | EVar x => EVar x
-  | BVar b => match pm b with
-              | None => lift_runtime t
-              | Some c => BVar c
-              end
-  | Cst c => Cst c
-  | Con a b => Con (rename_open_term pm t a) (rename_open_term pm t b)
-  end.
+Notation rename_open_term pm t :=
+  (subst_binders_term (fun b =>
+    match pm b with
+    | None => lift_runtime t
+    | Some c => BVar c
+    end))
+  (only parsing).
 
 (** Открытый терм корректен, если корректен вставляемый runtime-терм:
     заменяемый лист обрабатывается предыдущей леммой, а сохранённые
     связанные имена корректны тривиально. *)
 Lemma rename_open_term_wf : forall B C (pm : B -> option C)
     (t : runtime_term) n level,
-  runtime_wf n level t ->
+  proof_term n level t ->
   forall u : term B,
     formula_term_wf n level u ->
     formula_term_wf n level (rename_open_term pm t u).
@@ -239,18 +197,6 @@ Proof.
   - rewrite IHa, IHb. reflexivity.
 Qed.
 
-(** Повторное открытие не меняет вложенный runtime-терм, в котором нет
-    связанных листьев. Это следует индукцией по терму. *)
-Lemma rename_open_term_lift : forall B C (pm : B -> option C)
-    (t : runtime_term) (u : runtime_term),
-  rename_open_term pm t (@lift_runtime B u) = lift_runtime u.
-Proof.
-  intros B C pm t u; induction u as [x|x|x|c|a IHa b IHb]; simpl;
-    auto.
-  - destruct x.
-  - rewrite IHa, IHb. reflexivity.
-Qed.
-
 (** Два открытия терма с одним вставляемым термом сводятся к композиции
     частичных отображений; вставленный терм не меняется вторым проходом. *)
 Lemma rename_open_term_comp : forall B C (pm2 : B -> option C)
@@ -265,7 +211,7 @@ Proof.
   intros B C pm2 D pm1 t u; induction u as [x|x|b|c|a IHa b IHb];
     simpl; auto.
   - destruct (pm2 b) as [c'|]; simpl; auto.
-    apply rename_open_term_lift.
+    apply rename_open_term_lift_runtime.
   - rewrite IHa, IHb. reflexivity.
 Qed.
 
@@ -296,16 +242,6 @@ Definition lift_term_env {B C} (env : B -> term C)
            | Some x => guard_rename_term (@Some C) (env x)
            end.
 
-(** Подстановка окружения в терм с сохранением остальных листьев. *)
-Fixpoint subst_binders_term {B C} (env : B -> term C) (t : term B) : term C :=
-  match t with
-  | LVar x => LVar x
-  | EVar x => EVar x
-  | BVar b => env b
-  | Cst c => Cst c
-  | Con a b => Con (subst_binders_term env a) (subst_binders_term env b)
-  end.
-
 (** Корректное отображение имён сохраняет корректность при подъёме
     под квантор и под телескоп любой длины. *)
 Lemma lift_term_env_wf : forall B C (env : B -> term C) n level,
@@ -326,7 +262,7 @@ Lemma subst_binders_term_wf : forall B C (env : B -> term C) n level t,
   formula_term_wf n level (subst_binders_term env t).
 Proof.
   intros B C env n level t; induction t; cbn
-    [subst_binders_term formula_term_wf];
+    [Terms.term_fold];
     intros Env W; eauto.
   destruct W. split; eauto.
 Qed.
@@ -409,7 +345,7 @@ Qed.
     (свободные переменные — по корректности исходного листа). *)
 Lemma solution_term_wf : forall n l (sig : variable -> runtime_term),
   (forall y, formula_term_wf n l (@LVar Empty_set y) ->
-             runtime_wf n l (sig y)) ->
+              proof_term n l (sig y)) ->
   forall B (t : term B),
     formula_term_wf n l t ->
     formula_term_wf n l (Terms.solution_term sig t).
@@ -430,50 +366,11 @@ Lemma open_rectangle_solution_term_wf : forall B (t : term B) n level rho,
 Proof.
   intros B t; induction t as [x|x|x|c|a IH b IH'];
     intros n level rho SC W; simpl in *; try exact I.
-  - apply open_lift_runtime_wf. split.
+  - apply lift_runtime_wf. split.
     + apply open_rectangle_bound_image; tauto.
     + eapply (scoped_term_mono (rho x) (snd x) level); [tauto|apply SC].
   - destruct W as [X L]. split; [|exact L].
     unfold open_rectangle_bound. pose proof (Nat.le_max_l n
-      (open_solution_bound (open_variable_rectangle n level) rho)); lia.
+      (open_solution_bound (variable_rectangle n level) rho)); lia.
   - destruct W as [A B0]. split; [apply IH|apply IH']; auto.
 Qed.
-
-(** Константа, вставляемая при исчерпании списка, корректна при любых
-    границе и уровне: идентификаторов у неё нет, ограничение области
-    уровня тривиально. *)
-Lemma runtime_wf_cst : forall n level (c : nat),
-  runtime_wf n level (Cst c).
-Proof.
-  intros n level c. unfold runtime_wf, proof_term; simpl.
-  split; [intros i []|exact I].
-Qed.
-
-(** Голова непустого корректного списка остаётся корректным runtime-термом;
-    для пустого списка голова равна явно заданному терму по умолчанию, чья
-    корректность предъявляется отдельно. Тем самым выбор значения по
-    умолчанию виден на каждом вызове и не зависит от скрытых констант. *)
-Lemma runtime_wf_hd_default : forall n level (dflt : runtime_term)
-    (ts : list runtime_term),
-  runtime_wf n level dflt ->
-  Forall (runtime_wf n level) ts ->
-  runtime_wf n level (hd dflt ts).
-Proof.
-  intros n level dflt ts D F. destruct ts as [|t0 ts'].
-  - exact D.
-  - exact (Forall_inv F).
-Qed.
-
-(** Хвост корректного списка сохраняет корректность всех своих элементов. *)
-Lemma runtime_wf_tl : forall n level (ts : list runtime_term),
-  Forall (runtime_wf n level) ts ->
-  Forall (runtime_wf n level) (tl ts).
-Proof.
-  intros n level ts F. destruct ts as [|t0 ts'].
-  - exact F.
-  - exact (Forall_inv_tail F).
-Qed.
-
-(** Поднятие отображения имён под один квантор. *)
-Definition lift_name_map {B C} (f : B -> C) : option B -> option C :=
-  fun x => match x with None => None | Some b => Some (f b) end.

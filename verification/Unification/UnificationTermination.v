@@ -20,15 +20,6 @@ Module Type UnificationSearchAPI.
     fresh_state s -> store_normalizes (store s) ->
     equations_below (next_id s) work ->
     {r : option state | unify work s r}.
-  (** Извлечение вычисленного результата из пары с доказательством корректности. *)
-  Definition unify_result (work : list equation) (s : state)
-      (FS : fresh_state s) (SN : store_normalizes (store s))
-      (B : equations_below (next_id s) work) : option state :=
-    proj1_sig (unify_terminates work s FS SN B).
-  (** Извлечённый результат удовлетворяет спецификации; доказательство берётся
-      из сертификата, возвращаемого поиском. *)
-  Parameter unify_result_correct : forall work s FS SN B,
-    unify work s (unify_result work s FS SN B).
 End UnificationSearchAPI.
 
 (** Реализация ниже сначала обосновывает меру, затем использует её для
@@ -40,8 +31,8 @@ Module UnificationSearchImplementation : UnificationSearchAPI.
     уменьшают размер, если число имён не уменьшилось. Чтобы учесть
     псевдонимы, выделяемые [lower], проследим происхождение свободных
     имён в обратном порядке выделения. *)
-Definition unification_measure_lt (p q : nat * nat) : Prop :=
-  slexprod nat nat lt lt p q.
+Local Notation unification_measure_lt := (slexprod nat nat lt lt)
+  (only parsing).
 
 (** Порядок меры вполне обоснован как лексикографическое произведение двух
     вполне обоснованных порядков на натуральных числах. *)
@@ -118,28 +109,19 @@ Lemma unification_measure_decompose : forall roots sigma a b c d todo,
       (roots, normalized_work_size sigma ((Con a b, Con c d) :: todo)).
 Proof. intros; right; apply normalized_work_decompose. Qed.
 
-(** Сырой список логических переменных получается обходом дерева и может
-    содержать повторы; следующее определение [term_roots] удаляет их. В общем
-    терме это все логические переменные, а свободными в хранилище они становятся
-    при рассмотрении нормальной формы. *)
-Definition term_roots_raw := @term_logical_support Empty_set.
-
 (** Корни представлены списком без повторов. Один и тот же корень в нескольких
     местах терма учитывается один раз: это существенно для общей меры задачи,
-    где переменные могут разделяться между разными уравнениями. *)
+    где переменные могут разделяться между разными уравнениями. В нормальной
+    форме эти логические переменные свободны в хранилище. *)
 Definition term_roots (t : runtime_term) : list variable :=
-  nodup variable_eq_dec (term_roots_raw t).
-
-(** Принадлежность сырому списку равносильна вхождению переменной в терм.
-    Индукция по терму использует объединение списков для пары. *)
-Lemma term_roots_raw_spec : forall t x,
-    In x (term_roots_raw t) <-> occurs x t.
-Proof. exact runtime_support_occurs. Qed.
+  nodup variable_eq_dec (term_logical_support t).
 
 (** Удаление повторов не меняет множество вхождений; применяем спецификацию
     сырого списка и свойство [nodup]. *)
 Lemma term_roots_spec : forall t x, In x (term_roots t) <-> occurs x t.
-Proof. intros; unfold term_roots; rewrite nodup_In; apply term_roots_raw_spec. Qed.
+Proof.
+  intros; unfold term_roots; rewrite nodup_In; apply runtime_support_occurs.
+Qed.
 
 (** Список корней не содержит повторов по свойству операции [nodup]. *)
 Lemma term_roots_nodup : forall t, NoDup (term_roots t).
@@ -169,7 +151,7 @@ Qed.
     отменяем переименование леммой [alias_origin_rename]. *)
 Lemma alias_origin_occurs : forall t old fresh v,
     old <> fresh -> ~ occurs fresh t ->
-    occurs v (instance (root_rename old fresh) t) ->
+    occurs v (instance (instance_single old (LVar fresh)) t) ->
     occurs (alias_origin old fresh v) t.
 Proof.
   intros t old fresh v Ne Fresh O.
@@ -182,8 +164,8 @@ Qed.
     если новое имя отсутствовало; восстанавливаем оба исходных вхождения. *)
 Lemma alias_origin_injective_on_renamed : forall t old fresh a b,
     old <> fresh -> ~ occurs fresh t ->
-    occurs a (instance (root_rename old fresh) t) ->
-    occurs b (instance (root_rename old fresh) t) ->
+    occurs a (instance (instance_single old (LVar fresh)) t) ->
+    occurs b (instance (instance_single old (LVar fresh)) t) ->
     alias_origin old fresh a = alias_origin old fresh b -> a = b.
 Proof.
   intros t old fresh a b Ne Fresh A B E.
@@ -199,7 +181,8 @@ Qed.
 Lemma alias_origin_roots_incl : forall t old fresh,
     old <> fresh -> ~ occurs fresh t ->
     incl (map (alias_origin old fresh)
-      (term_roots (instance (root_rename old fresh) t))) (term_roots t).
+      (term_roots (instance (instance_single old (LVar fresh)) t)))
+      (term_roots t).
 Proof.
   intros t old fresh Ne Fresh v InMap.
   apply in_map_iff in InMap as [w [E W]]; subst v.
@@ -212,10 +195,10 @@ Qed.
 Lemma alias_origin_roots_nodup : forall t old fresh,
     old <> fresh -> ~ occurs fresh t ->
     NoDup (map (alias_origin old fresh)
-      (term_roots (instance (root_rename old fresh) t))).
+      (term_roots (instance (instance_single old (LVar fresh)) t))).
 Proof.
   intros t old fresh Ne Fresh.
-  set (xs := term_roots (instance (root_rename old fresh) t)).
+  set (xs := term_roots (instance (instance_single old (LVar fresh)) t)).
   assert (ND : NoDup xs) by (unfold xs; apply term_roots_nodup).
   assert (Inj : forall a b, In a xs -> In b xs ->
       alias_origin old fresh a = alias_origin old fresh b -> a = b).
@@ -241,7 +224,7 @@ Inductive alias_trace : list (variable * variable) ->
 | Alias_trace_nil : forall t, alias_trace [] t t
 | Alias_trace_cons : forall old fresh steps t result,
     old <> fresh -> ~ occurs fresh t ->
-    alias_trace steps (instance (root_rename old fresh) t) result ->
+    alias_trace steps (instance (instance_single old (LVar fresh)) t) result ->
     alias_trace ((old, fresh) :: steps) t result.
 
 (** Происхождение конечного имени вычисляется в обратном порядке действий:
@@ -348,8 +331,8 @@ Proof.
   induction Trace; intros a b E; subst.
   - exists a, b; repeat split; constructor.
   - simpl in IHTrace.
-    destruct (IHTrace (instance (root_rename old fresh) a)
-      (instance (root_rename old fresh) b) eq_refl)
+    destruct (IHTrace (instance (instance_single old (LVar fresh)) a)
+      (instance (instance_single old (LVar fresh)) b) eq_refl)
       as (a' & b' & -> & A & B).
     exists a', b'; repeat split;
       eapply Alias_trace_cons; eauto;
@@ -563,7 +546,7 @@ Fixpoint apply_aliases (steps : list (variable * variable))
   match steps with
   | [] => t
   | (old, fresh) :: rest =>
-      apply_aliases rest (instance (root_rename old fresh) t)
+      apply_aliases rest (instance (instance_single old (LVar fresh)) t)
   end.
 
 (** История хранилища переводит любую старую нормальную форму в её образ под
@@ -755,87 +738,6 @@ Proof.
   intros x t s u out v old mid result rhs cost cost' L FS X T V A B O N I.
   destruct (lower_normal_alias_trace _ _ _ _ _ L FS X T) as [steps [_ H]].
   eapply bind_measure_strict_after_trace; eauto.
-Qed.
-
-(** Осталось обосновать включение корней, предполагавшееся в предыдущей оценке.
-    Для этого опишем связывание как одношаговую подстановку: она отображает [x]
-    в [u], а остальные переменные оставляет на месте. В отличие от
-    [root_rename], образ [u] может быть произвольным термом. *)
-Definition bind_root := instance_single.
-
-(** Добавление связи свободного [x] заменяет в результате [walk] лишь головной
-    корень [x] на [u], если [u] свободен в новом хранилище. Индукция по пути
-    сохраняет прежние связи и отдельно разбирает свободный конечный корень. *)
-Lemma walk_bind_root : forall s x u t h,
-    StoreImpl.lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
-    walk s t h ->
-    walk (StoreImpl.set x u s) t
-      (match h with LVar y => bind_root x u y | _ => h end).
-Proof.
-  intros s x u t h Free U W; induction W; simpl.
-  - unfold bind_root, instance_single.
-    destruct (variable_eq_dec x0 x) as [E|E].
-    + subst. eapply Walk_bound; [apply StoreImpl.lookup_set_eq|].
-      destruct u as [v|v|z|c|a b].
-      * apply Walk_free, U, Occurs_variable.
-      * constructor.
-      * destruct z.
-      * constructor.
-      * constructor.
-    + apply Walk_free. now rewrite StoreImpl.lookup_set_neq.
-  - eapply Walk_bound; [|exact IHW].
-    rewrite StoreImpl.lookup_set_neq; [exact H|congruence].
-  - constructor.
-  - constructor.
-  - constructor.
-Qed.
-
-(** Новая нормальная форма получается подстановкой [u] вместо [x] в старую.
-    Индукция по нормализации использует перенос [walk] и нормальность свободного
-    терма [u] относительно расширенного хранилища. *)
-Lemma normal_bind_root : forall s x u t v,
-    StoreImpl.lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
-    normal s t v ->
-    normal (StoreImpl.set x u s) t (instance (bind_root x u) v).
-Proof.
-  intros s x u t v Free U N; induction N; simpl.
-  - pose proof (walk_bind_root _ _ _ _ _ Free U H) as W.
-    simpl in W. unfold bind_root, instance_single in *.
-    destruct (variable_eq_dec x0 x).
-    + eapply normal_prepend_walk; [exact W|].
-      apply unbound_normal_self; exact U.
-    + now apply Normal_variable.
-  - eapply Normal_eigen. exact (walk_bind_root _ _ _ _ _ Free U H).
-  - eapply Normal_constant. exact (walk_bind_root _ _ _ _ _ Free U H).
-  - eapply Normal_pair.
-    + exact (walk_bind_root _ _ _ _ _ Free U H).
-    + exact IHN1.
-    + exact IHN2.
-Qed.
-
-(** Корень результата замены либо уже встречался в терме, либо пришёл из [u]
-    через вхождение [x]. Индукция по терму разбирает переменную и обе ветви пары. *)
-Lemma occurs_bind_root : forall t x u y,
-    occurs y (instance (bind_root x u) t) ->
-    occurs y t \/ (occurs x t /\ occurs y u).
-Proof.
-  induction t as [v|v|z|c|a IA b IB]; intros x u y O; simpl in O.
-  - unfold bind_root, instance_single in O.
-    destruct (variable_eq_dec v x) as [E|E].
-    + subst; right; split; [constructor|exact O].
-    + inversion O; subst; left; constructor.
-  - inversion O.
-  - destruct z.
-  - inversion O.
-  - inversion O; subst.
-    + match goal with H : occurs y (instance _ a) |- _ =>
-        destruct (IA _ _ _ H) as [A|[A B]] end.
-      * left; now apply Occurs_left.
-      * right; split; auto using Occurs_left.
-    + match goal with H : occurs y (instance _ b) |- _ =>
-        destruct (IB _ _ _ H) as [A|[A B]] end.
-      * left; now apply Occurs_right.
-      * right; split; auto using Occurs_right.
 Qed.
 
 (** Связывание не добавляет корней за пределы старой нормальной формы, если
@@ -1043,7 +945,7 @@ Proof.
   subst a'' b'' r'.
   assert (I : forall x, In x (term_roots (Con a' (Con b' r))) <->
       In x (term_roots (Con b' (Con a' r)))).
-  { intro x; unfold term_roots, term_roots_raw; rewrite !nodup_In; simpl.
+  { intro x; unfold term_roots; rewrite !nodup_In; simpl.
     repeat rewrite in_app_iff; tauto. }
   pose proof (NoDup_incl_length (term_roots_nodup (Con a' (Con b' r)))
     (fun x H => proj1 (I x) H)).
@@ -1323,7 +1225,7 @@ Proof.
         (Con (instance sigma b2) r))))) <->
     In x (term_roots (Con (Con (instance sigma a1) (instance sigma a2))
       (Con (Con (instance sigma b1) (instance sigma b2)) r)))).
-  { intro x; unfold term_roots, term_roots_raw; rewrite !nodup_In; simpl.
+  { intro x; unfold term_roots; rewrite !nodup_In; simpl.
     repeat rewrite in_app_iff; tauto. }
   pose proof (NoDup_incl_length (term_roots_nodup _)
     (fun x H => proj1 (I x) H)) as LE.
@@ -1580,6 +1482,9 @@ Proof.
   exists r. constructor; [now apply store_normalizes_normal_work|exact R].
 Defined.
 
+End UnificationSearchImplementation.
+Export UnificationSearchImplementation.
+
 (** Извлекает вычисленный необязательный результат из сертифицированного поиска,
     отбрасывая вторую компоненту зависимой пары. *)
 Definition unify_result (work : list equation) (s : state)
@@ -1592,9 +1497,6 @@ Definition unify_result (work : list equation) (s : state)
 Theorem unify_result_correct : forall work s FS SN B,
     unify work s (unify_result work s FS SN B).
 Proof. intros; exact (proj2_sig (unify_terminates work s FS SN B)). Qed.
-
-End UnificationSearchImplementation.
-Export UnificationSearchImplementation.
 
 (** При гипотезах завершения [unify_result] вычисляет единственный результат
     спецификации [unify]. Характеристика охватывает как возвращаемое

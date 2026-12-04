@@ -278,17 +278,14 @@ Definition lower_shape x t s result : Prop :=
       (forall v, normalizes (store s) v -> normalizes (store out) v)
   end.
 
-(** Инварианты lower_shape для головы при условии её устойчивости к walk. *)
-Definition lower_head_shape x t s result : Prop :=
-  walk (store s) t t -> lower_shape x t s result.
-
 (** Оба отношения удовлетворяют структурным инвариантам; взаимная индукция
     использует свежесть при переименовании и последовательно соединяет пары. *)
 Lemma lower_shape_mutual : forall x,
   (forall t s r, lower x t s r -> lower_shape x t s r) /\
-  (forall t s r, lower_head x t s r -> lower_head_shape x t s r).
+   (forall t s r, lower_head x t s r -> walk (store s) t t ->
+      lower_shape x t s r).
 Proof.
-  intro x; apply lower_mutind; unfold lower_head_shape, lower_shape; simpl.
+  intro x; apply lower_mutind; unfold lower_shape; simpl.
   - intros t s u result W L IH. destruct result as [[v out]|]; simpl; auto.
     intros FS X T. apply IH.
     + eapply walk_head_stable; exact W.
@@ -1019,16 +1016,13 @@ Proof.
   - intro E. rewrite <- E. exact (proj2_sig (search_lower x t s H)).
 Qed.
 
-(** Оба исхода [lower] сравниваются без построения равенства хранилищ. *)
-Definition search_lower_result_rel n m
-    (a b : option (runtime_term * state)) : Prop :=
-  match a, b with
-  | None, None => True
-  | Some (t, s), Some (u, s') =>
+(** Успешные исходы [lower] сравнивают переименованные термы и сырые
+    состояния; отказ согласуется только с отказом. *)
+Local Notation search_lower_result_rel n m :=
+  (Utils.option_outcome_rel
+    (fun '(t, s) '(u, s') =>
       u = search_rename_term (search_rename_var n m) t /\
-      search_raw_state_rel n m s s'
-  | _, _ => False
-  end.
+      search_raw_state_rel n m s s')) (only parsing).
 
 (** Одновременный перенос понижения и обработки головы должен учитывать
     последовательные выделения псевдонимов внутри пары. *)

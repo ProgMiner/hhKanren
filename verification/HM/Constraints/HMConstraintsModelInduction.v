@@ -1,5 +1,6 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
+Require Utils.
 Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
   Unification.Unification HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalLookup
@@ -220,7 +221,7 @@ Proof.
       * assert (Old : In y (hm_fact_closure_support (MDForall c) env)).
         { unfold hm_fact_closure_support. simpl. apply in_or_app. right.
           apply in_flat_map. exists b. split.
-          - now apply outer_binder_support_some.
+          - now apply Utils.outer_binder_support_some.
           - exact Y. }
         specialize (Bound y Old). simpl in Y. lia.
       * simpl in Y. destruct Y as [Equal|Impossible];
@@ -310,7 +311,7 @@ Proof.
     assert (LeftPort : forall y,
       In y (term_logical_support (tarrow (LVar (start, level)) typ)) ->
       fst y < S start).
-    { intros y Used. cbn [tarrow term_logical_support] in Used.
+    { intros y Used. cbn [tarrow term_fold] in Used.
       destruct Used as [Equal|Used].
       - subst y. simpl. lia.
       - specialize (TargetBound y Used). lia. }
@@ -487,13 +488,13 @@ Proof.
   - (* Закон: replay точного RHS в сохранённом старом стеке. *)
     assert (LawPosition :
       nth_error (prefix ++ hm_claw value :: older) i = Some (hm_claw value)).
-    { rewrite <- H. apply hm_layout_nth_after_prefix. }
+    { rewrite <- H. apply Utils.nth_error_after_prefix. }
     destruct (hm_observed_stack_law_origin model
       names (prefix ++ hm_claw value :: older) old Stack i value LawPosition)
       as (keys & saved & prefix' & suffix & later & tail & key & actual &
         Names & KeysLen & Frames & PrefixLen & Old & LaterLen & TailStack & Law).
     assert (Suffix : suffix = older).
-    { destruct (hm_layout_split_unique hm_constraint_frame prefix prefix'
+    { destruct (Utils.list_split_unique hm_constraint_frame prefix prefix'
         (hm_claw value) (hm_claw value) older suffix ltac:(lia) Frames)
         as [_ Equal]. symmetry. exact Equal. }
     subst suffix.
@@ -522,7 +523,7 @@ Proof.
         (MGAtom hm_typeof (args3 value (hm_names saved) (instance model typ)))).
     {
       assert (KeyAt : nth_error names i = Some key).
-      { rewrite Names, <- KeysLen. apply hm_layout_nth_after_prefix. }
+      { rewrite Names, <- KeysLen. apply Utils.nth_error_after_prefix. }
       destruct (hm_ranked_variable_typing_observe h r n level source
         names old (hm_index i) (instance model typ) Lexical Derivation)
         as (hk & rl & rb & w & Less & Rank & Witness &
@@ -542,7 +543,7 @@ Proof.
           as (backheight & frame & selected & BH & FrameAt & ActualAt &
             Corresponds & SelectedBack).
         assert (ActualPosition : nth_error old i = Some actual).
-        { rewrite Old, <- LaterLen. apply hm_layout_nth_after_prefix. }
+        { rewrite Old, <- LaterLen. apply Utils.nth_error_after_prefix. }
         rewrite ActualPosition in ActualAt. inversion ActualAt; subst selected.
         destruct (hm_fixed_law_back_observe backheight rb n level _
           (marked_binders actual) (marked_env actual) (marked_body actual)
@@ -967,10 +968,12 @@ Proof.
           as [InSecond|NotSecond].
         - assert (NotFirst : ~ In (fst z) (hm_assign_ids first)).
           { now apply Disjoint. }
-          rewrite (hm_extend_append_right_point first second model z NotFirst).
-          now rewrite (hm_extend_append_left_point second first model z NotFirst).
-        - rewrite (hm_extend_append_left_point first second model z NotSecond).
-          now rewrite (hm_extend_append_right_point second first model z NotSecond). }
+           transitivity (hm_constraint_extend second model z).
+           + now apply hm_extend_append_right_point.
+           + symmetry. now apply hm_extend_append_left_point.
+         - transitivity (hm_constraint_extend first model z).
+           + now apply hm_extend_append_left_point.
+           + symmetry. now apply hm_extend_append_right_point. }
       assert (Pointwise : forall z,
         hm_constraint_extend (((start, level), w) :: first ++ second) model z =
         hm_constraint_extend (second ++ first) base z).
@@ -991,8 +994,8 @@ Proof.
       * split.
         -- intros z. rewrite Pointwise. apply CombinedScoped.
         -- split.
-           ++ intros z Below. rewrite Pointwise.
-              rewrite (CombinedSame z ltac:(lia)).
+            ++ intros z Below. rewrite Pointwise.
+               etransitivity; [exact (CombinedSame z ltac:(lia))|].
               unfold base. apply hm_constraint_extend_outside.
               simpl. intros [Equal|Impossible]; [|contradiction].
               subst z. simpl in Below. lia.
@@ -1188,14 +1191,16 @@ Proof.
       assert (Swap : forall z,
         hm_constraint_extend (first ++ second) model z =
         hm_constraint_extend (second ++ first) model z).
-      { intros z. destruct (in_dec Nat.eq_dec (fst z) (hm_assign_ids second))
-          as [InSecond|NotSecond].
-        - assert (NotFirst : ~ In (fst z) (hm_assign_ids first)).
-          { now apply Disjoint. }
-          rewrite (hm_extend_append_right_point first second model z NotFirst).
-          now rewrite (hm_extend_append_left_point second first model z NotFirst).
-        - rewrite (hm_extend_append_left_point first second model z NotSecond).
-          now rewrite (hm_extend_append_right_point second first model z NotSecond). }
+       { intros z. destruct (in_dec Nat.eq_dec (fst z) (hm_assign_ids second))
+           as [InSecond|NotSecond].
+         - assert (NotFirst : ~ In (fst z) (hm_assign_ids first)).
+           { now apply Disjoint. }
+           transitivity (hm_constraint_extend second model z).
+           + now apply hm_extend_append_right_point.
+           + symmetry. now apply hm_extend_append_left_point.
+         - transitivity (hm_constraint_extend first model z).
+           + now apply hm_extend_append_left_point.
+           + symmetry. now apply hm_extend_append_right_point. }
       assert (Pointwise : forall z,
         hm_constraint_extend (parent ++ first ++ second) model z =
         hm_constraint_extend (second ++ first) base z).
@@ -1220,13 +1225,19 @@ Proof.
         change (instance (hm_constraint_extend (second ++ first) base) typ =
           tpair (hm_constraint_extend (second ++ first) base (start, level))
             (hm_constraint_extend (second ++ first) base (S start, level))).
-        rewrite (CombinedSame (start, level) ltac:(simpl; lia)).
-        rewrite (CombinedSame (S start, level) ltac:(simpl; lia)).
+         assert (FirstPoint :
+           hm_constraint_extend (second ++ first) base (start, level) =
+           base (start, level)) by (apply CombinedSame; simpl; lia).
+         assert (SecondPoint :
+           hm_constraint_extend (second ++ first) base (S start, level) =
+           base (S start, level)) by (apply CombinedSame; simpl; lia).
+         rewrite FirstPoint, SecondPoint.
         rewrite BaseFirst, BaseSecond.
         rewrite (instance_same_below start
           (hm_constraint_extend (second ++ first) base) model typ TargetBound).
         - exact EqView.
-        - intros z Below. rewrite (CombinedSame z ltac:(lia)).
+         - intros z Below.
+           etransitivity; [exact (CombinedSame z ltac:(lia))|].
           unfold base. apply hm_constraint_extend_outside.
           unfold parent. simpl. intros [Equal|[Equal|Impossible]];
             [subst z; simpl in Below; lia|subst z; simpl in Below; lia|contradiction]. }
@@ -1241,7 +1252,7 @@ Proof.
            ++ intros z. rewrite Pointwise. apply CombinedScoped.
            ++ split.
               ** intros z Below. rewrite Pointwise.
-                 rewrite (CombinedSame z ltac:(lia)).
+                  etransitivity; [exact (CombinedSame z ltac:(lia))|].
                  unfold base. apply hm_constraint_extend_outside.
                  unfold parent. simpl. intros [Equal|[Equal|Impossible]];
                    [subst z; simpl in Below; lia|subst z; simpl in Below; lia|contradiction].
@@ -1510,10 +1521,12 @@ Proof.
           as [InSecond|NotSecond].
         - assert (NotFirst : ~ In (fst z) (hm_assign_ids firstTable)).
           { now apply Disjoint. }
-          rewrite (hm_extend_append_right_point firstTable secondTable model z NotFirst).
-          now rewrite (hm_extend_append_left_point secondTable firstTable model z NotFirst).
-        - rewrite (hm_extend_append_left_point firstTable secondTable model z NotSecond).
-          now rewrite (hm_extend_append_right_point secondTable firstTable model z NotSecond). }
+           transitivity (hm_constraint_extend secondTable model z).
+           + now apply hm_extend_append_right_point.
+           + symmetry. now apply hm_extend_append_left_point.
+         - transitivity (hm_constraint_extend firstTable model z).
+           + now apply hm_extend_append_left_point.
+           + symmetry. now apply hm_extend_append_right_point. }
       assert (Pointwise : forall z,
         hm_constraint_extend
           (((start, S level), w) :: firstTable ++ secondTable) model z =
@@ -1540,7 +1553,7 @@ Proof.
            ++ intros z. rewrite Pointwise. apply CombinedScoped.
            ++ split.
               ** intros z Below. rewrite Pointwise.
-                 rewrite (CombinedSame z ltac:(lia)).
+                  etransitivity; [exact (CombinedSame z ltac:(lia))|].
                  unfold base, parent. apply hm_constraint_extend_outside.
                  simpl. intros [Equal|Impossible]; [|contradiction].
                  subst z. simpl in Below. lia.

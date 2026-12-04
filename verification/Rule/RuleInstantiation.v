@@ -14,19 +14,19 @@ Module RF := RuleFormulas.
 (** Формульное открытие использует термовое открытие и его сохранение
     корректности. *)
 Notation lift_pmap :=
-  TermBinders.lift_pmap (only parsing).
-Notation rename_open_term :=
-  TermBinders.rename_open_term (only parsing).
+  Utils.lift_pmap (only parsing).
+Notation rename_open_term pm t :=
+  (TermBinders.rename_open_term pm t) (only parsing).
 Notation rename_open_term_wf :=
   TermBinders.rename_open_term_wf (only parsing).
 Notation rename_open_term_lift_runtime :=
   TermBinders.rename_open_term_lift_runtime (only parsing).
 Notation runtime_wf_cst :=
-  TermBinders.runtime_wf_cst (only parsing).
+  Terms.runtime_wf_cst (only parsing).
 Notation runtime_wf_hd_default :=
-  TermBinders.runtime_wf_hd_default (only parsing).
+  Terms.runtime_wf_hd_default (only parsing).
 Notation runtime_wf_tl :=
-  TermBinders.runtime_wf_tl (only parsing).
+  Terms.runtime_wf_tl (only parsing).
 
 (** Поднятие частичного отображения через [n] слоёв телескопа [binders n B]:
     каждый внешний слой сохраняется, на глубине [n] действует [pm]. *)
@@ -34,13 +34,7 @@ Fixpoint binders_pmap {B C} (n : nat) (pm : B -> option C)
     : RF.binders n B -> option (RF.binders n C) :=
   match n with
   | O => pm
-  | S n' => fun x => match x with
-                     | None => Some None
-                     | Some y => match binders_pmap n' pm y with
-                                 | None => None
-                                 | Some c => Some (Some c)
-                                 end
-                     end
+  | S n' => lift_pmap (binders_pmap n' pm)
   end.
 
 (** [binders_pmap (S n')] совпадает с поднятием [binders_pmap n'] через
@@ -104,12 +98,12 @@ with rename_open_clause {B C} (pm : B -> option C) (t : runtime_term)
 Theorem rename_open_wf :
   (forall B (g : RF.goal B), forall C (pm : B -> option C)
       (t : runtime_term) n level,
-    PureFormulas.runtime_wf n level t ->
+    Terms.proof_term n level t ->
     RF.goal_wf n level g ->
     RF.goal_wf n level (rename_open_goal pm t g)) /\
   (forall B (d : RF.clause B), forall C (pm : B -> option C)
       (t : runtime_term) n level,
-    PureFormulas.runtime_wf n level t ->
+    Terms.proof_term n level t ->
     RF.clause_wf n level d ->
     RF.clause_wf n level (rename_open_clause pm t d)).
 Proof.
@@ -157,7 +151,7 @@ Definition open_clause {B} (t : runtime_term) (d : RF.clause (option B))
 (** Единичное открытие сохраняет корректность цели. *)
 Lemma open_goal_wf : forall B (t : runtime_term) (g : RF.goal (option B))
     n level,
-  PureFormulas.runtime_wf n level t ->
+  Terms.proof_term n level t ->
   RF.goal_wf n level g -> RF.goal_wf n level (open_goal t g).
 Proof.
   intros B t g n level RW W.
@@ -167,7 +161,7 @@ Qed.
 (** Единичное открытие сохраняет корректность программной формулы. *)
 Lemma open_clause_wf : forall B (t : runtime_term) (d : RF.clause (option B))
     n level,
-  PureFormulas.runtime_wf n level t ->
+  Terms.proof_term n level t ->
   RF.clause_wf n level d -> RF.clause_wf n level (open_clause t d).
 Proof.
   intros B t d n level RW W.
@@ -184,25 +178,23 @@ Qed.
     заданный термин по умолчанию [dflt]; леммы корректности требуют
     длины списка не меньше [n] (и корректности [dflt]), а семантика
     верна безусловно. *)
-Fixpoint open_telescope_goal {B} (dflt : runtime_term)
-    (ts : list runtime_term) (n : nat)
-    : RF.goal (RF.binders n B) -> RF.goal B :=
+Fixpoint open_layers (F : Type -> Type)
+    (open_one : forall B, runtime_term -> F (option B) -> F B)
+    {B} (dflt : runtime_term) (ts : list runtime_term) (n : nat)
+    : F (RF.binders n B) -> F B :=
   match n with
-  | O => fun g => g
-  | S n' => fun g => open_telescope_goal dflt (tl ts) n'
-      (open_goal (hd dflt ts) g)
+  | O => fun x => x
+  | S n' => fun x => open_layers F open_one dflt (tl ts) n'
+      (open_one (RF.binders n' B) (hd dflt ts) x)
   end.
 
-(** Телескопическое открытие программной формулы: тот же спуск по слоям
-    [binders n B] с единичным открытием каждого слоя. *)
-Fixpoint open_telescope_clause {B} (dflt : runtime_term)
-    (ts : list runtime_term) (n : nat)
-    : RF.clause (RF.binders n B) -> RF.clause B :=
-  match n with
-  | O => fun d => d
-  | S n' => fun d => open_telescope_clause dflt (tl ts) n'
-      (open_clause (hd dflt ts) d)
-  end.
+(** Телескопическое открытие цели применяет [open_goal] к каждому слою. *)
+Notation open_telescope_goal :=
+  (open_layers RF.goal (@open_goal)) (only parsing).
+
+(** Телескопическое открытие программной формулы применяет [open_clause]. *)
+Notation open_telescope_clause :=
+  (open_layers RF.clause (@open_clause)) (only parsing).
 
 (** Пустой телескоп ничего не открывает: формула при пустом наборе слоёв
     возвращается без изменений. *)
@@ -225,15 +217,15 @@ Proof. reflexivity. Qed.
 Lemma open_telescope_goal_wf : forall B (dflt : runtime_term)
     (ts : list runtime_term) n (g : RF.goal (RF.binders n B)) bound level,
   n <= length ts ->
-  PureFormulas.runtime_wf bound level dflt ->
-  Forall (PureFormulas.runtime_wf bound level) ts ->
+  Terms.proof_term bound level dflt ->
+  Forall (Terms.proof_term bound level) ts ->
   RF.goal_wf bound level g ->
   RF.goal_wf bound level (open_telescope_goal dflt ts n g).
 Proof.
   intros B dflt ts n g bound level Len D F W. revert ts g Len F W.
   induction n as [|n IHn]; intros ts g Len F W.
   - exact W.
-  - cbn [open_telescope_goal tl hd]. apply IHn.
+  - cbn [open_layers tl hd]. apply IHn.
     + destruct ts as [|t0 ts']; simpl in *; lia.
     + destruct ts as [|t0 ts']; [exact F|].
       exact (Forall_inv_tail F).
@@ -247,15 +239,15 @@ Qed.
 Lemma open_telescope_clause_wf : forall B (dflt : runtime_term)
     (ts : list runtime_term) n (d : RF.clause (RF.binders n B)) bound level,
   n <= length ts ->
-  PureFormulas.runtime_wf bound level dflt ->
-  Forall (PureFormulas.runtime_wf bound level) ts ->
+  Terms.proof_term bound level dflt ->
+  Forall (Terms.proof_term bound level) ts ->
   RF.clause_wf bound level d ->
   RF.clause_wf bound level (open_telescope_clause dflt ts n d).
 Proof.
   intros B dflt ts n d bound level Len D F W. revert ts d Len F W.
   induction n as [|n IHn]; intros ts d Len F W.
   - exact W.
-  - cbn [open_telescope_clause tl hd]. apply IHn.
+  - cbn [open_layers tl hd]. apply IHn.
     + destruct ts as [|t0 ts']; simpl in *; lia.
     + destruct ts as [|t0 ts']; [exact F|].
       exact (Forall_inv_tail F).

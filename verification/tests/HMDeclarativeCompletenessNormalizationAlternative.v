@@ -140,7 +140,7 @@ Proof.
   { rewrite instance_identity. exact Derivation. }
   destruct (hm_observed_canonical_layout_model source h r proof_bound level
     symbolic_identity stack_names frames local e (encode_type names target)
-    start out symbolic_identity_scoped Observed Lexical Linear Ground TargetBound
+    start out scoped_identity Observed Lexical Linear Ground TargetBound
     FrameBound D Layout)
     as [table [_ [_ [FixedScoped [Same [_ FixedModel]]]]]].
   set (fixed := hm_constraint_extend table symbolic_identity).

@@ -7,10 +7,8 @@ Require TermBinders Pure.PureBinding.
     имя [None] при этом не захватывает переменные исходного условия. *)
 
 (** Переименование листьев охраны выполняется на уровне термов. *)
-Notation guard_lift :=
-  TermBinders.guard_lift (only parsing).
-Notation guard_rename_term :=
-  TermBinders.guard_rename_term (only parsing).
+Notation guard_rename_term f :=
+  (TermBinders.guard_rename_term f) (only parsing).
 Notation guard_rename_term_wf :=
   TermBinders.guard_rename_term_wf (only parsing).
 

@@ -126,7 +126,7 @@ Proof.
   assert (TypeWF : proof_term bound level
     (Terms.instance theta (encode_type names T))).
   { cbn [hm_query typeof RuleTranslation.translate_goal solution_goal args3
-      solution_term goal_wf formula_term_wf hnil] in SolvedGoal.
+      solution_term goal_wf Terms.term_fold hnil] in SolvedGoal.
     rewrite !solution_term_runtime, TypeEq in SolvedGoal.
     apply open_runtime_formula_wf_reverse. tauto. }
   assert (ThetaCtxWF : context_wf bound level
@@ -359,11 +359,11 @@ Proof.
   - intros [E [T [Expr [TypeEq Typ]]]]. split.
     + rewrite TypeEq. apply encode_type_sorted.
     + eapply hm_declarative_open_valid;
-        eauto using hm_open_names_injective.
+        eauto using Cantor.of_nat_inj.
   - intros [Sort Valid].
     destruct (hm_open_decode_instance_type _ Sort) as [T TypeEq].
     apply (proj2 (hm_open_expression_kripke_equivalence e t T Cantor.of_nat
-      level s rho hm_open_names_injective Root Scoped TypeEq)) in Valid.
+      level s rho Cantor.of_nat_inj Root Scoped TypeEq)) in Valid.
     destruct Valid as [E [Expr Typ]]. now exists E, T.
 Qed.
 

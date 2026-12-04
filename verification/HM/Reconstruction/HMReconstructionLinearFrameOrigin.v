@@ -139,20 +139,6 @@ Proof.
   - intros w. apply IHc with (b := Some b); simpl; auto.
 Qed.
 
-(** Буквальный eigen-ключ, в отличие от связанного, не читается из
-    окружения замыкания. Обе формы дают один и тот же линейный факт. *)
-Lemma hm_application_supplied_linear_translate :
-    forall B (c : RF.clause B) key (env : environment B),
-    hm_supplied_binding key c ->
-    hm_layout_linear_fact key env (marked_translate_clause c).
-Proof.
-  intros B c. induction c; intros key env Shape; simpl in *;
-    try contradiction.
-  - destruct Shape as [-> [typ ->]]. split; [reflexivity|].
-    eexists. reflexivity.
-  - intros w. now apply IHc.
-Qed.
-
 (** Символическая производная конкретного заключения [binding_fact]
     линейна уже до применения произвольной целевой оценки. *)
 Lemma hm_application_derived_raw_linear :
@@ -213,7 +199,7 @@ Proof.
   - destruct IHOrigin as [frames [Linear All]].
     set (raw := marked_translate_closure c).
     assert (Fact : hm_layout_linear_fact key (marked_env raw) (marked_body raw)).
-    { destruct c. simpl in *. now apply hm_application_supplied_linear_translate. }
+    { destruct c. simpl in *. now apply hm_layout_supplied_binding_translate. }
     exists (hm_cfact key raw :: frames). split.
     + intros selected c' [Equal|Member].
       * inversion Equal; subst. exact Fact.

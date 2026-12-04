@@ -86,7 +86,8 @@ Proof.
     bound hq rq rk RawContext RawEnv RawGoal Canon Scoped Abs Context Linear
     Stack Observed Lexical Names Ground Source.
   assert (NamesRho : instance rho (instantiate env ns) = hm_names names).
-  { rewrite <- (symbolic_satisfies_instance alpha rho Abs (instantiate env ns)).
+  { rewrite <-
+      (Terms.instance_absorbs_term rho alpha Abs (instantiate env ns)).
     now rewrite Names, hm_names_instance. }
   assert (SourceAtom :
     ranked_uniform hq rq bound level

@@ -37,9 +37,6 @@ Definition hm_cover_layout_renaming old_slot new_slot old_start old_stop
   fun x => LVar (hm_cover_layout_rename_var old_slot new_slot old_start
     old_stop new_start old_level new_level x).
 
-(** Применение переименования к обеим сторонам конечной системы. *)
-Definition hm_cover_layout_rename_work := equations_instance.
-
 (** Исходный выходной слот переходит именно в выбранный свежий слот. *)
 Lemma hm_cover_layout_rename_output :
     forall old_slot new_slot old_start old_stop new_start old_level new_level,
@@ -130,18 +127,6 @@ Proof.
   rewrite hm_cover_layout_rename_private by assumption. simpl. lia.
 Qed.
 
-(** Число внешних кванторов линейной фактной схемы зависит только от её
-    синтаксиса, а не от окружения, начального ID или уровня мира. *)
-Definition hm_cover_fact_arity {B} := @hm_layout_fact_depth B.
-
-(** Успешный layout фактного телескопа выделяет ровно по одному слоту на
-    каждый его квантор, включая вакуумные кванторы. *)
-Lemma hm_cover_fact_layout_arity :
-    forall B (c : marked_clause B) env key start level stop slots typ,
-    hm_layout_fact c env key start level = Some (stop, slots, typ) ->
-    length slots = hm_cover_fact_arity c.
-Proof. exact hm_layout_fact_length. Qed.
-
 (** Аффинный сдвиг ID переводит любой конечный последовательный диапазон
     в диапазон той же длины с новым началом. *)
 Lemma hm_cover_shift_seq :
@@ -179,9 +164,9 @@ Proof.
   intros B c env1 env2 key old_start old_level old_stop old_slots old_typ
     new_start new_level new_stop new_slots new_typ old_slot new_slot
     Old New Slot Level.
-  pose proof (hm_cover_fact_layout_arity B c env1 key old_start old_level
+  pose proof (hm_layout_fact_length B c env1 key old_start old_level
     old_stop old_slots old_typ Old) as OldLen.
-  pose proof (hm_cover_fact_layout_arity B c env2 key new_start new_level
+  pose proof (hm_layout_fact_length B c env2 key new_start new_level
     new_stop new_slots new_typ New) as NewLen.
   pose proof (hm_layout_fact_slot_range B c env1 key old_start old_level
     old_stop old_slots old_typ Old) as (OldEnd & OldIDs & OldLevels).
@@ -221,9 +206,9 @@ Lemma hm_cover_fact_layout_slots_affine :
 Proof.
   intros B c env key old_start old_level old_stop old_slots old_typ
     new_start new_level new_stop new_slots new_typ Old New Level.
-  pose proof (hm_cover_fact_layout_arity B c env key old_start old_level
+  pose proof (hm_layout_fact_length B c env key old_start old_level
     old_stop old_slots old_typ Old) as OldLen.
-  pose proof (hm_cover_fact_layout_arity B c env key new_start new_level
+  pose proof (hm_layout_fact_length B c env key new_start new_level
     new_stop new_slots new_typ New) as NewLen.
   pose proof (hm_layout_fact_slot_range B c env key old_start old_level
     old_stop old_slots old_typ Old) as (OldEnd & OldIDs & OldLevels).
@@ -509,7 +494,7 @@ Theorem hm_cover_layout_affine_general :
       hm_layout_slots new_out =
         map (fun x => (new_start + (fst x - old_start),
           snd x + (new_level - old_level))) (hm_layout_slots old_out) /\
-      hm_layout_work new_out = hm_cover_layout_rename_work theta
+       hm_layout_work new_out = equations_instance theta
         (hm_layout_work old_out).
 Proof.
   intros frames value typ old_start old_level old_out Layout.
@@ -518,20 +503,19 @@ Proof.
       hm_layout_work := [(instance theta typ, tint)] |}.
     split; [apply hm_layout_int|].
     cbn [hm_layout_stop hm_layout_slots hm_layout_work
-      hm_cover_layout_rename_work equations_instance instance].
+       equations_instance instance].
     repeat split; try lia; reflexivity.
   - exists {| hm_layout_stop := new_start; hm_layout_slots := [];
       hm_layout_work := [(instance theta typ, tbool)] |}.
     split; [apply hm_layout_bool|].
     cbn [hm_layout_stop hm_layout_slots hm_layout_work
-      hm_cover_layout_rename_work equations_instance instance].
+       equations_instance instance].
     repeat split; try lia; reflexivity.
   - exists {| hm_layout_stop := new_start; hm_layout_slots := [];
       hm_layout_work := [(instance theta typ, instance theta u)] |}.
     split.
     + eapply hm_layout_mono. eapply hm_cover_frame_image_mono_nth; eauto.
-    + cbn [hm_layout_stop hm_layout_slots hm_layout_work
-        hm_cover_layout_rename_work equations_instance].
+    + cbn [hm_layout_stop hm_layout_slots hm_layout_work equations_instance].
       repeat split; try lia; reflexivity.
   - cbn [hm_layout_stop] in Shift.
     destruct (hm_cover_frame_image_fact_nth theta _ _ Image _ _ _ H)
@@ -553,9 +537,9 @@ Proof.
       hm_layout_work := [(instance theta typ, newtyp)] |}.
     split.
     + eapply hm_layout_scheme; eauto.
-    + cbn [hm_layout_stop hm_layout_slots hm_layout_work
-        hm_cover_layout_rename_work equations_instance]. repeat split; auto.
-      unfold hm_cover_layout_rename_work, equations_instance.
+    + cbn [hm_layout_stop hm_layout_slots hm_layout_work equations_instance].
+      repeat split; auto.
+      unfold equations_instance.
       simpl. now rewrite TypeEqual.
   - destruct (Forall2_app_inv_l _ _ Image)
       as [prefix' [tail' [Prefix [Tail Equal]]]].
@@ -617,7 +601,7 @@ Proof.
       pose proof (hm_layout_expr_fresh_slots _ _ _ _ _ _ Layout) as [_ Bounds].
       apply Forall_forall with (x := z) in Bounds; [|exact Member].
       f_equal; lia.
-    + unfold hm_cover_layout_rename_work, equations_instance in *.
+    + unfold equations_instance in *.
       simpl. cbn [instance tarrow]. rewrite Arg, Result, Work.
       reflexivity.
   - cbn [hm_layout_stop] in Shift.
@@ -663,7 +647,7 @@ Proof.
       * pose proof (hm_layout_expr_fresh_slots _ _ _ _ _ _ Layout2) as [_ Range].
         apply Forall_forall with (x := z) in Range; [|exact Member].
         rewrite StopLeft. lia.
-    + unfold hm_cover_layout_rename_work, equations_instance in *.
+    + unfold equations_instance in *.
       rewrite map_app.
       now rewrite WorkLeft, WorkRight.
   - cbn [hm_layout_stop] in Shift.
@@ -721,7 +705,7 @@ Proof.
       * pose proof (hm_layout_expr_fresh_slots _ _ _ _ _ _ Layout2) as [_ Range].
         apply Forall_forall with (x := z) in Range; [|exact Member].
         rewrite StopLeft. lia.
-    + unfold hm_cover_layout_rename_work, equations_instance in *. simpl.
+    + unfold equations_instance in *. simpl.
       cbn [instance tpair]. rewrite Arg, Result, map_app, WorkLeft, WorkRight.
       reflexivity.
   - cbn [hm_layout_stop] in Shift.
@@ -771,7 +755,7 @@ Proof.
       * pose proof (hm_layout_expr_fresh_slots _ _ _ _ _ _ Layout2) as [_ Range].
         apply Forall_forall with (x := z) in Range; [|exact Member].
         rewrite StopFirst. lia.
-    + unfold hm_cover_layout_rename_work, equations_instance in *.
+    + unfold equations_instance in *.
       rewrite map_app.
       now rewrite WorkFirst, WorkSecond.
 Qed.
@@ -814,7 +798,7 @@ Theorem hm_cover_layout_lift :
           (hm_layout_stop old_out) new_start old_level new_level)
           (hm_layout_slots old_out) /\
       hm_layout_work new_out =
-        hm_cover_layout_rename_work
+         equations_instance
           (hm_cover_layout_renaming old_slot new_slot old_start
             (hm_layout_stop old_out) new_start old_level new_level)
           (hm_layout_work old_out).

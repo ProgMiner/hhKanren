@@ -301,17 +301,6 @@ Proof.
     + right. apply Forall_forall with (x := c) in W; auto.
 Qed.
 
-(** Увеличение границ сохраняет корректность замыкания: значения окружения
-    и программная формула проверяются монотонно. *)
-Lemma closure_wf_mono : forall c n m k l,
-    n <= m -> k <= l -> closure_wf n k c -> closure_wf m l c.
-Proof.
-  intros [B q e] n m k l N L [E C]. simpl in *.
-  split.
-  - intros x. eapply runtime_wf_mono; eauto.
-  - eapply (proj2 formulas_wf_mono); eauto.
-Qed.
-
 (** Монотонность отношения ослабления по обеим границам. *)
 Lemma context_weaken_mono : forall n m l k d d',
     n <= m -> l <= k -> context_weaken n l d d' ->
@@ -447,18 +436,6 @@ Qed.
     дальнейшем «доказуемость программной формулы» формулируется через её атомарные
     следствия, а не через отдельную цель. *)
 
-(** Введение гипотетической цели: вывод тела в расширенном контексте даёт
-    вывод импликации. *)
-Lemma uniform_implies_intro : forall n l d B (e : environment B)
-    (c : clause B) g,
-    uniform n l
-      ({| closure_binders := B; closure_clause := c; closure_env := e |} :: d)
-      B e g ->
-    uniform n l d B e (GImplies c g).
-Proof.
-  intros n l d B e c g U. apply U_implies. exact U.
-Qed.
-
 (** Устранение гипотетической цели: вывод импликации даёт вывод тела в
     контексте с добавленным замыканием. *)
 Lemma uniform_implies_elim : forall n l d B (e : environment B)
@@ -480,7 +457,7 @@ Lemma uniform_implies_iff : forall n l d B (e : environment B)
       ({| closure_binders := B; closure_clause := c; closure_env := e |} :: d)
       B e g.
 Proof.
-  intros. split; [apply uniform_implies_elim|apply uniform_implies_intro].
+  intros. split; [apply uniform_implies_elim|apply U_implies].
 Qed.
 
 (** ** Всеобщая цель
@@ -489,18 +466,6 @@ Qed.
     «доказуемость всеобщей цели» и «доказуемость её eigen-экземпляра»
     эквивалентны при выполненных проверках корректности. Проверки входят в
     посылку самого правила, поэтому обратное чтение даёт их отдельно. *)
-
-(** Введение всеобщей цели по её eigen-экземпляру. *)
-Lemma uniform_forall_intro : forall n l d B (e : environment B)
-    (g : goal (option B)),
-    context_wf n l d -> environment_wf n l e ->
-    goal_wf n l (GForall g) ->
-    uniform (S n) (S l) d (option B)
-      (extend_environment (EVar (n, S l)) e) g ->
-    uniform n l d B e (GForall g).
-Proof.
-  intros n l d B e g CW EW GW U. apply U_forall; assumption.
-Qed.
 
 (** Устранение всеобщей цели: вывод [GForall] даёт вывод тела с
     eigen-переменной [EVar (n, S l)]. *)
@@ -544,7 +509,7 @@ Lemma uniform_forall_iff : forall n l d B (e : environment B)
 Proof.
   intros n l d B e g CW EW GW. split.
   - apply uniform_forall_elim.
-  - apply uniform_forall_intro; assumption.
+  - apply U_forall; assumption.
 Qed.
 
 (** ** Атомарная цель

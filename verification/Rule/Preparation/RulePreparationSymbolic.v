@@ -55,7 +55,6 @@ Proof.
   destruct (RP.allocate_fresh level n s) as [xs st] eqn:A.
   simpl in *.
   unfold RP.match_closed_goals in H.
-  rewrite <- !(proj1 RD.bridge_norm_sigma_subst).
   destruct (MS.match_goal_full closed_environment RP.empty_binder_eq xs
     (RP.norm_goal (store s) S
       (RP.close_goal env (RI.open_telescope_goal (Cst 0)

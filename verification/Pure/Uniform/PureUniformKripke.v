@@ -11,11 +11,6 @@ Require Import Terms Store Kripke Substitution.SubstitutionNormal
     интерпретировать помеченные выводы HM после стирания меток, не строя
     ни трассу, ни ответ поиска. *)
 
-(** Пустое хранилище нормализуемо независимо от оценки. *)
-Lemma uniform_kripke_empty_normalizes :
-  store_normalizes StoreImpl.empty.
-Proof. exact empty_store_normalizes. Defined.
-
 (** Обратный вывод при истинном контексте и выбранной формуле доказывает
     целевой атом во всех мирах и при всех допустимых оценках. *)
 Definition uniform_back_valid {B} d (env : environment B)
@@ -24,17 +19,6 @@ Definition uniform_back_valid {B} d (env : environment B)
     valuation_in M w rho -> forces_context M w rho d ->
     forces_clause M w (environment_valuation M rho env) c ->
     predicate M p (eval_runtime M rho t) w.
-
-(** Свежий eigen-параметр корректно обобщается в произвольной модели.
-    Это чистое семантическое правило для общезначимых секвенций. *)
-Lemma uniform_kripke_forall :
-  forall B d (env : environment B) g n level,
-  context_wf n level d ->
-  environment_wf n level env ->
-  goal_wf n level g ->
-  sequent_valid d (extend_environment (EVar (n, S level)) env) g ->
-  sequent_valid d env (GForall g).
-Proof. exact sequent_valid_forall. Qed.
 
 (** Взаимная индукция обосновывает прямые и обратные шаги вывода
     относительно произвольной модели Крипке. *)
@@ -57,7 +41,7 @@ Proof.
     + apply eval_runtime_in_domain; exact V.
     + apply (proj1 (environment_cons_goal M B w rho e t g)).
       now apply H.
-  - eapply uniform_kripke_forall; eauto.
+  - eapply PureSemanticsBounded.sequent_valid_forall; eauto.
   - now apply sequent_valid_implies.
   - intros M w rho V C. simpl.
     rewrite (instantiate_semantics M B t e (environment_valuation M rho e)

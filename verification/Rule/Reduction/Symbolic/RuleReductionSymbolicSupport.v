@@ -161,7 +161,7 @@ Lemma symbolic_dummy_environment_wf :
       (fun x : option B => match x with None => Cst 0 | Some y => env y end).
 Proof.
   intros B env old level W [x|]; [apply W|].
-  unfold runtime_wf, proof_term, ids_below. simpl. split; [intros i []|exact I].
+  unfold proof_term, ids_below. simpl. split; [intros i []|exact I].
 Qed.
 
 (** Итерация фиктивных имён телескопа сохраняет корректность окружения для

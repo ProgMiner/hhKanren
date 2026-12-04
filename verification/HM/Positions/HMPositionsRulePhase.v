@@ -12,9 +12,16 @@ Module RF := RuleFormulas.
 
 (** * Фазы непосредственного входа в правило *)
 
-(** Свойство верхнего конструктора не зависит от типа связанных имён. *)
-Definition hm_complete_not_rule {B} (g : RF.goal B) : Prop :=
-  match g with RF.GRule _ _ _ _ _ => False | _ => True end.
+(** Наблюдается только верхний конструктор, без условий на поля цели. *)
+Definition hm_complete_is_rule_goal {B} (g : RF.goal B) : Prop :=
+  match g with RF.GRule _ _ _ _ _ => True | _ => False end.
+
+(** На любой сырой цели отрицание исключает ровно верхний [GRule]. *)
+Lemma hm_complete_not_rule_cases :
+    forall B (g : RF.goal B),
+    (~ hm_complete_is_rule_goal g) <->
+      match g with RF.GRule _ _ _ _ _ => False | _ => True end.
+Proof. intros B g; destruct g; cbn [hm_complete_is_rule_goal]; tauto. Qed.
 
 (** При этом фазовом ограничении только [exists] может непосредственно
     открыть [GRule]. Остальные рассматриваемые синтаксические переходы
@@ -23,11 +30,11 @@ Definition hm_complete_not_rule {B} (g : RF.goal B) : Prop :=
 Fixpoint hm_complete_phase_goal {B} (g : RF.goal B) : Prop :=
   match g with
   | RF.GAnd a b | RF.GOr a b =>
-      hm_complete_not_rule a /\ hm_complete_not_rule b /\
+      ~ hm_complete_is_rule_goal a /\ ~ hm_complete_is_rule_goal b /\
       hm_complete_phase_goal a /\ hm_complete_phase_goal b
   | RF.GExists a => hm_complete_phase_goal a
-  | RF.GForall a => hm_complete_not_rule a /\ hm_complete_phase_goal a
-  | RF.GImplies _ a => hm_complete_not_rule a /\ hm_complete_phase_goal a
+  | RF.GForall a => ~ hm_complete_is_rule_goal a /\ hm_complete_phase_goal a
+  | RF.GImplies _ a => ~ hm_complete_is_rule_goal a /\ hm_complete_phase_goal a
   | RF.GRule q n a d k => hm_complete_let_payload q n a d k
   | _ => True
   end.
@@ -36,7 +43,7 @@ Fixpoint hm_complete_phase_goal {B} (g : RF.goal B) : Prop :=
 Fixpoint hm_complete_phase_clause {B} (d : RF.clause B) : Prop :=
   match d with
   | RF.DAtom _ _ => True
-  | RF.DImplies g _ _ => hm_complete_not_rule g /\ hm_complete_phase_goal g
+  | RF.DImplies g _ _ => ~ hm_complete_is_rule_goal g /\ hm_complete_phase_goal g
   | RF.DForall body => hm_complete_phase_clause body
   | RF.DAnd a b => hm_complete_phase_clause a /\ hm_complete_phase_clause b
   end.
@@ -68,11 +75,12 @@ Lemma hm_complete_phase_program :
     Forall (fun c => hm_complete_phase_clause (RF.closure_clause c)) hm_context.
 Proof.
   unfold hm_context, hm_program.
-  cbn [hm_complete_phase_clause hm_complete_phase_goal hm_complete_not_rule
+  cbn [hm_complete_phase_clause hm_complete_phase_goal hm_complete_is_rule_goal
     hm_complete_let_payload lookup_zero lookup_succ type_int type_bool
     type_var type_lam type_app type_pair type_let].
   repeat constructor; simpl; try exact I;
-    repeat split; try exact I; repeat eexists; reflexivity.
+    repeat split; try exact I; try (intros H; contradiction);
+    repeat eexists; reflexivity.
 Qed.
 
 (** Индексированный переход сохраняет фазовое условие. *)
@@ -109,7 +117,7 @@ Qed.
 (** Наблюдение верхнего конструктора текущей прямой цели. *)
 Definition hm_complete_position_is_rule (p : guided_indexed_position) : Prop :=
   match p with
-  | Guided_indexed_goal _ _ _ _ _ _ _ (RF.GRule _ _ _ _ _) => True
+  | Guided_indexed_goal _ _ _ _ _ _ _ g => hm_complete_is_rule_goal g
   | _ => False
   end.
 
@@ -131,10 +139,10 @@ Theorem hm_complete_rule_step_from_exists :
 Proof.
   intros parent child Step. destruct Step;
     cbn [hm_complete_phase_position hm_complete_position_is_rule
+      hm_complete_is_rule_goal
       hm_complete_position_is_exists];
     intros [_ Focus] Child; try contradiction; try exact I.
-  all: cbn [hm_complete_phase_goal hm_complete_phase_clause
-    hm_complete_not_rule] in Focus.
+  all: cbn [hm_complete_phase_goal hm_complete_phase_clause] in Focus.
   all: try (destruct a; simpl in *; tauto).
   all: try (destruct b; simpl in *; tauto).
   all: try (destruct g; simpl in *; tauto).

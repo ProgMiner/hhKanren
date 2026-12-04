@@ -1,5 +1,6 @@
 From Stdlib Require Import List Lia Wf_nat.
 Import ListNotations.
+Require Utils.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
   HM.Lexical.HMLexicalHeads
   HM.Lexical.HMLexicalLookup HM.Lexical.HMLexicalLookupReplay
@@ -176,15 +177,8 @@ Proof. intros. apply hm_lexical_incl_push; auto. Qed.
     без изменений независимо от значения связанного параметра. *)
 Lemma hm_lexical_under_binder_instantiate :
     forall t w,
-    instantiate (extend_environment w closed_environment) (hm_under_binder t) = t.
-Proof.
-  intros t. induction t as [x|x|x|n|a IHa b IHb]; intros w;
-    cbn [hm_under_binder RuleGuard.guard_rename_term instantiate];
-    try reflexivity.
-  - destruct x.
-  - unfold hm_under_binder in IHa, IHb.
-    now rewrite IHa, IHb.
-Qed.
+    instantiate (extend_environment w closed_environment) (lift_runtime t) = t.
+Proof. intros; apply instantiate_lift_runtime. Qed.
 
 (** Фактический программный закон [let] фиксирует именно переданный RHS. *)
 Lemma hm_let_law_at : forall value older key,
@@ -303,7 +297,7 @@ Proof.
   intros B c. induction c; intros b H x sh ms; simpl in *.
   - destruct H as [-> [u ->]]. split; [reflexivity|eexists; reflexivity].
   - contradiction.
-  - exact (IHc (Some b) H x (RD.shLift sh) (RD.ms_lift ms)).
+  - exact (IHc (Some b) H x (option_map sh) (RD.ms_lift ms)).
   - destruct H. split; auto.
 Qed.
 
@@ -655,26 +649,6 @@ Proof.
   - now apply hm_lexical_law_keyed with (older := older).
 Qed.
 
-(** Синхронный префикс двух списков, связанных [Forall2], сохраняет
-    соответствие каждого своего элемента некоторому ключу префикса. *)
-Lemma hm_forall2_prefix_member :
-    forall (A B : Type) (R : A -> B -> Prop) keys rest prefix suffix,
-    length keys = length prefix ->
-    Forall2 R (keys ++ rest) (prefix ++ suffix) ->
-    forall c, In c prefix -> exists k, In k keys /\ R k c.
-Proof.
-  intros A B R keys. induction keys as [|k keys IH];
-    intros rest prefix suffix Length Aligned c Member.
-  - destruct prefix; simpl in *; [contradiction|discriminate].
-  - destruct prefix as [|d prefix]; simpl in Length; [discriminate|].
-    simpl in Member. simpl in Aligned.
-    inversion Aligned; subst.
-    destruct Member as [<-|Member].
-    + exists k. split; [now left|assumption].
-    + destruct (IH rest prefix suffix ltac:(lia) H4 c Member) as [x [I K]].
-      exists x. split; [now right|exact K].
-Qed.
-
 (** Попарная различность конкатенации запрещает любое имя её префикса
     в хвосте. *)
 Lemma hm_nodup_prefix_disjoint : forall (keys tail : list variable) key,
@@ -706,7 +680,7 @@ Proof.
   pose proof (hm_lexical_stack_keys_unique names stack Stack) as ND.
   pose proof (hm_lexical_stack_aligned names stack Stack) as Aligned.
   rewrite Names in ND, Aligned. rewrite Context in Aligned.
-  destruct (hm_forall2_prefix_member variable marked_closure
+  destruct (Utils.forall2_prefix_member variable marked_closure
     (fun k c => hm_environment_keyed_tree k (marked_env c) (marked_body c))
     keys (key :: older) prefix (selected :: suffix) Length Aligned c Member)
     as [k [InKeys K]].

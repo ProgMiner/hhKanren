@@ -7,6 +7,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.RuleFormulas Rule.RuleTranslationSyntax Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   Rule.Reduction.Syntactic.RuleReductionSyntacticBridge.
+Require Rule.RuleClosing.
 
 (** * Альтернативное условное синтаксическое сведение
 
@@ -116,21 +117,23 @@ Qed.
     [head] — сдвинутая голова производной формулы, а [env_full] — окружение,
     расширенное образами [θ̂] квантифицируемых переменных. Ниже фиксируется
     читаемая [θ̂σX]-форма этой головы. Сначала — носители закрытия на
-    глубине [m]: сдвиг [shLift^m Some] и поток маркеров [ms_lift^m ms_root]. *)
+    глубине [m]: сдвиг [Some], поднятый [m] раз через [option_map],
+    и поток маркеров, полученный
+    подъёмами [ms_lift] из [RuleClosing.markerN]. *)
 
 (** Сдвиг связанных имён при добавлении внешнего слоя закрытия. *)
 Fixpoint sh_iter (j : nat) {B : Type}
     : RF.binders j B -> RF.binders (S j) B :=
   match j as j0 return (RF.binders j0 B -> RF.binders (S j0) B) with
   | O => @Some B
-  | S j' => RD.shLift (sh_iter j')
+  | S j' => option_map (sh_iter j')
   end.
 
 (** Поток маркеров закрытия, поднятый под [j] связующих слоёв. *)
 Fixpoint ms_iter (j : nat) {B : Type}
     : RD.mstream (RF.binders j B) :=
   match j as j0 return (RD.mstream (RF.binders j0 B)) with
-  | O => RD.ms_root
+  | O => RuleClosing.markerN
   | S j' => RD.ms_lift (ms_iter j')
   end.
 
@@ -167,7 +170,7 @@ Lemma bridge_derived_head_unwind_nil : forall B (env : environment B)
          | Some u => u | None => LVar y end)) h).
 Proof.
   intros B env out S_out g p h sigma.
-  cbn [tele_head]. rewrite bridge_norm_term_solution. apply f_equal.
+   cbn [tele_head]. apply f_equal.
   exact (bridge_solution_term_comp (normal_substitution (store out) S_out)
     (fun x => match StoreImpl.lookup x sigma with
               | Some u => u | None => LVar x end) B h).
@@ -187,12 +190,6 @@ Fixpoint binders_opt_back (m : nat) {B : Type}
                      end
   end.
 
-(** Позиции телескопа: [iter_opt m c] — ядро [c] на глубине [m] в
-    [binders m (option B)]; [tele_some m b] — контекстное имя в
-    [binders m B]. Обе вычислимы. *)
-Definition iter_opt (m : nat) {B : Type} (c : option B)
-    : RF.binders m (option B) := RF.binders_outer m c.
-
 (** Перекодировка сдвинутой контекстной позиции (Some-форма). *)
 Lemma binders_opt_back_tele_some : forall m B (b : B),
   binders_opt_back m (Some (tele_some m b)) = tele_some m (Some b).
@@ -207,40 +204,17 @@ Lemma binders_opt_back_iter : forall m B (c : option B),
   binders_opt_back m (Some (tele_some m c)) = tele_some m (Some c).
 Proof. intros m B c. exact (binders_opt_back_tele_some m (option B) c). Qed.
 
-(** На типе [option B] итерация [tele_some] совпадает с [iter_opt]. *)
-Lemma tele_some_iter_opt : forall m B (c : option B),
-  tele_some m c = iter_opt m c.
-Proof. reflexivity. Qed.
-
 (** Итерация сдвига переводит Some-телескоп глубины [k] в Some-телескоп
-    глубины [S k]: каждый слой [RD.shLift] добавляет один [Some]. *)
+    глубины [S k]: сдвиг поднимается через каждый слой с помощью
+    [option_map]. *)
 Lemma sh_iter_tele_some : forall (k : nat) (Y : Type) (c : Y),
   sh_iter k (tele_some k c) = tele_some (S k) c.
 Proof.
   induction k as [|k IH]; intros Y c.
   - reflexivity.
-  - change (RD.shLift (sh_iter k) (Some (tele_some k c)) =
+  - change (option_map (sh_iter k) (Some (tele_some k c)) =
       tele_some (S (S k)) c).
-    cbv [RD.shLift]. rewrite IH. reflexivity.
-Qed.
-
-(** Итерация сдвига на [iter_opt]: после [k] шагов получается ровно
-    [iter_opt (S k)], то есть один дополнительный слой [Some]. *)
-Lemma sh_iter_iter_opt : forall (k : nat) (Y : Type) (c : option Y),
-  sh_iter k (tele_some k c) = tele_some (S k) c.
-Proof. intros; apply sh_iter_tele_some. Qed.
-
-(** Перекодировка итерации глубины [S k] даёт [iter_opt k (Some X)]:
-    дополнительный слой [Some] сохраняется в базовом аргументе.
-    Индукция по [k] проходит под конструктором [Some]. *)
-Lemma bob_iter_succ : forall (k : nat) (Y : Type) (X : option Y),
-  binders_opt_back k (tele_some (S k) X) = tele_some k (Some X).
-Proof.
-  induction k as [|k IH]; intros Y X.
-  - reflexivity.
-  - change (Some (binders_opt_back k (tele_some (S k) X)) =
-      Some (tele_some k (Some X))).
-    rewrite IH. reflexivity.
+    cbn [option_map]. rewrite IH. reflexivity.
 Qed.
 
 (** Окружение-телескоп: расширение исходного окружения образами [theta]
@@ -362,7 +336,7 @@ Qed.
     обеспечивает шаг доказательства [bridge_derived_head_unwind]. *)
 
 (** Перекодировка маркера потока: [binders_opt_back m (ms_iter m O)]
-    есть позиция [iter_opt m None] (обе — [Some^m None] в
+    есть позиция [tele_some m None] (обе — [Some^m None] в
     [option^{m+1} B]). Индукция по [m]. *)
 Lemma binders_opt_back_ms : forall m (B : Type),
   @binders_opt_back m B (@ms_iter m B O) = tele_some m (@None B).
@@ -394,7 +368,7 @@ Proof.
 Qed.
 
 (** Глубокая дорожка при расширенном базовом окружении: позиция
-    [iter_opt (length qs) None] в [env_tele qs (extend w env)] даёт
+    [tele_some (length qs) None] в [env_tele qs (extend w env)] даёт
     [w] (расширение — самый внутренний слой). Индукция по [qs]. *)
 Lemma env_tele_track_none : forall theta qs B (env : environment B)
     (w : runtime_term),
@@ -603,7 +577,6 @@ Lemma bridge_tele_head_mark : forall (x : variable) (qs' : list variable)
 Proof.
   intros x qs' B out S_out sigma h Notin Free z Hz ->.
   apply support_tele_head in Hz; [|exact Notin].
-  rewrite bridge_norm_term_solution in Hz.
   destruct (support_solution_term _ _ _ _ Hz) as [y [Iy Hx]].
   assert (Occ : occurs x (normal_substitution (store out) S_out y)).
   { exact (support_lift_occurs _ _ _ Hx). }
@@ -697,20 +670,12 @@ Proof.
       (extend_environment (theta z) e2)).
 Qed.
 
-(** Итерация [option] глубины [j]: [B] при [j = 0] и [j] слоёв
-    [option] над [B] в остальных случаях. Нужна как тип окружения-телескопа,
-    наращиваемого по списку переменных. *)
-Fixpoint opt_iter (j : nat) (B : Type) : Type :=
-  match j with
-  | O => B
-  | S j' => option (opt_iter j' B)
-  end.
-
 (** Последовательное расширение окружения образами [theta x] по всем
-    переменным [xs]. Тип результата в точности [opt_iter (length xs) B]. *)
+    переменным [xs]. Тип результата — [environment (RF.binders (length xs) B)]. *)
 Fixpoint fold_extend (theta : variable -> runtime_term) (xs : list variable)
-    {B : Type} (env : environment B) : environment (opt_iter (length xs) B) :=
-  match xs as xs0 return environment (opt_iter (length xs0) B) with
+    {B : Type} (env : environment B)
+    : environment (RF.binders (length xs) B) :=
+  match xs as xs0 return environment (RF.binders (length xs0) B) with
   | [] => env
   | x :: xs' => extend_environment (theta x) (fold_extend theta xs' env)
   end.
@@ -719,7 +684,7 @@ Fixpoint fold_extend (theta : variable -> runtime_term) (xs : list variable)
     [binders_opt_back ∘ sh_iter k], сохраняя исходную глубину [k]. *)
 Fixpoint fold_bob (theta : variable -> runtime_term) (xs : list variable)
     {B : Type} (k : nat) (b : RF.binders k B)
-    : RF.binders k (opt_iter (length xs) B) :=
+    : RF.binders k (RF.binders (length xs) B) :=
   match xs with
   | [] => b
   | x :: xs' => binders_opt_back k (sh_iter k (fold_bob theta xs' k b))
@@ -738,11 +703,11 @@ Qed.
 
 (** Свёртка телескопа: замкнутая форма [fold_bob] на Some-позиции.
     Рекурсивный вызов идёт на глубине [0]: один слой [option] добавляется
-    снаружи ядра [opt_iter], а внешние [k] слоёв навешивает [tele_some k];
-    по [tele_some_iter_opt] это в точности [iter_opt k (Some ...)]. *)
+    снаружи ядра [RF.binders (length xs') Y], а внешние [k] слоёв
+    добавляет [tele_some k]. *)
 Fixpoint fold_tele (theta : variable -> runtime_term) (xs : list variable)
-    {Y : Type} (k : nat) (c : Y) : RF.binders k (opt_iter (length xs) Y) :=
-  match xs as xs0 return (RF.binders k (opt_iter (length xs0) Y)) with
+    {Y : Type} (k : nat) (c : Y) : RF.binders k (RF.binders (length xs) Y) :=
+  match xs as xs0 return RF.binders k (RF.binders (length xs0) Y) with
   | [] => tele_some k c
   | x :: xs' => tele_some k (Some (fold_tele theta xs' 0 c))
   end.
@@ -862,23 +827,25 @@ Proof.
     - left. reflexivity.
     - right. exists (@None (RF.binders (length qs0) T)). split.
       + apply IHq.
-      + cbn [sh_iter RD.shLift]. reflexivity. }
+       + cbn [sh_iter option_map]. reflexivity. }
   assert (bob_sh_ms : forall (k : nat) (T : Type),
     binders_opt_back (S k) (sh_iter (S k) (@ms_iter k T O)) = @ms_iter k (option T) O).
   { induction k as [|k' IK]; intros T.
     - reflexivity.
-    - cbn [ms_iter sh_iter binders_opt_back RD.ms_lift RD.binders_map RD.shLift].
-      cbn [RD.shLift].
+     - cbn [ms_iter sh_iter binders_opt_back RD.ms_lift RD.binders_map
+         option_map].
       change (Some (binders_opt_back (S k') (sh_iter (S k') (@ms_iter k' T O))) =
         Some (@ms_iter k' (option T) O)).
       rewrite IK. reflexivity. }
   assert (fold_ms : forall (zs : list variable) (T : Type) (k : nat),
-    fold_bob theta zs (S k) (@ms_iter k T O) = @ms_iter k (opt_iter (length zs) T) O).
+     fold_bob theta zs (S k) (@ms_iter k T O) =
+     @ms_iter k (RF.binders (length zs) T) O).
   { induction zs as [|z zs' IHz]; intros T k.
     - reflexivity.
     - cbn [fold_bob]. rewrite IHz.
-      change (binders_opt_back (S k) (sh_iter (S k) (@ms_iter k (opt_iter (length zs') T) O)) =
-        @ms_iter k (option (opt_iter (length zs') T)) O).
+       change (binders_opt_back (S k)
+         (sh_iter (S k) (@ms_iter k (RF.binders (length zs') T) O)) =
+         @ms_iter k (option (RF.binders (length zs') T)) O).
       apply bob_sh_ms. }
   destruct H as [[c Hc] | Hm].
   - subst b.
@@ -898,10 +865,12 @@ Proof.
           change (env_tele theta us (extend_environment (theta z) (fold_extend theta zs' E))
             (tele_some (length us) (Some (fold_tele theta zs' 0 c))) =
             env_tele theta us E (tele_some (length us) c)).
-          refine (eq_trans (env_tele_track_context theta us (opt_iter (length zs') B)
+           refine (eq_trans (env_tele_track_context theta us
+             (RF.binders (length zs') B)
             (fold_extend theta zs' E) (theta z) (fold_tele theta zs' 0 c)) _).
           apply IHc. }
-      refine (eq_trans (env_tele_track_context theta us (opt_iter (length xs') B)
+       refine (eq_trans (env_tele_track_context theta us
+         (RF.binders (length xs') B)
         (fold_extend theta xs' env) (theta x) (fold_tele theta xs' 0 c)) _).
       apply (Cons xs' env).
   - induction us as [|x us' IHus] in B, env, b, Hm |- *; simpl in Hm.
@@ -909,7 +878,8 @@ Proof.
     + destruct Hm as [Hb | [b0 [Hm0 Hb]]].
       * subst b. cbn [length].
         rewrite (fold_ms xs B (length us')).
-        refine (eq_trans (env_tele_track_deepest theta x us' (opt_iter (length xs) B) (fold_extend theta xs env)) _).
+         refine (eq_trans (env_tele_track_deepest theta x us'
+           (RF.binders (length xs) B) (fold_extend theta xs env)) _).
         apply eq_sym. apply (env_tele_track_deepest theta x us' B env).
       * subst b.
         clear IHus Hm0 marker_none_nonempty bob_sh_ms fold_ms.
@@ -927,7 +897,8 @@ Qed.
 (** Внешняя позиция [None] сохраняется свёрткой перекодировок. *)
 Lemma fold_bob_none : forall (theta : variable -> runtime_term) (xs : list variable)
     (B : Type) (k : nat),
-  fold_bob theta xs (S k) (@None (RF.binders k B)) = @None (RF.binders k (opt_iter (length xs) B)).
+   fold_bob theta xs (S k) (@None (RF.binders k B)) =
+   @None (RF.binders k (RF.binders (length xs) B)).
 Proof.
   induction xs as [|x xs' IH]; intros B k.
   - reflexivity.
@@ -1032,7 +1003,7 @@ Proof.
       трек — [bridge_tele_head_track]. *)
   revert env.
   induction quantified as [|x qs' IH]; intros env0.
-  - cbn [tele_head]. rewrite bridge_norm_term_solution. apply f_equal.
+   - cbn [tele_head]. apply f_equal.
     exact (bridge_solution_term_comp (normal_substitution (store out) S_out)
       (fun x => match StoreImpl.lookup x sigma with
                 | Some u => u | None => LVar x end) B h).

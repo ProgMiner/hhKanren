@@ -55,7 +55,7 @@ Fixpoint hm_family_goal_control {B} (g : RF.goal B) : Prop :=
       hm_family_goal_control k
   | RF.GRule q n a d k =>
       hm_family_goal_control q /\ hm_family_goal_control k /\
-      exists b typ, d = binding_fact (BVar (hm_telescope_outer n b)) typ
+      exists b typ, d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ
   | _ => True
   end.
 
@@ -698,7 +698,8 @@ Fixpoint hm_family_goal_fresh {B} (ctx : RF.context) (env : environment B)
   | RF.GRule q n a d k =>
       fun e => hm_family_goal_fresh ctx e q /\
       (forall ctx', hm_family_goal_fresh ctx' e k) /\
-      exists b typ key, d = binding_fact (BVar (hm_telescope_outer n b)) typ /\
+      exists b typ key,
+        d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ /\
         e b = EVar key /\ hm_family_context_key_fresh ctx key
   | _ => fun _ => True
   end) env.
@@ -884,7 +885,7 @@ Lemma hm_family_canonical_self_factor_absorbs :
     forall old alpha mu,
     symbolic_canonical_shape old alpha ->
     RulePreparationSymbolicInterface.symbolic_factor old mu alpha mu ->
-    symbolic_satisfies alpha mu.
+    Terms.instance_absorbs mu alpha.
 Proof.
   intros old alpha mu [_ [_ [Fresh _]]] Factor x.
   destruct (Nat.lt_ge_cases (fst x) old) as [Old|New].
@@ -898,7 +899,7 @@ Lemma hm_family_refinement_absorbs_input :
     forall old new alpha rho mu sigma,
     symbolic_canonical_shape old alpha ->
     guided_indexed_refinement old new alpha rho mu sigma ->
-    symbolic_satisfies alpha mu.
+    Terms.instance_absorbs mu alpha.
 Proof.
   intros old new alpha rho mu sigma Canon Refine.
   unfold guided_indexed_refinement in Refine.
@@ -918,13 +919,13 @@ Definition hm_family_saved_atom {B} (env : environment B)
     ограничений на поддержку терма или результаты подстановки. *)
 Lemma hm_family_saved_atom_absorption :
     forall B (env : environment B) alpha mu (arg : term B) saved,
-    symbolic_satisfies alpha mu ->
+    Terms.instance_absorbs mu alpha ->
     hm_family_saved_atom env alpha arg saved ->
     hm_family_saved_atom env mu arg saved.
 Proof.
   intros B env alpha mu arg saved Abs [value [typ Saved]].
   exists (instance mu value), (instance mu typ).
-  rewrite <- (symbolic_satisfies_instance alpha mu Abs (instantiate env arg)).
+  rewrite <- (Terms.instance_absorbs_term mu alpha Abs (instantiate env arg)).
   rewrite Saved. cbn [instance args3]. now rewrite hm_names_instance.
 Qed.
 
@@ -941,7 +942,7 @@ Lemma hm_family_refinement_saved_atom :
     hm_family_saved_atom env sigma arg saved.
 Proof.
   intros B env old new alpha rho mu sigma arg saved Canon Refine Saved.
-  assert (Abs : symbolic_satisfies alpha mu).
+  assert (Abs : Terms.instance_absorbs mu alpha).
   { eapply hm_family_refinement_absorbs_input; eauto. }
   pose proof (hm_family_saved_atom_absorption B env alpha mu arg saved Abs Saved)
     as MuSaved.
@@ -963,16 +964,16 @@ Lemma hm_family_refinement_saved_names :
     instance sigma raw = hm_names saved.
 Proof.
   intros old new alpha rho mu sigma raw saved Canon Refine Saved.
-  assert (Abs : symbolic_satisfies alpha mu).
+  assert (Abs : Terms.instance_absorbs mu alpha).
   { eapply hm_family_refinement_absorbs_input; eauto. }
   assert (Mu : instance mu raw = hm_names saved).
-  { rewrite <- (symbolic_satisfies_instance alpha mu Abs raw).
+  { rewrite <- (Terms.instance_absorbs_term mu alpha Abs raw).
     rewrite Saved. apply hm_names_instance. }
   split; [exact Mu|].
-  assert (AbsSigma : symbolic_satisfies mu sigma).
+  assert (AbsSigma : Terms.instance_absorbs sigma mu).
   { unfold guided_indexed_refinement in Refine.
     destruct Refine as [_ [_ [_ [_ [_ AbsSigma]]]]]. exact AbsSigma. }
-  rewrite <- (symbolic_satisfies_instance mu sigma AbsSigma raw).
+  rewrite <- (Terms.instance_absorbs_term sigma mu AbsSigma raw).
   rewrite Mu. apply hm_names_instance.
 Qed.
 
@@ -989,11 +990,11 @@ Theorem hm_family_mgu_saved_from_input :
     instance mu (instantiate env ns) = hm_names saved.
 Proof.
   intros B env value ns typ old new alpha mu target F saved T MGU Input.
-  assert (Abs : symbolic_satisfies alpha mu).
+  assert (Abs : Terms.instance_absorbs mu alpha).
   { unfold symbolic_pair_mgu in MGU. tauto. }
   assert (Target :
     instance mu target = args3 (instance mu F) (hm_names saved) (instance mu T)).
-  { rewrite <- (symbolic_satisfies_instance alpha mu Abs target).
+  { rewrite <- (Terms.instance_absorbs_term mu alpha Abs target).
     rewrite Input. cbn [instance args3]. rewrite hm_names_instance.
     reflexivity. }
   eapply hm_family_mgu_head_saved_names; eauto.

@@ -48,24 +48,16 @@ Proof.
   exists (map env names). intros b. now apply in_map, Complete.
 Qed.
 
-(** Максимум конечного списка натуральных идентификаторов. *)
-Definition hm_finite_id_max := finite_nat_max.
-
-(** Каждый элемент конечного списка не превосходит вычисленного максимума. *)
-Lemma hm_finite_id_max_member : forall ids i,
-    In i ids -> i <= hm_finite_id_max ids.
-Proof. exact finite_nat_max_member. Qed.
-
 (** У конечного списка runtime-термов имеется общая строгая граница
     всех логических и eigen-идентификаторов. *)
 Lemma hm_finite_terms_bounded : forall values,
     exists bound, forall t, In t values -> ids_below bound t.
 Proof.
-  intros values. exists (S (hm_finite_id_max (flat_map term_ids values))).
+  intros values. exists (S (finite_nat_max (flat_map term_ids values))).
   intros t Member i InTerm.
   assert (I : In i (flat_map term_ids values)).
   { apply in_flat_map. exists t. auto. }
-  pose proof (hm_finite_id_max_member _ _ I). lia.
+  pose proof (finite_nat_max_member _ _ I). lia.
 Qed.
 
 (** Даже для произвольной, возможно бесконечно поддержанной [rho] все

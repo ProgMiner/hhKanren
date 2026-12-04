@@ -8,6 +8,7 @@ Require Import Terms Store Kripke
   Rule.RuleFormulas Rule.RuleTranslation Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
   tests.RulePreparationForwardSound.
+Require Rule.RuleClosing.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -428,7 +429,8 @@ Section CloseSemantics.
       бы его сохранить ([LVar y] при [y <> x]), имя остаётся, но само [x]
       заменяется связанной переменной, не содержащей логических имён. *)
 
-  Lemma closeTerm_supp_avoid : forall B x sh ms (t : term B),
+  Lemma closeTerm_supp_avoid : forall B x (sh : B -> option B)
+      (ms : RD.mstream B) (t : term B),
     ~ In x (term_logical_support (RD.closeTerm x sh ms t)).
   Proof.
     intros B x sh ms t; induction t as [y|y|b|c|a IHa b0 IHb]; simpl.
@@ -589,7 +591,7 @@ Section CloseSemantics.
       d.
   Proof.
     intros B x v d.
-    exact (proj2 (RD.close_subst_fusion) B d (@Some B) RD.ms_root
+    exact (proj2 (RD.close_subst_fusion) B d (@Some B) RuleClosing.markerN
       (fun o : option B => o) (fun b => eq_refl) eq_refl x v).
   Qed.
 
@@ -623,7 +625,8 @@ Section CloseSemantics.
       exact (Hyp v a Fv Da).
     - cbn. destruct (variable_eq_dec y x) as [E|E].
       + subst y. exfalso.
-        exact (proj2 (close_gen_supp_avoid) B d x (@Some B) RD.ms_root I).
+        exact (proj2 (close_gen_supp_avoid) B d x (@Some B)
+          RuleClosing.markerN I).
       + reflexivity.
     - reflexivity.
     - destruct b as [b0|]; reflexivity.

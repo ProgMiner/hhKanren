@@ -69,8 +69,8 @@ Section Semantics.
     eval M rho (RP.norm_term s S t) = eval M rho t.
   Proof.
     intros s S B t. induction t as [x|x|b|c|a IHa b IHb];
-      intros rho R; cbn [RP.norm_term]; try reflexivity.
-    - rewrite eval_lift_runtime. unfold RP.norm_var.
+       intros rho R; cbn [Terms.solution_term]; try reflexivity.
+    - rewrite eval_lift_runtime. unfold normal_substitution.
       exact (eq_sym (normal_realizes M B rho s (LVar x)
         (normal_form s S (LVar x)) (normal_form_correct s S (LVar x)) R)).
     - cbn [eval]. rewrite (IHa rho R), (IHb rho R). reflexivity.
@@ -94,15 +94,17 @@ Section Semantics.
   Proof.
     apply RF.formula_mutual_ind.
     - intros B p u s S w rho R.
-      cbn [RP.norm_goal RT.rule_forces_goal].
+       cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal].
       now rewrite (norm_term_eval s S B u rho R).
     - intros B a b s S w rho R.
-      cbn [RP.norm_goal RT.rule_forces_goal].
+       cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal].
       now rewrite !(norm_term_eval s S B _ rho R).
-    - intros B s S w rho R. cbn [RP.norm_goal RT.rule_forces_goal]. tauto.
-    - intros B s S w rho R. cbn [RP.norm_goal RT.rule_forces_goal]. tauto.
+     - intros B s S w rho R.
+       cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal]. tauto.
+     - intros B s S w rho R.
+       cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal]. tauto.
     - intros B a IHa b IHb s S w rho R.
-      cbn [RP.norm_goal RT.rule_forces_goal]. split.
+       cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal]. split.
       + intros [H1 H2]. split.
         * exact (proj1 (IHa s S w rho R) H1).
         * exact (proj1 (IHb s S w rho R) H2).
@@ -110,7 +112,7 @@ Section Semantics.
         * exact (proj2 (IHa s S w rho R) H1).
         * exact (proj2 (IHb s S w rho R) H2).
     - intros B a IHa b IHb s S w rho R.
-      cbn [RP.norm_goal RT.rule_forces_goal]. split.
+       cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal]. split.
       + intros [H1|H2].
         * left. exact (proj1 (IHa s S w rho R) H1).
         * right. exact (proj1 (IHb s S w rho R) H2).
@@ -118,28 +120,30 @@ Section Semantics.
         * left. exact (proj2 (IHa s S w rho R) H1).
         * right. exact (proj2 (IHb s S w rho R) H2).
     - intros B a IHa s S w rho R.
-      cbn [RP.norm_goal RT.rule_forces_goal]. split.
+       cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal]. split.
       + intros [x [Dx G]]. exists x; split; [exact Dx|].
         exact (proj1 (IHa s S w (extend M x rho) (realizes_extend M B rho s x R)) G).
       + intros [x [Dx G]]. exists x; split; [exact Dx|].
         exact (proj2 (IHa s S w (extend M x rho) (realizes_extend M B rho s x R)) G).
     - intros B a IHa s S w rho R.
-      cbn [RP.norm_goal RT.rule_forces_goal]. split;
+       cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal]. split;
         intros H v x F D.
       + exact (proj1 (IHa s S v (extend M x rho) (realizes_extend M B rho s x R))
           (H v x F D)).
       + exact (proj2 (IHa s S v (extend M x rho) (realizes_extend M B rho s x R))
           (H v x F D)).
     - intros B d IHd a IHa s S w rho R.
-      cbn [RP.norm_goal RP.norm_clause RT.rule_forces_goal
-        RT.rule_forces_clause]. split; intros H v F D.
+       cbn [RuleInstantiation.sigma_subst_goal
+         RuleInstantiation.sigma_subst_clause RT.rule_forces_goal
+         RT.rule_forces_clause]. split; intros H v F D.
       + exact (proj1 (IHa s S v rho R)
           (H v F (proj2 (IHd s S v rho R) D))).
       + exact (proj2 (IHa s S v rho R)
           (H v F (proj1 (IHd s S v rho R) D))).
     - intros B q IHq n a IHa d IHd k IHk s S w rho R.
-      cbn [RP.norm_goal RP.norm_clause RT.rule_forces_goal
-        RT.rule_forces_clause]. split.
+       cbn [RuleInstantiation.sigma_subst_goal
+         RuleInstantiation.sigma_subst_clause RT.rule_forces_goal
+         RT.rule_forces_clause]. split.
       + intros [Q H]. split.
         * exact (proj1 (IHq s S w rho R) Q).
         * intros v F L. apply (proj1 (IHk s S v rho R)). apply H;
@@ -161,22 +165,22 @@ Section Semantics.
               (RT.binders_valuation M n f rho)
               (realizes_binders B n f rho s R)) A))).
     - intros B p u s S w rho R.
-      cbn [RP.norm_clause RT.rule_forces_clause].
+       cbn [RuleInstantiation.sigma_subst_clause RT.rule_forces_clause].
       now rewrite (norm_term_eval s S B u rho R).
     - intros B g IHg p u s S w rho R.
-      cbn [RP.norm_clause RT.rule_forces_clause].
+       cbn [RuleInstantiation.sigma_subst_clause RT.rule_forces_clause].
       rewrite (norm_term_eval s S B u rho R). split; intros H v F G.
       + exact (H v F (proj2 (IHg s S v rho R) G)).
       + exact (H v F (proj1 (IHg s S v rho R) G)).
     - intros B d IHd s S w rho R.
-      cbn [RP.norm_clause RT.rule_forces_clause]. split;
+       cbn [RuleInstantiation.sigma_subst_clause RT.rule_forces_clause]. split;
         intros H v x F D.
       + exact (proj1 (IHd s S v (extend M x rho) (realizes_extend M B rho s x R))
           (H v x F D)).
       + exact (proj2 (IHd s S v (extend M x rho) (realizes_extend M B rho s x R))
           (H v x F D)).
     - intros B d IHd e IHe s S w rho R.
-      cbn [RP.norm_clause RT.rule_forces_clause]. split;
+       cbn [RuleInstantiation.sigma_subst_clause RT.rule_forces_clause]. split;
         intros [H1 H2]; split.
       + exact (proj1 (IHd s S w rho R) H1).
       + exact (proj1 (IHe s S w rho R) H2).

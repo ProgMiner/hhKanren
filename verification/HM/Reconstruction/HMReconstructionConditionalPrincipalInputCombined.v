@@ -68,7 +68,7 @@ Proof.
     target start out Start Canon Abs Scoped Stack Lexical Linear Ground Image
     ExprBound TargetBound Frames Query Layout.
   destruct (equations_choose_bound
-    (hm_local_normalize_work alpha ((expr, value) :: hm_layout_work out))
+    (equations_instance alpha ((expr, value) :: hm_layout_work out))
     (old + n)) as [limit [Limit Below]].
   set (s := {| store := StoreImpl.empty; next_id := limit |}).
   assert (Fresh : fresh_state s).

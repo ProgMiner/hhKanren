@@ -223,7 +223,7 @@ Proof.
   all: try match goal with
   | W : Forall _ ((_ , _) :: _) |- _ =>
       inversion W as [|ab rest AB Tail]; clear W; subst;
-      destruct AB as [A B]; cbn [fst snd term_leaves_in] in A, B
+      destruct AB as [A B]; cbn [fst snd Terms.term_fold] in A, B
   end.
   - eapply H; [eassumption|]. constructor; [|exact Tail].
     simpl. split; eapply walk_leaves_in; eauto.
@@ -262,11 +262,13 @@ Proof.
       eapply walk_variable_free; eauto.
   - eauto.
   - eapply lookup_extends_trans; [eapply lower_lookup_extends; eauto |].
-    eapply lookup_extends_trans; [apply lookup_extends_put | eauto].
+    eapply lookup_extends_trans;
+      [apply (lookup_extends_cons x u) | exact (H out H2)].
     rewrite (lower_lookup_target _ _ _ _ _ l).
     apply H0 with (y := x); reflexivity.
   - eapply lookup_extends_trans; [eapply lower_lookup_extends; eauto |].
-    eapply lookup_extends_trans; [apply lookup_extends_put | eauto].
+    eapply lookup_extends_trans;
+      [apply (lookup_extends_cons x u) | exact (H out H2)].
     rewrite (lower_lookup_target _ _ _ _ _ l).
     apply H1 with (y := x); reflexivity.
   - eauto.
@@ -395,18 +397,14 @@ Definition work_normalization work s result : Prop :=
       (forall v, normalizes (store s) v -> normalizes (store out) v)
   end.
 
-(** Тот же инвариант для списка с заданными головами [a] и [b]. *)
-Definition heads_normalization a b todo s result : Prop :=
-  work_normalization ((a,b)::todo) s result.
-
 (** Все выводы списка и голов удовлетворяют инварианту нормализации. Взаимная
     индукция использует сохранение при связывании и разбирает пары покомпонентно. *)
 Lemma unify_normalization_mutual :
   (forall work s r, unify_work work s r -> work_normalization work s r) /\
   (forall a b todo s r, unify_heads a b todo s r ->
-    heads_normalization a b todo s r).
+     work_normalization ((a, b) :: todo) s r).
 Proof.
-  apply unify_mutind; unfold heads_normalization, work_normalization; simpl.
+  apply unify_mutind; unfold work_normalization; simpl.
   - intros s FS B; split; [exact FS|]. split; [lia|auto].
   - intros a b todo s a' b' result WA WB U IH.
     destruct result as [out|]; simpl; auto.

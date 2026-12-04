@@ -472,7 +472,7 @@ Lemma lexical_open_telescope_clause_shape :
     lexical_clause_shape d.
 Proof.
   induction n as [|n IH]; intros B dflt ts d; [reflexivity|].
-  cbn [RuleInstantiation.open_telescope_clause].
+  cbn [RuleInstantiation.open_layers].
   rewrite IH. unfold RuleInstantiation.open_clause.
   apply (proj2 lexical_rename_open_shape).
 Qed.

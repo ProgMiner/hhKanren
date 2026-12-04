@@ -33,7 +33,7 @@ Proof.
   intros theta n. induction n as [|n IH].
   - reflexivity.
   - cbn [choice_context SG.symbolic_context_support
-      SG.symbolic_clause_support SG.symbolic_term_support choice_derived].
+        RuleSupport.clause_support_by Terms.term_fold choice_derived].
     exact IH.
 Qed.
 

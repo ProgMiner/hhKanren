@@ -155,7 +155,7 @@ Theorem hm_reconstruction_factor_query_head :
 Proof.
   intros B env expr ns typ bound level rho pi delta value names target
     Env Goal Factor Ground Head.
-  cbn [RF.goal_wf args3 formula_term_wf] in Goal.
+  cbn [RF.goal_wf args3 Terms.term_fold] in Goal.
   destruct Goal as [Expr [Names TyWF]].
   cbn [args3 instantiate instance] in Head.
   assert (ExprHead : instance pi (instantiate env expr) = value).

@@ -119,9 +119,9 @@ Qed.
 Lemma open_relevant_support_complete : forall B d (e : environment B)
     (g : goal B) s,
     let xs := open_relevant_support d e g s in
-    support_in (goal_logical_support g) xs /\
+    List.incl (goal_logical_support g) xs /\
     environment_support_in e (goal_binder_support g) xs /\
-    context_support_in d xs /\ support_in (store_logical_support (store s)) xs.
+    context_support_in d xs /\ List.incl (store_logical_support (store s)) xs.
 Proof.
   intros B d e g s; cbn. unfold open_relevant_support.
   repeat split.
@@ -410,7 +410,7 @@ Qed.
 (** Если конечная опора покрывает видимое хранилище, сшивка наследует
     модельность от обобщённой подстановки, независимо от значений вне опоры. *)
 Lemma open_support_splice_store_model : forall xs s q rho,
-    support_in (store_logical_support s) xs -> store_model q s ->
+    List.incl (store_logical_support s) xs -> store_model q s ->
     store_model (open_support_splice xs q rho) s.
 Proof.
   intros xs s q rho Cover Model x t L.

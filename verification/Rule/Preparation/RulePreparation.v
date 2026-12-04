@@ -151,14 +151,14 @@ Qed.
     относительно новой границы [next_id s + n] и уровня [level]:
     идентификатор ниже границы, уровень не превосходит заданного. *)
 Lemma allocate_fresh_wf : forall level n s,
-  Forall (fun v => PureFormulas.runtime_wf (next_id s + n) level (LVar v))
+  Forall (fun v => Terms.proof_term (next_id s + n) level (LVar v))
     (fst (allocate_fresh level n s)).
 Proof.
   intros level n s.
   apply Forall_impl with
     (P := fun v => next_id s <= fst v < next_id s + n /\ snd v = level).
   - intros v [B E]. destruct B as [B1 B2].
-    unfold PureFormulas.runtime_wf, proof_term; simpl. split.
+    unfold proof_term; simpl. split.
     + intros i [<-|[]]. lia.
     + rewrite E. exact (Nat.le_refl level).
   - exact (allocate_fresh_bounds level n s).
@@ -189,52 +189,23 @@ Qed.
     логическая переменная заменяется её нормальной формой относительно
     текущего хранилища (вычисляемой [normal_form] без fuel по предъявленному
     доказательству [store_normalizes]), eigen-переменные, связанные имена
-    и константы сохраняются, пары нормализуются по компонентам. Связанные
-    имена не трогаются: кванторы остаются на месте. *)
+    и константы сохраняются, пары нормализуются по компонентам. Обозначения
+    специализируют общие обходы подстановки: кванторы и все компоненты
+    [GRule] сохраняют свою структуру. *)
+Notation norm_term s S :=
+  (Terms.solution_term (normal_substitution s S)) (only parsing).
+
+(** На целях и программных формулах используется общий обход подстановки:
+    он сохраняет кванторы, телескопы и все части вложенного [GRule]. *)
+Notation norm_goal s S :=
+  (RuleInstantiation.sigma_subst_goal (normal_substitution s S))
+  (only parsing).
+Notation norm_clause s S :=
+  (RuleInstantiation.sigma_subst_clause (normal_substitution s S))
+  (only parsing).
+
 Section Norm.
   Context (s : StoreImpl.t) (S : store_normalizes s).
-
-  (** Нормальная форма логической переменной как терма без связанных имён. *)
-  Definition norm_var (x : variable) : runtime_term :=
-    normal_form s S (LVar x).
-
-  (** Нормализация термов с типизированными связанными именами:
-      логические переменные разрешаются через хранилище, остальное
-      сохраняется; рекурсия структурна по терму. *)
-  Fixpoint norm_term {B} (t : term B) : term B :=
-    match t with
-    | LVar x => lift_runtime (norm_var x)
-    | EVar x => EVar x
-    | BVar b => BVar b
-    | Cst c => Cst c
-    | Con a b => Con (norm_term a) (norm_term b)
-    end.
-
-  (** Нормализация целей: конструктор в конструктор, термы — через
-      [norm_term]; под кванторами рекурсия продолжается на подформуле
-      с типом связанных имён [option B]. *)
-  Fixpoint norm_goal {B} (g : RF.goal B) : RF.goal B :=
-    match g with
-    | RF.GAtom p t => RF.GAtom p (norm_term t)
-    | RF.GEq a b => RF.GEq (norm_term a) (norm_term b)
-    | RF.GTrue => RF.GTrue
-    | RF.GFalse => RF.GFalse
-    | RF.GAnd a b => RF.GAnd (norm_goal a) (norm_goal b)
-    | RF.GOr a b => RF.GOr (norm_goal a) (norm_goal b)
-    | RF.GExists a => RF.GExists (norm_goal a)
-    | RF.GForall a => RF.GForall (norm_goal a)
-    | RF.GImplies d a => RF.GImplies (norm_clause d) (norm_goal a)
-    | RF.GRule q n a d k => RF.GRule (norm_goal q) n (norm_goal a)
-        (norm_clause d) (norm_goal k)
-    end
-  (** Нормализация программных формул взаимна с нормализацией целей. *)
-  with norm_clause {B} (d : RF.clause B) : RF.clause B :=
-    match d with
-    | RF.DAtom p t => RF.DAtom p (norm_term t)
-    | RF.DImplies g p t => RF.DImplies (norm_goal g) p (norm_term t)
-    | RF.DForall d => RF.DForall (norm_clause d)
-    | RF.DAnd d e => RF.DAnd (norm_clause d) (norm_clause e)
-    end.
 
   (** Нормализация сохраняет образ терма в любой модели хранилища:
       замена переменной её нормальной формой не меняет применения
@@ -242,7 +213,7 @@ Section Norm.
       имени совпадает по определению инстанцирования. *)
   Lemma norm_term_instance : forall B (env : environment B) rho t,
     store_model rho s ->
-    instance rho (instantiate env (norm_term t)) =
+    instance rho (instantiate env (norm_term s S t)) =
     instance rho (instantiate env t).
   Proof.
     intros B env rho t M; induction t as [x|x|b|c|a IHa b IHb]; simpl.
@@ -270,10 +241,10 @@ Section Norm.
       нормализация не меняет применения подстановки в модели хранилища. *)
   Lemma norm_term_instance_closed : forall rho t,
     store_model rho s ->
-    instance rho (norm_term (t : runtime_term)) = instance rho t.
+    instance rho (norm_term s S (t : runtime_term)) = instance rho t.
   Proof.
     intros rho t M.
-    rewrite <- (instantiate_closed_env (norm_term t)).
+    rewrite <- (instantiate_closed_env (norm_term s S t)).
     rewrite (norm_term_instance Empty_set closed_environment rho t M).
     exact (f_equal (instance rho) (instantiate_closed_env t)).
   Qed.
@@ -283,8 +254,8 @@ End Norm.
 (** Подстановка окружения начинается с замены связанных листьев терма. *)
 Notation lift_term_env :=
   TermBinders.lift_term_env (only parsing).
-Notation subst_binders_term :=
-  TermBinders.subst_binders_term (only parsing).
+Notation subst_binders_term env :=
+  (TermBinders.subst_binders_term env) (only parsing).
 
 (** В формулах подстановка окружения проходит под телескопами. *)
 Notation binders_term_env :=
@@ -296,9 +267,8 @@ Notation subst_binders_clause :=
 Notation close_goal :=
   RuleInstantiation.close_goal (only parsing).
 
-(** Равенство пустого типа разрешимо без предположений о внешних именах. *)
-Definition empty_binder_eq : RuleMatchingSyntax.eq_dec Empty_set :=
-  fun x => match x with end.
+(** В закрытом сопоставлении используется решатель для [Empty_set]. *)
+Notation empty_binder_eq := Utils.empty_eq_dec (only parsing).
 
 (** Для вызова полного сопоставителя обе цели сначала раскрываются
     лексическим окружением и нормализуются по [s]. Само сопоставление
@@ -343,6 +313,24 @@ Arguments GTTrue {B}.
 Arguments GTFalse {B}.
 Arguments GTAnd {B} _ _.
 Arguments GTOr {B} _ _.
+
+(** Структурная свёртка дерева с отдельным обработчиком каждого
+    конструктора. Ветви получают результаты для левого и правого
+    поддеревьев в исходном порядке. *)
+Fixpoint goal_tree_fold {B A : Type}
+    (atom : nat -> term B -> A) (eq : term B -> term B -> A)
+    (truth falsity : A) (conj disj : A -> A -> A)
+    (x : goal_tree B) {struct x} : A :=
+  match x with
+  | GTAtom p t => atom p t
+  | GTEq a b => eq a b
+  | GTTrue => truth
+  | GTFalse => falsity
+  | GTAnd a b => conj (goal_tree_fold atom eq truth falsity conj disj a)
+                       (goal_tree_fold atom eq truth falsity conj disj b)
+  | GTOr a b => disj (goal_tree_fold atom eq truth falsity conj disj a)
+                      (goal_tree_fold atom eq truth falsity conj disj b)
+  end.
 
 (** ** Инстанциация лексическим окружением
 
@@ -507,16 +495,11 @@ Fixpoint tree_pairs_hold (rho : variable -> runtime_term)
 
 (** Замена листьев дерева термов функцией: используется для нормализации
     вычисленной [normal_form] по текущему хранилищу. *)
-Fixpoint tree_map_term (f : runtime_term -> runtime_term)
-    (x : goal_tree Empty_set) : goal_tree Empty_set :=
-  match x with
-  | GTAtom p t => GTAtom p (f t)
-  | GTEq a b => GTEq (f a) (f b)
-  | GTTrue => GTTrue
-  | GTFalse => GTFalse
-  | GTAnd x1 x2 => GTAnd (tree_map_term f x1) (tree_map_term f x2)
-  | GTOr x1 x2 => GTOr (tree_map_term f x1) (tree_map_term f x2)
-  end.
+Notation tree_map_term :=
+  (fun f : runtime_term -> runtime_term =>
+    @goal_tree_fold Empty_set (goal_tree Empty_set)
+      (fun p t => GTAtom p (f t)) (fun a b => GTEq (f a) (f b))
+      GTTrue GTFalse GTAnd GTOr) (only parsing).
 
 (** Нормализация листьев не меняет выполнимости условия листьев: образы
     термов сохраняются в любой модели хранилища по [norm_term_instance].
@@ -579,14 +562,11 @@ Qed.
 
 (** Вхождения логических переменных в дерево: листья-термы и рекурсия
     по конъюнкциям и дизъюнкциям. *)
-Fixpoint tree_occurs (v : variable) (x : goal_tree Empty_set) : Prop :=
-  match x with
-  | GTAtom _ t => occurs v t
-  | GTEq a b => occurs v a \/ occurs v b
-  | GTTrue | GTFalse => False
-  | GTAnd x1 x2 | GTOr x1 x2 =>
-      tree_occurs v x1 \/ tree_occurs v x2
-  end.
+Notation tree_occurs :=
+  (fun v : variable =>
+    @goal_tree_fold Empty_set Prop
+      (fun _ t => occurs v t) (fun a b => occurs v a \/ occurs v b)
+      False False or or) (only parsing).
 
 (** Всякая выделенная переменная, встречающаяся в образце дерева, связана
     в результате: лист — [match_term_occurs_bound] слоя [Matching],
@@ -667,18 +647,8 @@ Proof.
       [contradiction|reflexivity].
 Qed.
 
-(** Применение подстановки к листьям дерева: конструктор в конструктор,
-    термы — через [instance]. *)
-Fixpoint tree_instance (f : variable -> runtime_term)
-    (x : goal_tree Empty_set) : goal_tree Empty_set :=
-  match x with
-  | GTAtom p t => GTAtom p (instance f t)
-  | GTEq a b => GTEq (instance f a) (instance f b)
-  | GTTrue => GTTrue
-  | GTFalse => GTFalse
-  | GTAnd x1 x2 => GTAnd (tree_instance f x1) (tree_instance f x2)
-  | GTOr x1 x2 => GTOr (tree_instance f x1) (tree_instance f x2)
-  end.
+(** Применение [instance] к листьям использует общий обход дерева. *)
+Notation tree_instance := (fun f => tree_map_term (instance f)) (only parsing).
 
 (** Применения подстановок, совпадающих на вхождениях дерева, дают
     одинаковые образы дерева. Индукция по дереву; листья —
@@ -1048,7 +1018,7 @@ Proof.
   pose proof (allocate_fresh_length level n s) as L.
   pose proof (allocate_fresh_wf level n s) as W.
   rewrite Ea in L, W. simpl in L, W.
-  assert (Fwts : Forall (PureFormulas.runtime_wf (next_id s + n) level)
+  assert (Fwts : Forall (Terms.proof_term (next_id s + n) level)
       (map (fun v => LVar v) vs)).
   { rewrite Forall_map. exact W. }
   split.

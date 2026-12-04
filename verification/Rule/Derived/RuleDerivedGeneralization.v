@@ -11,7 +11,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.Search.Freshness.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
 Require Rule.Search.Invariants.RuleSearchInvariants.
 Require Pure.Search.PureSearchCompleteness.
-Require Import Pure.Uniform.PureUniformObservations.
+Require Import Pure.Uniform.PureUniformObservations Utils.
 
 Module RF := RuleFormulas.
 Module RP := RulePreparation.
@@ -74,9 +74,9 @@ Proof.
   destruct (Nat.ltb (fst x) n && Nat.leb (snd x) l)%bool eqn:E.
   - apply Bool.andb_true_iff in E as [A B].
     apply Nat.ltb_lt in A. apply Nat.leb_le in B.
-    unfold runtime_wf, proof_term, ids_below. simpl.
+    unfold proof_term, ids_below. simpl.
     split; [intros i [<-|[]]; exact A|exact B].
-  - unfold runtime_wf, proof_term, ids_below. simpl.
+  - unfold proof_term, ids_below. simpl.
     split; [intros i []|constructor].
 Qed.
 
@@ -94,7 +94,7 @@ Proof.
   - rewrite generalization_substitution_other.
     + reflexivity.
     + apply Free. left. reflexivity.
-    + unfold runtime_wf, proof_term, ids_below. simpl.
+    + unfold proof_term, ids_below. simpl.
       destruct W as [A D]. split; [intros i [<-|[]]; exact A|exact D].
   - destruct W as [Wa Wb]. rewrite IH, IHb; auto;
       intros x Hx; apply Free; apply in_or_app; auto.
@@ -142,7 +142,7 @@ Qed.
     [instance] получается из соответствующего равенства для [solution_term]. *)
 Lemma generalization_substitution_runtime_fixed :
   forall n l xs f (t : runtime_term),
-    runtime_wf n l t ->
+    Terms.proof_term n l t ->
     (forall x, In x (term_logical_support t) -> ~ In x xs) ->
     instance (generalization_substitution n l xs f) t = t.
 Proof.
@@ -237,7 +237,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H1 x)).
-      * unfold runtime_wf, proof_term, ids_below. simpl.
+      * unfold proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + simpl in H2. exact ((proj1 formulas_wf_mono) _ g n (S n) l (S l)
         (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) H2).
@@ -245,7 +245,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e' x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H5 x)).
-      * unfold runtime_wf, proof_term, ids_below. simpl.
+      * unfold proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + intros [x|] X; simpl.
       * apply H6. simpl. apply outer_binder_support_some. exact X.
@@ -432,7 +432,7 @@ Lemma term_free_norm_fresh :
 Proof.
   intros s S B t; induction t as [y|y|b|c|a IHa b IHb];
     intros env vs F E A x X; simpl in *.
-  - apply (proj1 (RuleSearchFreshness.rt_absent_support vs
+  - apply (proj1 (RuleSearchFreshness.rt_absent_term_fresh vs
       (normal_form s S (LVar y)))); [|exact X].
     eapply RuleSearchFreshness.normal_absent.
     + apply normal_form_correct.
@@ -440,7 +440,7 @@ Proof.
       apply (F y Z). simpl. auto.
     + exact A.
   - tauto.
-  - apply (proj1 (RuleSearchFreshness.rt_absent_support vs
+  - apply (proj1 (RuleSearchFreshness.rt_absent_term_fresh vs
       (normal_form s S (env b)))); [|exact X].
     eapply RuleSearchFreshness.normal_absent.
     + apply normal_form_correct.
@@ -705,17 +705,6 @@ Proof.
   destruct IHt1, IHt2. rewrite H, H0, H1, H2, map_app. auto.
 Qed.
 
-(** Снятие кванторного слоя из списка имён коммутирует с поднятым
-    переименованием: новое имя [None] исключается, а внешние имена [Some]
-    отображаются заданной функцией. *)
-Lemma outer_binder_support_map : forall B C (f : B -> C) xs,
-  outer_binder_support (map (RuleGuard.guard_lift f) xs) =
-  map f (outer_binder_support xs).
-Proof.
-  intros B C f xs; induction xs as [|[b|] xs IH]; simpl; auto.
-  rewrite IH. reflexivity.
-Qed.
-
 (** Переименование сохраняет список логических и отображает список связанных имён
     взаимно для всех чистых целей и программных формул. *)
 Lemma guard_rename_formulas_support :
@@ -741,9 +730,9 @@ Proof.
     rewrite A, D, A', D', map_app. auto.
   - destruct (H C f) as [A D]. destruct (H0 C f) as [A' D'].
     rewrite A, D, A', D', map_app. auto.
-  - destruct (H (option C) (RuleGuard.guard_lift f)) as [A D].
+  - destruct (H (option C) (option_map f)) as [A D].
     rewrite A, D, outer_binder_support_map. auto.
-  - destruct (H (option C) (RuleGuard.guard_lift f)) as [A D].
+  - destruct (H (option C) (option_map f)) as [A D].
     rewrite A, D, outer_binder_support_map. auto.
   - destruct (H C f) as [A D]. destruct (H0 C f) as [A' D'].
     rewrite A, D, A', D', map_app. auto.
@@ -751,21 +740,10 @@ Proof.
   - destruct (H C f) as [A D].
     destruct (guard_rename_term_support B C f t) as [A' D'].
     rewrite A, D, A', D', map_app. auto.
-  - destruct (H (option C) (RuleGuard.guard_lift f)) as [A D].
+  - destruct (H (option C) (option_map f)) as [A D].
     rewrite A, D, outer_binder_support_map. auto.
   - destruct (H C f) as [A D]. destruct (H0 C f) as [A' D'].
     rewrite A, D, A', D', map_app. auto.
-Qed.
-
-(** Связанное имя входит во внешний список имён тогда и только тогда, когда
-    под квантором встречается соответствующее имя [Some]. *)
-Lemma outer_binder_support_iff : forall B (xs : list (option B)) b,
-  In b (outer_binder_support xs) <-> In (Some b) xs.
-Proof.
-  intros B xs b. split; [|apply outer_binder_support_some].
-  unfold outer_binder_support. intros I. apply in_flat_map in I.
-  destruct I as [[c|] [X Y]]; simpl in Y; [|contradiction].
-  destruct Y as [E|[]]. subst. exact X.
 Qed.
 
 (** Принадлежность списку логических имён охраняемой программной формулы

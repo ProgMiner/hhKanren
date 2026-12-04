@@ -284,13 +284,6 @@ Proof.
     now apply (proj2 open_encode_formulas_wf)].
 Qed.
 
-(** Декодирование коммутирует с раскрытием терма в декодированном
-    окружении; это сохраняет все равенства и совместное использование имён. *)
-Lemma open_decode_instantiate : forall B (t : term B) e n level,
-    instantiate (open_decode_environment n level e) (open_decode_term n level t) =
-    open_decode_term n level (instantiate e t).
-Proof. exact open_decode_term_instantiate. Qed.
-
 (** Одновременное декодирование сохраняет корректность формул под всеми
     связками и кванторами на одной и той же относительной глубине. *)
 Lemma open_decode_formulas_wf :
@@ -410,11 +403,11 @@ Lemma open_decode_instantiate_rel : forall B (t : term B) e e' n level,
     open_decode_term n level (instantiate e t).
 Proof.
   intros B t e e' n level R.
-  rewrite <- open_decode_instantiate.
-  generalize (open_decode_term n level t) as u.
-  intros u; induction u as [x|x|x|k|a IHa b IHb]; simpl; try reflexivity.
-  - apply R.
-  - now rewrite IHa, IHb.
+  transitivity
+    (instantiate (fun b => open_decode_term n level (e b))
+      (open_decode_term n level t)).
+  - now apply instantiate_environment_pointwise.
+  - apply TermGroundCoding.open_decode_term_instantiate.
 Qed.
 
 (** Канонически декодированный контекст удовлетворяет отношению переноса. *)

@@ -1,5 +1,5 @@
 From Stdlib Require Import List Arith Lia.
-Require Import Terms Unification.Unification HM.Program.HMProgram
+Require Import Terms Renaming Unification.Unification HM.Program.HMProgram
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeEncoding
   HM.Declarative.HMDeclarativeSubstitution
   tests.HMDeclarativeCompletenessDecode
@@ -48,7 +48,7 @@ Proof.
       now rewrite Lookup.
     - assert (Free : In x (scheme_fv s)).
       { apply scheme_fv_spec. split; [exact X|].
-        intro B. apply hm_mem_spec in B. congruence. }
+        intro B. apply existsb_nat_eqb_spec in B. congruence. }
       now rewrite (Fixed x Free). }
   assert (Code : Terms.instance rho (encode_type names (scheme_body s)) =
     encode_type names (instantiate_type (scheme_bound s) theta (scheme_body s))).
@@ -128,43 +128,6 @@ Proof.
     rewrite <- Factor. now apply Env.
 Qed.
 
-(** Перестановка двух полных runtime-имён, включая их уровни;
-    при совпадении аргументов она тождественна. *)
-Definition hm_decl_swap_names (a b x : variable) : variable :=
-  if variable_eq_dec x a then b
-  else if variable_eq_dec x b then a else x.
-
-(** Перестановка является инволюцией и потому не отождествляет имена. *)
-Lemma hm_decl_swap_names_involutive : forall a b x,
-  hm_decl_swap_names a b (hm_decl_swap_names a b x) = x.
-Proof.
-  intros a b x. unfold hm_decl_swap_names.
-  repeat destruct (variable_eq_dec _ _); congruence.
-Qed.
-
-(** Инъективность перестановки не требует равенства функций. *)
-Lemma hm_decl_swap_names_injective : forall a b x y,
-  hm_decl_swap_names a b x = hm_decl_swap_names a b y -> x = y.
-Proof.
-  intros a b x y Equal.
-  apply (f_equal (hm_decl_swap_names a b)) in Equal.
-  now rewrite !hm_decl_swap_names_involutive in Equal.
-Qed.
-
-(** Конечный список индексов допускает новый натуральный индекс. *)
-Lemma hm_decl_fresh_nat_index : forall xs : list nat, exists n, ~ In n xs.
-Proof.
-  intros xs.
-  assert (Bound : exists m, forall x, In x xs -> x <= m).
-  { induction xs as [|x xs [m IH]].
-    - exists 0. intros y [].
-    - exists (Nat.max x m). intros y [E|Y].
-      + subst y. lia.
-      + specialize (IH y Y). lia. }
-  destruct Bound as [m Bound]. exists (S m). intro In.
-  specialize (Bound (S m) In). lia.
-Qed.
-
 (** Одно дополнительное имя включается в образ кодирования, при этом все
     ранее закреплённые индексы и инъективность сохраняются буквально. *)
 Lemma hm_decl_extend_one_name :
@@ -179,19 +142,25 @@ Proof.
   destruct (in_dec variable_eq_dec v (map names protected)) as [Present|Absent].
   - apply in_map_iff in Present as [index [Equal Member]].
     exists names, index. repeat split; auto.
-  - destruct (hm_decl_fresh_nat_index protected) as [index Fresh].
-    set (extended := fun x => hm_decl_swap_names (names index) v (names x)).
+  - set (index := open_ids_bound protected).
+    assert (Fresh : ~ In index protected).
+    { intro H. exact (Nat.lt_irrefl index (open_ids_bound_member _ _ H)). }
+    set (extended :=
+      fun x => rename_exchange_variable (names index) v (names x)).
     exists extended, index. split.
     + intros x y Equal. apply Inject.
-      now apply (hm_decl_swap_names_injective (names index) v).
+      change (rename_exchange_variable (names index) v (names x) =
+        rename_exchange_variable (names index) v (names y)) in Equal.
+      apply (f_equal (rename_exchange_variable (names index) v)) in Equal.
+      now rewrite !rename_exchange_variable_involutive in Equal.
     + split.
-      * intros x Member. unfold extended, hm_decl_swap_names.
+      * intros x Member. unfold extended, rename_exchange_variable.
         destruct (variable_eq_dec (names x) (names index)) as [Same|Different].
         -- apply Inject in Same. subst x. contradiction.
         -- destruct (variable_eq_dec (names x) v) as [Same|Different'].
            ++ exfalso. apply Absent. rewrite <- Same. now apply in_map.
            ++ reflexivity.
-      * unfold extended, hm_decl_swap_names.
+      * unfold extended, rename_exchange_variable.
         destruct (variable_eq_dec (names index) (names index)); congruence.
 Qed.
 
@@ -303,7 +272,7 @@ Proof.
     apply in_flat_map. exists s. auto. }
   destruct (hm_decl_decode_sorted_type extended principal Sorted)
     as [decoded Decode].
-  { intros v Occ. apply Cover. now apply runtime_support_occurs. }
+  { intros v Occ. apply Cover. now apply Terms.runtime_support_occurs. }
   exists extended, decoded. split; [exact ExtInject|].
   split; [eapply hm_decl_context_finite_names; eauto|].
   split; [now apply hm_decl_encode_type_finite_names|].
@@ -538,7 +507,7 @@ Proof.
   - intros t T. apply hm_decl_decode_sorted_type.
     + now apply Forall_forall with (x := t) in Sorted.
     + intros v Occ. apply Cover. apply in_flat_map.
-      exists t. split; [exact T|]. now apply runtime_support_occurs.
+      exists t. split; [exact T|]. now apply Terms.runtime_support_occurs.
   - now split.
 Qed.
 

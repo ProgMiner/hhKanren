@@ -40,16 +40,12 @@ Qed.
 (** Тождественная подстановка на логических именах. *)
 Definition symbolic_identity (x : variable) : runtime_term := LVar x.
 
-(** Тождественная подстановка соблюдает уровни. *)
-Lemma symbolic_identity_scoped : scoped_instance symbolic_identity.
-Proof. intros x. unfold symbolic_identity. simpl. lia. Qed.
-
 (** Тождественная подстановка канонична при любой границе. *)
 Lemma symbolic_identity_canonical_shape :
   forall old, symbolic_canonical_shape old symbolic_identity.
 Proof.
   intros old. unfold symbolic_canonical_shape.
-  split; [apply symbolic_identity_scoped|]. split.
+  split; [apply scoped_identity|]. split.
   - intros x X. unfold symbolic_identity, ids_below. simpl.
     intros i [<-|[]]. exact X.
   - split; reflexivity.

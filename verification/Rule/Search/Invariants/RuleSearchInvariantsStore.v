@@ -33,7 +33,7 @@ Module RS := RuleSearch.
       в [Unification.unify_lookup_extends], и опирается оно на то, что
       [lower] связывает лишь свободную логическую переменную
       ([lower_head_free]), а [StoreImpl.set] по свободному ключу не затеняет
-      старых записей ([lookup_extends_put]);
+      старых записей ([lookup_extends_cons]);
     - фаза подготовки [GRule] ([Step_prepare_success]) хранилище не меняет
       вовсе: [RP.prepare_spec] даёт [store s' = store s];
     - выделение свежего имени ([Step_exists]) и вход под [GForall]

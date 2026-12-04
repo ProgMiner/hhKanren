@@ -1,5 +1,6 @@
 Require Import tests.RuleUniformPlus
   tests.RuleReductionLexicalSymbolicOrigin.
+Require tests.RuleLexicalSaturation.
 
 Print Assumptions plus_prepare.
 Print Assumptions plus_actual_prepare.
@@ -22,7 +23,7 @@ Print Assumptions plus_ghost_outer_local.
 Print Assumptions plus_ghost_inner_prepare.
 Print Assumptions plus_ghost_inner_actual_prepare.
 Print Assumptions plus_ghost_selected_source.
-Print Assumptions plus_ghost_query_not_admissible.
+Print Assumptions RuleLexicalSaturation.lexical_pushed_right_impossible.
 Print Assumptions plus_ghost_actual_outer_query.
 Print Assumptions plus_budget_local.
 Print Assumptions plus_budget_support_empty.

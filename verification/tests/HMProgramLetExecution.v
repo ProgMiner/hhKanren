@@ -7,6 +7,7 @@ Require Import Terms Store Streams Substitution.Substitution
   Rule.MatchingSyntax.RuleMatchingSyntax
   Rule.Search.RuleSearch HM.Program.HMProgram
   tests.HMProgramIdentity.
+Require TermBinders.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
@@ -207,7 +208,7 @@ Lemma hm_let_backchain_to_prepare :
       hm_let_rule_premise hm_let_rule_conclusion hm_let_rule_continue
       hm_let_rule_state).
 Proof.
-  eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  eapply RuleSearch.tree_reaches_trans.
   - exact hm_let_open_clause.
   - eapply RS.Reaches_step.
     + eapply RS.Step_back_implies_success; [reflexivity|].
@@ -362,13 +363,14 @@ Proof.
     hm_let_actual_match, hm_let_actual_prepared_state.
   unfold typeof, binding_fact, args3, hm_typeof, hm_binding,
     v0, v1, v2, v3, v4, v5, v6.
-  cbn [RI.open_telescope_goal RI.open_telescope_clause RI.open_goal
-    RI.open_clause RI.rename_open_goal RI.rename_open_clause RI.rename_open_term
+  cbn [RI.open_layers RI.open_goal
+     RI.open_clause RI.rename_open_goal RI.rename_open_clause Terms.term_fold
     RI.binders_pmap RI.lift_pmap hd lift_runtime].
   unfold RP.match_closed_goals.
-  cbn [RP.close_goal RP.subst_binders_goal RP.subst_binders_term RP.norm_goal
+    cbn [RP.close_goal RP.subst_binders_goal Terms.term_fold
+     RuleInstantiation.sigma_subst_goal
     hm_let_rule_env hm_let_clause_env extend_environment].
-  cbn [RP.norm_term]. unfold RP.norm_var.
+   cbn [Terms.solution_term]. unfold normal_substitution.
   pose proof hm_let_rule_norm_value as V.
   pose proof hm_let_rule_norm_env as E.
   pose proof (hm_let_rule_norm_fresh (7, 1) (or_intror eq_refl)) as F7.
@@ -456,7 +458,7 @@ Lemma hm_let_backchain_to_product :
       hm_let_identity_target hm_identity_initial)
     hm_let_actual_product.
 Proof.
-  eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  eapply RuleSearch.tree_reaches_trans.
   - exact hm_let_backchain_to_prepare.
   - eapply RS.Reaches_step.
     + exact hm_let_actual_prepare_step.
@@ -618,7 +620,7 @@ Lemma hm_let_rhs_backchain_to_lam_body :
     (RS.RLeaf hm_context hm_let_rhs_lam_env 1 hm_lam_body
       hm_let_rhs_head_state).
 Proof.
-  eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  eapply RuleSearch.tree_reaches_trans.
   - exact hm_let_rhs_open_lam.
   - eapply RS.Reaches_step.
     + eapply RS.Step_back_implies_success; [reflexivity|].
@@ -758,7 +760,7 @@ Lemma hm_let_rhs_to_variable :
     (RS.RLeaf (hm_let_rhs_binding_closure :: hm_context)
       hm_let_rhs_eigen_env 2 hm_let_rhs_variable_goal hm_let_rhs_eigen_state).
 Proof.
-  eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  eapply RuleSearch.tree_reaches_trans.
   - exact hm_let_rhs_backchain_to_lam_body.
   - unfold hm_lam_body, hm_let_rhs_eigen_env, hm_let_rhs_eq_env,
       hm_let_rhs_eigen_state, hm_let_rhs_eq_state,
@@ -993,7 +995,7 @@ Lemma hm_let_rhs_var_to_lookup :
         hm_identity_lookup_goal hm_let_rhs_lookup_state)
       hm_let_rhs_lookup_cont).
 Proof.
-  eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  eapply RuleSearch.tree_reaches_trans.
   - exact hm_let_rhs_open_var.
   - eapply RS.Reaches_step; [exact hm_let_rhs_var_head_step|].
     unfold hm_identity_var_body, hm_let_rhs_lookup_env, hm_let_rhs_lookup_state,
@@ -1618,9 +1620,10 @@ Proof.
     hzero, hsucc, hnil, hcons, hint, hbool, hvar, hlam, happ, hpair, hlet,
     tint, tbool, tarrow, tpair, hm_typeof, hm_binding, hm_lookup,
     v0, v1, v2, v3, v4, v5, v6.
-  cbn [RD.clause_free_norm RD.goal_free_norm RD.term_free_norm RD.env_binders].
-  cbn [RF.closure_env RF.closure_clause RD.clause_free_norm RD.goal_free_norm
-    RD.term_free_norm RD.env_binders].
+   cbn [RuleSupport.clause_support_by RuleSupport.goal_support_by
+      Terms.term_fold RD.env_binders].
+   cbn [RF.closure_env RF.closure_clause RuleSupport.clause_support_by
+      RuleSupport.goal_support_by Terms.term_fold RD.env_binders].
   rewrite !hm_normal_form_constant. reflexivity.
 Qed.
 
@@ -1653,22 +1656,23 @@ Proof.
     hm_let_actual_open_conclusion, hm_let_rhs_derived_scheme,
     hm_let_actual_match, typeof, binding_fact, args3, tarrow, hm_typeof,
     hm_binding, v0, v1, v2, v3, v5.
-  cbn [RD.goal_free_norm RD.clause_free_norm RD.term_free_norm
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+      Terms.term_fold
     hm_let_rule_env hm_let_clause_env extend_environment].
   rewrite !hm_let_rhs_answer_norm_value, !hm_let_rhs_answer_norm_env,
     !hm_let_rhs_answer_norm_type, !hm_let_rhs_answer_norm_eigen.
   rewrite !(hm_let_rhs_answer_norm_free (7, 1) (or_introl eq_refl)).
-  cbn [hm_identity hlam hvar hzero hnil tarrow term_logical_support
-    app RD.list_minus filter nodup].
+  cbn [hm_identity hlam hvar hzero hnil tarrow term_fold
+     app Utils.list_minus filter nodup].
   rewrite StoreImpl.lookup_set_eq.
   cbn [filter app nodup RD.sigma_subst_clause solution_term lift_runtime].
   rewrite StoreImpl.lookup_set_eq.
-  cbn [lift_runtime RP.norm_clause RP.norm_term].
-  unfold RP.norm_var. rewrite hm_let_rhs_answer_norm_type.
+   cbn [lift_runtime RuleInstantiation.sigma_subst_clause Terms.solution_term].
+  unfold normal_substitution. rewrite hm_let_rhs_answer_norm_type.
   cbn [in_dec variable_eq_dec PeanoNat.Nat.eq_dec lift_runtime tarrow
-    RD.close_many RD.close_body RD.closeCen RD.closeTerm RD.ms_root
-    RD.closeGen RD.shLift RD.lift_name_map RD.fresh_nameD RD.markerN
-    RD.swapRep RD.ms_lift RD.peelToOption].
+    RD.close_many RD.close_body RD.closeCen Terms.term_fold
+    RD.closeGen option_map RD.fresh_nameD RD.markerN RD.swapRep RD.ms_lift
+    RD.peelToOption].
   reflexivity.
 Qed.
 
@@ -1685,13 +1689,14 @@ Lemma hm_let_rhs_forward_captured_empty :
 Proof.
   unfold hm_let_actual_open_premise, hm_let_actual_open_conclusion,
     typeof, binding_fact, args3, hm_typeof, hm_binding, v0, v1, v3, v5.
-  cbn [RD.goal_free_norm RD.clause_free_norm RD.term_free_norm
+   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+      Terms.term_fold
     hm_let_rule_env hm_let_clause_env extend_environment].
   rewrite !hm_let_rhs_answer_norm_value, !hm_let_rhs_answer_norm_env,
     !hm_let_rhs_answer_norm_eigen.
   rewrite !(hm_let_rhs_answer_norm_free (7, 1) (or_introl eq_refl)).
-  cbn [hm_identity hlam hvar hzero hnil term_logical_support app
-    RD.list_minus filter in_dec variable_eq_dec PeanoNat.Nat.eq_dec].
+  cbn [hm_identity hlam hvar hzero hnil term_fold app
+     Utils.list_minus filter in_dec variable_eq_dec PeanoNat.Nat.eq_dec].
   reflexivity.
 Qed.
 
@@ -1961,7 +1966,7 @@ Lemma hm_let_body_var_to_lookup :
         hm_identity_lookup_goal hm_let_body_lookup_state)
       hm_let_body_lookup_cont).
 Proof.
-  eapply RuleSearchSchedulingFairness.tree_reaches_trans.
+  eapply RuleSearch.tree_reaches_trans.
   - exact hm_let_body_open_var.
   - eapply RS.Reaches_step; [exact hm_let_body_var_head_step|].
     unfold hm_identity_var_body, hm_let_body_lookup_env,

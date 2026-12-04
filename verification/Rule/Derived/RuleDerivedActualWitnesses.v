@@ -11,7 +11,7 @@ Require Import Terms Store Substitution.Substitution
   Rule.Search.Freshness.RuleSearchFreshnessProof Pure.Search.PureSearchAnswerUniform.
 Require Rule.Search.Invariants.RuleSearchInvariants.
 Require Pure.Search.PureSearchCompleteness.
-Require Import Pure.Uniform.PureUniformObservations.
+Require Import Pure.Uniform.PureUniformObservations Utils.
 
 Module RF := RuleFormulas.
 Module RP := RulePreparation.
@@ -164,7 +164,7 @@ Proof.
   pose proof (RuleSearchFreshness.prepare_vs_level B level s Sin env q n a d
     vs a' d' sigma prepared Prep v V) as VL.
   specialize (Below v V).
-  unfold runtime_wf, proof_term, ids_below. simpl.
+  unfold proof_term, ids_below. simpl.
   split; [intros j [E|[]]; subst; lia|lia].
 Qed.
 
@@ -248,7 +248,7 @@ Proof.
     specialize (IHa (conj IA SA)). specialize (IHb (conj IB SB)).
     destruct IHa as [IA' SA']. destruct IHb as [IB' SB'].
     simpl. split; [apply ids_below_pair; auto|].
-    cbn [scoped_term]. auto.
+    cbn [Terms.term_fold]. auto.
 Qed.
 
 
@@ -285,9 +285,9 @@ Proof.
       change (proof_term bound level
         (instance (normal_substitution (store out) Sout) (LVar x))).
       eapply final_normal_instance_proof_term; eauto.
-      unfold runtime_wf, proof_term, ids_below. simpl.
+      unfold proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; exact Id|exact Lev].
-    + unfold runtime_wf, proof_term, ids_below. simpl.
+    + unfold proof_term, ids_below. simpl.
       split; [intros i []|exact I].
 Qed.
 
@@ -686,7 +686,7 @@ Lemma inst_pure_law_telescope :
 Proof.
   induction n as [|n IH]; intros B g e dflt ts.
   - reflexivity.
-  - cbn [RuleInstantiation.open_telescope_goal].
+  - cbn [RuleInstantiation.open_layers].
     rewrite IH.
     unfold RuleInstantiation.open_goal.
     rewrite (proj1 pure_open_translate).
@@ -840,11 +840,11 @@ Proof.
   induction n as [|n [IHg IHd]]; split; intros.
   - exact H.
   - exact H.
-  - cbn [RuleInstantiation.open_telescope_goal].
+  - cbn [RuleInstantiation.open_layers].
     apply IHg. unfold RuleInstantiation.open_goal.
     rewrite (proj1 pure_open_translate).
     eapply (proj1 pure_open_solution_support); eauto.
-  - cbn [RuleInstantiation.open_telescope_clause].
+  - cbn [RuleInstantiation.open_layers].
     apply IHd. unfold RuleInstantiation.open_clause.
     rewrite (proj2 pure_open_translate).
     eapply (proj2 pure_open_solution_support); eauto.
@@ -871,11 +871,11 @@ Proof.
   induction n as [|n [IHg IHd]]; split; intros.
   - exact H.
   - exact H.
-  - cbn [RuleInstantiation.open_telescope_goal].
+  - cbn [RuleInstantiation.open_layers].
     apply IHg. unfold RuleInstantiation.open_goal.
     rewrite (proj1 pure_open_translate).
     eapply (proj1 pure_open_binder_support); [exact H|reflexivity].
-  - cbn [RuleInstantiation.open_telescope_clause].
+  - cbn [RuleInstantiation.open_layers].
     apply IHd. unfold RuleInstantiation.open_clause.
     rewrite (proj2 pure_open_translate).
     eapply (proj2 pure_open_binder_support); [exact H|reflexivity].

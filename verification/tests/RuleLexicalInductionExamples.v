@@ -10,6 +10,7 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   Rule.Search.Completeness.RuleSearchCompletenessSymbolic
   tests.RuleReductionDemandAnnotations
   tests.RuleReductionLexicalDependencyGraph
+  tests.RuleTestTraversals
   tests.RuleContextProgress.
 
 Module RF := RuleFormulas.
@@ -57,7 +58,7 @@ Proof.
   eapply U_atom.
   - simpl. right. left. reflexivity.
   - simpl. eapply UB_forall with (witness := LVar (0, 0)).
-    + unfold runtime_wf, proof_term, ids_below. simpl.
+    + unfold proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; auto|auto].
     + apply UB_fact. reflexivity.
 Qed.
@@ -113,8 +114,10 @@ Proof.
   destruct InC as [E|[E|[E|[]]]]; subst c; simpl in Back.
   - apply CP.progress_back_atom_observation in Back.
     simpl in Back. destruct Back as [_ E]. discriminate.
-  - apply CP.progress_back_head in Back. simpl in Back. intuition discriminate.
-  - apply CP.progress_back_head in Back. simpl in Back. intuition discriminate.
+  - apply test_uniform_back_head in Back. simpl in Back.
+    intuition discriminate.
+  - apply test_uniform_back_head in Back. simpl in Back.
+    intuition discriminate.
 Qed.
 
 (** Поэтому обязательство универсального инварианта на этом контексте
@@ -226,7 +229,7 @@ Proof.
   - eapply U_atom.
     + simpl. right. left. reflexivity.
     + simpl. eapply UB_forall with (witness := LVar (0, 0)).
-      * unfold runtime_wf, proof_term, ids_below. simpl.
+      * unfold proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; auto|auto].
       * apply UB_fact. reflexivity.
   - apply U_implies. eapply U_atom.

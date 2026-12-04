@@ -64,15 +64,15 @@ Proof.
     - apply hm_decl_context_pointwise_prefix, hm_decl_marked_identity_context. }
   assert (Scope : hm_layout_wellscoped frames (encode_expr e)).
   { eapply hm_observed_clean_layout_scope;
-      [apply symbolic_identity_scoped|exact Observed|exact Lexical|exact Linear|
+      [apply scoped_identity|exact Observed|exact Lexical|exact Linear|
        apply encode_expr_ground|exact Focused]. }
-  set (start := S (names_bound
+  set (start := S (Utils.finite_nat_max
     (term_ids (encode_type names t) ++
      map fst (hm_observed_frames_support frames) ++
      map (fun x => fst (names x)) (env_fv g)))).
   assert (TargetBound : ids_below start (encode_type names t)).
   { intros x X. unfold start.
-    pose proof (names_bound_spec
+    pose proof (Utils.finite_nat_max_member
       (term_ids (encode_type names t) ++
        map fst (hm_observed_frames_support frames) ++
        map (fun y => fst (names y)) (env_fv g))
@@ -80,7 +80,7 @@ Proof.
   assert (FrameBound : forall x,
     In x (hm_observed_frames_support frames) -> fst x < start).
   { intros x X. unfold start.
-    pose proof (names_bound_spec
+    pose proof (Utils.finite_nat_max_member
       (term_ids (encode_type names t) ++
        map fst (hm_observed_frames_support frames) ++
        map (fun y => fst (names y)) (env_fv g))
@@ -88,7 +88,7 @@ Proof.
         apply in_or_app; left; now apply in_map)). lia. }
   assert (EnvBound : forall x, In x (env_fv g) -> fst (names x) < start).
   { intros x X. unfold start.
-    pose proof (names_bound_spec
+    pose proof (Utils.finite_nat_max_member
       (term_ids (encode_type names t) ++
        map fst (hm_observed_frames_support frames) ++
        map (fun y => fst (names y)) (env_fv g))
@@ -111,7 +111,7 @@ Proof.
     names g keys local t (fun x => LVar x) height rank bound level
     (fun x => LVar x) keys frames (marked_translate_context local)
     (encode_expr e) start out
-    Inject Rep symbolic_identity_scoped Observed Lexical Linear FramesSorted
+    Inject Rep scoped_identity Observed Lexical Linear FramesSorted
     (encode_expr_ground e) TargetBound FrameBound
     ltac:(intros x X; split; [now apply EnvBound|constructor])
     ltac:(rewrite instance_identity; apply encode_type_sorted)

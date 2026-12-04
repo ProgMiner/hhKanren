@@ -289,14 +289,14 @@ Proof.
     + eapply (context_wf_mono D n (S n) l (S l)); [lia|lia|exact H2].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H3].
-      * unfold runtime_wf, proof_term, ids_below. simpl.
+      * unfold proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + eapply (proj1 formulas_wf_mono _ g1 n (S n) l (S l));
         [lia|lia|exact H4].
     + eapply (context_wf_mono d n (S n) l (S l)); [lia|lia|exact H5].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H6].
-      * unfold runtime_wf, proof_term, ids_below. simpl.
+      * unfold proof_term, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + intros [x|]; simpl; [rewrite H8; destruct (pm x)|]; reflexivity.
   - (* U_implies *) destruct g0; simpl in H0; try discriminate.

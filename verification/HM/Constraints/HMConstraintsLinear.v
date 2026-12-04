@@ -1,7 +1,8 @@
 From Stdlib Require Import List Arith Lia.
 Import ListNotations.
 Require Import Terms Pure.PureFormulas HM.Program.HMProgram
-  HM.Lexical.HMLexical HM.Lexical.HMLexicalEnvironment HM.Constraints.HMConstraintsExtraction
+  HM.Lexical.HMLexical HM.Lexical.HMLexicalEnvironment HM.Lexical.HMLexicalReplay
+  HM.Constraints.HMConstraintsExtraction
   HM.Constraints.HMConstraintsWitness
   HM.Constraints.HMConstraintsLayout.
 Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform.
@@ -60,7 +61,7 @@ Proof.
   intros B c. induction c; intros b Shape x sh ms; simpl in *;
     try contradiction.
   - destruct Shape as [-> [u ->]]. split; [reflexivity|eexists; reflexivity].
-  - exact (IHc (Some b) Shape x (RD.shLift sh) (RD.ms_lift ms)).
+  - exact (IHc (Some b) Shape x (option_map sh) (RD.ms_lift ms)).
 Qed.
 
 (** Полное закрытие произвольного списка сохраняет единственный атом. *)
@@ -244,7 +245,7 @@ Qed.
     конкретного чистого вывода. *)
 Lemma hm_fact_back_world_trace :
     forall h r n level ctx B (env : environment B) c key typ,
-    hm_fact_no_rules c ->
+    hm_marked_fact_only c ->
     ranked_uniform_back h r n level ctx B env c hm_binding
       (Con (EVar key) typ) ->
     exists ws, hm_fact_witness_trace c env key typ ws /\
@@ -255,7 +256,7 @@ Proof.
   remember (Con (EVar key) typ) as target eqn:T.
   revert key typ P T Shape.
   induction Back; intros key typ P T Shape; subst p t;
-    cbn [hm_fact_no_rules] in Shape; try contradiction.
+    cbn [hm_marked_fact_only] in Shape; try contradiction.
   - exists []. split; [simpl; repeat split; auto|constructor].
   - destruct Shape as [Left Right].
     destruct (IHBack key typ eq_refl eq_refl Left) as (ws & Trace & Levels).
@@ -272,13 +273,27 @@ Qed.
 
 (** Размещение конкретной трассы на заранее фиксированном уровне мира;
     каждый квантор получает отдельный последовательно выделенный ID. *)
-Fixpoint hm_world_witness_assignments (start level : nat)
-    (ws : list runtime_term) : list (variable * runtime_term) :=
-  match ws with
-  | [] => []
-  | w :: tail =>
-      ((start, level), w) :: hm_world_witness_assignments (S start) level tail
-  end.
+Local Notation "'hm_world_witness_assignments' start level ws" :=
+  (combine (symbolic_fresh start level (length ws)) (ws : list runtime_term))
+  (at level 10, start at level 9, level at level 9, ws at level 9, only parsing).
+
+(** Совмещение блока имён со свидетелями воспроизводит исходный шаг
+    выделения: первый свидетель получает текущий ID, хвост — следующие. *)
+Local Lemma hm_world_witness_assignments_cons :
+    forall start level (w : runtime_term) ws,
+    hm_world_witness_assignments start level (w :: ws) =
+      ((start, level), w) :: hm_world_witness_assignments (S start) level ws.
+Proof.
+  intros start level w ws.
+  assert (Fresh :
+      symbolic_fresh start level (S (length ws)) =
+        (start, level) :: symbolic_fresh (S start) level (length ws)).
+  { unfold symbolic_fresh. cbn [seq map].
+    rewrite <- (seq_shift (length ws) 0), map_map, Nat.add_0_r.
+    f_equal. apply map_ext. intro i. now rewrite Nat.add_succ_r. }
+  change (length (w :: ws)) with (S (length ws)).
+  now rewrite Fresh.
+Qed.
 
 (** Список числовых ID этих назначений не зависит от содержимого
     свидетелей и в точности равен последовательному интервалу. *)
@@ -287,8 +302,8 @@ Lemma hm_world_witness_ids :
     map (fun xt => fst (fst xt)) (hm_world_witness_assignments start level ws) =
       seq start (length ws).
 Proof.
-  induction ws as [|w ws IH]; intros start level; simpl; auto.
-  now rewrite IH.
+  induction ws as [|w ws IH]; intros start level; [reflexivity|].
+  rewrite hm_world_witness_assignments_cons. simpl. now rewrite IH.
 Qed.
 
 (** Список переменных телескопа зависит только от числа кванторов,
@@ -298,8 +313,8 @@ Lemma hm_world_witness_variables :
     map fst (hm_world_witness_assignments start level ws) =
       map (fun i => (i, level)) (seq start (length ws)).
 Proof.
-  induction ws as [|w ws IH]; intros start level; simpl; auto.
-  now rewrite IH.
+  induction ws as [|w ws IH]; intros start level; [reflexivity|].
+  rewrite hm_world_witness_assignments_cons. simpl. now rewrite IH.
 Qed.
 
 (** При допустимости свидетелей на уровне мира все назначения scoped. *)
@@ -310,14 +325,19 @@ Lemma hm_world_witness_assignments_scoped :
       (hm_world_witness_assignments start level ws).
 Proof.
   intros ws start level Scoped. revert start.
-  induction Scoped; intros start; simpl; constructor; auto.
+  induction Scoped; intros start.
+  - constructor.
+  - rewrite hm_world_witness_assignments_cons. constructor; auto.
 Qed.
 
 (** Проекция конкретных назначений возвращает исходные значения без
     последующего применения подстановки к этим значениям. *)
 Lemma hm_world_witness_values : forall ws start level,
     map snd (hm_world_witness_assignments start level ws) = ws.
-Proof. induction ws; intros; simpl; auto. now rewrite IHws. Qed.
+Proof.
+  induction ws; intros; [reflexivity|].
+  rewrite hm_world_witness_assignments_cons. simpl. now rewrite IHws.
+Qed.
 
 (** Число специализаций любой конкретной трассы совпадает с числом
     слотов структурного layout той же линейной схемы. *)
@@ -332,7 +352,7 @@ Lemma hm_linear_trace_layout_length :
 Proof.
   intros B c. induction c; intros env key rho actual typ ws start level
     stop slots symbolic Shape Trace Run;
-    cbn [hm_layout_linear_fact hm_fact_witness_trace
+    cbn [hm_linear_environment_keyed hm_fact_witness_trace
       marked_solution_clause hm_layout_fact] in *; try contradiction.
   - destruct Trace as [E _]. subst ws.
     destruct (Nat.eq_dec n hm_binding); [|discriminate].
@@ -357,7 +377,7 @@ Lemma hm_linear_trace_type_unique :
     hm_fact_witness_trace c env key b ws -> a = b.
 Proof.
   intros B c. induction c; intros env key ws a b Shape Left Right;
-    cbn [hm_layout_linear_fact hm_fact_witness_trace] in *;
+    cbn [hm_linear_environment_keyed hm_fact_witness_trace] in *;
     try contradiction.
   - destruct Left as [_ [_ A]]. destruct Right as [_ [_ B0]].
     rewrite A in B0. now inversion B0.
@@ -407,8 +427,8 @@ Proof.
   intros h r n level ctx B env c key rho typ old_bound start stop slots symbolic
     Shape Scoped Old Bound Layout Back.
   pose proof (hm_layout_linear_is_fact B c env key Shape) as Fact.
-  assert (Free : hm_fact_no_rules (marked_solution_clause rho c)).
-  { apply hm_fact_no_rules_solution. eapply hm_fact_lexical_no_rules; eauto. }
+  assert (Free : hm_marked_fact_only (marked_solution_clause rho c)).
+  { apply hm_marked_fact_only_solution. eapply hm_fact_lexical_no_rules; eauto. }
   destruct (hm_fact_back_world_trace h r n level ctx B
     (solution_environment rho env) (marked_solution_clause rho c) key typ
     Free Back) as (ws & Trace & ScopedWs).

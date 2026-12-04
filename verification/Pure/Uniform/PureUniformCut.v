@@ -29,7 +29,7 @@ Require Export Pure.Uniform.PureUniformStructural.
     и уровни не выше [l]; это условие накладывается на каждый образ. *)
 Definition substitution_wf (n l : nat) (rho : variable -> runtime_term)
     : Prop :=
-  forall x, ids_below n (rho x) /\ scoped_term l (rho x).
+  forall x, proof_term n l (rho x).
 
 (** Подстановка сохраняет ограниченность идентификаторов: переменные
     заменяются образами с идентификаторами ниже границы, собственные
@@ -133,16 +133,6 @@ Proof.
   unfold context_wf, solution_context.
   apply Forall_map. eapply Forall_impl; [|exact W].
   intros c C. apply solution_closure_wf; assumption.
-Qed.
-
-(** Подстановка и расширение окружения коммутируют поточечно: новое имя
-    получает образ свидетеля, прежние значения подставляются независимо. *)
-Lemma solution_environment_extend_pointwise : forall rho B
-    (e : environment B) t x,
-    solution_environment rho (extend_environment t e) x =
-    extend_environment (instance rho t) (solution_environment rho e) x.
-Proof.
-  intros rho B e t [y|]; reflexivity.
 Qed.
 
 (** Допустимость подстановки монотонна по обеим границам. *)

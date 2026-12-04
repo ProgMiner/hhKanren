@@ -13,12 +13,8 @@ Require Import Terms Renaming Store Substitution.SubstitutionLower
     корректных состояний. *)
 
 (** Успех унификации сравнивает сырые состояния; отказ соответствует отказу. *)
-Definition search_unify_result_rel n m (a b : option state) : Prop :=
-  match a, b with
-  | None, None => True
-  | Some s, Some s' => search_raw_state_rel n m s s'
-  | _, _ => False
-  end.
+Local Notation search_unify_result_rel n m :=
+  (Utils.option_outcome_rel (search_raw_state_rel n m)) (only parsing).
 
 (** Взаимный перенос вычисления списка уравнений и обработки голов сохраняет
     точный исход [None] либо соответствие состояний успешного исхода. *)
@@ -116,11 +112,7 @@ Theorem search_unify_pair_rename : forall n m a b s s' r,
     unify [(a, b)] s r ->
     exists r', unify [(search_rename_term (search_rename_var n m) a,
                        search_rename_term (search_rename_var n m) b)] s' r' /\
-      match r, r' with
-      | None, None => True
-      | Some out, Some out' => search_state_rel n m out out'
-      | _, _ => False
-      end.
+       Utils.option_outcome_rel (search_state_rel n m) r r'.
 Proof.
   intros n m a b s s' r NM Rel A B U.
   destruct (search_unify_rename n m [(a,b)] s r s' NM

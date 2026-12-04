@@ -5,6 +5,7 @@ Require Import Terms Store Unification.Unification
   Unification.UnificationTermination
   HM.Declarative.HMDeclarativeSyntax HM.Declarative.HMDeclarativeSubstitution
   HM.Declarative.HMDeclarativeTypeCodec HM.W.HMWSolver.
+Require Utils.
 
 (** * Операционный унификатор алгоритма W
 
@@ -15,20 +16,28 @@ Require Import Terms Store Unification.Unification
     форм гибких имён входа, декодированных обратно в монотипы. *)
 
 (** Список имён, для которых считываются нормальные формы. *)
-Definition hm_w_work_flex p work : list nat :=
-  filter (fun x => negb (hm_w_protected p x)) (hm_equations_fv work).
+Local Notation "'hm_w_work_flex' p work" :=
+  (Utils.list_minus Nat.eq_dec (hm_equations_fv work) p)
+  (at level 10, p at level 9, work at level 9, only parsing).
+
+(** Вычитание даёт тот же список, что и булев фильтр: сохраняются
+    порядок и кратность имён, а не только их принадлежность списку. *)
+Lemma hm_w_work_flex_filter : forall p work,
+  hm_w_work_flex p work =
+    filter (fun x => negb (existsb (Nat.eqb x) p)) (hm_equations_fv work).
+Proof.
+  intros p work. unfold Utils.list_minus. apply filter_ext. intro x.
+  destruct (in_dec Nat.eq_dec x p) as [InP|NotInP];
+    destruct (existsb (Nat.eqb x) p) eqn:E; try reflexivity.
+  - apply existsb_nat_eqb_spec in InP. congruence.
+  - apply existsb_nat_eqb_spec in E. contradiction.
+Qed.
 
 (** Гибкое имя — ровно незакреплённое имя входной системы. *)
 Lemma hm_w_work_flex_spec : forall p work x,
   In x (hm_w_work_flex p work) <->
   In x (hm_equations_fv work) /\ ~ In x p.
-Proof.
-  intros p work x. unfold hm_w_work_flex, hm_w_protected, hm_mem.
-  rewrite filter_In. destruct (existsb (Nat.eqb x) p) eqn:E; simpl.
-  - apply hm_mem_spec in E. intuition discriminate.
-  - assert (~ In x p) by (intro I; apply hm_mem_spec in I; congruence).
-    tauto.
-Qed.
+Proof. intros p work x. apply Utils.list_minus_spec. Qed.
 
 (** Перевод списка уравнений без добавления новых уравнений. *)
 Definition hm_w_encode_work p (work : list (hm_type * hm_type)) :
@@ -154,7 +163,7 @@ Qed.
 Lemma hm_w_readback_fixed : forall p work sigma,
   hm_subst_fixes p (hm_w_readback p work sigma).
 Proof.
-  intros p work sigma x X. cbn [type_subst].
+  intros p work sigma x X. cbn [hm_type_fold].
   rewrite hm_w_readback_outside; [reflexivity|].
   rewrite hm_w_work_flex_spec. tauto.
 Qed.
@@ -262,7 +271,7 @@ Proof.
   - intros x t Lookup.
     destruct (in_dec Nat.eq_dec x xs) as [X|X].
     + split; [exact X|].
-      specialize (Support x X). cbn [type_subst] in Support.
+      specialize (Support x X). cbn [hm_type_fold] in Support.
       now rewrite Lookup in Support.
     + unfold principal in Lookup.
       rewrite hm_w_readback_outside in Lookup by exact X. discriminate.
@@ -292,7 +301,7 @@ Proof.
         exfalso. apply NotXs, hm_w_work_flex_spec. split; [eapply Support|];
           eassumption.
     + assert (Identity : type_subst principal (TVar x) = TVar x).
-      { unfold principal. cbn [type_subst].
+      { unfold principal. cbn [hm_type_fold].
         now rewrite hm_w_readback_outside. }
       rewrite Identity. unfold residual. rewrite type_subst_assign_var.
       destruct (in_dec Nat.eq_dec x xs); intuition.
@@ -368,7 +377,7 @@ Corollary hm_w_unify_support : forall p a b theta,
   forall x y, In y (type_fv (type_subst theta (TVar x))) ->
     y = x \/ In y (type_fv a ++ type_fv b).
 Proof.
-  intros p a b theta U x y. cbn [type_subst].
+  intros p a b theta U x y. cbn [hm_type_fold].
   destruct (subst_lookup x theta) as [t|] eqn:Lookup.
   - intros Y. right. apply (proj2 (hm_w_unify_lookup _ _ _ _ U _ _ Lookup)).
     exact Y.
@@ -380,7 +389,7 @@ Corollary hm_w_unify_outside : forall p a b theta,
   hm_w_unify p a b theta -> forall x, ~ In x (type_fv a ++ type_fv b) ->
   type_subst theta (TVar x) = TVar x.
 Proof.
-  intros p a b theta U x X. cbn [type_subst].
+  intros p a b theta U x X. cbn [hm_type_fold].
   destruct (subst_lookup x theta) as [t|] eqn:Lookup; [|reflexivity].
   apply hm_w_unify_lookup with (x := x) (t := t) in U; tauto.
 Qed.

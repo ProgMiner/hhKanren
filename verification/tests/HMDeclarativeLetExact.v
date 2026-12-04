@@ -79,7 +79,7 @@ Proof.
   apply in_flat_map in Member. destruct Member as [x [InOld InImage]].
   apply Forall_forall with (x := x) in Below; [|exact InOld].
   eapply (Frame x v Below Fresh).
-  now apply (proj1 (RuleSearchFreshness.runtime_support_occurs _ _)).
+  now apply (proj1 (Terms.runtime_support_occurs _ _)).
 Qed.
 
 (** При реальном [fresh_frame] все свободные имена старого контекста
@@ -155,11 +155,11 @@ Proof.
   assert (Query : SG.symbolic_goal_support mu env (@hm_cover_let_query B) =
       term_logical_support (mu slot)).
   { unfold hm_cover_let_query, typeof, args3.
-    cbn [SG.symbolic_goal_support SG.symbolic_term_support].
+      cbn [RuleSupport.goal_support_by Terms.term_fold].
     cbn [instantiate v5] in Expr.
     cbn [instantiate v3] in Saved.
     cbn [instantiate v0] in Slot.
-    cbn [v5 v3 v0 SG.symbolic_term_support].
+      cbn [v5 v3 v0 Terms.term_fold].
     rewrite Expr, Saved, Slot.
     simpl.
     rewrite (hm_cover_ground_expression_logical_empty ground Ground),
@@ -181,7 +181,7 @@ Proof.
   unfold hm_cover_quantified. rewrite Captured, Query, Remain, app_nil_r.
   assert (MinusNil : forall xs, RD.list_minus xs [] = xs).
   { intro xs. induction xs as [|x xs IH]; [reflexivity|].
-    unfold RD.list_minus in *. cbn in *. now rewrite IH. }
+    unfold Utils.list_minus in *. cbn in *. now rewrite IH. }
   now rewrite MinusNil.
 Qed.
 

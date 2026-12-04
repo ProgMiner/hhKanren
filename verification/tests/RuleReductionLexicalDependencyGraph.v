@@ -75,7 +75,7 @@ Lemma dependency_list_minus_restrict :
   (forall x, In x xs -> (In x ys <-> In x zs)) ->
   SG.RD.list_minus xs ys = SG.RD.list_minus xs zs.
 Proof.
-  intros xs ys zs Same. unfold SG.RD.list_minus.
+  intros xs ys zs Same. unfold Utils.list_minus.
   apply filter_ext_in. intros x InX.
   destruct (in_dec variable_eq_dec x ys), (in_dec variable_eq_dec x zs);
     try reflexivity; exfalso; firstorder.

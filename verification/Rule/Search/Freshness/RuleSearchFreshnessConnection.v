@@ -108,7 +108,7 @@ Section SemanticLink.
       SubstitutionSemantics.realizes M rho (store out) ->
       (forces_goal M w
          (environment_valuation M
-           (substituted_valuation M rho (RMS.derive_sigma sigma)) env)
+           (substituted_valuation M rho (store_lookup_instance sigma)) env)
          (RT.translate_goal a') <->
        forces_goal M w (environment_valuation M rho env)
          (RT.translate_goal q)).
@@ -209,7 +209,7 @@ Theorem query_answer_full_link : forall (M : kripke_model) B level
        SubstitutionSemantics.realizes M rho (store out) ->
        (forces_goal M w
           (environment_valuation M
-            (substituted_valuation M rho (RMS.derive_sigma sigma)) env)
+            (substituted_valuation M rho (store_lookup_instance sigma)) env)
           (RT.translate_goal a') <->
         forces_goal M w (environment_valuation M rho env)
           (RT.translate_goal q))).
