@@ -65,11 +65,11 @@ Qed.
 Lemma hm_finite_environment_solution_bound :
     forall B (env : environment B) rho,
     hm_binder_finite B ->
-    exists bound, forall b, ids_below bound (instance rho (env b)).
+    exists bound, forall b, ids_below bound (subst_logical rho (env b)).
 Proof.
   intros B env rho Finite.
   destruct (hm_finite_binder_environment_values B env Finite) as [values All].
-  destruct (hm_finite_terms_bounded (map (instance rho) values))
+  destruct (hm_finite_terms_bounded (map (subst_logical rho) values))
     as [bound Bounded].
   exists bound. intros b. apply Bounded. now apply in_map, All.
 Qed.
@@ -83,7 +83,7 @@ Definition hm_finite_closures (ctx : RF.context) : Prop :=
 Lemma hm_finite_context_solution_bound : forall ctx rho,
     hm_finite_closures ctx ->
     exists bound, forall c, In c ctx -> forall b,
-      ids_below bound (instance rho (RF.closure_env c b)).
+      ids_below bound (subst_logical rho (RF.closure_env c b)).
 Proof.
   induction ctx as [|c ctx IH]; intros rho Finite.
   - exists 0. intros c Member. contradiction.
@@ -268,9 +268,9 @@ Corollary hm_reachable_leaf_all_environment_values_bounded :
       (RS.RLeaf hm_context closed_environment level (hm_query e t) s)
       (RS.RLeaf ctx env l goal state) ->
     exists bound,
-      (forall b, ids_below bound (instance rho (env b))) /\
+      (forall b, ids_below bound (subst_logical rho (env b))) /\
       forall c, In c ctx -> forall b,
-        ids_below bound (instance rho (RF.closure_env c b)).
+        ids_below bound (subst_logical rho (RF.closure_env c b)).
 Proof.
   intros e t level s B ctx env l goal state rho Reach.
   pose proof (hm_finite_search_reachable _ _ Reach

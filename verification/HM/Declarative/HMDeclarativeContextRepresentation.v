@@ -53,7 +53,7 @@ Qed.
     окружения — поточечно; это не правило о порядке поиска. *)
 Definition hm_open_context_representation rho (env : runtime_term)
     (local : RuleFormulas.context) gamma keys : Prop :=
-  Terms.instance rho env = hm_names keys /\
+  Terms.subst_logical rho env = hm_names keys /\
   exists represented,
     hm_decl_context_representation Cantor.of_nat gamma keys represented /\
     marked_context_pointwise

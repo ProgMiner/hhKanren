@@ -8,7 +8,7 @@ Definition two_bindings : environment (option (option Empty_set)) :=
            end.
 
 Example instantiate_nested_term :
-  instantiate two_bindings
+  apply_bound_env two_bindings
     (Con (BVar (Some None)) (Con (LVar (4, 5)) (BVar None))) =
   Con (EVar (1, 2)) (Con (LVar (4, 5)) (Cst 3)).
 Proof. reflexivity. Qed.

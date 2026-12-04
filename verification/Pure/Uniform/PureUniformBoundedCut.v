@@ -30,7 +30,7 @@ Lemma uniform_cut_wf_bounded :
       forall (d1 : context), context_wf n l (d1 ++ d0) ->
       forall B (e : environment B) p (t : term B),
         uniform_back n l (d1 ++ d0) (closure_binders c) (closure_env c)
-          (closure_clause c) p (instantiate e t) ->
+          (closure_clause c) p (apply_bound_env e t) ->
         uniform n l (d1 ++ d0) B e (GAtom p t)) ->
     (forall h n l (d : context) B (e : environment B) g,
       bounded_uniform h n l d B e g ->
@@ -109,7 +109,7 @@ Theorem uniform_cut_wf :
       forall (d1 : context), context_wf n' l' (d1 ++ d0) ->
       forall B (e : environment B) p (t : term B),
         uniform_back n' l' (d1 ++ d0) (closure_binders c) (closure_env c)
-          (closure_clause c) p (instantiate e t) ->
+          (closure_clause c) p (apply_bound_env e t) ->
         uniform n' l' (d1 ++ d0) B e (GAtom p t)) ->
     forall d1 B (e : environment B) g,
       context_wf n l (d1 ++ c :: d0) ->
@@ -140,7 +140,7 @@ Theorem uniform_replace_wf :
       forall B (e : environment B) p (t : term B),
         uniform_back n' l' (d1 ++ law :: C)
           (closure_binders derived) (closure_env derived)
-          (closure_clause derived) p (instantiate e t) ->
+          (closure_clause derived) p (apply_bound_env e t) ->
         uniform n' l' (d1 ++ law :: C) B e (GAtom p t)) ->
     forall B (e : environment B) g,
       context_wf n l (derived :: C) ->

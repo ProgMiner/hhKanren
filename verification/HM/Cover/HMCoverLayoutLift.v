@@ -89,12 +89,12 @@ Qed.
 Lemma hm_cover_layout_rename_old_term :
     forall old_slot new_slot old_start old_stop new_start old_level new_level t,
     ids_below old_start t -> ~ occurs old_slot t ->
-    instance (hm_cover_layout_renaming old_slot new_slot old_start old_stop
+    subst_logical (hm_cover_layout_renaming old_slot new_slot old_start old_stop
       new_start old_level new_level) t = t.
 Proof.
   intros old_slot new_slot old_start old_stop new_start old_level new_level
     t Below Absent.
-  transitivity (instance (fun x => LVar x) t); [|apply instance_identity].
+  transitivity (subst_logical (fun x => LVar x) t); [|apply subst_logical_identity].
   apply instance_occurs_agree. intros x Occurs.
   unfold hm_cover_layout_renaming.
   rewrite hm_cover_layout_rename_old_port.
@@ -273,7 +273,7 @@ Theorem hm_cover_linear_fact_type_rename :
       Some (new_stop, new_slots, new_typ) ->
     (forall x, In x (hm_fact_closure_support c env) -> theta x = LVar x) ->
     Forall2 (fun x y => theta x = LVar y) old_slots new_slots ->
-    instance theta old_typ = new_typ.
+    subst_logical theta old_typ = new_typ.
 Proof.
   intros B c env key old_start old_level old_stop old_slots old_typ
     new_start new_level new_stop new_slots new_typ theta Shape Old New
@@ -290,9 +290,9 @@ Proof.
       unfold hm_fact_closure_support. apply in_or_app. now left.
     - exact (hm_cover_fact_solution_identity B c env key Fact). }
   assert (Env : forall b, In b (clause_binder_support (erase_clause c)) ->
-    instance theta (env b) = env b).
+    subst_logical theta (env b) = env b).
   { intros b Used.
-    transitivity (instance (fun x => LVar x) (env b)); [|apply instance_identity].
+    transitivity (subst_logical (fun x => LVar x) (env b)); [|apply subst_logical_identity].
     apply hm_fact_instance_support. intros x Occurs.
     apply Fixed. unfold hm_fact_closure_support. apply in_or_app. right.
     apply in_flat_map. exists b. auto. }
@@ -327,7 +327,7 @@ Theorem hm_cover_linear_fact_affine_lift :
     new_slots =
       map (hm_cover_layout_rename_var old_slot new_slot old_start old_stop
         new_start old_level new_level) old_slots /\
-    instance (hm_cover_layout_renaming old_slot new_slot old_start old_stop
+    subst_logical (hm_cover_layout_renaming old_slot new_slot old_start old_stop
       new_start old_level new_level) old_typ = new_typ.
 Proof.
   intros B c env key old_start old_level old_stop old_slots old_typ new_start
@@ -369,7 +369,7 @@ Qed.
 Inductive hm_cover_frame_image (theta : variable -> runtime_term) :
     hm_constraint_frame -> hm_constraint_frame -> Prop :=
 | hm_cover_frame_image_mono : forall typ,
-    hm_cover_frame_image theta (hm_cmono typ) (hm_cmono (instance theta typ))
+    hm_cover_frame_image theta (hm_cmono typ) (hm_cmono (subst_logical theta typ))
 | hm_cover_frame_image_fact : forall key c,
     (forall x, In x (hm_fact_closure_support (marked_body c) (marked_env c)) ->
       theta x = LVar x) ->
@@ -392,8 +392,8 @@ Proof.
       * apply hm_cover_frame_image_fact. intros x Used.
         apply Fixed. apply in_or_app. now left.
       * apply IH. intros x Used. apply Fixed. apply in_or_app. now right.
-    + assert (Same : instance theta typ = typ).
-      { transitivity (instance (fun x => LVar x) typ); [|apply instance_identity].
+    + assert (Same : subst_logical theta typ = typ).
+      { transitivity (subst_logical (fun x => LVar x) typ); [|apply subst_logical_identity].
         apply hm_fact_instance_support. intros x Used.
         apply Fixed. apply in_or_app. now left. }
       constructor.
@@ -430,7 +430,7 @@ Lemma hm_cover_frame_image_mono_nth :
     Forall2 (hm_cover_frame_image theta) frames frames' ->
     forall i typ,
     nth_error frames i = Some (hm_cmono typ) ->
-    nth_error frames' i = Some (hm_cmono (instance theta typ)).
+    nth_error frames' i = Some (hm_cmono (subst_logical theta typ)).
 Proof.
   intros theta frames frames' Image. induction Image; intros [|i] typ At;
     simpl in *; try discriminate.
@@ -487,7 +487,7 @@ Theorem hm_cover_layout_affine_general :
       theta x = LVar (new_start + (fst x - old_start),
         snd x + (new_level - old_level))) ->
     exists new_out,
-      hm_layout_expr frames' value (instance theta typ)
+      hm_layout_expr frames' value (subst_logical theta typ)
         new_start new_level new_out /\
       hm_layout_stop new_out =
         new_start + (hm_layout_stop old_out - old_start) /\
@@ -500,19 +500,19 @@ Proof.
   intros frames value typ old_start old_level old_out Layout.
   induction Layout using hm_layout_expr_ind; intros frames' theta new_start new_level Image Level Shift.
   - exists {| hm_layout_stop := new_start; hm_layout_slots := [];
-      hm_layout_work := [(instance theta typ, tint)] |}.
+      hm_layout_work := [(subst_logical theta typ, tint)] |}.
     split; [apply hm_layout_int|].
     cbn [hm_layout_stop hm_layout_slots hm_layout_work
-       equations_instance instance].
+       equations_instance subst_logical].
     repeat split; try lia; reflexivity.
   - exists {| hm_layout_stop := new_start; hm_layout_slots := [];
-      hm_layout_work := [(instance theta typ, tbool)] |}.
+      hm_layout_work := [(subst_logical theta typ, tbool)] |}.
     split; [apply hm_layout_bool|].
     cbn [hm_layout_stop hm_layout_slots hm_layout_work
-       equations_instance instance].
+       equations_instance subst_logical].
     repeat split; try lia; reflexivity.
   - exists {| hm_layout_stop := new_start; hm_layout_slots := [];
-      hm_layout_work := [(instance theta typ, instance theta u)] |}.
+      hm_layout_work := [(subst_logical theta typ, subst_logical theta u)] |}.
     split.
     + eapply hm_layout_mono. eapply hm_cover_frame_image_mono_nth; eauto.
     + cbn [hm_layout_stop hm_layout_slots hm_layout_work equations_instance].
@@ -534,7 +534,7 @@ Proof.
       key start level stop slots u new_start new_level next news newtyp theta
       H0 H1 New Fixed Pairs) as TypeEqual.
     exists {| hm_layout_stop := next; hm_layout_slots := news;
-      hm_layout_work := [(instance theta typ, newtyp)] |}.
+      hm_layout_work := [(subst_logical theta typ, newtyp)] |}.
     split.
     + eapply hm_layout_scheme; eauto.
     + cbn [hm_layout_stop hm_layout_slots hm_layout_work equations_instance].
@@ -567,7 +567,7 @@ Proof.
       (hm_cmono (LVar (new_start, new_level)) :: frames')).
     { constructor; [|exact Image].
       pose proof (hm_cover_frame_image_mono theta (LVar (start, level))) as Frame.
-      cbn [instance] in Frame. now rewrite Arg in Frame. }
+      cbn [subst_logical] in Frame. now rewrite Arg in Frame. }
     assert (ChildShift : forall z,
       S (S start) <= fst z < hm_layout_stop inner ->
       theta z = LVar (S (S new_start) + (fst z - S (S start)),
@@ -575,12 +575,12 @@ Proof.
     { intros z Bounds. rewrite Shift; [|lia]. f_equal. f_equal; lia. }
     destruct (IHLayout _ theta (S (S new_start)) (S new_level)
       ChildImage ltac:(lia) ChildShift) as [child [Child [Stop [Slots Work]]]].
-    cbn [instance] in Child. rewrite Result in Child.
+    cbn [subst_logical] in Child. rewrite Result in Child.
     exists {| hm_layout_stop := hm_layout_stop child;
       hm_layout_slots := (new_start, new_level) :: (S new_start, new_level) ::
         hm_layout_slots child;
       hm_layout_work :=
-        (instance theta typ,
+        (subst_logical theta typ,
           tarrow (LVar (new_start, new_level)) (LVar (S new_start, new_level))) ::
           hm_layout_work child |}.
     split; [now apply hm_layout_lambda|].
@@ -602,7 +602,7 @@ Proof.
       apply Forall_forall with (x := z) in Bounds; [|exact Member].
       f_equal; lia.
     + unfold equations_instance in *.
-      simpl. cbn [instance tarrow]. rewrite Arg, Result, Work.
+      simpl. cbn [subst_logical tarrow]. rewrite Arg, Result, Work.
       reflexivity.
   - cbn [hm_layout_stop] in Shift.
     destruct (hm_layout_expr_segment _ _ _ _ _ _ Layout1) as [EndLeft IDsLeft].
@@ -616,7 +616,7 @@ Proof.
     { intros z Bounds. rewrite Shift; [|lia]. f_equal. f_equal; lia. }
     destruct (IHLayout1 _ theta (S new_start) new_level Image Level ShiftLeft)
       as [left' [Left [StopLeft [SlotsLeft WorkLeft]]]].
-    cbn [instance tarrow] in Left. rewrite Arg in Left.
+    cbn [subst_logical tarrow] in Left. rewrite Arg in Left.
     assert (ShiftRight : forall z,
       hm_layout_stop left <= fst z < hm_layout_stop right ->
       theta z = LVar (hm_layout_stop left' + (fst z - hm_layout_stop left),
@@ -625,7 +625,7 @@ Proof.
       rewrite StopLeft. f_equal. f_equal; lia. }
     destruct (IHLayout2 _ theta (hm_layout_stop left') new_level
       Image Level ShiftRight) as [right' [Right [StopRight [SlotsRight WorkRight]]]].
-    cbn [instance] in Right. rewrite Arg in Right.
+    cbn [subst_logical] in Right. rewrite Arg in Right.
     exists {| hm_layout_stop := hm_layout_stop right';
       hm_layout_slots := (new_start, new_level) ::
         hm_layout_slots left' ++ hm_layout_slots right';
@@ -669,7 +669,7 @@ Proof.
     { intros z Bounds. rewrite Shift; [|lia]. f_equal. f_equal; lia. }
     destruct (IHLayout1 _ theta (S (S new_start)) new_level
       Image Level ShiftLeft) as [left' [Left [StopLeft [SlotsLeft WorkLeft]]]].
-    cbn [instance] in Left. rewrite Arg in Left.
+    cbn [subst_logical] in Left. rewrite Arg in Left.
     assert (ShiftRight : forall z,
       hm_layout_stop left <= fst z < hm_layout_stop right ->
       theta z = LVar (hm_layout_stop left' + (fst z - hm_layout_stop left),
@@ -678,12 +678,12 @@ Proof.
       rewrite StopLeft. f_equal. f_equal; lia. }
     destruct (IHLayout2 _ theta (hm_layout_stop left') new_level
       Image Level ShiftRight) as [right' [Right [StopRight [SlotsRight WorkRight]]]].
-    cbn [instance] in Right. rewrite Result in Right.
+    cbn [subst_logical] in Right. rewrite Result in Right.
     exists {| hm_layout_stop := hm_layout_stop right';
       hm_layout_slots := (new_start, new_level) :: (S new_start, new_level) ::
         hm_layout_slots left' ++ hm_layout_slots right';
       hm_layout_work :=
-        (instance theta typ,
+        (subst_logical theta typ,
           tpair (LVar (new_start, new_level)) (LVar (S new_start, new_level))) ::
         hm_layout_work left' ++ hm_layout_work right' |}.
     split; [eapply hm_layout_pair; eauto|].
@@ -706,7 +706,7 @@ Proof.
         apply Forall_forall with (x := z) in Range; [|exact Member].
         rewrite StopLeft. lia.
     + unfold equations_instance in *. simpl.
-      cbn [instance tpair]. rewrite Arg, Result, map_app, WorkLeft, WorkRight.
+      cbn [subst_logical tpair]. rewrite Arg, Result, map_app, WorkLeft, WorkRight.
       reflexivity.
   - cbn [hm_layout_stop] in Shift.
     destruct (hm_layout_expr_segment _ _ _ _ _ _ Layout1) as [EndFirst IDsFirst].
@@ -721,7 +721,7 @@ Proof.
     destruct (IHLayout1 _ theta (S new_start) (S new_level)
       Image ltac:(lia) ShiftFirst)
       as [first' [First [StopFirst [SlotsFirst WorkFirst]]]].
-    cbn [instance] in First. rewrite Slot in First.
+    cbn [subst_logical] in First. rewrite Slot in First.
     assert (SecondImage : Forall2 (hm_cover_frame_image theta)
       (hm_claw value :: stack) (hm_claw value :: frames')).
     { constructor; [constructor|exact Image]. }
@@ -820,7 +820,7 @@ Proof.
     old_start old_level old_out OldLayout frames theta new_start new_level
     Image Level Shift) as [out [Layout [Stop [Slots Work]]]].
   exists out. split.
-  - cbn [instance] in Layout. unfold theta, hm_cover_layout_renaming in Layout.
+  - cbn [subst_logical] in Layout. unfold theta, hm_cover_layout_renaming in Layout.
     now rewrite hm_cover_layout_rename_output in Layout.
   - split; [exact Stop|]. split; [|exact Work].
     rewrite Slots. apply map_ext_in. intros x Used.

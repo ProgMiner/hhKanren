@@ -41,7 +41,7 @@ Theorem leaf_rules_uniform : forall B (d : PF.context) (env : environment B)
   (g = PF.GTrue /\ out = s) \/
   (exists (a b : term B),
       g = PF.GEq a b /\
-      unify [(instantiate env a, instantiate env b)] s (Some out)) ->
+      unify [(apply_bound_env env a, apply_bound_env env b)] s (Some out)) ->
   uniform (next_id out) level
     (solution_context (normal_substitution (store out) S) d)
     B (solution_environment (normal_substitution (store out) S) env)
@@ -111,12 +111,12 @@ Theorem backchain_fact_uniform : forall B (d : PF.context)
     (env : environment B) (level : nat) (p : nat) (head : term B)
     (target : runtime_term) (s out : state)
     (S : store_normalizes (store out)),
-  unify [(instantiate env head, target)] s (Some out) ->
+  unify [(apply_bound_env env head, target)] s (Some out) ->
   uniform_back (next_id out) level
     (solution_context (normal_substitution (store out) S) d)
     B (solution_environment (normal_substitution (store out) S) env)
     (solution_clause (normal_substitution (store out) S) (PF.DAtom p head))
-    p (instance (normal_substitution (store out) S) target).
+    p (subst_logical (normal_substitution (store out) S) target).
 Proof.
   intros B d env level p head target s out S U.
   apply UB_fact.
@@ -126,18 +126,18 @@ Qed.
 (** Атомарная цель, выбранная из контекста: [U_atom] по замыканию,
     построенному решением контекста, и [UB_fact] по факту. Атом
     восстанавливается как [GAtom p (lift_runtime target)]: его раскрытие в
-    решённом окружении — ровно [instance rho target]. *)
+    решённом окружении — ровно [subst_logical rho target]. *)
 Corollary backchain_atom_uniform : forall B (d : PF.context)
     (env : environment B) (level : nat) (p : nat) (head : term B)
     (target : runtime_term) (s out : state)
     (S : store_normalizes (store out)),
   In ({| PF.closure_binders := B; PF.closure_clause := PF.DAtom p head;
         PF.closure_env := env |}) d ->
-  unify [(instantiate env head, target)] s (Some out) ->
+  unify [(apply_bound_env env head, target)] s (Some out) ->
   uniform (next_id out) level
     (solution_context (normal_substitution (store out) S) d)
     B (solution_environment (normal_substitution (store out) S) env)
-    (PF.GAtom p (lift_runtime (instance (normal_substitution (store out) S) target))).
+    (PF.GAtom p (lift_runtime (subst_logical (normal_substitution (store out) S) target))).
 Proof.
   intros B d env level p head target s out S IN U.
   eapply U_atom
@@ -146,7 +146,7 @@ Proof.
          PF.closure_env := env |}).
   - (* решённое замыкание — образ выбранного: оно лежит в решённом контексте *)
     unfold solution_context. apply in_map. exact IN.
-  - rewrite instantiate_lift_runtime.
+  - rewrite apply_bound_env_lift_runtime.
     exact (backchain_fact_uniform B d env level p head target s out S U).
 Qed.
 
@@ -164,7 +164,7 @@ Theorem backchain_answer_uniform : forall B (d : PF.context)
     (solution_context (normal_substitution (store out) S) d)
     B (solution_environment (normal_substitution (store out) S) env)
     (solution_clause (normal_substitution (store out) S) (PF.DAtom p head))
-    p (instance (normal_substitution (store out) S) target).
+    p (subst_logical (normal_substitution (store out) S) target).
 Proof.
   intros B d env level p head target s out next S Stp.
   pose proof (step_graph_of_step

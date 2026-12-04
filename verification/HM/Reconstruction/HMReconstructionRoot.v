@@ -32,7 +32,7 @@ Module RB := RuleTranslationContext.
 Lemma hm_root_factor_same_below :
     forall old limit rho pi delta,
     old <= limit -> SI.symbolic_factor limit rho pi delta ->
-    same_below old (fun x => instance delta (pi x)) rho.
+    same_below old (fun x => subst_logical delta (pi x)) rho.
 Proof.
   intros old limit rho pi delta Bound Factor x Below.
   apply Factor. lia.
@@ -51,14 +51,14 @@ Lemma hm_root_factor_closure :
 Proof.
   intros [B body env] old level limit rho pi delta WF Bound Factor.
   simpl in WF. destruct WF as [Env Formula].
-  assert (Same : same_below old (fun x => instance delta (pi x)) rho).
+  assert (Same : same_below old (fun x => subst_logical delta (pi x)) rho).
   { now apply hm_root_factor_same_below with (limit := limit). }
   unfold marked_solution_closure. simpl.
   rewrite (proj2 marked_solution_formulas_compose).
   rewrite (proj2 marked_solution_formulas_same_below B body old level
-    (fun x => instance delta (pi x)) rho Formula Same).
+    (fun x => subst_logical delta (pi x)) rho Formula Same).
   constructor. intro b. unfold solution_environment.
-  rewrite instance_compose. apply instance_same_below with (n := old).
+  rewrite subst_logical_compose. apply subst_logical_same_below with (n := old).
   - exact (proj1 (Env b)).
   - exact Same.
 Qed.
@@ -146,7 +146,7 @@ Qed.
     окружения; равенство функций и выбор прообразов не используются. *)
 Lemma hm_root_formal_parameter_identity :
     forall B (env : environment B) (t : term (option B)),
-    (forall w, instantiate (extend_environment w env) t = w) ->
+    (forall w, apply_bound_env (extend_environment w env) t = w) ->
     t = BVar None.
 Proof.
   intros B env t All.
@@ -166,9 +166,9 @@ Qed.
     [BVar None] справа. Это утверждение не требует сюръективности решения. *)
 Lemma hm_root_formal_parameter_pair :
     forall B (env : environment B) (t : term (option B)) fixed,
-    (forall w, instantiate (extend_environment w env) t = Con fixed w) ->
+    (forall w, apply_bound_env (extend_environment w env) t = Con fixed w) ->
     exists left, t = Con left (BVar None) /\
-      forall w, instantiate (extend_environment w env) left = fixed.
+      forall w, apply_bound_env (extend_environment w env) left = fixed.
 Proof.
   intros B env t fixed All.
   destruct t as [x|x|[b|]|c|left right]; simpl in *.
@@ -179,7 +179,7 @@ Proof.
   - specialize (All (Cst 0)). discriminate.
   - specialize (All (Cst 0)). discriminate.
   - assert (Right : forall w,
-      instantiate (extend_environment w env) right = w).
+      apply_bound_env (extend_environment w env) right = w).
     { intro w. specialize (All w). simpl in All.
       injection All as _ Right. exact Right. }
     apply hm_root_formal_parameter_identity in Right. subst right.
@@ -194,8 +194,8 @@ Qed.
     различные константы. *)
 Lemma hm_root_formal_constant_support :
     forall B (t : term (option B)) (env : environment B),
-    (forall a b, instantiate (extend_environment a env) t =
-      instantiate (extend_environment b env) t) ->
+    (forall a b, apply_bound_env (extend_environment a env) t =
+      apply_bound_env (extend_environment b env) t) ->
     ~ In None (term_binder_support t).
 Proof.
   intros B t. induction t as [x|x|[x|]|c|left IHl right IHr];
@@ -219,19 +219,19 @@ Qed.
 
 (** Независимая от формального параметра часть после произвольной
     подстановки остаётся независимой; зависимость от значений старого
-    окружения при этом преобразуется обычным одновременным [instance]. *)
+    окружения при этом преобразуется обычным одновременным [subst_logical]. *)
 Lemma hm_root_formal_constant_solution :
     forall B (t : term (option B)) (env : environment B) fixed delta,
-    (forall w, instantiate (extend_environment w env) t = fixed) ->
-    forall w, instantiate
+    (forall w, apply_bound_env (extend_environment w env) t = fixed) ->
+    forall w, apply_bound_env
       (extend_environment w (solution_environment delta env))
-      (solution_term delta t) = instance delta fixed.
+      (solution_term delta t) = subst_logical delta fixed.
 Proof.
   intros B t env fixed delta Constant w.
   assert (NoParameter : ~ In None (term_binder_support t)).
   { eapply hm_root_formal_constant_support. intros a b.
     now rewrite (Constant a), (Constant b). }
-  rewrite <- (Constant (Cst 0)), <- instantiate_solution_term.
+  rewrite <- (Constant (Cst 0)), <- apply_bound_env_solution_term.
   apply instantiate_binder_support_agree. intros [x|] Member; simpl.
   - reflexivity.
   - exfalso. apply NoParameter.
@@ -242,10 +242,10 @@ Qed.
     параметр буквально; преобразуется только её фиксированная часть. *)
 Theorem hm_root_formal_pair_solution :
     forall B (env : environment B) (t : term (option B)) fixed delta,
-    (forall w, instantiate (extend_environment w env) t = Con fixed w) ->
-    forall w, instantiate
+    (forall w, apply_bound_env (extend_environment w env) t = Con fixed w) ->
+    forall w, apply_bound_env
       (extend_environment w (solution_environment delta env))
-      (solution_term delta t) = Con (instance delta fixed) w.
+      (solution_term delta t) = Con (subst_logical delta fixed) w.
 Proof.
   intros B env t fixed delta All.
   destruct (hm_root_formal_parameter_pair B env t fixed All)
@@ -259,12 +259,12 @@ Qed.
     находится ровно в третьем поле, а первые два поля от него не зависят. *)
 Lemma hm_root_formal_parameter_triple :
     forall B (env : environment B) (t : term (option B)) first second,
-    (forall w, instantiate (extend_environment w env) t =
+    (forall w, apply_bound_env (extend_environment w env) t =
       Con first (Con second w)) ->
     exists left middle,
       t = Con left (Con middle (BVar None)) /\
-      (forall w, instantiate (extend_environment w env) left = first) /\
-      (forall w, instantiate (extend_environment w env) middle = second).
+      (forall w, apply_bound_env (extend_environment w env) left = first) /\
+      (forall w, apply_bound_env (extend_environment w env) middle = second).
 Proof.
   intros B env t first second All.
   destruct t as [x|x|[b|]|c|left right]; simpl in *.
@@ -275,7 +275,7 @@ Proof.
   - specialize (All (Cst 0)). discriminate.
   - specialize (All (Cst 0)). discriminate.
   - assert (Right : forall w,
-      instantiate (extend_environment w env) right = Con second w).
+      apply_bound_env (extend_environment w env) right = Con second w).
     { intro w. specialize (All w). simpl in All.
       injection All as _ Right. exact Right. }
     destruct (hm_root_formal_parameter_pair B env right second Right)
@@ -289,12 +289,12 @@ Qed.
     подстановкой без требования прообраза для этого поля. *)
 Theorem hm_root_formal_triple_solution :
     forall B (env : environment B) (t : term (option B)) first second delta,
-    (forall w, instantiate (extend_environment w env) t =
+    (forall w, apply_bound_env (extend_environment w env) t =
       Con first (Con second w)) ->
-    forall w, instantiate
+    forall w, apply_bound_env
       (extend_environment w (solution_environment delta env))
       (solution_term delta t) =
-      Con (instance delta first) (Con (instance delta second) w).
+      Con (subst_logical delta first) (Con (subst_logical delta second) w).
 Proof.
   intros B env t first second delta All.
   destruct (hm_root_formal_parameter_triple B env t first second All)
@@ -313,14 +313,14 @@ Theorem hm_root_formal_law_terms_solution :
     forall B (env : environment B) (head query : term (option B))
       key value names delta,
     hm_ground_expression value ->
-    (forall w, instantiate (extend_environment w env) head =
+    (forall w, apply_bound_env (extend_environment w env) head =
       Con (EVar key) w) ->
-    (forall w, instantiate (extend_environment w env) query =
+    (forall w, apply_bound_env (extend_environment w env) query =
       args3 value (hm_names names) w) ->
     forall w,
-      instantiate (extend_environment w (solution_environment delta env))
+      apply_bound_env (extend_environment w (solution_environment delta env))
         (solution_term delta head) = Con (EVar key) w /\
-      instantiate (extend_environment w (solution_environment delta env))
+      apply_bound_env (extend_environment w (solution_environment delta env))
         (solution_term delta query) = args3 value (hm_names names) w.
 Proof.
   intros B env head query key value names delta Ground Head Query w.
@@ -351,11 +351,11 @@ Proof.
   intros B env head query key value names delta Law.
   cbn [HMConstraintsExtraction.hm_lexical_law_at] in Law |- *.
   destruct Law as [Ground All]. split; [exact Ground|].
-  assert (Head : forall w, instantiate (extend_environment w env) head =
+  assert (Head : forall w, apply_bound_env (extend_environment w env) head =
     Con (EVar key) w).
   { intro w. specialize (All w).
     cbn [hm_lexical_law_instance hm_lexical_law_query] in All. tauto. }
-  assert (Query : forall w, instantiate (extend_environment w env) query =
+  assert (Query : forall w, apply_bound_env (extend_environment w env) query =
     args3 value (hm_names names) w).
   { intro w. specialize (All w).
     cbn [hm_lexical_law_instance hm_lexical_law_query] in All. tauto. }
@@ -428,9 +428,9 @@ Proof.
   cbn [hm_lexical_law_instance hm_lexical_law_query] in All |- *.
   destruct All as [[Pred Q] [Binding H]].
   split; [split; [exact Pred|]|split; [exact Binding|]].
-  - rewrite <- Q. apply instantiate_environment_pointwise.
+  - rewrite <- Q. apply apply_bound_env_pointwise.
     intros [b|]; simpl; auto.
-  - rewrite <- H. apply instantiate_environment_pointwise.
+  - rewrite <- H. apply apply_bound_env_pointwise.
     intros [b|]; simpl; auto.
 Qed.
 
@@ -461,7 +461,7 @@ Proof.
     cbn [hm_lexical_fact_tree] in Shape |- *; try contradiction.
   - destruct Shape as [Pred [typ Head]]. split; [exact Pred|].
     exists typ. rewrite <- Head.
-    symmetry. now apply instantiate_environment_pointwise.
+    symmetry. now apply apply_bound_env_pointwise.
   - intro w. eapply IHc; [|apply Shape].
     intros [b|]; simpl; auto.
   - destruct Shape as [L R]. split; [eapply IHc1|eapply IHc2]; eauto.
@@ -507,7 +507,7 @@ Proof.
     cbn [hm_lexical_fact_tree marked_solution_clause] in Shape |- *;
     try contradiction.
   - destruct Shape as [Pred [typ Head]]. split; [exact Pred|].
-    exists (instance delta typ). rewrite instantiate_solution_term, Head.
+    exists (subst_logical delta typ). rewrite apply_bound_env_solution_term, Head.
     reflexivity.
   - intro witness.
     set (support := hm_fact_closure_support (MDForall c) env).
@@ -586,8 +586,8 @@ Proof.
   simpl in *. subst d.
   cbn [marked_solution_closure marked_solution_clause hm_lexical_fact_tree].
   split; [reflexivity|].
-  exists (instance delta (instance model typ)).
-  rewrite instantiate_solution_term, Head. reflexivity.
+  exists (subst_logical delta (subst_logical model typ)).
+  rewrite apply_bound_env_solution_term, Head. reflexivity.
 Qed.
 
 (** Факт, возникший из мономорфного кадра, переносится на позиционное
@@ -719,7 +719,7 @@ Theorem hm_root_cost_reconstruction :
         (target_local ++ marked_solution_context pi
           (marked_translate_context hm_context))) ->
     proof_term target_bound level (hm_names names) ->
-    proof_term target_bound level (instance pi typ) ->
+    proof_term target_bound level (subst_logical pi typ) ->
     (forall x, In x (hm_layout_slots out) ->
       proof_term target_bound (snd x) (pi x)) ->
     ranked_uniform height rank source_bound level
@@ -732,7 +732,7 @@ Theorem hm_root_cost_reconstruction :
         (target_local ++ marked_solution_context pi
           (marked_translate_context hm_context))
         Empty_set closed_environment
-        (MGAtom hm_typeof (args3 value (hm_names names) (instance pi typ))).
+        (MGAtom hm_typeof (args3 value (hm_names names) (subst_logical pi typ))).
 Proof.
   intros rho pi names frames source_local target_local value typ start level
     out source_type height rank source_bound target_bound Scoped Stack Lexical

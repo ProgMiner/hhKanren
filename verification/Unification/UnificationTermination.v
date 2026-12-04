@@ -48,7 +48,7 @@ Fixpoint normalized_work_size (sigma : variable -> runtime_term)
   match work with
   | [] => 0
   | (a, b) :: rest =>
-      term_size (instance sigma a) + term_size (instance sigma b) +
+      term_size (subst_logical sigma a) + term_size (subst_logical sigma b) +
         normalized_work_size sigma rest
   end.
 
@@ -58,7 +58,7 @@ Lemma normalized_work_drop : forall sigma a b todo,
     normalized_work_size sigma todo <
     normalized_work_size sigma ((a, b) :: todo).
 Proof.
-  intros; simpl; pose proof (term_size_positive (instance sigma a)); lia.
+  intros; simpl; pose proof (term_size_positive (subst_logical sigma a)); lia.
 Qed.
 
 (** Разложение двух пар уменьшает размер, удаляя два внешних конструктора;
@@ -151,7 +151,7 @@ Qed.
     отменяем переименование леммой [alias_origin_rename]. *)
 Lemma alias_origin_occurs : forall t old fresh v,
     old <> fresh -> ~ occurs fresh t ->
-    occurs v (instance (instance_single old (LVar fresh)) t) ->
+    occurs v (subst_logical (instance_single old (LVar fresh)) t) ->
     occurs (alias_origin old fresh v) t.
 Proof.
   intros t old fresh v Ne Fresh O.
@@ -164,8 +164,8 @@ Qed.
     если новое имя отсутствовало; восстанавливаем оба исходных вхождения. *)
 Lemma alias_origin_injective_on_renamed : forall t old fresh a b,
     old <> fresh -> ~ occurs fresh t ->
-    occurs a (instance (instance_single old (LVar fresh)) t) ->
-    occurs b (instance (instance_single old (LVar fresh)) t) ->
+    occurs a (subst_logical (instance_single old (LVar fresh)) t) ->
+    occurs b (subst_logical (instance_single old (LVar fresh)) t) ->
     alias_origin old fresh a = alias_origin old fresh b -> a = b.
 Proof.
   intros t old fresh a b Ne Fresh A B E.
@@ -181,7 +181,7 @@ Qed.
 Lemma alias_origin_roots_incl : forall t old fresh,
     old <> fresh -> ~ occurs fresh t ->
     incl (map (alias_origin old fresh)
-      (term_roots (instance (instance_single old (LVar fresh)) t)))
+      (term_roots (subst_logical (instance_single old (LVar fresh)) t)))
       (term_roots t).
 Proof.
   intros t old fresh Ne Fresh v InMap.
@@ -195,10 +195,10 @@ Qed.
 Lemma alias_origin_roots_nodup : forall t old fresh,
     old <> fresh -> ~ occurs fresh t ->
     NoDup (map (alias_origin old fresh)
-      (term_roots (instance (instance_single old (LVar fresh)) t))).
+      (term_roots (subst_logical (instance_single old (LVar fresh)) t))).
 Proof.
   intros t old fresh Ne Fresh.
-  set (xs := term_roots (instance (instance_single old (LVar fresh)) t)).
+  set (xs := term_roots (subst_logical (instance_single old (LVar fresh)) t)).
   assert (ND : NoDup xs) by (unfold xs; apply term_roots_nodup).
   assert (Inj : forall a b, In a xs -> In b xs ->
       alias_origin old fresh a = alias_origin old fresh b -> a = b).
@@ -224,7 +224,7 @@ Inductive alias_trace : list (variable * variable) ->
 | Alias_trace_nil : forall t, alias_trace [] t t
 | Alias_trace_cons : forall old fresh steps t result,
     old <> fresh -> ~ occurs fresh t ->
-    alias_trace steps (instance (instance_single old (LVar fresh)) t) result ->
+    alias_trace steps (subst_logical (instance_single old (LVar fresh)) t) result ->
     alias_trace ((old, fresh) :: steps) t result.
 
 (** Происхождение конечного имени вычисляется в обратном порядке действий:
@@ -331,8 +331,8 @@ Proof.
   induction Trace; intros a b E; subst.
   - exists a, b; repeat split; constructor.
   - simpl in IHTrace.
-    destruct (IHTrace (instance (instance_single old (LVar fresh)) a)
-      (instance (instance_single old (LVar fresh)) b) eq_refl)
+    destruct (IHTrace (subst_logical (instance_single old (LVar fresh)) a)
+      (subst_logical (instance_single old (LVar fresh)) b) eq_refl)
       as (a' & b' & -> & A & B).
     exists a', b'; repeat split;
       eapply Alias_trace_cons; eauto;
@@ -546,7 +546,7 @@ Fixpoint apply_aliases (steps : list (variable * variable))
   match steps with
   | [] => t
   | (old, fresh) :: rest =>
-      apply_aliases rest (instance (instance_single old (LVar fresh)) t)
+      apply_aliases rest (subst_logical (instance_single old (LVar fresh)) t)
   end.
 
 (** История хранилища переводит любую старую нормальную форму в её образ под
@@ -1168,14 +1168,14 @@ Proof.
   subst work work' s'.
   set (sigma := normal_substitution (store s) SN).
   assert (NA : normal (store s) a
-      (instance sigma (Con a1 a2))).
+      (subst_logical sigma (Con a1 a2))).
   { eapply normal_prepend_walk; [exact WA|].
     rewrite (instance_normal_substitution (store s) sigma
       (normal_substitution_correct (store s) SN) _ _
       (normal_form_correct (store s) SN _));
       apply normal_form_correct. }
   assert (NB : normal (store s) b
-      (instance sigma (Con b1 b2))).
+      (subst_logical sigma (Con b1 b2))).
   { eapply normal_prepend_walk; [exact WB|].
     rewrite (instance_normal_substitution (store s) sigma
       (normal_substitution_correct (store s) SN) _ _
@@ -1192,26 +1192,26 @@ Proof.
   destruct (normal_con_inv _ _ _ _ Q1) as (bb1 & q2 & EQ1 & B1 & Q2).
   destruct (normal_con_inv _ _ _ _ Q2) as (aa2 & q3 & EQ2 & A2 & Q3).
   destruct (normal_con_inv _ _ _ _ Q3) as (bb2 & r' & EQ3 & B2 & R').
-  assert (EA : aa = instance sigma (Con a1 a2))
+  assert (EA : aa = subst_logical sigma (Con a1 a2))
     by (eapply normal_deterministic; eauto).
-  assert (EB : bb = instance sigma (Con b1 b2))
+  assert (EB : bb = subst_logical sigma (Con b1 b2))
     by (eapply normal_deterministic; eauto).
-  assert (E1 : aa1 = instance sigma a1).
+  assert (E1 : aa1 = subst_logical sigma a1).
   { eapply normal_deterministic; [exact A1|].
     rewrite (instance_normal_substitution (store s) sigma
       (normal_substitution_correct (store s) SN) _ _
       (normal_form_correct (store s) SN _)); apply normal_form_correct. }
-  assert (E2 : aa2 = instance sigma a2).
+  assert (E2 : aa2 = subst_logical sigma a2).
   { eapply normal_deterministic; [exact A2|].
     rewrite (instance_normal_substitution (store s) sigma
       (normal_substitution_correct (store s) SN) _ _
       (normal_form_correct (store s) SN _)); apply normal_form_correct. }
-  assert (E3 : bb1 = instance sigma b1).
+  assert (E3 : bb1 = subst_logical sigma b1).
   { eapply normal_deterministic; [exact B1|].
     rewrite (instance_normal_substitution (store s) sigma
       (normal_substitution_correct (store s) SN) _ _
       (normal_form_correct (store s) SN _)); apply normal_form_correct. }
-  assert (E4 : bb2 = instance sigma b2).
+  assert (E4 : bb2 = subst_logical sigma b2).
   { eapply normal_deterministic; [exact B2|].
     rewrite (instance_normal_substitution (store s) sigma
       (normal_substitution_correct (store s) SN) _ _
@@ -1220,11 +1220,11 @@ Proof.
   subst q q1 q2 q3 aa bb aa1 aa2 bb1 bb2 r'.
   simpl in EO.
   assert (I : forall x,
-    In x (term_roots (Con (instance sigma a1)
-      (Con (instance sigma b1) (Con (instance sigma a2)
-        (Con (instance sigma b2) r))))) <->
-    In x (term_roots (Con (Con (instance sigma a1) (instance sigma a2))
-      (Con (Con (instance sigma b1) (instance sigma b2)) r)))).
+    In x (term_roots (Con (subst_logical sigma a1)
+      (Con (subst_logical sigma b1) (Con (subst_logical sigma a2)
+        (Con (subst_logical sigma b2) r))))) <->
+    In x (term_roots (Con (Con (subst_logical sigma a1) (subst_logical sigma a2))
+      (Con (Con (subst_logical sigma b1) (subst_logical sigma b2)) r)))).
   { intro x; unfold term_roots; rewrite !nodup_In; simpl.
     repeat rewrite in_app_iff; tauto. }
   pose proof (NoDup_incl_length (term_roots_nodup _)
@@ -1233,11 +1233,11 @@ Proof.
     (fun x H => proj2 (I x) H)) as GE.
   unfold unification_task_lt, unification_task_measure; simpl in *.
   rewrite EO, EN. assert (Roots :
-    length (term_roots (Con (instance sigma a1)
-      (Con (instance sigma b1) (Con (instance sigma a2)
-        (Con (instance sigma b2) r))))) =
-    length (term_roots (Con (Con (instance sigma a1) (instance sigma a2))
-      (Con (Con (instance sigma b1) (instance sigma b2)) r)))) by lia.
+    length (term_roots (Con (subst_logical sigma a1)
+      (Con (subst_logical sigma b1) (Con (subst_logical sigma a2)
+        (Con (subst_logical sigma b2) r))))) =
+    length (term_roots (Con (Con (subst_logical sigma a1) (subst_logical sigma a2))
+      (Con (Con (subst_logical sigma b1) (subst_logical sigma b2)) r)))) by lia.
   rewrite Roots, (normalized_work_size_independent _ SN' SN).
   rewrite (normal_substitution_instance_independent _ SN' SN a1),
     (normal_substitution_instance_independent _ SN' SN a2),

@@ -22,11 +22,11 @@ Definition leaf_progress {B} d (env : environment B) level (g : goal B) s
 Proof.
   destruct W as [[FS [SN SS]] [D [E G]]].
   destruct g; simpl in G.
-  - exists Tick, (Running (Select d d level n (instantiate env t) s)).
+  - exists Tick, (Running (Select d d level n (apply_bound_env env t) s)).
     now constructor.
   - destruct G as [A G2].
-    set (a := instantiate env t).
-    set (b := instantiate env t0).
+    set (a := apply_bound_env env t).
+    set (b := apply_bound_env env t0).
     assert (Bound : equations_below (next_id s) [(a, b)]).
     { constructor; [simpl; split|constructor].
       - exact (proj1 (instantiate_wf t env (next_id s) level a A E eq_refl)).
@@ -56,7 +56,7 @@ Proof.
   destruct clause; simpl in C.
   - destruct (Nat.eq_dec n p) as [Eq|Ne].
     2: { exists Tick, Stop. now apply Step_back_atom_other. }
-    subst n. set (h := instantiate env t).
+    subst n. set (h := apply_bound_env env t).
     assert (Bound : equations_below (next_id s) [(h, target)]).
     { constructor; [simpl; split|constructor].
       - exact (proj1 (instantiate_wf t env (next_id s) level h C E eq_refl)).
@@ -66,7 +66,7 @@ Proof.
     + exists Tick, Stop. eapply Step_back_atom_failure; eauto.
   - destruct C as [G C]. destruct (Nat.eq_dec n p) as [Eq|Ne].
     2: { exists Tick, Stop. now apply Step_back_implies_other. }
-    subst n. set (h := instantiate env t).
+    subst n. set (h := apply_bound_env env t).
     assert (Bound : equations_below (next_id s) [(h, target)]).
     { constructor; [simpl; split|constructor].
       - exact (proj1 (instantiate_wf t env (next_id s) level h C E eq_refl)).

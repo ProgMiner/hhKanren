@@ -26,36 +26,36 @@ Module PI := PureSearchInvariants.
 
 (** ** Подстановка окружения и синтаксическое равенство из унификации
 
-    Ядро моста: правила [uniform] читают терм как [instantiate e t], где
+    Ядро моста: правила [uniform] читают терм как [apply_bound_env e t], где
     [e] — решённое окружение, а [t] — уже решённый терм
-    ([solution_term rho _]); LTS же хранит [instantiate env t] и применяет
+    ([solution_term rho _]); LTS же хранит [apply_bound_env env t] и применяет
     подстановку ответа [rho]. Точная связь между этими записями —
-    [instantiate_solution_term] из [Terms]:
+    [apply_bound_env_solution_term] из [Terms]:
 
-      [instantiate (solution_environment rho env) (solution_term rho t)
-         = instance rho (instantiate env t)].
+      [apply_bound_env (solution_environment rho env) (solution_term rho t)
+         = subst_logical rho (apply_bound_env env t)].
 
     Именно она превращает равенство, полученное унификацией, в
     синтаксическое равенство термов, которого требуют [U_eq], [UB_fact],
     [UB_rule]. *)
 
 (** Следствие для пары термов: равенство образов под [rho] даёт
-    синтаксическое равенство решённых [instantiate]-образов. *)
+    синтаксическое равенство решённых [apply_bound_env]-образов. *)
 Corollary instantiate_solution_term_eq : forall B
     (env : environment B) (rho : variable -> runtime_term) (a b : term B),
-  instance rho (instantiate env a) = instance rho (instantiate env b) ->
-  instantiate (solution_environment rho env) (solution_term rho a) =
-  instantiate (solution_environment rho env) (solution_term rho b).
+  subst_logical rho (apply_bound_env env a) = subst_logical rho (apply_bound_env env b) ->
+  apply_bound_env (solution_environment rho env) (solution_term rho a) =
+  apply_bound_env (solution_environment rho env) (solution_term rho b).
 Proof.
   intros B env rho a b E.
-  rewrite (Terms.instantiate_solution_term B env rho a),
-    (Terms.instantiate_solution_term B env rho b). exact E.
+  rewrite (Terms.apply_bound_env_solution_term B env rho a),
+    (Terms.apply_bound_env_solution_term B env rho b). exact E.
 Qed.
 
 (** Одноэлементный список уравнений: модель даёт равенство образов. *)
 Lemma equations_model_single : forall (rho : variable -> runtime_term)
     (a b : runtime_term),
-  equations_model rho [(a, b)] -> instance rho a = instance rho b.
+  equations_model rho [(a, b)] -> subst_logical rho a = subst_logical rho b.
 Proof. intros rho a b H; exact (Forall_inv H). Qed.
 
 (** Успешная унификация уравнения даёт синтаксическое равенство его сторон в
@@ -64,7 +64,7 @@ Theorem unify_equation_equality : forall (a b : runtime_term)
     (s out : state) (rho : variable -> runtime_term),
   unify [(a, b)] s (Some out) ->
   store_model rho (store out) ->
-  instance rho a = instance rho b.
+  subst_logical rho a = subst_logical rho b.
 Proof.
   intros a b s out rho U M.
   exact (equations_model_single rho a b
@@ -72,37 +72,37 @@ Proof.
 Qed.
 
 (** При канонической нормальной подстановке ответа посылка [U_eq] выполнена:
-    решённые [instantiate]-образы обоих термов совпадают буквально. *)
+    решённые [apply_bound_env]-образы обоих термов совпадают буквально. *)
 Theorem unify_canonical_instantiate_eq : forall B (env : environment B)
     (a b : term B) (s out : state)
     (S : store_normalizes (store out)),
-  unify [(instantiate env a, instantiate env b)] s (Some out) ->
-  instantiate (solution_environment (normal_substitution (store out) S) env)
+  unify [(apply_bound_env env a, apply_bound_env env b)] s (Some out) ->
+  apply_bound_env (solution_environment (normal_substitution (store out) S) env)
     (solution_term (normal_substitution (store out) S) a) =
-  instantiate (solution_environment (normal_substitution (store out) S) env)
+  apply_bound_env (solution_environment (normal_substitution (store out) S) env)
     (solution_term (normal_substitution (store out) S) b).
 Proof.
   intros B env a b s out S U.
   apply instantiate_solution_term_eq.
-  exact (unify_equation_equality (instantiate env a) (instantiate env b) s out
+  exact (unify_equation_equality (apply_bound_env env a) (apply_bound_env env b) s out
     (normal_substitution (store out) S) U
     (normal_substitution_is_model (store out) S)).
 Qed.
 
 (** То же для головы правила и цели обратного вывода: посылка [UB_fact] и
-    [UB_rule] ([instantiate e head = target]). *)
+    [UB_rule] ([apply_bound_env e head = target]). *)
 Theorem unify_canonical_head_eq : forall B (env : environment B)
     (head : term B) (target : runtime_term) (s out : state)
     (S : store_normalizes (store out)),
-  unify [(instantiate env head, target)] s (Some out) ->
-  instantiate (solution_environment (normal_substitution (store out) S) env)
+  unify [(apply_bound_env env head, target)] s (Some out) ->
+  apply_bound_env (solution_environment (normal_substitution (store out) S) env)
     (solution_term (normal_substitution (store out) S) head) =
-  instance (normal_substitution (store out) S) target.
+  subst_logical (normal_substitution (store out) S) target.
 Proof.
   intros B env head target s out S U.
-  rewrite (Terms.instantiate_solution_term B env
+  rewrite (Terms.apply_bound_env_solution_term B env
     (normal_substitution (store out) S) head).
-  exact (unify_equation_equality (instantiate env head) target s out
+  exact (unify_equation_equality (apply_bound_env env head) target s out
     (normal_substitution (store out) S) U
     (normal_substitution_is_model (store out) S)).
 Qed.
@@ -124,11 +124,11 @@ Qed.
 (** ** Равенство, отвечающее успешной унификации *)
 
 (** Успешное равенство: вывод [U_eq], посылка — синтаксическое равенство
-    решённых [instantiate]-образов из унификации. *)
+    решённых [apply_bound_env]-образов из унификации. *)
 Theorem leaf_eq_uniform : forall B (d : PF.context) (env : environment B)
     (level : nat) (a b : term B) (s out : state)
     (S : store_normalizes (store out)),
-  unify [(instantiate env a, instantiate env b)] s (Some out) ->
+  unify [(apply_bound_env env a, apply_bound_env env b)] s (Some out) ->
   uniform (next_id out) level
     (solution_context (normal_substitution (store out) S) d)
     B (solution_environment (normal_substitution (store out) S) env)
@@ -241,7 +241,7 @@ Lemma rho_term_wf : forall (out : state) (S : store_normalizes (store out))
   fresh_state out -> scoped_store (store out) ->
   Terms.proof_term n level t ->
   Terms.proof_term (Nat.max n (next_id out)) level
-    (instance (normal_substitution (store out) S) t).
+    (subst_logical (normal_substitution (store out) S) t).
 Proof.
   intros out S n level t FS SS W.
   induction t as [x|x|z|c|a IHa b IHb]; simpl in W |- *.

@@ -44,7 +44,7 @@ Notation "'open_context_ground_on' xs rho" :=
 (** Если образ терма жёсткий, образ каждого его логического листа также
     жёсткий. Жёсткие термы здесь могут содержать eigen-имена. *)
 Lemma open_context_ground_image_support : forall t rho,
-    term_logical_support (instance rho t) = [] ->
+    term_logical_support (subst_logical rho t) = [] ->
     forall x, In x (term_logical_support t) ->
     term_logical_support (rho x) = [].
 Proof.
@@ -62,8 +62,8 @@ Qed.
 (** Заполнение только логических листьев среды достаточно для получения
     выбранного жёсткого экземпляра, остальные имена не меняются. *)
 Lemma open_context_ground_on_term : forall t rho,
-    instance (open_context_ground_on (term_logical_support t) rho) t =
-    instance rho t.
+    subst_logical (open_context_ground_on (term_logical_support t) rho) t =
+    subst_logical rho t.
 Proof.
   intros t rho. apply hm_fact_instance_support. intros x Member.
   unfold hm_cover_parallel.
@@ -93,7 +93,7 @@ Theorem open_context_quantified_ground_captured :
     forall B (env : environment B) q a d vs matching ctx theta holes rho,
     (forall x, In x holes -> term_logical_support (rho x) = []) ->
     incl holes (hm_cover_captured theta env a d vs) ->
-    let theta' := fun x => instance (open_context_ground_on holes rho)
+    let theta' := fun x => subst_logical (open_context_ground_on holes rho)
       (theta x) in
     hm_cover_quantified theta' matching env q a d vs ctx =
     hm_cover_quantified theta matching env q a d vs ctx.
@@ -130,8 +130,8 @@ Lemma open_context_prepared_let_environment_captured :
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
       Some (vs, a', d', matching) ->
     ~ In (old, level) (term_logical_support
-      (instance theta (instantiate env v3))) ->
-    incl (term_logical_support (instance theta (instantiate env v3)))
+      (subst_logical theta (apply_bound_env env v3))) ->
+    incl (term_logical_support (subst_logical theta (apply_bound_env env v3)))
       (hm_cover_captured theta env a' d' vs).
 Proof.
   intros B env old level alpha vs a' d' matching theta Prepare Fresh.
@@ -156,11 +156,11 @@ Theorem open_context_prepared_let_ground_names_quantified :
     RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
       Some (vs, a', d', matching) ->
-    let ns := instance theta (instantiate env v3) in
+    let ns := subst_logical theta (apply_bound_env env v3) in
     ~ In (old, level) (term_logical_support ns) ->
-    instance rho ns = hm_names keys ->
+    subst_logical rho ns = hm_names keys ->
     let ground := open_context_ground_on (term_logical_support ns) rho in
-    let theta' := fun x => instance ground (theta x) in
+    let theta' := fun x => subst_logical ground (theta x) in
     hm_cover_quantified theta' (fun x => Store.StoreImpl.lookup x matching)
       env (@hm_cover_let_query B) a' d' vs ctx =
     hm_cover_quantified theta (fun x => Store.StoreImpl.lookup x matching)
@@ -261,11 +261,11 @@ Theorem open_context_prepared_let_ground_names_derived :
       Some (vs, a', d', matching) ->
     (forall v, In v vs -> Store.StoreImpl.lookup v matching =
       Some (LVar slot)) ->
-    let ns := instance theta (instantiate env v3) in
+    let ns := subst_logical theta (apply_bound_env env v3) in
     ~ In (old, level) (term_logical_support ns) ->
-    instance rho ns = hm_names keys ->
+    subst_logical rho ns = hm_names keys ->
     let ground := open_context_ground_on (term_logical_support ns) rho in
-    let theta' := fun x => instance ground (theta x) in
+    let theta' := fun x => subst_logical ground (theta x) in
     let derive theta := SG.symbolic_derived theta
       (fun x => Store.StoreImpl.lookup x matching)
       env (@hm_cover_let_query B) a' d' vs ctx in
@@ -282,11 +282,11 @@ Proof.
     with (old := old) (level := level) (alpha := alpha) (slot := slot)
     by assumption.
   cbn zeta in Same. rewrite Same.
-  set (ns := instance theta (instantiate env v3)).
+  set (ns := subst_logical theta (apply_bound_env env v3)).
   set (ground := open_context_ground_on (term_logical_support ns) rho).
   assert (TypeEq :
     @binding_fact (hm_cover_let_binders B) v1
-      (lift_runtime (instance ground (theta slot))) =
+      (lift_runtime (subst_logical ground (theta slot))) =
     RD.sigma_subst_clause ground (binding_fact v1 (lift_runtime (theta slot)))).
   { cbn [binding_fact v1 RD.sigma_subst_clause solution_term].
     now rewrite solution_term_lift_runtime. }
@@ -312,16 +312,16 @@ Qed.
 
 (** Подстановка не меняет терм без логических листьев. *)
 Local Lemma open_context_ground_fixed : forall t rho,
-    term_logical_support t = [] -> instance rho t = t.
+    term_logical_support t = [] -> subst_logical rho t = t.
 Proof.
-  intros t rho Ground. rewrite <- (instance_identity t) at 2.
+  intros t rho Ground. rewrite <- (subst_logical_identity t) at 2.
   apply hm_fact_instance_support. now rewrite Ground.
 Qed.
 
 (** Если подстановка фиксирует весь терм, она фиксирует каждый его
     логический лист. Это синтаксический факт о свободной алгебре термов. *)
 Local Lemma open_context_instance_fixed_leaf : forall t rho,
-    instance rho t = t ->
+    subst_logical rho t = t ->
     forall x, In x (term_logical_support t) -> rho x = LVar x.
 Proof.
   induction t as [y|y|[]|c|a IHa b IHb]; intros rho Fixed x Member;
@@ -333,11 +333,11 @@ Qed.
 (** В образе входного терма все идентификаторы образа каждого
     логического листа остаются видимыми. *)
 Local Lemma open_context_instance_leaf_below : forall t rho old,
-    ids_below old (instance rho t) ->
+    ids_below old (subst_logical rho t) ->
     forall x, In x (term_logical_support t) -> ids_below old (rho x).
 Proof.
   induction t as [y|y|[]|c|a IHa b IHb]; intros rho old Below x Member;
-    cbn [instance term_fold] in *; try contradiction.
+    cbn [subst_logical term_fold] in *; try contradiction.
   - destruct Member as [<-|[]]. exact Below.
   - apply ids_below_pair in Below as [A B].
     apply in_app_or in Member as [InA|InB]; eauto.
@@ -348,10 +348,10 @@ Qed.
 Local Lemma open_context_instance_below : forall t rho old,
     ids_below old t ->
     (forall x, fst x < old -> ids_below old (rho x)) ->
-    ids_below old (instance rho t).
+    ids_below old (subst_logical rho t).
 Proof.
   induction t as [x|x|[]|c|a IHa b IHb]; intros rho old Below Bound;
-    cbn [instance] in *; try exact Below.
+    cbn [subst_logical] in *; try exact Below.
   - apply Bound, Below. now left.
   - apply ids_below_pair in Below as [A B].
     apply ids_below_pair. split; eauto.
@@ -377,21 +377,21 @@ Theorem open_context_ground_canonical :
     symbolic_canonical_shape old theta ->
     guided_absorbs rho theta -> scoped_instance rho ->
     ids_below old ns -> ids_below old rigid ->
-    term_logical_support rigid = [] -> instance rho ns = rigid ->
-    let holes := term_logical_support (instance theta ns) in
+    term_logical_support rigid = [] -> subst_logical rho ns = rigid ->
+    let holes := term_logical_support (subst_logical theta ns) in
     let ground := open_context_ground_on holes rho in
-    let theta' := fun x => instance ground (theta x) in
+    let theta' := fun x => subst_logical ground (theta x) in
     symbolic_canonical_shape old theta' /\
     guided_absorbs theta' theta /\ guided_absorbs rho theta' /\
-    instance theta' ns = rigid.
+    subst_logical theta' ns = rigid.
 Proof.
   intros old theta rho ns rigid [Theta [Bound [Fresh Idem]]]
     Abs Scoped NsBelow RigidBelow Rigid Names. cbn zeta.
-  set (current := instance theta ns).
+  set (current := subst_logical theta ns).
   set (holes := term_logical_support current).
   set (ground := open_context_ground_on holes rho).
-  assert (Image : instance rho current = rigid).
-  { unfold current. rewrite instance_compose.
+  assert (Image : subst_logical rho current = rigid).
+  { unfold current. rewrite subst_logical_compose.
     rewrite (symbolic_runtime_instance_pointwise _ _ Abs). exact Names. }
   assert (Ground : forall x, In x holes -> term_logical_support (rho x) = []).
   { apply (open_context_ground_image_support current rho).
@@ -421,7 +421,7 @@ Proof.
         unfold ground, hm_cover_parallel.
         destruct (in_dec variable_eq_dec x holes) as [InX|NotX]; [|reflexivity].
         pose proof (HoleBelow x InX). lia.
-      * intros x. rewrite <- (instance_identity (instance ground (theta x)))
+      * intros x. rewrite <- (subst_logical_identity (subst_logical ground (theta x)))
           at 2.
         apply hm_fact_instance_support. intros y Member.
         rewrite symbolic_instance_support_flat_map in Member.
@@ -431,12 +431,12 @@ Proof.
         simpl. unfold ground, hm_cover_parallel, symbolic_identity.
         destruct (in_dec variable_eq_dec y holes); congruence.
   - split.
-    + intros x. rewrite <- instance_compose, Idem. reflexivity.
+    + intros x. rewrite <- subst_logical_compose, Idem. reflexivity.
     + split.
-      * intros x. rewrite instance_compose.
+      * intros x. rewrite subst_logical_compose.
         rewrite (symbolic_runtime_instance_pointwise _ _ GroundAbs).
         apply Abs.
-      * rewrite <- instance_compose. change (instance ground current = rigid).
+      * rewrite <- subst_logical_compose. change (subst_logical ground current = rigid).
         unfold ground, holes. now rewrite open_context_ground_on_term.
 Qed.
 
@@ -444,7 +444,7 @@ Qed.
 (** Равенство экземпляров одного терма отражает поточечное равенство
     подстановок на его логических листьях. *)
 Local Lemma open_context_instance_equal_leaf : forall t rho sigma,
-    instance rho t = instance sigma t ->
+    subst_logical rho t = subst_logical sigma t ->
     forall x, In x (term_logical_support t) -> rho x = sigma x.
 Proof.
   induction t as [y|y|[]|c|a IHa b IHb]; intros rho sigma Same x Member;
@@ -456,8 +456,8 @@ Qed.
 (** Две оценки, согласные на жёстком экземпляре среды, согласны на всех
     её дырках. Поэтому одна оценка поглощает жёсткое заполнение другой. *)
 Lemma open_context_ground_on_absorbed_by : forall t rho sigma,
-    term_logical_support (instance rho t) = [] ->
-    instance sigma t = instance rho t ->
+    term_logical_support (subst_logical rho t) = [] ->
+    subst_logical sigma t = subst_logical rho t ->
     guided_absorbs sigma
       (open_context_ground_on (term_logical_support t) rho).
 Proof.
@@ -476,15 +476,15 @@ Theorem open_context_ground_refinement :
     forall old ns rigid theta mu rho sigma,
     ids_below old ns ->
     RulePreparationSymbolicInterface.symbolic_factor old mu theta mu ->
-    instance rho (instance theta ns) = rigid ->
-    instance sigma (instance mu ns) = rigid ->
+    subst_logical rho (subst_logical theta ns) = rigid ->
+    subst_logical sigma (subst_logical mu ns) = rigid ->
     term_logical_support rigid = [] ->
     let ground_theta :=
-      open_context_ground_on (term_logical_support (instance theta ns)) rho in
+      open_context_ground_on (term_logical_support (subst_logical theta ns)) rho in
     let ground_mu :=
-      open_context_ground_on (term_logical_support (instance mu ns)) sigma in
-    let theta' := fun x => instance ground_theta (theta x) in
-    let mu' := fun x => instance ground_mu (mu x) in
+      open_context_ground_on (term_logical_support (subst_logical mu ns)) sigma in
+    let theta' := fun x => subst_logical ground_theta (theta x) in
+    let mu' := fun x => subst_logical ground_mu (mu x) in
     RulePreparationSymbolicInterface.symbolic_factor old mu' theta' mu' /\
     (forall p pi,
       RulePreparationSymbolicInterface.symbolic_factor p pi mu sigma ->
@@ -492,21 +492,21 @@ Theorem open_context_ground_refinement :
 Proof.
   intros old ns rigid theta mu rho sigma Below Refine ThetaRho MuSigma Rigid.
   cbn zeta.
-  set (g := open_context_ground_on (term_logical_support (instance theta ns))
+  set (g := open_context_ground_on (term_logical_support (subst_logical theta ns))
     rho).
-  set (h := open_context_ground_on (term_logical_support (instance mu ns))
+  set (h := open_context_ground_on (term_logical_support (subst_logical mu ns))
     sigma).
-  set (mu' := fun x => instance h (mu x)).
+  set (mu' := fun x => subst_logical h (mu x)).
   assert (Refine' : forall x, fst x < old ->
-    instance mu' (theta x) = mu' x).
-  { intros x X. unfold mu'. rewrite <- instance_compose, (Refine x X).
+    subst_logical mu' (theta x) = mu' x).
+  { intros x X. unfold mu'. rewrite <- subst_logical_compose, (Refine x X).
     reflexivity. }
-  assert (Same : instance mu' (instance theta ns) =
-    instance rho (instance theta ns)).
-  { rewrite (instance_compose mu' theta ns).
-    pose proof (instance_same_below old _ mu' ns Below Refine') as Match.
+  assert (Same : subst_logical mu' (subst_logical theta ns) =
+    subst_logical rho (subst_logical theta ns)).
+  { rewrite (subst_logical_compose mu' theta ns).
+    pose proof (subst_logical_same_below old _ mu' ns Below Refine') as Match.
     etransitivity; [exact Match|].
-    rewrite ThetaRho. unfold mu'. rewrite <- instance_compose.
+    rewrite ThetaRho. unfold mu'. rewrite <- subst_logical_compose.
     unfold h. now rewrite open_context_ground_on_term. }
   assert (AbsG : guided_absorbs mu' g).
   { apply open_context_ground_on_absorbed_by.
@@ -517,9 +517,9 @@ Proof.
     - now rewrite MuSigma.
     - reflexivity. }
   split.
-  - intros x X. rewrite instance_compose.
+  - intros x X. rewrite subst_logical_compose.
     rewrite (symbolic_runtime_instance_pointwise _ _ AbsG). now apply Refine'.
-  - intros p pi Factor x X. unfold mu'. rewrite instance_compose.
+  - intros p pi Factor x X. unfold mu'. rewrite subst_logical_compose.
     rewrite (symbolic_runtime_instance_pointwise _ _ AbsH). now apply Factor.
 Qed.
 
@@ -531,7 +531,7 @@ Local Lemma open_context_literal_prepare_payload :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha slot,
     environment_wf old level env ->
     symbolic_canonical_shape old alpha ->
-    instantiate env v0 = LVar slot -> alpha slot = LVar slot ->
+    apply_bound_env env v0 = LVar slot -> alpha slot = LVar slot ->
     RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
     Some ([(old, level)], typeof v5 v3 (LVar (old, level)),
@@ -544,28 +544,28 @@ Proof.
   destruct (hm_complete_literal_match_normal_forms B env old level alpha slot
     Fresh Slot Fixed) as [Pattern Target].
   destruct Canon as [Scoped [Below [Fixes Idem]]].
-  assert (ExprBound : ids_below old (instance alpha (instantiate env v5))).
+  assert (ExprBound : ids_below old (subst_logical alpha (apply_bound_env env v5))).
   { eapply symbolic_instance_ids_below_transfer; eauto.
-    cbn [instantiate v5]. exact (proj1 (Env _)). }
-  assert (NamesBound : ids_below old (instance alpha (instantiate env v3))).
+    cbn [apply_bound_env v5]. exact (proj1 (Env _)). }
+  assert (NamesBound : ids_below old (subst_logical alpha (apply_bound_env env v3))).
   { eapply symbolic_instance_ids_below_transfer; eauto.
-    cbn [instantiate v3]. exact (proj1 (Env _)). }
+    cbn [apply_bound_env v3]. exact (proj1 (Env _)). }
   pose proof (hm_matching_typeof_goal_fresh_parameter
-    (instance alpha (instantiate env v5)) (instance alpha (instantiate env v3))
+    (subst_logical alpha (apply_bound_env env v5)) (subst_logical alpha (apply_bound_env env v3))
     (LVar slot) (old, level)) as Match.
   assert (ExprFresh : ~ In (old, level)
-    (term_logical_support (instance alpha (instantiate env v5)))).
+    (term_logical_support (subst_logical alpha (apply_bound_env env v5)))).
   { eapply hm_matching_ids_fresh; [exact ExprBound|simpl; lia]. }
   assert (NamesFresh : ~ In (old, level)
-    (term_logical_support (instance alpha (instantiate env v3)))).
+    (term_logical_support (subst_logical alpha (apply_bound_env env v3)))).
   { eapply hm_matching_ids_fresh; [exact NamesBound|simpl; lia]. }
   specialize (Match ExprFresh NamesFresh).
   change (RuleMatchingSyntax.match_goal_full closed_environment RP.empty_binder_eq
     [(old, level)]
-    (typeof (instance alpha (instantiate env v5))
-      (instance alpha (instantiate env v3)) (LVar (old, level)))
-    (typeof (instance alpha (instantiate env v5))
-      (instance alpha (instantiate env v3)) (LVar slot))
+    (typeof (subst_logical alpha (apply_bound_env env v5))
+      (subst_logical alpha (apply_bound_env env v3)) (LVar (old, level)))
+    (typeof (subst_logical alpha (apply_bound_env env v5))
+      (subst_logical alpha (apply_bound_env env v3)) (LVar slot))
     Store.StoreImpl.empty =
     Some (Store.StoreImpl.set (old, level) (LVar slot) Store.StoreImpl.empty))
     in Match.
@@ -582,7 +582,7 @@ Theorem open_context_prepared_let_same_payload :
     environment_wf old level env ->
     symbolic_canonical_shape old alpha ->
     symbolic_canonical_shape old alpha' ->
-    instantiate env v0 = LVar slot ->
+    apply_bound_env env v0 = LVar slot ->
     alpha slot = LVar slot -> alpha' slot = LVar slot ->
     RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
@@ -616,10 +616,10 @@ Qed.
 Lemma open_context_ground_absorbs_compose :
     forall sigma delta ground,
     guided_absorbs sigma ground ->
-    guided_absorbs (fun x => instance delta (sigma x)) ground.
+    guided_absorbs (fun x => subst_logical delta (sigma x)) ground.
 Proof.
   intros sigma delta ground Abs x.
-  rewrite <- instance_compose, Abs. reflexivity.
+  rewrite <- subst_logical_compose, Abs. reflexivity.
 Qed.
 
 (** При покрывающем остатке вычисленная производная специализированного
@@ -633,12 +633,12 @@ Theorem open_context_prepared_let_ground_names_solved_derived :
       Some (vs, a', d', matching) ->
     (forall v, In v vs -> Store.StoreImpl.lookup v matching =
       Some (LVar slot)) ->
-    let ns := instance theta (instantiate env v3) in
+    let ns := subst_logical theta (apply_bound_env env v3) in
     ~ In (old, level) (term_logical_support ns) ->
-    instance sigma ns = hm_names keys ->
+    subst_logical sigma ns = hm_names keys ->
     let ground := open_context_ground_on (term_logical_support ns) sigma in
-    let theta' := fun x => instance ground (theta x) in
-    let beta := fun x => instance delta (sigma x) in
+    let theta' := fun x => subst_logical ground (theta x) in
+    let beta := fun x => subst_logical delta (sigma x) in
     let derive theta := SG.symbolic_derived theta
       (fun x => Store.StoreImpl.lookup x matching)
       env (@hm_cover_let_query B) a' d' vs ctx in
@@ -668,16 +668,16 @@ Qed.
 Local Lemma open_context_marked_context_compose : forall ctx rho sigma,
     marked_context_pointwise
       (marked_solution_context rho (marked_solution_context sigma ctx))
-      (marked_solution_context (fun x => instance rho (sigma x)) ctx).
+      (marked_solution_context (fun x => subst_logical rho (sigma x)) ctx).
 Proof.
   intros ctx rho sigma.
   assert (Closure : forall c,
     marked_closure_pointwise
       (marked_solution_closure rho (marked_solution_closure sigma c))
-      (marked_solution_closure (fun x => instance rho (sigma x)) c)).
+      (marked_solution_closure (fun x => subst_logical rho (sigma x)) c)).
   { intros [B body env]. unfold marked_solution_closure. cbn.
     rewrite (proj2 marked_solution_formulas_compose). constructor.
-    intros x. unfold solution_environment. apply instance_compose. }
+    intros x. unfold solution_environment. apply subst_logical_compose. }
   unfold marked_solution_context. rewrite map_map.
   split; intros c Member; apply in_map_iff in Member as [d [<- InD]].
   - eexists. split; [apply in_map; exact InD|apply Closure].
@@ -700,16 +700,16 @@ Theorem open_context_ground_ranked_transport :
     environment_wf n l solved_env ->
     goal_wf n l (erase_goal solved_goal) ->
     scoped_instance sigma -> ids_below n rigid ->
-    instance sigma (instance theta ns) = rigid ->
+    subst_logical sigma (subst_logical theta ns) = rigid ->
     let ground := open_context_ground_on
-      (term_logical_support (instance theta ns)) sigma in
-    let theta' := fun x => instance ground (theta x) in
+      (term_logical_support (subst_logical theta ns)) sigma in
+    let theta' := fun x => subst_logical ground (theta x) in
     ranked_uniform h r n l (marked_solution_context theta' ctx)
       B (solution_environment theta' env) (marked_solution_goal theta' goal).
 Proof.
   intros h r n l ctx B env goal theta sigma ns rigid. cbn beta zeta.
   intros Ranked Ctx Env Goal Scoped IDs Rigid.
-  set (cur := instance theta ns).
+  set (cur := subst_logical theta ns).
   set (ground := open_context_ground_on (term_logical_support cur) sigma).
   assert (ProofTerm : forall x, fst x < n -> snd x <= l ->
     proof_term n l (ground x)).
@@ -726,7 +726,7 @@ Proof.
   rewrite (proj1 marked_solution_formulas_compose) in Strong.
   eapply (proj1 ranked_uniform_pointwise_mutual);
     [exact Strong|apply open_context_marked_context_compose|].
-  intros b. unfold solution_environment. apply instance_compose.
+  intros b. unfold solution_environment. apply subst_logical_compose.
 Qed.
 
 
@@ -737,7 +737,7 @@ Lemma open_context_frame_avoids_term :
     guided_fresh_frame old count level mu ->
     ids_below old ns ->
     In x (symbolic_fresh old level count) ->
-    ~ In x (term_logical_support (instance mu ns)).
+    ~ In x (term_logical_support (subst_logical mu ns)).
 Proof.
   intros old count level mu ns x [_ Away] IDs Fresh Member.
   rewrite symbolic_instance_support_flat_map in Member.
@@ -754,17 +754,17 @@ Lemma open_context_ground_fresh_frame :
     forall old count level mu sigma ns rigid,
     guided_fresh_frame old count level mu ->
     ids_below old ns ->
-    instance sigma (instance mu ns) = rigid ->
+    subst_logical sigma (subst_logical mu ns) = rigid ->
     term_logical_support rigid = [] ->
-    let holes := term_logical_support (instance mu ns) in
+    let holes := term_logical_support (subst_logical mu ns) in
     let ground := open_context_ground_on holes sigma in
-    guided_fresh_frame old count level (fun x => instance ground (mu x)).
+    guided_fresh_frame old count level (fun x => subst_logical ground (mu x)).
 Proof.
   intros old count level mu sigma ns rigid Frame IDs Image Rigid.
   cbn beta zeta.
-  set (holes := term_logical_support (instance mu ns)).
+  set (holes := term_logical_support (subst_logical mu ns)).
   assert (Ground : forall x, In x holes -> term_logical_support (sigma x) = []).
-  { apply (open_context_ground_image_support (instance mu ns) sigma).
+  { apply (open_context_ground_image_support (subst_logical mu ns) sigma).
     now rewrite Image. }
   split.
   - intros x Fresh. rewrite ((proj1 Frame) x Fresh). simpl.

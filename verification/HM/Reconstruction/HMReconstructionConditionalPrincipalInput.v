@@ -32,13 +32,13 @@ Lemma hm_application_saved_head_absorption :
       alpha pi names value result,
     guided_absorbs pi alpha ->
     hm_ground_expression value ->
-    instance alpha (instantiate env arg) = args3 value (hm_names names) result ->
-    instance pi (instantiate env arg) =
-      args3 value (hm_names names) (instance pi result).
+    subst_logical alpha (apply_bound_env env arg) = args3 value (hm_names names) result ->
+    subst_logical pi (apply_bound_env env arg) =
+      args3 value (hm_names names) (subst_logical pi result).
 Proof.
   intros B env arg alpha pi names value result Abs Ground Saved.
-  rewrite <- (Terms.instance_absorbs_term pi alpha Abs (instantiate env arg)).
-  rewrite Saved. cbn [args3 instance].
+  rewrite <- (Terms.instance_absorbs_term pi alpha Abs (apply_bound_env env arg)).
+  rewrite Saved. cbn [args3 subst_logical].
   rewrite (hm_ground_expression_instance value Ground pi), hm_names_instance.
   reflexivity.
 Qed.
@@ -50,14 +50,14 @@ Lemma hm_application_open_query_head :
     forall B (env : environment B) (expr ns typ : term B)
       alpha pi names value,
     guided_absorbs pi alpha ->
-    instance alpha (instantiate env ns) = hm_names names ->
-    instance pi (instantiate env expr) = value ->
-    instance pi (instantiate env (args3 expr ns typ)) =
-      args3 value (hm_names names) (instance pi (instantiate env typ)).
+    subst_logical alpha (apply_bound_env env ns) = hm_names names ->
+    subst_logical pi (apply_bound_env env expr) = value ->
+    subst_logical pi (apply_bound_env env (args3 expr ns typ)) =
+      args3 value (hm_names names) (subst_logical pi (apply_bound_env env typ)).
 Proof.
   intros B env expr ns typ alpha pi names value Abs Names Expr.
-  cbn [args3 instantiate instance]. rewrite Expr.
-  rewrite <- (Terms.instance_absorbs_term pi alpha Abs (instantiate env ns)).
+  cbn [args3 apply_bound_env subst_logical]. rewrite Expr.
+  rewrite <- (Terms.instance_absorbs_term pi alpha Abs (apply_bound_env env ns)).
   rewrite Names, hm_names_instance. reflexivity.
 Qed.
 
@@ -65,12 +65,12 @@ Qed.
     остаточная подстановка не может изменить его в другой ground-образ. *)
 Lemma hm_application_ground_image_cover :
     forall expr value model residual,
-    hm_ground_expression (instance model expr) ->
-    instance residual (instance model expr) = value ->
-    instance model expr = value.
+    hm_ground_expression (subst_logical model expr) ->
+    subst_logical residual (subst_logical model expr) = value ->
+    subst_logical model expr = value.
 Proof.
   intros expr value model residual Ground Factor.
-  now rewrite (hm_ground_expression_instance (instance model expr)
+  now rewrite (hm_ground_expression_instance (subst_logical model expr)
     Ground residual) in Factor.
 Qed.
 
@@ -80,15 +80,15 @@ Lemma hm_application_cover_model_ground_equation :
     forall bound expr value model pi residual,
     ids_below bound expr ->
     SI.symbolic_factor bound pi model residual ->
-    instance pi expr = value ->
-    hm_ground_expression (instance model expr) ->
-    instance model expr = value.
+    subst_logical pi expr = value ->
+    hm_ground_expression (subst_logical model expr) ->
+    subst_logical model expr = value.
 Proof.
   intros bound expr value model pi residual Below Factor Image Ground.
   apply hm_application_ground_image_cover with (residual := residual); auto.
-  rewrite instance_compose.
-  rewrite (instance_same_below bound
-    (fun x => instance residual (model x)) pi expr); auto.
+  rewrite subst_logical_compose.
+  rewrite (subst_logical_same_below bound
+    (fun x => subst_logical residual (model x)) pi expr); auto.
 Qed.
 
 (** Новая модель остаётся моделью исходного хранилища, когда все его
@@ -126,7 +126,7 @@ Theorem hm_application_observed_layout_absorbing_model :
         (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof
-        (args3 value (hm_names names) (instance rho target))) ->
+        (args3 value (hm_names names) (subst_logical rho target))) ->
     hm_layout_expr frames value target start level out ->
     exists table model,
       model = hm_constraint_extend table rho /\
@@ -176,7 +176,7 @@ Theorem hm_application_observed_principal_input :
         (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof
-        (args3 value (hm_names names) (instance rho target))) ->
+        (args3 value (hm_names names) (subst_logical rho target))) ->
     hm_layout_expr frames value target start level out ->
     exists result sigma delta pi,
       unify (equations_instance alpha (hm_layout_work out)) s
@@ -184,7 +184,7 @@ Theorem hm_application_observed_principal_input :
       scoped_instance sigma /\ scoped_instance delta /\ scoped_instance pi /\
       guided_absorbs pi alpha /\
       SI.symbolic_factor (old + n) rho pi delta /\
-      (forall x, pi x = instance sigma (alpha x)) /\
+      (forall x, pi x = subst_logical sigma (alpha x)) /\
       equations_model pi (hm_layout_work out).
 Proof.
   intros source h r bound level rho alpha old n names frames local value
@@ -229,7 +229,7 @@ Theorem hm_application_observed_principal_input_ground_image :
     hm_observed_stack rho names frames local ->
     hm_lexical_stack names local ->
     hm_layout_stack_linear frames ->
-    hm_ground_expression value -> instance rho expr = value ->
+    hm_ground_expression value -> subst_logical rho expr = value ->
     ids_below start expr -> ids_below start target ->
     (forall x, In x (hm_observed_frames_support frames) -> fst x < start) ->
     ranked_uniform h r bound level
@@ -237,7 +237,7 @@ Theorem hm_application_observed_principal_input_ground_image :
         (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof
-        (args3 value (hm_names names) (instance rho target))) ->
+        (args3 value (hm_names names) (subst_logical rho target))) ->
     hm_layout_expr frames value target start level out ->
     exists result sigma delta pi,
       unify (equations_instance alpha
@@ -245,8 +245,8 @@ Theorem hm_application_observed_principal_input_ground_image :
       scoped_instance sigma /\ scoped_instance delta /\ scoped_instance pi /\
       guided_absorbs pi alpha /\
       SI.symbolic_factor (old + n) rho pi delta /\
-      (forall x, pi x = instance sigma (alpha x)) /\
-      instance pi expr = value /\
+      (forall x, pi x = subst_logical sigma (alpha x)) /\
+      subst_logical pi expr = value /\
       equations_model pi (hm_layout_work out) /\
       (forall model, store_model model (store s) -> scoped_instance model ->
         guided_absorbs model alpha ->
@@ -268,7 +268,7 @@ Proof.
   { eapply hm_application_old_store_model; eauto. }
   assert (ModelPlus : equations_model model ((expr, value) :: hm_layout_work out)).
   { constructor; [|exact Model]. simpl.
-    rewrite (instance_same_below start model rho expr ExprBound Same).
+    rewrite (subst_logical_same_below start model rho expr ExprBound Same).
     rewrite ExprValue. symmetry. now apply hm_ground_expression_instance. }
   destruct (hm_local_normalized_principal_input
     ((expr, value) :: hm_layout_work out) s old n alpha model
@@ -276,7 +276,7 @@ Proof.
     StoreModel' ModelPlus)
     as (result & sigma & delta & pi & Run & Sigma & Delta & Pi & PiAbs &
       Factor & PiEq & PiModel & Principal).
-  assert (PiExpr : instance pi expr = value).
+  assert (PiExpr : subst_logical pi expr = value).
   { inversion PiModel as [|? ? Head Tail]. simpl in Head.
     rewrite (hm_ground_expression_instance value Ground pi) in Head.
     exact Head. }

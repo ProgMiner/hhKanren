@@ -36,7 +36,7 @@ Qed.
     [rho] могут быть произвольными термами полной алгебры FOHH. *)
 Lemma hm_identity_constraint_principal : forall result arg rho,
     rho result = tarrow (rho arg) (rho arg) ->
-    forall x, instance rho (hm_identity_constraint_mgu result arg x) = rho x.
+    forall x, subst_logical rho (hm_identity_constraint_mgu result arg x) = rho x.
 Proof.
   intros result arg rho Equation x.
   unfold hm_identity_constraint_mgu.
@@ -52,7 +52,7 @@ Example hm_identity_constraint_arbitrary_term :
     rho result = tarrow (Con (Cst 77) (EVar (100, 3)))
                         (Con (Cst 77) (EVar (100, 3))) ->
     rho arg = Con (Cst 77) (EVar (100, 3)) ->
-    forall x, instance rho (hm_identity_constraint_mgu result arg x) = rho x.
+    forall x, subst_logical rho (hm_identity_constraint_mgu result arg x) = rho x.
 Proof.
   intros result arg rho R A x.
   apply hm_identity_constraint_principal. now rewrite A.

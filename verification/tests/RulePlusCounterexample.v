@@ -101,8 +101,8 @@ Lemma plus_observe_eq :
     new outlevel out ->
   match g in RF.goal C return environment C -> Prop with
   | RF.GEq a b => fun e =>
-      old <= new /\ instance out (instantiate e a) =
-        instance out (instantiate e b)
+      old <= new /\ subst_logical out (apply_bound_env e a) =
+        subst_logical out (apply_bound_env e b)
   | _ => fun _ => True
   end env.
 Proof.

@@ -104,13 +104,13 @@ Theorem symbolic_fresh_witness_factor :
     let beta := symbolic_assign_witness old level w residual in
     SI.symbolic_factor old target (normal_substitution st S) beta /\
     beta (old, level) = w /\
-    instance beta (normal_substitution st S (old, level)) = w /\
+    subst_logical beta (normal_substitution st S (old, level)) = w /\
     scoped_instance beta.
 Proof.
   intros old level st S target residual w Below Factor Scoped Witness.
   cbn zeta. repeat split.
   - intros x X.
-    rewrite <- (instance_same_below old residual
+    rewrite <- (subst_logical_same_below old residual
       (symbolic_assign_witness old level w residual)
       (normal_substitution st S x)).
     + now apply Factor.
@@ -128,7 +128,7 @@ Qed.
     начальной оценки с остатком, переназначенным на свежее имя. *)
 Definition symbolic_witness_target (old level : nat) st
     (S : store_normalizes st) residual w : variable -> runtime_term :=
-  fun x => instance (symbolic_assign_witness old level w residual)
+  fun x => subst_logical (symbolic_assign_witness old level w residual)
     (normal_substitution st S x).
 
 (** Новая единая оценка продолжает прежнюю на всех старых идентификаторах,
@@ -156,7 +156,7 @@ Proof.
   - exact Fresh.
   - split.
     + intros x. unfold symbolic_witness_target.
-      apply instance_scoped.
+      apply subst_logical_scoped.
       * exact Scoped.
       * apply SubstitutionNormal.normal_substitution_scoped.
         exact StoreScoped.
@@ -182,7 +182,7 @@ Proof.
   pose proof (symbolic_fresh_witness_factor old level st S target residual w
     Below Factor Scoped W) as [F [_ [Fresh _]]].
   destruct x as [b|].
-  - simpl. symmetry. apply instance_same_below with (n := old).
+  - simpl. symmetry. apply subst_logical_same_below with (n := old).
     + exact (proj1 (EW b)).
     + intros y Y. symmetry. apply F. exact Y.
   - exact Fresh.
@@ -192,7 +192,7 @@ Qed.
     любая подстановка решений оставляет её буквально той же. *)
 Lemma symbolic_forall_eigen_stable :
   forall old level rho,
-    instance rho (EVar (old, S level)) = EVar (old, S level).
+    subst_logical rho (EVar (old, S level)) = EVar (old, S level).
 Proof. reflexivity. Qed.
 
 (** Шаги экзистенциальной цели и обратной цепочки выделяют один и тот же
@@ -276,7 +276,7 @@ Theorem symbolic_fresh_witness_bounded_back :
     bounded_uniform_back h old level
       (solution_context target (Sound.translate_context ctx)) (option B)
       (extend_environment witness (solution_environment target env))
-      (solution_clause target (RT.translate_clause d)) p (instance target t) ->
+      (solution_clause target (RT.translate_clause d)) p (subst_logical target t) ->
     bounded_uniform_back h (Datatypes.S old) level
       (solution_context (symbolic_witness_target old level st S residual witness)
         (Sound.translate_context ctx)) (option B)
@@ -284,7 +284,7 @@ Theorem symbolic_fresh_witness_bounded_back :
         (extend_environment (LVar (old, level)) env))
       (solution_clause (symbolic_witness_target old level st S residual witness)
         (RT.translate_clause d)) p
-      (instance (symbolic_witness_target old level st S residual witness) t).
+      (subst_logical (symbolic_witness_target old level st S residual witness) t).
 Proof.
   intros h B ctx env d old level st S target residual witness p t Below Factor
     Scoped W CW EW DW TW U.
@@ -297,7 +297,7 @@ Proof.
   { apply (proj2 (proj2 RT.translate_wf _ _ _ _)). exact DW. }
   pose proof (proj2 solution_formulas_same_below _ (RT.translate_clause d)
     old level target _ D Same) as ClauseEq.
-  pose proof (instance_same_below old target
+  pose proof (subst_logical_same_below old target
     (symbolic_witness_target old level st S residual witness) t TW Same) as TEq.
   apply (proj2 bounded_uniform_bound_mutual) with (n := old); [|lia].
   rewrite <- ClauseEq, <- TEq.
@@ -321,13 +321,13 @@ Lemma symbolic_fresh_witness_factor_abstract :
     scoped_instance residual -> scoped_term level witness ->
     let beta := symbolic_assign_witness old level witness residual in
     SI.symbolic_factor old target alpha beta /\
-    instance beta (alpha (old, level)) = witness /\
+    subst_logical beta (alpha (old, level)) = witness /\
     scoped_instance beta.
 Proof.
   intros old level alpha target residual witness Support Fresh Factor Scope W.
   cbn zeta. split.
   - intros x X.
-    rewrite <- (instance_same_below old residual
+    rewrite <- (subst_logical_same_below old residual
       (symbolic_assign_witness old level witness residual) (alpha x)).
     + apply Factor. exact X.
     + now apply Support.
@@ -404,7 +404,7 @@ Lemma symbolic_canonical_witness_factor :
     scoped_instance residual -> scoped_term level witness ->
     let beta := symbolic_assign_witness old level witness residual in
     SI.symbolic_factor old target alpha beta /\
-    instance beta (alpha (old, level)) = witness /\
+    subst_logical beta (alpha (old, level)) = witness /\
     scoped_instance beta.
 Proof.
   intros old level alpha target residual witness
@@ -501,9 +501,9 @@ Definition symbolic_pair_mgu (old new : nat)
     (alpha : variable -> runtime_term) (a b : runtime_term)
     (out : variable -> runtime_term) : Prop :=
   old <= new /\ symbolic_canonical_shape new out /\
-  Terms.instance_absorbs out alpha /\ instance out a = instance out b /\
+  Terms.instance_absorbs out alpha /\ subst_logical out a = subst_logical out b /\
   forall rho, scoped_instance rho -> Terms.instance_absorbs rho alpha ->
-    instance rho a = instance rho b ->
+    subst_logical rho a = subst_logical rho b ->
     exists beta, scoped_instance beta /\ Terms.instance_absorbs beta out /\
       SI.symbolic_factor old rho out beta.
 
@@ -530,24 +530,24 @@ Lemma symbolic_pair_mgu_target_equality :
     symbolic_pair_mgu old new initial a b out ->
     ids_below old a -> ids_below old b ->
     SI.symbolic_factor old target out beta ->
-    instance target a = instance target b.
+    subst_logical target a = subst_logical target b.
 Proof.
   intros old new initial a b out target beta
     [_ [_ [_ [Solved _]]]] A B Factor.
-  assert (Same : same_below old target (fun x => instance beta (out x))).
+  assert (Same : same_below old target (fun x => subst_logical beta (out x))).
   { intros x X. symmetry. now apply Factor. }
-  rewrite (instance_same_below old target
-    (fun x => instance beta (out x)) a A Same).
-  rewrite (instance_same_below old target
-    (fun x => instance beta (out x)) b B Same).
-  rewrite <- !instance_compose. now rewrite Solved.
+  rewrite (subst_logical_same_below old target
+    (fun x => subst_logical beta (out x)) a A Same).
+  rewrite (subst_logical_same_below old target
+    (fun x => subst_logical beta (out x)) b B Same).
+  rewrite <- !subst_logical_compose. now rewrite Solved.
 Qed.
 
 (** Поточечно равные runtime-подстановки одинаково инстанцируют термы;
     функциональная экстенсиональность не используется. *)
 Lemma symbolic_runtime_instance_pointwise :
   forall rho sigma, (forall x, rho x = sigma x) ->
-    forall t, instance rho t = instance sigma t.
+    forall t, subst_logical rho t = subst_logical sigma t.
 Proof.
   intros rho sigma Eq t. induction t as [x|x|b|c|a IHa b IHb]; simpl;
     try reflexivity.
@@ -564,10 +564,10 @@ Lemma symbolic_satisfies_normal_model :
 Proof.
   intros st S rho Abs x t Lookup.
   pose proof (normal_substitution_is_model st S x t Lookup) as E.
-  pose proof (f_equal (instance rho) E) as F.
-  rewrite Abs, instance_compose in F.
+  pose proof (f_equal (subst_logical rho) E) as F.
+  rewrite Abs, subst_logical_compose in F.
   rewrite (symbolic_runtime_instance_pointwise
-    (fun y => instance rho (normal_substitution st S y)) rho Abs t) in F.
+    (fun y => subst_logical rho (normal_substitution st S y)) rho Abs t) in F.
   exact F.
 Qed.
 
@@ -698,10 +698,10 @@ Qed.
 Lemma symbolic_store_model_postcompose :
   forall st rho beta,
     store_model rho st ->
-    store_model (fun x => instance beta (rho x)) st.
+    store_model (fun x => subst_logical beta (rho x)) st.
 Proof.
   intros st rho beta Model x t Lookup.
-  rewrite <- instance_compose.
+  rewrite <- subst_logical_compose.
   now rewrite <- (Model x t Lookup).
 Qed.
 
@@ -732,14 +732,14 @@ Proof.
     BetaScope TargetFactor.
   destruct (SC.rule_query_answer_single_factor old prepared actual
     symbolic_answer Sactual Bound Rep) as [rho [RhoScope [RhoModel Factor]]].
-  exists (fun x => instance beta (rho x)).
-  assert (Scope : scoped_instance (fun x => instance beta (rho x))).
-  { intros x. apply instance_scoped; [exact BetaScope|apply RhoScope]. }
-  assert (Model : store_model (fun x => instance beta (rho x)) (store actual)).
+  exists (fun x => subst_logical beta (rho x)).
+  assert (Scope : scoped_instance (fun x => subst_logical beta (rho x))).
+  { intros x. apply subst_logical_scoped; [exact BetaScope|apply RhoScope]. }
+  assert (Model : store_model (fun x => subst_logical beta (rho x)) (store actual)).
   { now apply symbolic_store_model_postcompose. }
   assert (ActualFactor : SI.symbolic_factor old target
-    (normal_substitution (store actual) Sactual) (fun x => instance beta (rho x))).
-  { intros x X. rewrite <- instance_compose.
+    (normal_substitution (store actual) Sactual) (fun x => subst_logical beta (rho x))).
+  { intros x X. rewrite <- subst_logical_compose.
     rewrite (Factor x X). now apply TargetFactor. }
   split; [exact Scope|]. split; [exact Model|]. split; [exact ActualFactor|].
   eapply SC.rule_query_factor_same_below; eauto.
@@ -801,7 +801,7 @@ Lemma symbolic_satisfies_trans :
     Terms.instance_absorbs gamma alpha.
 Proof.
   intros alpha beta gamma AB BC x.
-  transitivity (instance gamma (instance beta (alpha x))).
+  transitivity (subst_logical gamma (subst_logical beta (alpha x))).
   - symmetry. exact (Terms.instance_absorbs_term gamma beta BC (alpha x)).
   - rewrite AB. apply BC.
 Qed.
@@ -874,7 +874,7 @@ Theorem symbolic_select_actual_local_mgu :
     Terms.rt_absent vs b ->
     Store.store_absent vs (store s) ->
     scoped_instance target -> store_model target (store s) ->
-    instance target a = instance target b ->
+    subst_logical target a = subst_logical target b ->
     exists actual (Sout : store_normalizes (store actual)) residual,
       RS.state_wf actual /\
       unify [(a, b)] s (Some actual) /\
@@ -947,7 +947,7 @@ Corollary symbolic_framed_mgu_select_from_store :
     Terms.rt_absent vs b ->
     Store.store_absent vs (store s) ->
     scoped_instance target -> store_model target (store s) ->
-    instance target a = instance target b ->
+    subst_logical target a = subst_logical target b ->
     exists actual (Sout : store_normalizes (store actual)) residual,
       RS.state_wf actual /\
       symbolic_framed_pair_mgu (next_id s) (next_id actual)
@@ -995,16 +995,16 @@ Qed.
     необходимо показать эту нормальность для его конкретного результата. *)
 Lemma symbolic_compose_idempotent_if_alpha_stable :
   forall alpha gamma,
-    (forall x, instance gamma (gamma x) = gamma x) ->
-    (forall x, instance alpha (instance gamma (alpha x)) =
-      instance gamma (alpha x)) ->
+    (forall x, subst_logical gamma (gamma x) = gamma x) ->
+    (forall x, subst_logical alpha (subst_logical gamma (alpha x)) =
+      subst_logical gamma (alpha x)) ->
     forall x,
-      instance (fun y => instance gamma (alpha y))
-        (instance gamma (alpha x)) = instance gamma (alpha x).
+      subst_logical (fun y => subst_logical gamma (alpha y))
+        (subst_logical gamma (alpha x)) = subst_logical gamma (alpha x).
 Proof.
   intros alpha gamma GammaIdem Stable x.
-  rewrite <- instance_compose, Stable.
-  apply Terms.instance_idempotent_term. exact GammaIdem.
+  rewrite <- subst_logical_compose, Stable.
+  apply Terms.subst_logical_idempotent. exact GammaIdem.
 Qed.
 
 (** Алгебра главности для предлагаемого store-free выбора. Пусть [gamma]
@@ -1021,23 +1021,23 @@ Theorem symbolic_evaluated_mgu_compose :
   forall old new alpha gamma a b,
     symbolic_canonical_shape old alpha ->
     symbolic_pair_mgu old new symbolic_identity
-      (instance alpha a) (instance alpha b) gamma ->
-    symbolic_canonical_shape new (fun x => instance gamma (alpha x)) ->
+      (subst_logical alpha a) (subst_logical alpha b) gamma ->
+    symbolic_canonical_shape new (fun x => subst_logical gamma (alpha x)) ->
     symbolic_pair_mgu old new alpha a b
-      (fun x => instance gamma (alpha x)).
+      (fun x => subst_logical gamma (alpha x)).
 Proof.
   intros old new alpha gamma a b CanonAlpha MGU CanonComp.
   destruct CanonAlpha as [AlphaScope [AlphaBelow [AlphaFresh AlphaIdem]]].
   destruct MGU as [Bound [GammaCanon [GammaInitial [Solved Principal]]]].
   unfold symbolic_pair_mgu. split; [exact Bound|].
   split; [exact CanonComp|]. split.
-  - intros x. rewrite <- instance_compose, AlphaIdem. reflexivity.
+  - intros x. rewrite <- subst_logical_compose, AlphaIdem. reflexivity.
   - split.
-    + rewrite <- !instance_compose. exact Solved.
+    + rewrite <- !subst_logical_compose. exact Solved.
     + intros target Scope TargetAlpha Equation.
       assert (Evaluated :
-        instance target (instance alpha a) =
-        instance target (instance alpha b)).
+        subst_logical target (subst_logical alpha a) =
+        subst_logical target (subst_logical alpha b)).
       { rewrite !(Terms.instance_absorbs_term target alpha TargetAlpha).
         exact Equation. }
       assert (IdentityTarget : Terms.instance_absorbs target symbolic_identity).
@@ -1049,7 +1049,7 @@ Proof.
       assert (BetaAlpha : Terms.instance_absorbs beta alpha).
       { intros x.
         destruct (Nat.lt_ge_cases (fst x) old) as [X|X].
-        - rewrite (instance_same_below old beta target (alpha x)
+        - rewrite (subst_logical_same_below old beta target (alpha x)
             (AlphaBelow x X) Same).
           rewrite TargetAlpha. symmetry. apply Same. exact X.
         - rewrite AlphaFresh by exact X. reflexivity. }

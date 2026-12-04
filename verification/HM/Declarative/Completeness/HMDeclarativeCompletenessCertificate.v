@@ -250,7 +250,7 @@ Definition hm_decl_cert_fact_ready (code : hm_type -> runtime_term)
   forall start level stop slots typ t,
     hm_layout_fact (marked_body c) (marked_env c) key start level =
       Some (stop, slots, typ) ->
-    code t = Terms.instance pi typ ->
+    code t = Terms.subst_logical pi typ ->
     HMDeclarativeSyntax.instance s t.
 
 (** Вектор открытия атомарного факта задаёт ту же трассу свидетелей;
@@ -300,7 +300,7 @@ Lemma hm_decl_represented_fact_symbolic_open :
     key start level = Some (stop, slots, typ) ->
   exists opened,
     (forall x, In x (scheme_fv s) -> opened (names x) = LVar (names x)) /\
-    Terms.instance opened (encode_type names (scheme_body s)) = typ.
+    Terms.subst_logical opened (encode_type names (scheme_body s)) = typ.
 Proof.
   intros names key s start level stop slots typ Inject Run.
   set (qs := map names (scheme_bound s)).
@@ -351,19 +351,19 @@ Proof.
     now apply close_many_parallel_open. }
   assert (Vector : hm_cover_fact_vector stop level hm_binding
     (Con (Terms.EVar key)
-      (Terms.instance assignment (encode_type names (scheme_body s))))
+      (Terms.subst_logical assignment (encode_type names (scheme_body s))))
     (map LVar slots) closed_environment (marked_translate_clause d)).
   { pose proof (hm_cover_fact_vector_from_pure_open (map LVar slots) stop level
       Empty_set closed_environment (marked_translate_clause d) hm_binding
       (solution_term assignment head) Valid Open) as V.
-    unfold head in V. cbn [solution_term Terms.instantiate] in V.
-    rewrite solution_term_lift_runtime, instantiate_lift_runtime in V. exact V. }
+    unfold head in V. cbn [solution_term Terms.apply_bound_env] in V.
+    rewrite solution_term_lift_runtime, apply_bound_env_lift_runtime in V. exact V. }
   assert (Trace1 : hm_fact_witness_trace (marked_translate_clause d)
     closed_environment key typ (map LVar slots)).
   { eapply hm_layout_fact_trace. exact Run'. }
   assert (Trace2 : hm_fact_witness_trace (marked_translate_clause d)
     closed_environment key
-    (Terms.instance assignment (encode_type names (scheme_body s)))
+    (Terms.subst_logical assignment (encode_type names (scheme_body s)))
     (map LVar slots)).
   { now apply hm_decl_fact_vector_trace with (n := stop) (level := level). }
   assert (Linear : hm_layout_linear_fact key closed_environment
@@ -372,7 +372,7 @@ Proof.
      apply hm_supplied_binding_close_many. simpl.
     split; [reflexivity|eexists; reflexivity]. }
   assert (Equal : typ =
-    Terms.instance assignment (encode_type names (scheme_body s))).
+    Terms.subst_logical assignment (encode_type names (scheme_body s))).
   { eapply hm_linear_trace_type_unique; eauto. }
   exists assignment. split.
   - intros x X. apply scheme_fv_spec in X as [_ NotBound].
@@ -391,7 +391,7 @@ Inductive hm_decl_cost_owner_stack (code : hm_type -> runtime_term)
     list hm_constraint_frame -> list hm_decl_cert_owner -> Prop :=
  | hm_decl_cost_owner_nil : hm_decl_cost_owner_stack code pi [] []
 | hm_decl_cost_owner_mono : forall typ a frames owners,
-     Terms.instance pi typ = code a ->
+     Terms.subst_logical pi typ = code a ->
      hm_decl_cost_owner_stack code pi frames owners ->
      hm_decl_cost_owner_stack code pi (hm_cmono typ :: frames)
       (hm_cert_owner_scheme (mono a) :: owners)
@@ -528,7 +528,7 @@ Lemma hm_decl_cost_owner_mono_at :
   forall index typ, nth_error frames index = Some (hm_cmono typ) ->
   exists a,
     nth_error owners index = Some (hm_cert_owner_scheme (mono a)) /\
-     Terms.instance pi typ = names a.
+     Terms.subst_logical pi typ = names a.
 Proof.
   intros names pi frames owners Stack.
   induction Stack as
@@ -948,7 +948,7 @@ Theorem hm_decl_cost_certificate_extract :
    hm_decl_cert_type_code names ->
   hm_decl_cost_owner_stack names pi frames owners ->
   encode_expr e = value ->
-   names t = Terms.instance pi typ ->
+   names t = Terms.subst_logical pi typ ->
   equations_model pi (hm_layout_work out) ->
   (forall x, In x (hm_layout_slots out) ->
      exists a, names a = pi x) ->
@@ -1088,7 +1088,7 @@ Proof.
        exists q, names q = pi v).
     { intros v V. apply Decode. simpl. right. apply in_or_app. now right. }
      assert (FnType : names (TArrow input t) =
-      Terms.instance pi (tarrow (LVar (start, level)) typ)).
+      Terms.subst_logical pi (tarrow (LVar (start, level)) typ)).
      { rewrite (hm_decl_cert_code_arrow names Inject).
        unfold tarrow. simpl. now rewrite Input, TypeCode. }
     destruct (IHCost1 names pi owners e1 (TArrow input t) Inject Stack FCode
@@ -1185,7 +1185,7 @@ Theorem hm_decl_cost_initial_fold :
    hm_decl_cert_type_code names ->
   hm_decl_cost_owner_stack names pi frames (map hm_cert_owner_scheme g) ->
   hm_layout_cost frames (encode_expr e) target start level out cost ->
-   names t = Terms.instance pi target ->
+   names t = Terms.subst_logical pi target ->
   equations_model pi (hm_layout_work out) ->
   (forall x, In x (hm_layout_slots out) ->
      exists a, names a = pi x) ->

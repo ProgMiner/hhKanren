@@ -193,8 +193,8 @@ Theorem hm_final_layout_ranked_query_reconstruction :
     hm_constraint_stack pi names frames local ->
     hm_lexical_stack names local ->
     hm_layout_stack_linear frames ->
-    instance pi (instantiate env (args3 expr ns typ)) =
-      args3 value (hm_names names) (instance pi target) ->
+    subst_logical pi (apply_bound_env env (args3 expr ns typ)) =
+      args3 value (hm_names names) (subst_logical pi target) ->
     ranked_uniform hq rq bound level
       (marked_solution_context rho (marked_translate_context ctx)) B
       (solution_environment rho env)
@@ -237,26 +237,26 @@ Proof.
         (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof
-        (args3 value (hm_names names) (instance delta (instance pi target))))).
+        (args3 value (hm_names names) (subst_logical delta (subst_logical pi target))))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact SourceProgram].
     cbn [marked_solution_goal marked_translate_goal].
-    rewrite instantiate_solution_term.
-    cbn [args3 instantiate instance].
+    rewrite apply_bound_env_solution_term.
+    cbn [args3 apply_bound_env subst_logical].
     rewrite SourceValue, SourceNames, SourceType.
-    repeat rewrite instantiate_runtime. reflexivity. }
-  assert (NamesHead : instance pi (instantiate env ns) = hm_names names).
-  { cbn [args3 instantiate instance] in Head. now inversion Head. }
-  assert (TypeHead : instance pi (instantiate env typ) = instance pi target).
-  { cbn [args3 instantiate instance] in Head. now inversion Head. }
-  assert (RawNames : proof_term old level (instantiate env ns)).
+    repeat rewrite apply_bound_env_runtime. reflexivity. }
+  assert (NamesHead : subst_logical pi (apply_bound_env env ns) = hm_names names).
+  { cbn [args3 apply_bound_env subst_logical] in Head. now inversion Head. }
+  assert (TypeHead : subst_logical pi (apply_bound_env env typ) = subst_logical pi target).
+  { cbn [args3 apply_bound_env subst_logical] in Head. now inversion Head. }
+  assert (RawNames : proof_term old level (apply_bound_env env ns)).
   { eapply instantiate_wf; [|exact RawEnv|reflexivity].
     cbn [RF.goal_wf args3 Terms.term_fold] in RawGoal. tauto. }
-  assert (RawType : proof_term old level (instantiate env typ)).
+  assert (RawType : proof_term old level (apply_bound_env env typ)).
   { eapply instantiate_wf; [|exact RawEnv|reflexivity].
     cbn [RF.goal_wf args3 Terms.term_fold] in RawGoal. tauto. }
-  pose proof (open_rectangle_instance_wf (instantiate env ns) old level pi
+  pose proof (open_rectangle_instance_wf (apply_bound_env env ns) old level pi
     PiScoped RawNames) as NamesWF.
-  pose proof (open_rectangle_instance_wf (instantiate env typ) old level pi
+  pose proof (open_rectangle_instance_wf (apply_bound_env env typ) old level pi
     PiScoped RawType) as TypeWF.
   rewrite NamesHead in NamesWF. rewrite TypeHead in TypeWF.
   set (slotBound := Nat.max start (open_solution_bound (hm_layout_slots out) pi)).
@@ -267,7 +267,7 @@ Proof.
     as (wfBound & OldBound & MinimumBound & ContextWF & EnvWF & GoalWF).
   assert (NamesWitness : proof_term wfBound level (hm_names names)).
   { eapply runtime_wf_mono; [|apply Nat.le_refl|exact NamesWF]. lia. }
-  assert (TypeWitness : proof_term wfBound level (instance pi target)).
+  assert (TypeWitness : proof_term wfBound level (subst_logical pi target)).
   { eapply runtime_wf_mono; [|apply Nat.le_refl|exact TypeWF]. lia. }
   assert (SlotsWitness : forall x, In x (hm_layout_slots out) ->
     proof_term wfBound (snd x) (pi x)).
@@ -279,12 +279,12 @@ Proof.
     - apply PiScoped. }
   rewrite ContextEq in ContextWF.
   destruct (hm_root_cost_reconstruction rho pi names frames source_local local
-    value target start level out (instance delta (instance pi target)) hq rq
+    value target start level out (subst_logical delta (subst_logical pi target)) hq rq
     bound wfBound PiScoped Stack Lexical Linear SourceStack Ground Layout Model
     ContextWF NamesWitness TypeWitness SlotsWitness SourceAtom)
     as (hpi & rpi & Rank & Synth).
   exists hpi, rpi, wfBound. repeat split; try lia.
   rewrite ContextEq. cbn [marked_solution_goal marked_translate_goal].
   eapply hm_ranked_atom_instantiate_transport; [|exact Synth].
-  rewrite instantiate_solution_term, Head. apply instantiate_runtime.
+  rewrite apply_bound_env_solution_term, Head. apply apply_bound_env_runtime.
 Qed.

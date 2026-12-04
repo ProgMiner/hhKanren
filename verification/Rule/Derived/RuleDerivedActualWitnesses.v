@@ -39,7 +39,7 @@ Lemma final_normal_instance_proof_term :
     RuleSearch.state_wf out -> next_id out <= bound ->
     proof_term bound level t ->
     proof_term bound level
-      (instance (normal_substitution (store out) Sout) t).
+      (subst_logical (normal_substitution (store out) Sout) t).
 Proof.
   intros out Sout bound level t [Fresh [Norm Scoped]] Bound [Ids Scope].
   assert (SB : store_below bound (store out)).
@@ -65,7 +65,7 @@ Lemma final_normal_witness_proof_term :
     RuleSearch.state_wf out -> next_id out <= bound ->
     substitution_wf bound level tau -> proof_term bound level t ->
     proof_term bound level
-      (instance tau (instance (normal_substitution (store out) Sout) t)).
+      (subst_logical tau (subst_logical (normal_substitution (store out) Sout) t)).
 Proof.
   intros out Sout bound level tau t OW Bound TW T.
   apply instance_proof_term; [|exact TW].
@@ -87,8 +87,8 @@ Lemma prepared_law_binders_witness_wf :
     (forall v, In v vs -> proof_term bound level (LVar v)) ->
     forall i, i < length vs ->
       proof_term bound level
-        (instance tau
-          (instance (normal_substitution (store out) Sout)
+        (subst_logical tau
+          (subst_logical (normal_substitution (store out) Sout)
             (match StoreImpl.lookup (nth i vs (0, 0)) sigma with
              | Some u => u
              | None => LVar (nth i vs (0, 0))
@@ -153,11 +153,9 @@ Proof.
     as [u [next [Reach Step]]].
   pose proof (RuleSearchFreshness.prepare_query_leaf_fresh B level s
     Sin env ctx q n a d k vs a' d' sigma prepared Prep
-    (proj1 SW) QW EW CW) as Strong.
-  change (RuleSearchFreshnessProof.tree_fresh_strong vs
-    (RuleSearch.RLeaf ctx env level q prepared)) in Strong.
-  pose proof (RuleSearchFreshnessProof.tree_fresh_strong_reaches vs _ _
-    Strong Reach) as Reached.
+     (proj1 SW) QW EW CW) as Leaf.
+   pose proof (RuleSearchFreshnessProof.tree_fresh_strong_reaches vs
+     (RuleSearch.RLeaf ctx env level q prepared) u Leaf Reach) as Reached.
   pose proof (RuleSearchFreshnessProof.step_answer_below vs u
     (RuleSearch.RAnswer mid) next Step
     (RuleSearchFreshnessProof.strong_state_below vs u Reached)) as Below.
@@ -189,8 +187,8 @@ Theorem actual_prepare_answer_law_witness_wf :
     level <= lev -> substitution_wf bound lev tau ->
     forall i, i < n ->
       proof_term bound lev
-        (instance tau
-          (instance (normal_substitution (store out) Sout)
+        (subst_logical tau
+          (subst_logical (normal_substitution (store out) Sout)
             (match StoreImpl.lookup (nth i vs (0, 0)) sigma with
              | Some u => u
              | None => LVar (nth i vs (0, 0))
@@ -227,7 +225,7 @@ Lemma parallel_final_witness_instance_wf :
     RuleSearch.state_wf out -> next_id out <= bound ->
     Forall (proof_term bound level) ws -> proof_term bound level t ->
     proof_term bound level
-      (instance
+      (subst_logical
         (fun x => if in_dec variable_eq_dec x xs
                   then quantified_witness_assignment xs ws x
                   else normal_substitution (store out) Sout x) t).
@@ -237,7 +235,7 @@ Proof.
   - simpl. destruct (in_dec variable_eq_dec x xs).
     + apply quantified_witness_assignment_wf. exact WW.
     + change (proof_term bound level
-        (instance (normal_substitution (store out) Sout) (LVar x))).
+        (subst_logical (normal_substitution (store out) Sout) (LVar x))).
       eapply final_normal_instance_proof_term; eauto.
   - exact T.
   - destruct b.
@@ -283,7 +281,7 @@ Proof.
     + apply Bool.andb_true_iff in E as [Id Lev].
       apply Nat.ltb_lt in Id. apply Nat.leb_le in Lev.
       change (proof_term bound level
-        (instance (normal_substitution (store out) Sout) (LVar x))).
+        (subst_logical (normal_substitution (store out) Sout) (LVar x))).
       eapply final_normal_instance_proof_term; eauto.
       unfold proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; exact Id|exact Lev].
@@ -299,8 +297,8 @@ Qed.
 Lemma bounded_parallel_residual_instance :
   forall out (Sout : store_normalizes (store out)) bound level xs ws t,
     proof_term bound level t ->
-    instance (bounded_parallel_residual bound level xs ws out Sout) t =
-    instance
+    subst_logical (bounded_parallel_residual bound level xs ws out Sout) t =
+    subst_logical
       (fun x => if in_dec variable_eq_dec x xs
                 then quantified_witness_assignment xs ws x
                 else normal_substitution (store out) Sout x) t.
@@ -474,7 +472,7 @@ Qed.
 Lemma instance_logical_support_agree :
   forall (t : runtime_term) rho sigma,
     (forall x, In x (term_logical_support t) -> rho x = sigma x) ->
-    instance rho t = instance sigma t.
+    subst_logical rho t = subst_logical sigma t.
 Proof.
   intros t. induction t as [x|x|b|c|a IHa b IHb];
     intros rho sigma Agree; simpl in *; try reflexivity.
@@ -507,14 +505,14 @@ Proof.
         as [c [I Back]].
       eapply U_atom; [exact I|]. now rewrite RP.instantiate_closed_env.
     + destruct (herbrand_uniform_atomic_back n l D Empty_set closed_environment
-        (GAtom p (instantiate e t)) U) as [c [I Back]].
+        (GAtom p (apply_bound_env e t)) U) as [c [I Back]].
       eapply U_atom; [exact I|].
       now rewrite RP.instantiate_closed_env in Back.
   - injection Inst as <-. split; intro U; apply U_eq.
     + pose proof (uniform_equality_observation n l D B e (GEq a b) U) as E.
       now rewrite !RP.instantiate_closed_env.
     + pose proof (uniform_equality_observation n l D Empty_set closed_environment
-        (GEq (instantiate e a) (instantiate e b)) U) as E.
+        (GEq (apply_bound_env e a) (apply_bound_env e b)) U) as E.
       simpl in E.
       now rewrite !RP.instantiate_closed_env in E.
   - injection Inst as <-. split; intro U; constructor.
@@ -563,10 +561,10 @@ Proof.
      B a IHa|B a IHa|B c a IHa];
     intros e G rho Inst; simpl in Inst; try discriminate.
   - injection Inst as <-. simpl.
-    rewrite instantiate_solution_term.
+    rewrite apply_bound_env_solution_term.
     rewrite Terms.solution_term_runtime. reflexivity.
   - injection Inst as <-. simpl.
-    rewrite !instantiate_solution_term.
+    rewrite !apply_bound_env_solution_term.
     rewrite !Terms.solution_term_runtime. reflexivity.
   - injection Inst as <-. reflexivity.
   - injection Inst as <-. reflexivity.
@@ -605,9 +603,9 @@ Proof.
     eapply instantiate_wf; eauto.
   - injection Inst as <-. simpl in *. destruct GW as [A B0]. split.
     + apply herbrand_runtime_formula_wf.
-      exact (instantiate_wf a e bound level (instantiate e a) A EW eq_refl).
+      exact (instantiate_wf a e bound level (apply_bound_env e a) A EW eq_refl).
     + apply herbrand_runtime_formula_wf.
-      exact (instantiate_wf b e bound level (instantiate e b) B0 EW eq_refl).
+      exact (instantiate_wf b e bound level (apply_bound_env e b) B0 EW eq_refl).
   - injection Inst as <-. exact I.
   - injection Inst as <-. exact I.
   - destruct (RuleReductionSyntacticMatching.inst_pure e a) as [ga|] eqn:A;

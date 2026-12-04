@@ -47,7 +47,7 @@ Theorem hm_cover_reachable_let_allocation :
       symbolic_canonical_shape (fst slot) alpha /\
       alpha slot = LVar slot /\
       (forall x, fst x < fst slot -> ~ occurs slot (alpha x)) /\
-      instantiate env' v0 = LVar slot /\ env' (Some None) = EVar key /\
+      apply_bound_env env' v0 = LVar slot /\ env' (Some None) = EVar key /\
       hm_indexed_family e t root_old root_level root_alpha root_rho
         (Guided_indexed_goal _ ctx env' (S (S old)) (S level) alpha rho
           (RF.GRule (typeof v5 v3 v0) 1 (typeof v6 v4 v0)

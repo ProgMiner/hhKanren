@@ -41,18 +41,18 @@ Lemma hm_cover_composed_factor :
     SI.symbolic_factor p rho pi delta ->
     SI.symbolic_factor p pi mu gamma ->
     guided_absorbs gamma mu ->
-    let beta := fun x => instance delta (gamma x) in
+    let beta := fun x => subst_logical delta (gamma x) in
     scoped_instance beta /\ guided_absorbs beta mu /\
     SI.symbolic_factor p rho mu beta /\ same_below p rho beta.
 Proof.
   intros p rho pi mu delta gamma Delta Gamma First Second Abs. cbn zeta.
-  assert (Scope : scoped_instance (fun x => instance delta (gamma x))).
+  assert (Scope : scoped_instance (fun x => subst_logical delta (gamma x))).
   { now apply scoped_instance_compose. }
-  assert (AbsBeta : guided_absorbs (fun x => instance delta (gamma x)) mu).
-  { intros x. rewrite <- instance_compose, Abs. reflexivity. }
+  assert (AbsBeta : guided_absorbs (fun x => subst_logical delta (gamma x)) mu).
+  { intros x. rewrite <- subst_logical_compose, Abs. reflexivity. }
   assert (Factor : SI.symbolic_factor p rho mu
-    (fun x => instance delta (gamma x))).
-  { intros x X. rewrite <- instance_compose, (Second x X). now apply First. }
+    (fun x => subst_logical delta (gamma x))).
+  { intros x X. rewrite <- subst_logical_compose, (Second x X). now apply First. }
   split; [exact Scope|]. split; [exact AbsBeta|]. split; [exact Factor|].
   intros x X. rewrite <- (Factor x X). apply AbsBeta.
 Qed.
@@ -65,12 +65,12 @@ Lemma hm_cover_composed_old_term :
     SI.symbolic_factor p rho pi delta ->
     SI.symbolic_factor p pi mu gamma ->
     guided_absorbs gamma mu -> ids_below p t ->
-    instance (fun x => instance delta (gamma x)) t = instance rho t.
+    subst_logical (fun x => subst_logical delta (gamma x)) t = subst_logical rho t.
 Proof.
   intros p rho pi mu delta gamma t Delta Gamma First Second Abs Below.
   destruct (hm_cover_composed_factor p rho pi mu delta gamma
     Delta Gamma First Second Abs) as [_ [_ [_ Same]]].
-  symmetry. now apply instance_same_below with (n := p).
+  symmetry. now apply subst_logical_same_below with (n := p).
 Qed.
 
 (** Совпадения оценок ниже границы сырой формулы достаточно для переноса
@@ -112,7 +112,7 @@ Theorem hm_cover_composed_ranked_transport :
     SI.symbolic_factor p pi mu gamma -> guided_absorbs gamma mu ->
     ranked_uniform h rank proof_bound level (marked_solution_context rho ctx) B
       (solution_environment rho env) (marked_solution_goal rho g) ->
-    let beta := fun x => instance delta (gamma x) in
+    let beta := fun x => subst_logical delta (gamma x) in
     ranked_uniform h rank proof_bound level (marked_solution_context beta ctx) B
       (solution_environment beta env) (marked_solution_goal beta g).
 Proof.
@@ -133,11 +133,11 @@ Lemma hm_cover_factor_old_term :
     forall old n rho pi delta t,
     SI.symbolic_factor (old + n) rho pi delta ->
     ids_below old t ->
-    instance rho t = instance delta (instance pi t).
+    subst_logical rho t = subst_logical delta (subst_logical pi t).
 Proof.
   intros old n rho pi delta t Factor Below.
-  rewrite instance_compose.
-  eapply (instance_same_below (old + n)).
+  rewrite subst_logical_compose.
+  eapply (subst_logical_same_below (old + n)).
   - apply (ids_below_mono old (old + n) t); [lia|exact Below].
   - intros x X. symmetry. now apply Factor.
 Qed.
@@ -151,16 +151,16 @@ Lemma hm_cover_factor_ground_expression :
       old n level rho pi delta value,
     environment_wf old level env -> formula_term_wf old level expr ->
     SI.symbolic_factor (old + n) rho pi delta ->
-    instance pi (instantiate env expr) = value ->
+    subst_logical pi (apply_bound_env env expr) = value ->
     hm_ground_expression value ->
-    instance rho (instantiate env expr) = value.
+    subst_logical rho (apply_bound_env env expr) = value.
 Proof.
   intros B env expr old n level rho pi delta value Env Expr Factor Value Ground.
-  assert (Below : ids_below old (instantiate env expr)).
-  { pose proof (instantiate_wf expr env old level (instantiate env expr)
+  assert (Below : ids_below old (apply_bound_env env expr)).
+  { pose proof (instantiate_wf expr env old level (apply_bound_env env expr)
       Expr Env eq_refl) as WF. exact (proj1 WF). }
   rewrite (hm_cover_factor_old_term old n rho pi delta
-    (instantiate env expr) Factor Below), Value.
+    (apply_bound_env env expr) Factor Below), Value.
   now apply hm_ground_expression_instance.
 Qed.
 
@@ -172,9 +172,9 @@ Corollary hm_cover_goal_factor_ground_expression :
     environment_wf old level env ->
     RF.goal_wf old level (RF.GAtom hm_typeof (args3 expr ns typ)) ->
     SI.symbolic_factor (old + n) rho pi delta ->
-    instance pi (instantiate env expr) = value ->
+    subst_logical pi (apply_bound_env env expr) = value ->
     hm_ground_expression value ->
-    instance rho (instantiate env expr) = value.
+    subst_logical rho (apply_bound_env env expr) = value.
 Proof.
   intros B env expr ns typ old n level rho pi delta value
     Env Goal Factor Value Ground.

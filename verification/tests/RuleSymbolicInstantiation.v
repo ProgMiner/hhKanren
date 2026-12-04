@@ -78,8 +78,8 @@ Inductive symbolic_uniform : nat -> nat -> RF.context -> forall B,
 | SU_true : forall old level ctx B (env : environment B) target,
     symbolic_uniform old level ctx B env RF.GTrue target
 | SU_eq : forall old level ctx B (env : environment B) a b target,
-    instantiate (solution_environment target env) (solution_term target a) =
-    instantiate (solution_environment target env) (solution_term target b) ->
+    apply_bound_env (solution_environment target env) (solution_term target a) =
+    apply_bound_env (solution_environment target env) (solution_term target b) ->
     symbolic_uniform old level ctx B env (RF.GEq a b) target
 | SU_and : forall old level ctx B (env : environment B) a b target,
     symbolic_uniform old level ctx B env a target ->
@@ -92,7 +92,7 @@ Inductive symbolic_uniform : nat -> nat -> RF.context -> forall B,
     symbolic_uniform old level ctx B env b target ->
     symbolic_uniform old level ctx B env (RF.GOr a b) target
 | SU_exists : forall old level ctx B (env : environment B) g witness target,
-    proof_term old level (instance target witness) ->
+    proof_term old level (subst_logical target witness) ->
     symbolic_uniform old level ctx (option B)
       (extend_environment witness env) g target ->
     symbolic_uniform old level ctx B env (RF.GExists g) target
@@ -112,7 +112,7 @@ Inductive symbolic_uniform : nat -> nat -> RF.context -> forall B,
     In c ctx ->
     symbolic_back old level ctx (RF.closure_binders c) (RF.closure_env c)
       (RF.closure_clause c) p
-      (instantiate (solution_environment target env) (solution_term target t))
+      (apply_bound_env (solution_environment target env) (solution_term target t))
       target ->
     symbolic_uniform old level ctx B env (RF.GAtom p t) target
 | SU_rule : forall old level ctx B (env : environment B)
@@ -136,10 +136,10 @@ with symbolic_back : nat -> nat -> RF.context -> forall B,
     environment B -> RF.clause B -> nat -> runtime_term ->
     (variable -> runtime_term) -> Prop :=
 | SB_fact : forall old level ctx B (env : environment B) p h t target,
-    instantiate (solution_environment target env) (solution_term target h) = t ->
+    apply_bound_env (solution_environment target env) (solution_term target h) = t ->
     symbolic_back old level ctx B env (RF.DAtom p h) p t target
 | SB_rule : forall old level ctx B (env : environment B) g p h t target,
-    instantiate (solution_environment target env) (solution_term target h) = t ->
+    apply_bound_env (solution_environment target env) (solution_term target h) = t ->
     symbolic_uniform old level ctx B env g target ->
     symbolic_back old level ctx B env (RF.DImplies g p h) p t target
 | SB_and_l : forall old level ctx B (env : environment B) a b p t target,
@@ -149,7 +149,7 @@ with symbolic_back : nat -> nat -> RF.context -> forall B,
     symbolic_back old level ctx B env b p t target ->
     symbolic_back old level ctx B env (RF.DAnd a b) p t target
 | SB_forall : forall old level ctx B (env : environment B) d p t witness target,
-    proof_term old level (instance target witness) ->
+    proof_term old level (subst_logical target witness) ->
     symbolic_back old level ctx (option B)
       (extend_environment witness env) d p t target ->
     symbolic_back old level ctx B env (RF.DForall d) p t target.
@@ -181,7 +181,7 @@ Example symbolic_prepare_fresh_interference :
    | None => None
    end) = Some (Cst 0) /\
   (match RulePreparationSymbolic.symbolic_prepare 0 0
-     (fun x => instance (fun y => LVar y) (symbolic_fresh_interference x))
+     (fun x => subst_logical (fun y => LVar y) (symbolic_fresh_interference x))
      closed_environment q 1 a d with
    | Some (_, _, _, matching) => StoreImpl.lookup (0, 0) matching
    | None => None
@@ -411,7 +411,7 @@ Definition symbolic_constant_target (_ : variable) : runtime_term := Cst 0.
     это ограничение на свидетеля, само по себе ещё не контрпример полноте
     всего отношения. *)
 Lemma symbolic_witness_image_is_restricted :
-  forall w, instance symbolic_constant_target w <> LVar (0, 0).
+  forall w, subst_logical symbolic_constant_target w <> LVar (0, 0).
 Proof.
   intros w. destruct w as [x|x|b|c|a b]; simpl; try discriminate.
   destruct b.
@@ -455,7 +455,7 @@ Proof. vm_compute. reflexivity. Qed.
 (** Неидемпотентность не используется: подстановка примера идемпотентна
     поточечно. *)
 Lemma symbolic_interference_idempotent :
-  forall x, instance symbolic_fresh_interference
+  forall x, subst_logical symbolic_fresh_interference
     (symbolic_fresh_interference x) = symbolic_fresh_interference x.
 Proof.
   intros x. unfold symbolic_fresh_interference.
@@ -489,7 +489,7 @@ Proof.
     + apply symbolic_fresh_interference_scoped.
     + apply scoped_identity.
     + intros x _. apply symbolic_interference_idempotent.
-    + intros x _. apply instance_identity.
+    + intros x _. apply subst_logical_identity.
     + exact symbolic_chosen_initial_matches.
     + lia.
     + apply SU_eq. reflexivity.
@@ -731,7 +731,7 @@ Qed.
     Следовательно, произвольное расширение вычисленного окружения нельзя
     в общем представить как [solution_environment initial source]. *)
 Lemma symbolic_post_witness_no_preimage :
-  ~ exists t, instance symbolic_fresh_interference t = LVar (0, 0).
+  ~ exists t, subst_logical symbolic_fresh_interference t = LVar (0, 0).
 Proof.
   intros [t E].
   destruct t as [x|x|b|c|a b]; simpl in E; try discriminate.
@@ -825,7 +825,7 @@ Lemma symbolic_fresh_factor_without_canonical_fails :
       (symbolic_assign_witness 1 0 (Cst 0) symbolic_identity).
 Proof.
   split; [reflexivity|]. split.
-  - intros x _. apply instance_identity.
+  - intros x _. apply subst_logical_identity.
   - intro F. specialize (F (0, 0) ltac:(simpl; lia)).
     discriminate F.
 Qed.
@@ -839,7 +839,7 @@ Lemma symbolic_fresh_target_image_unbounded :
   SI.symbolic_factor 1 symbolic_cross_boundary symbolic_identity beta /\
   beta (0, 0) = LVar (1, 0) /\
   beta (1, 0) = Cst 0 /\
-  instance beta (beta (0, 0)) = Cst 0 /\
+  subst_logical beta (beta (0, 0)) = Cst 0 /\
   ~ ids_below 1 (symbolic_cross_boundary (0, 0)).
 Proof.
   cbn zeta. split.
@@ -970,7 +970,7 @@ Inductive symbolic_uniform_plus : nat -> nat -> RF.context -> forall B,
 | SUP_eq : forall old level ctx B (env : environment B) a b initial target
     new out beta,
     symbolic_plus_goal_wf old level ctx env (RF.GEq a b) initial ->
-    symbolic_pair_mgu old new initial (instantiate env a) (instantiate env b) out ->
+    symbolic_pair_mgu old new initial (apply_bound_env env a) (apply_bound_env env b) out ->
     scoped_instance target -> scoped_instance beta ->
     SI.symbolic_factor old target out beta ->
     symbolic_uniform_plus old level ctx B env (RF.GEq a b) initial target
@@ -1035,7 +1035,7 @@ Inductive symbolic_uniform_plus : nat -> nat -> RF.context -> forall B,
     symbolic_plus_goal_wf old level ctx env (RF.GAtom p t) initial ->
     In c ctx ->
     symbolic_back_plus old level ctx (RF.closure_binders c) (RF.closure_env c)
-      (RF.closure_clause c) p (instantiate env t) initial target new level out ->
+      (RF.closure_clause c) p (apply_bound_env env t) initial target new level out ->
     symbolic_uniform_plus old level ctx B env (RF.GAtom p t) initial target
       new level out
 (** Сопоставление явно успешно на текущей оценке; запрос выдаёт точные
@@ -1068,7 +1068,7 @@ with symbolic_back_plus : nat -> nat -> RF.context -> forall B,
 | SBP_fact : forall old level ctx B (env : environment B) p h t initial target
     new out beta,
     symbolic_plus_back_wf old level ctx env (RF.DAtom p h) t initial ->
-    symbolic_pair_mgu old new initial (instantiate env h) t out ->
+    symbolic_pair_mgu old new initial (apply_bound_env env h) t out ->
     scoped_instance target -> scoped_instance beta ->
     SI.symbolic_factor old target out beta ->
     symbolic_back_plus old level ctx B env (RF.DAtom p h) p t initial target
@@ -1078,7 +1078,7 @@ with symbolic_back_plus : nat -> nat -> RF.context -> forall B,
 | SBP_rule : forall old level ctx B (env : environment B) g p h t initial target
     mid middle new out,
     symbolic_plus_back_wf old level ctx env (RF.DImplies g p h) t initial ->
-    symbolic_pair_mgu old mid initial (instantiate env h) t middle ->
+    symbolic_pair_mgu old mid initial (apply_bound_env env h) t middle ->
     symbolic_uniform_plus mid level ctx B env g middle target new level out ->
     symbolic_back_plus old level ctx B env (RF.DImplies g p h) p t initial target
       new level out
@@ -1328,7 +1328,7 @@ Print Assumptions symbolic_plus_rejects_disconnected_initial.
 Lemma symbolic_plus_eq_sound :
   forall B old level ctx (env : environment B) a b initial target new out beta,
     symbolic_plus_goal_wf old level ctx env (RF.GEq a b) initial ->
-    symbolic_pair_mgu old new initial (instantiate env a) (instantiate env b) out ->
+    symbolic_pair_mgu old new initial (apply_bound_env env a) (apply_bound_env env b) out ->
     SI.symbolic_factor old target out beta ->
     uniform old level (solution_context target (Sound.translate_context ctx))
       B (solution_environment target env)
@@ -1337,11 +1337,11 @@ Proof.
   intros B old level ctx env a b initial target new out beta
     [_ [EW [[AW BW] _]]] MGU Factor.
   cbn [RT.translate_goal solution_goal]. apply U_eq.
-  rewrite !instantiate_solution_term.
+  rewrite !apply_bound_env_solution_term.
   eapply symbolic_pair_mgu_target_equality; [exact MGU| | |exact Factor].
-  - exact (proj1 (instantiate_wf a env old level (instantiate env a)
+  - exact (proj1 (instantiate_wf a env old level (apply_bound_env env a)
       AW EW eq_refl)).
-  - exact (proj1 (instantiate_wf b env old level (instantiate env b)
+  - exact (proj1 (instantiate_wf b env old level (apply_bound_env env b)
       BW EW eq_refl)).
 Qed.
 
@@ -1499,9 +1499,9 @@ Proof.
       rewrite (H fresh_var fresh_below)
   end.
   all: match goal with
-  | |- instance ?residual (?output ?v) = ?value ?v =>
+  | |- subst_logical ?residual (?output ?v) = ?value ?v =>
       match goal with
-      | H : forall y, fst y < _ -> instance residual (output y) = value y |- _ =>
+      | H : forall y, fst y < _ -> subst_logical residual (output y) = value y |- _ =>
           apply H; lia
       end
   end.
@@ -1530,7 +1530,7 @@ Proof.
   intros old level ctx B env g initial target new outlevel out D.
   destruct D; simpl; try exact I.
   match goal with
-  | M : symbolic_pair_mgu ?n ?m ?i (instantiate ?e ?a) (instantiate ?e ?b) ?o,
+  | M : symbolic_pair_mgu ?n ?m ?i (apply_bound_env ?e ?a) (apply_bound_env ?e ?b) ?o,
     F : SI.symbolic_factor ?n ?rho ?o ?beta |- _ =>
       eapply (symbolic_plus_eq_sound _ n _ _ e a b i rho m o beta);
       eassumption
@@ -1590,7 +1590,7 @@ Lemma symbolic_plus_fact_observation :
       new outlevel out ->
     match d in RF.clause C return environment C -> Prop with
     | RF.DAtom _ head => fun e =>
-        instance target (instantiate e head) = instance target t
+        subst_logical target (apply_bound_env e head) = subst_logical target t
     | _ => fun _ => True
     end env.
 Proof.
@@ -1598,12 +1598,12 @@ Proof.
   destruct D; simpl; try exact I.
   match goal with
   | W : symbolic_plus_back_wf ?n ?l ?ctx ?e (RF.DAtom ?p ?h) ?t ?i,
-    M : symbolic_pair_mgu ?n ?m ?i (instantiate ?e ?h) ?t ?o,
+    M : symbolic_pair_mgu ?n ?m ?i (apply_bound_env ?e ?h) ?t ?o,
     F : SI.symbolic_factor ?n ?rho ?o ?beta |- _ =>
       destruct W as [_ [EW [HW [TW _]]]];
-      eapply (symbolic_pair_mgu_target_equality n m i (instantiate e h) t
+      eapply (symbolic_pair_mgu_target_equality n m i (apply_bound_env e h) t
         o rho beta); [exact M| |exact (proj1 TW)|exact F];
-      exact (proj1 (instantiate_wf h e n l (instantiate e h) HW EW eq_refl))
+      exact (proj1 (instantiate_wf h e n l (apply_bound_env e h) HW EW eq_refl))
   end.
 Qed.
 
@@ -2189,7 +2189,7 @@ Proof.
     + apply symbolic_pair_mgu_fresh_alias.
     + apply symbolic_cross_boundary_scoped.
     + apply scoped_identity.
-    + intros x _. apply instance_identity.
+    + intros x _. apply subst_logical_identity.
 Qed.
 
 (** При неизменённом matcher и буквальном списке [(0,0)] вычисленные
@@ -2301,7 +2301,7 @@ Proof.
              PF.closure_env := env |}).
   - apply in_or_app. right. now left.
   - cbn. eapply UB_forall with (witness := t); [exact WT|].
-    apply UB_fact. simpl. symmetry. apply instantiate_runtime.
+    apply UB_fact. simpl. symmetry. apply apply_bound_env_runtime.
 Qed.
 
 Print Assumptions symbolic_fixed_fresh_general_covers_wf_atom.
@@ -2315,7 +2315,7 @@ Print Assumptions symbolic_rule_actual_answer_preserves_allocated.
 
 
 
-Print Assumptions Terms.instance_idempotent_term.
+Print Assumptions Terms.subst_logical_idempotent.
 Print Assumptions symbolic_fixed_term_live.
 Print Assumptions symbolic_factor_fixed_fresh_noninterference.
 
@@ -2605,7 +2605,7 @@ Proof.
     + exact symbolic_constant_equation_mgu.
     + apply symbolic_fresh_interference_scoped.
     + apply scoped_identity.
-    + intros x _. apply instance_identity.
+    + intros x _. apply subst_logical_identity.
 Qed.
 
 (** Подготовленное пустое состояние с границей после одного выделения. *)
@@ -2770,7 +2770,7 @@ Proof.
            apply symbolic_cross_boundary_canonical_two.
       * apply symbolic_cross_boundary_scoped.
       * apply scoped_identity.
-      * intros x _. apply instance_identity.
+      * intros x _. apply subst_logical_identity.
   - split.
     + reflexivity.
     + simpl. tauto.
@@ -2919,8 +2919,8 @@ Example symbolic_canonical_composition_not_always_idempotent :
   symbolic_canonical_shape 2 symbolic_fresh_interference /\
   symbolic_canonical_shape 2 symbolic_reverse_alias /\
   let composed := fun x =>
-    instance symbolic_reverse_alias (symbolic_fresh_interference x) in
-  instance composed (composed (1, 0)) <> composed (1, 0).
+    subst_logical symbolic_reverse_alias (symbolic_fresh_interference x) in
+  subst_logical composed (composed (1, 0)) <> composed (1, 0).
 Proof.
   split.
   - exact (proj1 (proj2 symbolic_constant_equation_mgu)).
@@ -3064,11 +3064,11 @@ Theorem symbolic_plus_equality_framed_choice :
     Terms.vs_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
     Terms.rt_absent protected
-      (instance initial (instantiate env a)) ->
+      (subst_logical initial (apply_bound_env env a)) ->
     Terms.rt_absent protected
-      (instance initial (instantiate env b)) ->
+      (subst_logical initial (apply_bound_env env b)) ->
     scoped_instance target -> Terms.instance_absorbs target initial ->
-    instance target (instantiate env a) = instance target (instantiate env b) ->
+    subst_logical target (apply_bound_env env a) = subst_logical target (apply_bound_env env b) ->
     exists new out,
       symbolic_uniform_plus old level ctx B env (RF.GEq a b) initial target
         new level out /\
@@ -3078,14 +3078,14 @@ Proof.
   intros B old level ctx env a b initial target protected W Below Fixed
     FA FB Scope Abs Eq.
   destruct W as [CW [EW [[AW BW] Canon]]].
-  assert (AB : ids_below old (instantiate env a)).
-  { exact (proj1 (instantiate_wf a env old level (instantiate env a)
+  assert (AB : ids_below old (apply_bound_env env a)).
+  { exact (proj1 (instantiate_wf a env old level (apply_bound_env env a)
       AW EW eq_refl)). }
-  assert (BB : ids_below old (instantiate env b)).
-  { exact (proj1 (instantiate_wf b env old level (instantiate env b)
+  assert (BB : ids_below old (apply_bound_env env b)).
+  { exact (proj1 (instantiate_wf b env old level (apply_bound_env env b)
       BW EW eq_refl)). }
   destruct (symbolic_select_store_free_framed_mgu old initial
-    (instantiate env a) (instantiate env b) protected target
+    (apply_bound_env env a) (apply_bound_env env b) protected target
     Canon AB BB Below Fixed FA FB Scope Abs Eq)
     as [new [out [residual [[MGU Frame] [RScope [RAbs [Factor Preserves]]]]]]].
   exists new, out. split.
@@ -3112,10 +3112,10 @@ Theorem symbolic_back_fact_framed_choice :
     Terms.vs_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
     Terms.rt_absent protected
-      (instance initial (instantiate env h)) ->
-    Terms.rt_absent protected (instance initial t) ->
+      (subst_logical initial (apply_bound_env env h)) ->
+    Terms.rt_absent protected (subst_logical initial t) ->
     scoped_instance target -> Terms.instance_absorbs target initial ->
-    instance target (instantiate env h) = instance target t ->
+    subst_logical target (apply_bound_env env h) = subst_logical target t ->
     exists new out,
       symbolic_back_plus old level ctx B env (RF.DAtom p h) p t initial target
         new level out /\
@@ -3125,11 +3125,11 @@ Proof.
   intros B old level ctx env p h t initial target protected W Below Fixed
     FH FT Scope Abs Eq.
   destruct W as [CW [EW [HW [TW Canon]]]].
-  assert (HB : ids_below old (instantiate env h)).
-  { exact (proj1 (instantiate_wf h env old level (instantiate env h)
+  assert (HB : ids_below old (apply_bound_env env h)).
+  { exact (proj1 (instantiate_wf h env old level (apply_bound_env env h)
       HW EW eq_refl)). }
   destruct (symbolic_select_store_free_framed_mgu old initial
-    (instantiate env h) t protected target
+    (apply_bound_env env h) t protected target
     Canon HB (proj1 TW) Below Fixed FH FT Scope Abs Eq)
     as [new [out [residual [[MGU Frame] [RScope [RAbs [Factor Preserves]]]]]]].
   exists new, out. split.
@@ -3282,8 +3282,8 @@ Inductive framed_uniform_plus :
 | FUP_eq : forall protected old level ctx B (env : environment B) a b initial target new out,
     symbolic_uniform_plus old level ctx B env (RF.GEq a b) initial target
       new level out ->
-    symbolic_strong_framed_mgu old new initial (instantiate env a)
-      (instantiate env b) protected out ->
+    symbolic_strong_framed_mgu old new initial (apply_bound_env env a)
+      (apply_bound_env env b) protected out ->
     framed_uniform_plus protected old level ctx B env (RF.GEq a b)
       initial target new level out
 (** Конъюнкция передаёт выход и frame между обоими подвыводами. *)
@@ -3348,7 +3348,7 @@ Inductive framed_uniform_plus :
       new level out ->
     In c ctx ->
     framed_back_plus protected old level ctx (RF.closure_binders c)
-      (RF.closure_env c) (RF.closure_clause c) p (instantiate env t)
+      (RF.closure_env c) (RF.closure_clause c) p (apply_bound_env env t)
       initial target new level out ->
     framed_uniform_plus protected old level ctx B env (RF.GAtom p t)
       initial target new level out
@@ -3380,7 +3380,7 @@ with framed_back_plus :
 | FBP_fact : forall protected old level ctx B (env : environment B) p h t initial target new out,
     symbolic_back_plus old level ctx B env (RF.DAtom p h) p t initial target
       new level out ->
-    symbolic_strong_framed_mgu old new initial (instantiate env h) t protected out ->
+    symbolic_strong_framed_mgu old new initial (apply_bound_env env h) t protected out ->
     framed_back_plus protected old level ctx B env (RF.DAtom p h) p t
       initial target new level out
 (** Программное правило компонуeт локальный MGU головы и frame тела. *)
@@ -3388,7 +3388,7 @@ with framed_back_plus :
     mid middle new out,
     symbolic_back_plus old level ctx B env (RF.DImplies g p h) p t initial target
       new level out ->
-    symbolic_strong_framed_mgu old mid initial (instantiate env h) t
+    symbolic_strong_framed_mgu old mid initial (apply_bound_env env h) t
       protected middle ->
     framed_uniform_plus protected mid level ctx B env g middle target new level out ->
     framed_back_plus protected old level ctx B env (RF.DImplies g p h) p t
@@ -3474,11 +3474,11 @@ Theorem framed_plus_equality_choice :
     Terms.vs_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
     Terms.rt_absent protected
-      (instance initial (instantiate env a)) ->
+      (subst_logical initial (apply_bound_env env a)) ->
     Terms.rt_absent protected
-      (instance initial (instantiate env b)) ->
+      (subst_logical initial (apply_bound_env env b)) ->
     scoped_instance target -> Terms.instance_absorbs target initial ->
-    instance target (instantiate env a) = instance target (instantiate env b) ->
+    subst_logical target (apply_bound_env env a) = subst_logical target (apply_bound_env env b) ->
     exists new out,
       framed_uniform_plus protected old level ctx B env (RF.GEq a b)
         initial target new level out.
@@ -3486,14 +3486,14 @@ Proof.
   intros protected B old level ctx env a b initial target W Below Fixed
     FA FB Scope Abs Eq.
   destruct W as [CW [EW [[AW BW] Canon]]].
-  assert (AB : ids_below old (instantiate env a)).
-  { exact (proj1 (instantiate_wf a env old level (instantiate env a)
+  assert (AB : ids_below old (apply_bound_env env a)).
+  { exact (proj1 (instantiate_wf a env old level (apply_bound_env env a)
       AW EW eq_refl)). }
-  assert (BB : ids_below old (instantiate env b)).
-  { exact (proj1 (instantiate_wf b env old level (instantiate env b)
+  assert (BB : ids_below old (apply_bound_env env b)).
+  { exact (proj1 (instantiate_wf b env old level (apply_bound_env env b)
       BW EW eq_refl)). }
   destruct (symbolic_select_store_free_framed_mgu old initial
-    (instantiate env a) (instantiate env b) protected target
+    (apply_bound_env env a) (apply_bound_env env b) protected target
     Canon AB BB Below Fixed FA FB Scope Abs Eq)
     as [new [out [residual [FM [RS [RA [Factor Frame]]]]]]].
   exists new, out. apply FUP_eq.
@@ -3514,10 +3514,10 @@ Theorem framed_back_fact_choice :
     Terms.vs_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
     Terms.rt_absent protected
-      (instance initial (instantiate env h)) ->
-    Terms.rt_absent protected (instance initial t) ->
+      (subst_logical initial (apply_bound_env env h)) ->
+    Terms.rt_absent protected (subst_logical initial t) ->
     scoped_instance target -> Terms.instance_absorbs target initial ->
-    instance target (instantiate env h) = instance target t ->
+    subst_logical target (apply_bound_env env h) = subst_logical target t ->
     exists new out,
       framed_back_plus protected old level ctx B env (RF.DAtom p h) p t
         initial target new level out.
@@ -3525,11 +3525,11 @@ Proof.
   intros protected B old level ctx env p h t initial target W Below Fixed
     FH FT Scope Abs Eq.
   destruct W as [CW [EW [HW [TW Canon]]]].
-  assert (HB : ids_below old (instantiate env h)).
-  { exact (proj1 (instantiate_wf h env old level (instantiate env h)
+  assert (HB : ids_below old (apply_bound_env env h)).
+  { exact (proj1 (instantiate_wf h env old level (apply_bound_env env h)
       HW EW eq_refl)). }
   destruct (symbolic_select_store_free_framed_mgu old initial
-    (instantiate env h) t protected target Canon HB (proj1 TW)
+    (apply_bound_env env h) t protected target Canon HB (proj1 TW)
     Below Fixed FH FT Scope Abs Eq)
     as [new [out [residual [FM [RS [RA [Factor Frame]]]]]]].
   exists new, out. apply FBP_fact.
@@ -3789,9 +3789,9 @@ Lemma framed_query_factor_preserves_reserved :
       mid outlevel answer ->
     SI.symbolic_factor old answer actual residual ->
     ids_below old t ->
-    Terms.rt_absent (protected ++ vs) (instance initial t) ->
+    Terms.rt_absent (protected ++ vs) (subst_logical initial t) ->
     Terms.rt_absent (protected ++ vs)
-      (instance residual (instance actual t)).
+      (subst_logical residual (subst_logical actual t)).
 Proof.
   intros protected vs old level ctx B env q initial answer mid outlevel actual
     residual t Query Factor Bound Fresh.
@@ -3814,16 +3814,16 @@ Theorem framed_query_recomputed_capture_origin :
       mid outlevel answer ->
     SI.symbolic_factor old answer actual residual ->
     ids_below old t ->
-    Terms.rt_absent (protected ++ vs) (instance initial t) ->
+    Terms.rt_absent (protected ++ vs) (subst_logical initial t) ->
     In y (RD.list_minus
       (RD.list_minus
-        (term_logical_support (instance residual (instance actual t)))
+        (term_logical_support (subst_logical residual (subst_logical actual t)))
         (flat_map (fun x => term_logical_support (residual x)) context))
       (RD.list_minus
         (flat_map (fun x => term_logical_support (residual x)) capture) vs)) ->
     exists x,
       In x (RD.list_minus
-        (RD.list_minus (term_logical_support (instance actual t)) context)
+        (RD.list_minus (term_logical_support (subst_logical actual t)) context)
         (RD.list_minus capture vs)) /\
       In y (term_logical_support (residual x)).
 Proof.
@@ -3833,7 +3833,7 @@ Proof.
     ctx B env q initial answer mid outlevel actual residual t
     Query Factor Bound Fresh) as OutputFresh.
   assert (QFresh : forall v, In v vs ->
-    ~ In v (term_logical_support (instance residual (instance actual t)))).
+    ~ In v (term_logical_support (subst_logical residual (subst_logical actual t)))).
   { intros v V InSupport.
     apply (OutputFresh v).
     - apply in_or_app. now right.
@@ -4387,7 +4387,7 @@ Theorem framed_root_match_live_quantifier_noninterference :
       (forall v, In v vs -> residual v = LVar v) /\
       forall key t x,
         StoreImpl.lookup key matching = Some t ->
-        In x (term_logical_support (instance alpha t)) ->
+        In x (term_logical_support (subst_logical alpha t)) ->
         ~ In x (quant alpha) ->
         forall y, In y (quant answer) ->
           ~ In y (term_logical_support (residual x)).
@@ -4748,7 +4748,7 @@ Theorem framed_root_derived_parallel_open_agreement :
       scoped_instance residual /\ store_model residual (store actual) /\
       (forall v, In v vs -> residual v = LVar v) /\
       RuleDerivedOpening.pure_open_many
-        (map (fun x => instance
+        (map (fun x => subst_logical
           (symbolic_open_eigen_assignment (quant answer) base eigen_level)
           (residual x)) (quant alpha))
         (solution_clause residual
@@ -4825,7 +4825,7 @@ Theorem framed_root_derived_fresh_witness_open_agreement :
       (forall v, In v vs -> residual v = LVar v) /\
       minimum <= base /\ Forall (ids_below base) avoid /\
       base + length (quant answer) <= bound /\
-      ws = map (fun x => instance
+      ws = map (fun x => subst_logical
         (symbolic_open_eigen_assignment (quant answer) base (S level))
         (residual x)) (quant alpha) /\
       length ws = length (quant alpha) /\

@@ -62,7 +62,7 @@ Theorem hm_cover_fact_vector_from_pure_open :
     forall ws n level B (env : environment B) (d : marked_clause B) p head,
     Forall (proof_term n level) ws ->
     pure_open_many ws (erase_clause d) = Some (DAtom p head) ->
-    hm_cover_fact_vector n level p (instantiate env head) ws env d.
+    hm_cover_fact_vector n level p (apply_bound_env env head) ws env d.
 Proof.
   induction ws as [|w ws IH]; intros n level B env d p head Valid Open.
   - destruct d; cbn [pure_open_many erase_clause] in Open; try discriminate.
@@ -109,7 +109,7 @@ Theorem hm_cover_close_many_atomic_back :
       (marked_solution_clause beta
         (marked_translate_clause (RD.close_many xs (RF.DAtom pred head))))
       pred
-      (instantiate env
+      (apply_bound_env env
         (solution_term
           (fun x => if in_dec variable_eq_dec x xs
             then quantified_witness_assignment xs ws x else beta x) head)).
@@ -133,11 +133,11 @@ Theorem hm_cover_closed_binding_rank_zero :
     env b = EVar key -> NoDup xs ->
     Forall (proof_term n level)
       (map (hm_cover_local_vector_witness typ gamma epsilon base codes) xs) ->
-    hm_cover_decode base codes (instance epsilon (instance gamma typ)) = result ->
+    hm_cover_decode base codes (subst_logical epsilon (subst_logical gamma typ)) = result ->
     (forall c, In c (term_constants typ) ->
       c < base \/ base + length codes <= c) ->
     (forall x, In x (term_logical_support typ) -> ~ In x xs ->
-      hm_cover_decode base codes (instance epsilon (gamma x)) = beta x) ->
+      hm_cover_decode base codes (subst_logical epsilon (gamma x)) = beta x) ->
     ranked_uniform_back (length xs) 0 n level ctx B env
       (marked_solution_clause beta
         (marked_translate_clause
@@ -149,7 +149,7 @@ Proof.
     Key Unique Valid Output Fresh Free.
   set (witness := hm_cover_local_vector_witness typ gamma epsilon base codes).
   set (theta := hm_cover_opened_assignment xs witness beta).
-  assert (TypeEqual : instance theta typ = result).
+  assert (TypeEqual : subst_logical theta typ = result).
   { unfold theta, witness. eapply hm_cover_opened_type_exact; eauto. }
   pose proof (hm_cover_close_many_atomic_back xs (map witness xs) n level ctx B
     env (Con (BVar b) (lift_runtime typ)) hm_binding beta Unique
@@ -160,10 +160,10 @@ Proof.
         (RD.close_many xs
           (RF.DAtom hm_binding (Con (BVar b) (lift_runtime typ))))))
     hm_binding
-    (instantiate env (solution_term theta (Con (BVar b) (lift_runtime typ)))))
+    (apply_bound_env env (solution_term theta (Con (BVar b) (lift_runtime typ)))))
     in Back.
-  cbn [solution_term instantiate] in Back.
-  rewrite solution_term_lift_runtime, instantiate_lift_runtime in Back.
+  cbn [solution_term apply_bound_env] in Back.
+  rewrite solution_term_lift_runtime, apply_bound_env_lift_runtime in Back.
   rewrite Key, TypeEqual, length_map in Back. exact Back.
 Qed.
 
@@ -181,7 +181,7 @@ Theorem hm_cover_actual_derived_rank_zero :
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
     env (Some None) = EVar key ->
     scoped_term proof_level result ->
-    hm_cover_decode base codes (instance epsilon (instance gamma (mu slot))) =
+    hm_cover_decode base codes (subst_logical epsilon (subst_logical gamma (mu slot))) =
       result ->
     (forall c, In c (term_constants (mu slot)) ->
       c < base \/ base + length codes <= c) ->
@@ -189,7 +189,7 @@ Theorem hm_cover_actual_derived_rank_zero :
       ~ In x (hm_cover_quantified mu
         (fun y => StoreImpl.lookup y matching) env (@hm_cover_let_query B)
         a' d' vs old_ctx) ->
-      hm_cover_decode base codes (instance epsilon (gamma x)) = beta x) ->
+      hm_cover_decode base codes (subst_logical epsilon (gamma x)) = beta x) ->
     exists bound,
       initial <= bound /\
       ranked_uniform_back
@@ -247,12 +247,12 @@ Theorem hm_cover_actual_derived_rank_zero_context :
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
     guided_fresh_frame old 1 open_level mu ->
     SI.symbolic_factor old mu alpha mu ->
-    ids_below old (instantiate env v3) ->
-    instance alpha (instantiate env v3) = hm_names saved ->
-    instance mu (instantiate env v5) = ground ->
+    ids_below old (apply_bound_env env v3) ->
+    subst_logical alpha (apply_bound_env env v3) = hm_names saved ->
+    subst_logical mu (apply_bound_env env v5) = ground ->
     hm_ground_expression ground ->
     env (Some None) = EVar key ->
-    instantiate env v0 = LVar slot ->
+    apply_bound_env env v0 = LVar slot ->
     RF.context_wf (fst slot) open_level old_ctx ->
     exists base,
       (forall c, In c (term_constants result) -> c < base) /\
@@ -265,7 +265,7 @@ Theorem hm_cover_actual_derived_rank_zero_context :
         SI.symbolic_factor factor_bound pi mu gamma ->
         scoped_term proof_level result ->
         hm_cover_decode base codes
-          (instance epsilon (instance gamma (mu slot))) = result ->
+          (subst_logical epsilon (subst_logical gamma (mu slot))) = result ->
         exists bound,
           initial <= bound /\
           ranked_uniform_back
@@ -274,8 +274,8 @@ Theorem hm_cover_actual_derived_rank_zero_context :
               a' d' vs old_ctx))
             0 bound proof_level mctx _
             (solution_environment
-              (fun x => instance delta (gamma x)) env)
-            (marked_solution_clause (fun x => instance delta (gamma x))
+              (fun x => subst_logical delta (gamma x)) env)
+            (marked_solution_clause (fun x => subst_logical delta (gamma x))
               (marked_translate_clause
                 (SG.symbolic_derived mu (fun y => StoreImpl.lookup y matching) env
                   (@hm_cover_let_query B) a' d' vs old_ctx)))

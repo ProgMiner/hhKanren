@@ -93,18 +93,18 @@ Lemma herbrand_eval_instantiate : forall B (t : term B)
     (forall x, bound_value herbrand_model rho x = e x) ->
     herbrand_no_logical t ->
     herbrand_runtime (eval herbrand_model rho t) =
-      instantiate (fun x => herbrand_runtime (e x)) t.
+      apply_bound_env (fun x => herbrand_runtime (e x)) t.
 Proof.
   intros B t; induction t as [x|x|x|c|a IH b IH'];
     intros e rho E V G; simpl in G; try contradiction.
-  - cbn [eval instantiate]. now rewrite E.
-  - cbn [eval instantiate]. now rewrite V.
+  - cbn [eval apply_bound_env]. now rewrite E.
+  - cbn [eval apply_bound_env]. now rewrite V.
   - reflexivity.
   - destruct G as [A B0].
     change (Con (herbrand_runtime (eval herbrand_model rho a))
       (herbrand_runtime (eval herbrand_model rho b)) =
-      Con (instantiate (fun x => herbrand_runtime (e x)) a)
-        (instantiate (fun x => herbrand_runtime (e x)) b)).
+      Con (apply_bound_env (fun x => herbrand_runtime (e x)) a)
+        (apply_bound_env (fun x => herbrand_runtime (e x)) b)).
     now rewrite (IH e rho E V A), (IH' e rho E V B0).
 Qed.
 
@@ -141,17 +141,17 @@ Lemma herbrand_eval_ground_matches : forall B (t : term B) w
     (e : environment B) (rho : valuation herbrand_model B),
     formula_term_wf (hw_bound w) (hw_level w) t ->
     herbrand_no_logical t -> herbrand_valuation_matches w e rho ->
-    herbrand_runtime (eval herbrand_model rho t) = instantiate e t.
+    herbrand_runtime (eval herbrand_model rho t) = apply_bound_env e t.
 Proof.
   intros B t; induction t as [x|x|x|c|a IH b IH'];
     intros w e rho W G [E V]; simpl in G; try contradiction.
-  - simpl in W. cbn [eval instantiate]. now rewrite E by tauto.
-  - cbn [eval instantiate]. apply V.
+  - simpl in W. cbn [eval apply_bound_env]. now rewrite E by tauto.
+  - cbn [eval apply_bound_env]. apply V.
   - reflexivity.
   - simpl in W. destruct W as [Wa Wb], G as [Ga Gb].
     change (Con (herbrand_runtime (eval herbrand_model rho a))
       (herbrand_runtime (eval herbrand_model rho b)) =
-      Con (instantiate e a) (instantiate e b)).
+      Con (apply_bound_env e a) (apply_bound_env e b)).
     rewrite (IH w e rho Wa Ga (conj E V)),
       (IH' w e rho Wb Gb (conj E V)). reflexivity.
 Qed.

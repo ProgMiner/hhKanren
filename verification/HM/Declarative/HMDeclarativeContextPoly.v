@@ -149,7 +149,7 @@ Qed.
 (** Поддержка образа кода типа — конкатенация поддержек образов всех его
     переменных; образы могут быть произвольными термами. *)
 Lemma hm_decl_encode_support_images : forall names rho t,
-  term_logical_support (Terms.instance rho (encode_type names t)) =
+  term_logical_support (Terms.subst_logical rho (encode_type names t)) =
   flat_map (fun x => term_logical_support (rho (names x))) (type_fv t).
 Proof.
   intros names rho t. induction t; simpl; try reflexivity;
@@ -195,7 +195,7 @@ Proof.
     closed_environment (lift_runtime (encode_type names body)) =
     flat_map (fun x => term_logical_support (mu (names x)))
       (filter (fun x => negb (existsb (Nat.eqb x) bound)) (type_fv body))).
-  rewrite symbolic_term_support_instantiated, instantiate_lift_runtime.
+  rewrite symbolic_term_support_instantiated, apply_bound_env_lift_runtime.
   rewrite hm_decl_encode_support_images.
   unfold scheme_fv. simpl.
   generalize (type_fv body). intro xs.
@@ -280,7 +280,7 @@ Proof.
     v0, v1, v2, v3, v4, v5, v6.
    cbn [RF.closure_env RF.closure_clause RuleSupport.clause_support_by
       RuleSupport.goal_support_by RD.env_binders
-    Terms.instance term_fold].
+    Terms.subst_logical term_fold].
   reflexivity.
 Qed.
 

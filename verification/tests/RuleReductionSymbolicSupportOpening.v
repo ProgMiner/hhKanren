@@ -109,15 +109,15 @@ Theorem symbolic_derived_generalization_composite_origin :
     ctx vs alpha residual y,
     (forall v, In v vs ->
       ~ In v (SG.symbolic_goal_support
-        (fun x => instance residual (alpha x)) env q)) ->
+        (fun x => subst_logical residual (alpha x)) env q)) ->
     In y (RD.list_minus
       (RD.list_minus
-        (SG.symbolic_goal_support (fun x => instance residual (alpha x)) env q)
+        (SG.symbolic_goal_support (fun x => subst_logical residual (alpha x)) env q)
         (SG.symbolic_context_support
-          (fun x => instance residual (alpha x)) ctx))
+          (fun x => subst_logical residual (alpha x)) ctx))
       (RD.list_minus
-        (SG.symbolic_goal_support (fun x => instance residual (alpha x)) env a ++
-         SG.symbolic_clause_support (fun x => instance residual (alpha x)) env d)
+        (SG.symbolic_goal_support (fun x => subst_logical residual (alpha x)) env a ++
+         SG.symbolic_clause_support (fun x => subst_logical residual (alpha x)) env d)
         vs)) ->
     exists x,
       In x (RD.list_minus
@@ -176,7 +176,7 @@ Theorem symbolic_prepared_rule_supports_bounded_factor :
     (forall x t, StoreImpl.lookup x matching = Some t ->
       ids_below (next_id (snd (RP.allocate_fresh level n s))) t) /\
     (forall x t, StoreImpl.lookup x matching = Some t ->
-      instance symbolic t = instance residual (instance actual t)).
+      subst_logical symbolic t = subst_logical residual (subst_logical actual t)).
 Proof.
   intros B level s Sin env ctx q n a d k initial vs a' d' matching
     symbolic actual residual W Canon Same Prep Factor.
@@ -346,10 +346,10 @@ Lemma symbolic_term_support_canonical_below :
 Proof.
   intros B t env old level alpha T E Canon.
   rewrite symbolic_term_support_instantiated.
-  assert (Bound : ids_below old (instance alpha (instantiate env t))).
+  assert (Bound : ids_below old (subst_logical alpha (apply_bound_env env t))).
   { eapply symbolic_instance_ids_below_transfer with (old := old).
     - lia.
-    - exact (proj1 (instantiate_wf t env old level (instantiate env t) T E eq_refl)).
+    - exact (proj1 (instantiate_wf t env old level (apply_bound_env env t) T E eq_refl)).
     - intros x X. exact (proj1 (proj2 Canon) x X). }
   apply Forall_forall. intros v V.
   apply Bound. apply occurs_id_in_term_ids.
@@ -391,9 +391,9 @@ Lemma symbolic_term_support_scoped :
 Proof.
   intros B t env old level alpha T E Scope.
   rewrite symbolic_term_support_instantiated.
-  assert (Scoped : scoped_term level (instance alpha (instantiate env t))).
-  { apply instance_scoped; [exact Scope|].
-    exact (proj2 (instantiate_wf t env old level (instantiate env t) T E eq_refl)). }
+  assert (Scoped : scoped_term level (subst_logical alpha (apply_bound_env env t))).
+  { apply subst_logical_scoped; [exact Scope|].
+    exact (proj2 (instantiate_wf t env old level (apply_bound_env env t) T E eq_refl)). }
   apply Forall_forall. intros v V.
   eapply occurs_scoped; [exact Scoped|].
   apply (proj1 (Terms.runtime_support_occurs _ _)). exact V.
@@ -493,11 +493,11 @@ Theorem symbolic_prepared_actual_quantified_witnesses :
       minimum <= base /\ Forall (ids_below base) avoid /\
       base + length ys <= bound /\
       ws = map (fun x =>
-        instance (symbolic_open_eigen_assignment ys base (S level)) (rho x)) xs /\
+        subst_logical (symbolic_open_eigen_assignment ys base (S level)) (rho x)) xs /\
       length ws = length xs /\ Forall (proof_term bound (S level)) ws /\
       forall x, In x xs ->
         RuleDerivedWitnesses.quantified_witness_assignment xs ws x =
-        instance (symbolic_open_eigen_assignment ys base (S level)) (rho x).
+        subst_logical (symbolic_open_eigen_assignment ys base (S level)) (rho x).
 Proof.
   intros B level s Sin env ctx q n a d k initial vs a' d' matching
     actual Sactual rho ys minimum avoid W AW Canon Same Prep Scope.
@@ -559,10 +559,10 @@ Theorem symbolic_close_many_eigen_parallel :
       forall y, In y ys -> ~ In y (term_logical_support (rho x))) ->
     RuleDerivedOpening.pure_open_many
       (map (fun x =>
-        instance (symbolic_open_eigen_assignment ys base level) (rho x)) xs)
+        subst_logical (symbolic_open_eigen_assignment ys base level) (rho x)) xs)
       (solution_clause rho (RT.translate_clause (RD.close_many xs d))) =
     Some (solution_clause
-      (fun x => instance (symbolic_open_eigen_assignment ys base level) (rho x))
+      (fun x => subst_logical (symbolic_open_eigen_assignment ys base level) (rho x))
       (RT.translate_clause d)).
 Proof.
   intros xs ys base level B d rho ND Avoid.
@@ -581,10 +581,10 @@ Qed.
 Lemma symbolic_eigen_open_environment_avoiding :
   forall B (env : environment B) rho ys base level,
     (forall b y, In y ys ->
-      ~ In y (term_logical_support (instance rho (env b)))) ->
+      ~ In y (term_logical_support (subst_logical rho (env b)))) ->
     forall b,
-      instance (symbolic_open_eigen_assignment ys base level)
-        (instance rho (env b)) = instance rho (env b).
+      subst_logical (symbolic_open_eigen_assignment ys base level)
+        (subst_logical rho (env b)) = subst_logical rho (env b).
 Proof.
   intros B env rho ys base level Avoid b.
   apply symbolic_open_eigen_avoiding. intros y Y. now apply Avoid.
@@ -629,13 +629,13 @@ Theorem symbolic_two_close_many_eigen_open_if_body_agrees :
       ~ In x xs ->
       forall y, In y ys -> ~ In y (term_logical_support (rho x))) ->
     solution_clause
-      (fun x => instance (symbolic_open_eigen_assignment ys base level) (rho x))
+      (fun x => subst_logical (symbolic_open_eigen_assignment ys base level) (rho x))
       (RT.translate_clause actual_body) =
     solution_clause (symbolic_open_eigen_assignment ys base level)
       (RT.translate_clause symbolic_body) ->
     RuleDerivedOpening.pure_open_many
       (map (fun x =>
-        instance (symbolic_open_eigen_assignment ys base level) (rho x)) xs)
+        subst_logical (symbolic_open_eigen_assignment ys base level) (rho x)) xs)
       (solution_clause rho
         (RT.translate_clause (RD.close_many xs actual_body))) =
     RuleDerivedOpening.pure_open_many
@@ -664,7 +664,7 @@ Lemma symbolic_factored_open_body_agreement :
     RF.clause_wf old level body ->
     SI.symbolic_factor old symbolic actual residual ->
     solution_clause
-      (fun x => instance tau (residual x))
+      (fun x => subst_logical tau (residual x))
       (RT.translate_clause (RD.sigma_subst_clause actual body)) =
     solution_clause tau
       (RT.translate_clause (RD.sigma_subst_clause symbolic body)).
@@ -674,7 +674,7 @@ Proof.
   rewrite !(proj2 RuleReductionSyntacticMatchTransport.solution_goal_compose_both).
   eapply (proj2 solution_formulas_same_below).
   - apply (proj2 (proj2 RT.translate_wf _ _ _ _)). exact WF.
-  - intros x X. rewrite <- instance_compose.
+  - intros x X. rewrite <- subst_logical_compose.
     now rewrite (Factor x X).
 Qed.
 
@@ -713,7 +713,7 @@ Proof.
   { eapply RD.prepare_match_store_wf_any; [exact ActualPrep| | |exact QW|exact EW].
     - exact (proj1 SW).
     - exact (proj2 (proj2 SW)). }
-  eapply (proj2 RD.sigma_subst_wf); [|exact OpenD].
+  eapply (proj2 RI.sigma_subst_wf); [|exact OpenD].
   intros x X. destruct (StoreImpl.lookup x matching) as [t|] eqn:L.
   - eapply (PureFormulas.runtime_wf_mono t (next_id s)
       (next_id (snd (RP.allocate_fresh level n s))) level level).
@@ -745,7 +745,7 @@ Theorem symbolic_prepared_factored_body_agreement :
     let matched := RD.sigma_subst_clause
       (fun x => match StoreImpl.lookup x matching with
                 | Some t => t | None => LVar x end) d' in
-    solution_clause (fun x => instance tau (residual x))
+    solution_clause (fun x => subst_logical tau (residual x))
       (RT.translate_clause (RD.sigma_subst_clause actual matched)) =
     solution_clause tau
       (RT.translate_clause (RD.sigma_subst_clause symbolic matched)).
@@ -789,7 +789,7 @@ Theorem symbolic_prepared_two_eigen_open_if_avoiding :
       forall y, In y ys -> ~ In y (term_logical_support (residual x))) ->
     RuleDerivedOpening.pure_open_many
       (map (fun x =>
-        instance (symbolic_open_eigen_assignment ys base eigen_level)
+        subst_logical (symbolic_open_eigen_assignment ys base eigen_level)
           (residual x)) xs)
       (solution_clause residual
         (RT.translate_clause (RD.close_many xs actual_body))) =
@@ -1029,7 +1029,7 @@ Lemma symbolic_matched_body_support_origin :
       ((StoreImpl.lookup z matching = None /\
         In x (term_logical_support (actual z))) \/
        exists t, StoreImpl.lookup z matching = Some t /\
-        In x (term_logical_support (instance actual t))).
+        In x (term_logical_support (subst_logical actual t))).
 Proof.
   intros B d matching actual x H.
   rewrite !(proj2 Bridge.bridge_translate_sigma_subst) in H.
@@ -1168,7 +1168,7 @@ Corollary symbolic_prepare_evaluated_match_range_support :
     RP.prepare level s Sin env q n a d =
       Some (vs, a', d', matching, s') ->
     StoreImpl.lookup key matching = Some t ->
-    In x (term_logical_support (instance actual t)) ->
+    In x (term_logical_support (subst_logical actual t)) ->
     exists y,
       In y (SG.symbolic_goal_support symbolic_identity closed_environment
         (RP.norm_goal (store s) Sin (RP.close_goal env q))) /\
@@ -1338,7 +1338,7 @@ Proof.
     rewrite !symbolic_term_support_instantiated.
     rewrite Bridge.bridge_instantiate_rename_open_term.
     f_equal. f_equal.
-    apply instantiate_environment_pointwise. intro b. symmetry. apply Same. }
+    apply apply_bound_env_pointwise. intro b. symmetry. apply Same. }
   apply RF.formula_mutual_ind; intros; simpl in *;
     try solve [f_equal; eauto using T];
     try solve [eauto using T].
@@ -1427,12 +1427,12 @@ Qed.
     локальных связующих имён: их фиктивное значение не содержит имён. *)
 Lemma symbolic_environment_support_binders_inclusion :
   forall n B theta (env base : environment B) x,
-    (forall b, In x (term_logical_support (instance theta (env b))) ->
-      In x (term_logical_support (instance theta (base b)))) ->
+    (forall b, In x (term_logical_support (subst_logical theta (env b))) ->
+      In x (term_logical_support (subst_logical theta (base b)))) ->
     forall b, In x (term_logical_support
-      (instance theta (RD.env_binders n env b))) ->
+      (subst_logical theta (RD.env_binders n env b))) ->
       In x (term_logical_support
-        (instance theta (RD.env_binders n base b))).
+        (subst_logical theta (RD.env_binders n base b))).
 Proof.
   induction n as [|n IH]; intros B theta env base x H b X; simpl in *.
   - eauto.
@@ -1449,9 +1449,9 @@ Lemma symbolic_telescope_environment_fixed_support :
     ~ In x vs ->
     forall b,
       In x (term_logical_support
-        (instance theta (symbolic_telescope_environment n (Cst 0)
+        (subst_logical theta (symbolic_telescope_environment n (Cst 0)
           (map (fun v => LVar v) vs) env b))) ->
-      In x (term_logical_support (instance theta (RD.env_binders n env b))).
+      In x (term_logical_support (subst_logical theta (RD.env_binders n env b))).
 Proof.
   induction n as [|n IH]; intros B env vs theta x Fixed Outside b X; simpl in *.
   - exact X.
@@ -1472,19 +1472,19 @@ Qed.
     сохраняется при обходе всего Rule-синтаксиса. *)
 Theorem symbolic_formula_environment_support_inclusion :
   (forall B (g : RF.goal B) theta (env base : environment B) x,
-    (forall b, In x (term_logical_support (instance theta (env b))) ->
-      In x (term_logical_support (instance theta (base b)))) ->
+    (forall b, In x (term_logical_support (subst_logical theta (env b))) ->
+      In x (term_logical_support (subst_logical theta (base b)))) ->
     In x (SG.symbolic_goal_support theta env g) ->
     In x (SG.symbolic_goal_support theta base g)) /\
   (forall B (d : RF.clause B) theta (env base : environment B) x,
-    (forall b, In x (term_logical_support (instance theta (env b))) ->
-      In x (term_logical_support (instance theta (base b)))) ->
+    (forall b, In x (term_logical_support (subst_logical theta (env b))) ->
+      In x (term_logical_support (subst_logical theta (base b)))) ->
     In x (SG.symbolic_clause_support theta env d) ->
     In x (SG.symbolic_clause_support theta base d)).
 Proof.
   assert (T : forall B (t : term B) theta (env base : environment B) x,
-    (forall b, In x (term_logical_support (instance theta (env b))) ->
-      In x (term_logical_support (instance theta (base b)))) ->
+    (forall b, In x (term_logical_support (subst_logical theta (env b))) ->
+      In x (term_logical_support (subst_logical theta (base b)))) ->
     In x (SG.symbolic_term_support theta env t) ->
     In x (SG.symbolic_term_support theta base t)).
   { intros B t. induction t; intros theta env base x H X; simpl in *; auto.
@@ -1576,9 +1576,9 @@ Lemma symbolic_term_support_norm_model :
 Proof.
   intros B t. induction t as [x|x|b|c|a IHa d IHd];
     intros env s Sin alpha Model; simpl; try reflexivity.
-  - rewrite symbolic_term_support_instantiated, instantiate_lift_runtime.
+  - rewrite symbolic_term_support_instantiated, apply_bound_env_lift_runtime.
     change (term_logical_support
-      (instance alpha (normal_substitution s Sin x)) =
+      (subst_logical alpha (normal_substitution s Sin x)) =
       term_logical_support (alpha x)).
     f_equal.
     symmetry.
@@ -1670,7 +1670,7 @@ Theorem symbolic_prepared_answer_match_live_closed_query :
       (RS.RLeaf ctx env level q (snd (RP.allocate_fresh level n s)))) tr ->
     in_stream (RS.RAnswer actual) tr ->
     In x (term_logical_support
-      (instance (normal_substitution (store actual) Sactual) t)) ->
+      (subst_logical (normal_substitution (store actual) Sactual) t)) ->
     In x (SG.symbolic_goal_support (normal_substitution (store actual) Sactual)
       closed_environment (RP.close_goal env q)).
 Proof.
@@ -1684,7 +1684,7 @@ Proof.
     In x (SG.symbolic_goal_support (normal_substitution (store actual) Sactual)
       closed_environment (RP.norm_goal (store s) Sin (RP.close_goal env q)))).
   { change (In x (SG.symbolic_goal_support
-      (fun z => instance (normal_substitution (store actual) Sactual)
+      (fun z => subst_logical (normal_substitution (store actual) Sactual)
         (symbolic_identity z)) closed_environment
       (RP.norm_goal (store s) Sin (RP.close_goal env q)))).
     rewrite (proj1 symbolic_formula_support_compose).
@@ -1700,14 +1700,14 @@ Qed.
 Lemma symbolic_subst_binders_environment :
   forall n B C (f : B -> term C) (env : environment C)
     (source : environment B),
-    (forall b, source b = instantiate env (f b)) ->
+    (forall b, source b = apply_bound_env env (f b)) ->
     forall b, RD.env_binders n source b =
-      instantiate (RD.env_binders n env) (RP.binders_term_env n f b).
+      apply_bound_env (RD.env_binders n env) (RP.binders_term_env n f b).
 Proof.
   induction n as [|n IH]; intros B C f env source Same b; simpl in *.
   - apply Same.
   - change (extend_environment (Cst 0) (RD.env_binders n source) b =
-      instantiate (extend_environment (Cst 0) (RD.env_binders n env))
+      apply_bound_env (extend_environment (Cst 0) (RD.env_binders n env))
         (RP.lift_term_env (RP.binders_term_env n f) b)).
     rewrite DE.full_env_lift_instantiate.
     destruct b as [b|]; simpl; [apply IH; exact Same|reflexivity].
@@ -1720,35 +1720,35 @@ Qed.
 Theorem symbolic_formula_support_subst_binders :
   (forall B (g : RF.goal B) C (f : B -> term C)
       (env : environment C) (source : environment B) theta,
-    (forall b, source b = instantiate env (f b)) ->
+    (forall b, source b = apply_bound_env env (f b)) ->
     SG.symbolic_goal_support theta env (RP.subst_binders_goal f g) =
     SG.symbolic_goal_support theta source g) /\
   (forall B (d : RF.clause B) C (f : B -> term C)
       (env : environment C) (source : environment B) theta,
-    (forall b, source b = instantiate env (f b)) ->
+    (forall b, source b = apply_bound_env env (f b)) ->
     SG.symbolic_clause_support theta env (RP.subst_binders_clause f d) =
     SG.symbolic_clause_support theta source d).
 Proof.
   assert (T : forall B C (f : B -> term C) (env : environment C)
       (source : environment B) theta (t : term B),
-    (forall b, source b = instantiate env (f b)) ->
+    (forall b, source b = apply_bound_env env (f b)) ->
     SG.symbolic_term_support theta env (RP.subst_binders_term f t) =
     SG.symbolic_term_support theta source t).
   { intros B C f env source theta t Same.
     rewrite !symbolic_term_support_instantiated.
     rewrite DE.full_env_instantiate_term.
-    f_equal. f_equal. apply instantiate_environment_pointwise.
+    f_equal. f_equal. apply apply_bound_env_pointwise.
     intro b. symmetry. apply Same. }
   apply RF.formula_mutual_ind; intros; simpl in *;
     try solve [f_equal; eauto using T];
     try solve [eauto using T].
   - apply H. intros [b|]; simpl.
-    + change (source b = instantiate (extend_environment (Cst 0) env)
+    + change (source b = apply_bound_env (extend_environment (Cst 0) env)
         (RP.lift_term_env f (Some b))).
       rewrite DE.full_env_lift_instantiate. simpl. apply H0.
     + reflexivity.
   - apply H. intros [b|]; simpl.
-    + change (source b = instantiate (extend_environment (Cst 0) env)
+    + change (source b = apply_bound_env (extend_environment (Cst 0) env)
         (RP.lift_term_env f (Some b))).
       rewrite DE.full_env_lift_instantiate. simpl. apply H0.
     + reflexivity.
@@ -1760,7 +1760,7 @@ Proof.
       (symbolic_subst_binders_environment n B C f env source H3)).
     reflexivity.
   - apply H. intros [b|]; simpl.
-    + change (source b = instantiate (extend_environment (Cst 0) env)
+    + change (source b = apply_bound_env (extend_environment (Cst 0) env)
         (RP.lift_term_env f (Some b))).
       rewrite DE.full_env_lift_instantiate. simpl. apply H0.
     + reflexivity.
@@ -1795,7 +1795,7 @@ Corollary symbolic_prepared_answer_match_live_query :
       (RS.RLeaf ctx env level q (snd (RP.allocate_fresh level n s)))) tr ->
     in_stream (RS.RAnswer actual) tr ->
     In x (term_logical_support
-      (instance (normal_substitution (store actual) Sactual) t)) ->
+      (subst_logical (normal_substitution (store actual) Sactual) t)) ->
     In x (SG.symbolic_goal_support (normal_substitution (store actual) Sactual)
       env q).
 Proof.
@@ -2109,16 +2109,16 @@ Qed.
     уровни. Это не требует равенства оценок или глобальной перестановки. *)
 Theorem symbolic_factor_fixed_fresh_noninterference :
   forall old symbolic actual residual t v,
-    (forall x, instance symbolic (symbolic x) = symbolic x) ->
+    (forall x, subst_logical symbolic (symbolic x) = symbolic x) ->
     SI.symbolic_factor old actual symbolic residual ->
     ids_below old t -> fst v < old -> actual v = LVar v ->
-    ~ In v (term_logical_support (instance actual t)) ->
-    ~ In v (term_logical_support (instance symbolic t)).
+    ~ In v (term_logical_support (subst_logical actual t)) ->
+    ~ In v (term_logical_support (subst_logical symbolic t)).
 Proof.
   intros old symbolic actual residual t v Idem Factor T V Fixed Absent Live.
   assert (SymbolicFixed : symbolic v = LVar v).
   { eapply symbolic_fixed_term_live; [|exact Live].
-    now apply Terms.instance_idempotent_term. }
+    now apply Terms.subst_logical_idempotent. }
   assert (ResidualFixed : residual v = LVar v).
   { pose proof (Factor v V) as F. rewrite SymbolicFixed in F.
     simpl in F. now rewrite Fixed in F. }
@@ -2158,7 +2158,7 @@ Theorem symbolic_rule_factored_answer_no_allocated_capture :
       (normal_substitution (store actual) Sactual) symbolic residual ->
     forall t, ids_below (next_id (snd (RP.allocate_fresh level n s))) t ->
       Terms.rt_absent vs t ->
-      Terms.rt_absent vs (instance symbolic t).
+      Terms.rt_absent vs (subst_logical symbolic t).
 Proof.
   intros B ctx env level q n a d k s Sin initial vs a' d' matching
     actual Sactual qt symbolic new residual W Canon Same Prep Exec AnswerIn
@@ -2175,7 +2175,7 @@ Proof.
   intros v V Occ.
   assert (ActualAbsent :
     ~ In v (term_logical_support
-      (instance (normal_substitution (store actual) Sactual) t))).
+      (subst_logical (normal_substitution (store actual) Sactual) t))).
   { intro Occurs. eapply (Preserve t Fresh v V).
     apply (proj1 (Terms.runtime_support_occurs _ _)).
     exact Occurs. }

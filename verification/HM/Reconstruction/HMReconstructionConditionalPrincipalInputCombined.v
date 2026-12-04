@@ -24,7 +24,9 @@ Require Import Substitution.SubstitutionCanonical.
 Module SI := RulePreparationSymbolicInterface.
 Module RF := RuleFormulas.
 
-(** * Принципиальный вход без предположения о внешнем хранилище
+(** * Принципиальный вход и форма выражения запроса *)
+
+(** ** Принципиальный вход без предположения о внешнем хранилище
 
     Вспомогательное конечное состояние выбирается после построения
     системы и не является состоянием исполнения поиска. Принципиальность
@@ -43,7 +45,7 @@ Theorem hm_application_principal_ground_image_empty_store :
     scoped_instance rho ->
     hm_observed_stack rho names frames local ->
     hm_lexical_stack names local -> hm_layout_stack_linear frames ->
-    hm_ground_expression value -> instance rho expr = value ->
+    hm_ground_expression value -> subst_logical rho expr = value ->
     ids_below start expr -> ids_below start target ->
     (forall x, In x (hm_observed_frames_support frames) -> fst x < start) ->
     ranked_uniform h r bound level
@@ -51,13 +53,13 @@ Theorem hm_application_principal_ground_image_empty_store :
         (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof
-        (args3 value (hm_names names) (instance rho target))) ->
+        (args3 value (hm_names names) (subst_logical rho target))) ->
     hm_layout_expr frames value target start level out ->
     exists pi delta,
       scoped_instance pi /\ scoped_instance delta /\
       guided_absorbs pi alpha /\
       SI.symbolic_factor (old + n) rho pi delta /\
-      instance pi expr = value /\
+      subst_logical pi expr = value /\
       equations_model pi (hm_layout_work out) /\
       (forall model, scoped_instance model -> guided_absorbs model alpha ->
         equations_model model ((expr, value) :: hm_layout_work out) ->
@@ -105,6 +107,8 @@ Proof.
   exists residual. auto.
 Qed.
 
+(** ** Отражение формы исходного выражения *)
+
 (** Чистый вывод типизации отражает ground-форму образа исходного
     открытого выражения; ни сам исходный терм, ни его образ при [alpha]
     заранее ground не предполагаются. *)
@@ -119,7 +123,7 @@ Lemma hm_application_source_expression_ground :
       (solution_environment rho env)
       (marked_solution_goal rho
         (marked_translate_goal (RF.GAtom hm_typeof (args3 expr ns typ)))) ->
-    hm_ground_expression (instance rho (instantiate env expr)).
+    hm_ground_expression (subst_logical rho (apply_bound_env env expr)).
 Proof.
   intros B env ctx locals expr ns typ rho names bound level h r Context
     Lexical Source.
@@ -147,5 +151,5 @@ Proof.
     destruct (hm_lexical_stack_keyed _ _ Lexical c Member) as (key & _ & Tree).
     now exists key. }
   specialize (Reflect Keyed Source).
-  now rewrite instantiate_solution_term in Reflect.
+  now rewrite apply_bound_env_solution_term in Reflect.
 Qed.

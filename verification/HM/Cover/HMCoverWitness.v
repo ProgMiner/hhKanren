@@ -98,7 +98,7 @@ Fixpoint hm_cover_fact_vector (n level : nat) (p : nat)
   match ws with
   | [] =>
       (match d in marked_clause C return environment C -> Prop with
-      | MDAtom pred head => fun e => pred = p /\ instantiate e head = target
+      | MDAtom pred head => fun e => pred = p /\ apply_bound_env e head = target
       | _ => fun _ => False
       end) env
   | w :: tail =>

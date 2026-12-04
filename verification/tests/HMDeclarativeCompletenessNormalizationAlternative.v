@@ -56,7 +56,7 @@ Theorem hm_decl_sorted_model_ranked_reconstruction :
       (target_local ++ marked_solution_context pi
         (marked_translate_context hm_context))) ->
   proof_term target_bound level (hm_names names) ->
-  proof_term target_bound level (Terms.instance pi typ) ->
+  proof_term target_bound level (Terms.subst_logical pi typ) ->
   (forall x, In x (hm_layout_slots out) ->
     proof_term target_bound (snd x) (pi x)) ->
   ranked_uniform height rank source_bound level
@@ -70,7 +70,7 @@ Theorem hm_decl_sorted_model_ranked_reconstruction :
         (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof
-        (args3 value (hm_names names) (Terms.instance pi typ))) /\
+        (args3 value (hm_names names) (Terms.subst_logical pi typ))) /\
     (forall x, In x (hm_layout_slots out) ->
       hm_type_code (fun _ => False) (pi x)).
 Proof.
@@ -115,7 +115,7 @@ Theorem hm_decl_ranked_normalization_model :
     scoped_instance pi /\ equations_model pi (hm_layout_work out) /\
     (forall x, In x (env_fv g ++ type_fv target) ->
       fst (names x) < bound /\ pi (names x) = LVar (names x)) /\
-    Terms.instance pi (encode_type names target) = encode_type names target /\
+    Terms.subst_logical pi (encode_type names target) = encode_type names target /\
     SG.symbolic_context_support pi ctx =
       SG.symbolic_context_support symbolic_identity ctx /\
     (forall x, In x (hm_layout_slots out) ->
@@ -126,7 +126,7 @@ Theorem hm_decl_ranked_normalization_model :
         model (names x) = LVar (names x)) ->
       exists delta, scoped_instance delta /\
         forall x, fst x < bound ->
-          model x = Terms.instance delta (pi x)).
+          model x = Terms.subst_logical delta (pi x)).
 Proof.
   intros names g keys ctx target source h r proof_bound level stack_names
     frames local e start out Inject Rep Observed Lexical Linear Frames Ground
@@ -136,8 +136,8 @@ Proof.
     Empty_set closed_environment
     (MGAtom hm_typeof
       (args3 e (hm_names stack_names)
-        (Terms.instance symbolic_identity (encode_type names target))))).
-  { rewrite instance_identity. exact Derivation. }
+        (Terms.subst_logical symbolic_identity (encode_type names target))))).
+  { rewrite subst_logical_identity. exact Derivation. }
   destruct (hm_observed_canonical_layout_model source h r proof_bound level
     symbolic_identity stack_names frames local e (encode_type names target)
     start out scoped_identity Observed Lexical Linear Ground TargetBound

@@ -36,7 +36,7 @@ Proof.
              closure_env := env |}) in WF; [|exact Member].
   unfold closure_wf, solution_closure in *. cbn in *.
   destruct WF as [Env Body]. split.
-  - intros b. unfold solution_environment. rewrite instance_identity. apply Env.
+  - intros b. unfold solution_environment. rewrite subst_logical_identity. apply Env.
   - rewrite (proj2 solution_formula_identity B body). exact Body.
 Qed.
 

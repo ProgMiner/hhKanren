@@ -28,13 +28,13 @@ Require Import Substitution.SubstitutionCanonical.
 Lemma hm_cover_model_preserves_ground_expression :
     forall expr value work bound rho model,
     ids_below bound expr -> same_below bound model rho ->
-    instance rho expr = value -> hm_ground_expression value ->
+    subst_logical rho expr = value -> hm_ground_expression value ->
     equations_model model work ->
     equations_model model ((expr, value) :: work).
 Proof.
   intros expr value work bound rho model IDs Same Value Ground Equations.
   unfold equations_model in *. constructor; [|exact Equations].
-  simpl. rewrite (instance_same_below bound model rho expr IDs Same), Value.
+  simpl. rewrite (subst_logical_same_below bound model rho expr IDs Same), Value.
   symmetry. now apply hm_ground_expression_instance.
 Qed.
 
@@ -103,7 +103,7 @@ Proof.
       apply Forall_forall with (x := x) in Levels; [|exact Used]. lia. }
   assert (Ports : forall a b, In (a, b) (hm_layout_work out) ->
     forall x, In x (term_logical_support a ++ term_logical_support b) ->
-    In x keys \/ rho x = hm_cover_encode base xs (instance late (rename x))).
+    In x keys \/ rho x = hm_cover_encode base xs (subst_logical late (rename x))).
   { intros a b Work x Used.
     destruct (hm_cover_layout_work_logical_origin _ _ _ _ _ _ Layout
       a b x Work Used) as [Root|[Frame|Private]].
@@ -191,7 +191,7 @@ Proof.
     (actual ++ marked_solution_context source (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof (args3 value (hm_names names)
-      (instance base_model (LVar new_slot))))).
+      (subst_logical base_model (LVar new_slot))))).
   { simpl. now rewrite BaseOutput. }
   destruct (hm_observed_canonical_layout_model source h r n level base_model
     names frames actual value (LVar new_slot) new_start new_out

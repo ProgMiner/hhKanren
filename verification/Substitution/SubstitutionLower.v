@@ -545,7 +545,7 @@ Definition lower_sound_property (x : variable) t s result : Prop :=
   match result with
   | None => True
   | Some (u, out) => forall rho, store_model rho (store out) ->
-      store_model rho (store s) /\ instance rho t = instance rho u
+      store_model rho (store s) /\ subst_logical rho t = subst_logical rho u
   end.
 
 (** Семантическая корректность обоих отношений: взаимная индукция использует
@@ -561,11 +561,11 @@ Proof.
     assert (F : lower_head_free s u).
     { intros y E; subst; eapply walk_variable_free; eauto. }
     intros rho R; destruct (H F rho R) as [M E]; split; auto.
-    transitivity (instance rho u); [eapply walk_instance; eauto|exact E].
+    transitivity (subst_logical rho u); [eapply walk_instance; eauto|exact E].
   - split.
     + eapply store_model_restrict; [apply lookup_extends_cons | exact H0].
       apply H with (y := y); reflexivity.
-    + change (rho y = instance rho (LVar (next_id s, snd x))).
+    + change (rho y = subst_logical rho (LVar (next_id s, snd x))).
       apply H0; apply StoreImpl.lookup_set_eq.
   - destruct (H0 rho H2) as [M2 E2].
     destruct (H rho M2) as [M1 E1].
@@ -805,11 +805,11 @@ Definition lower_extension_property (x : variable) t s result :=
   | Some (u, out) => forall rho,
       fresh_state s -> ids_below (next_id s) t ->
       store_model rho (store s) -> scoped_instance rho ->
-      scoped_term (snd x) (instance rho t) ->
+      scoped_term (snd x) (subst_logical rho t) ->
       exists q, fresh_state out /\ next_id s <= next_id out /\
         ids_below (next_id out) u /\ same_below (next_id s) rho q /\
         store_model q (store out) /\ scoped_instance q /\
-        instance q u = instance rho t
+        subst_logical q u = subst_logical rho t
   end.
 
 (** Указанное продолжение существует для выводов [lower] и его голов.
@@ -863,15 +863,15 @@ Proof.
       as [q [FQ [NQ [AQ [A [MQ [SQ EQ]]]]]]].
     assert (BB' : ids_below (next_id s') b)
       by (eapply ids_below_mono; eauto).
-    assert (EB : instance rho b = instance q b)
-      by (apply (instance_same_below (next_id s)); assumption).
+    assert (EB : subst_logical rho b = subst_logical q b)
+      by (apply (subst_logical_same_below (next_id s)); assumption).
     destruct (H0 q FQ BB' MQ SQ ltac:(now rewrite <- EB))
       as [v [FV [NV [BV [C [MV [SV EV]]]]]]].
     exists v; split; [exact FV|]. split; [lia|]. split.
     + apply ids_below_pair; split; [eapply ids_below_mono; eauto|exact BV].
     + split; [eapply same_below_trans; eauto|]. split; [exact MV|].
       split; [exact SV|]. simpl.
-      rewrite <- (instance_same_below _ _ _ _ AQ C), EQ, EV, <- EB.
+      rewrite <- (subst_logical_same_below _ _ _ _ AQ C), EQ, EV, <- EB.
       reflexivity.
 Qed.
 
@@ -883,7 +883,7 @@ Qed.
 Lemma bind_solution_extension : forall x t s u mid rho,
     lower x t s (Some (u, mid)) -> fresh_state s -> fst x < next_id s ->
     ids_below (next_id s) t -> store_model rho (store s) ->
-    scoped_instance rho -> rho x = instance rho t ->
+    scoped_instance rho -> rho x = subst_logical rho t ->
     exists q, fresh_state (put x u mid) /\
       next_id s <= next_id (put x u mid) /\
       same_below (next_id s) rho q /\
@@ -917,8 +917,8 @@ Definition lower_failure_small (x : variable) (t : runtime_term) (s : state)
   | Some _ => True
   | None => forall rho, fresh_state s -> fst x < next_id s ->
       ids_below (next_id s) t -> store_model rho (store s) ->
-      scoped_instance rho -> scoped_term (snd x) (instance rho t) ->
-      term_size (instance rho t) < term_size (rho x) -> False
+      scoped_instance rho -> scoped_term (snd x) (subst_logical rho t) ->
+      term_size (subst_logical rho t) < term_size (rho x) -> False
   end.
 
 (** Отказ [lower] и обработки его головы удовлетворяет условию малого образа.
@@ -944,20 +944,20 @@ Proof.
   - auto.
   - intros a b s LA IH rho FS X T M SC S Z.
     apply ids_below_pair in T as [TA TB]; simpl in S; destruct S as [SA SB].
-    simpl in Z; pose proof (term_size_positive (instance rho b));
+    simpl in Z; pose proof (term_size_positive (subst_logical rho b));
       eapply IH; eauto; lia.
   - intros a b s a' s' LA IHA LB IHB rho FS X T M SC S Z.
     apply ids_below_pair in T as [TA TB]; simpl in S; destruct S as [SA SB].
     destruct (proj1 (lower_extension_mutual x) _ _ _ LA rho FS TA M SC SA)
       as [q [FQ [NQ [AQ [EQ [MQ [SQ QA]]]]]]].
-    assert (EB : instance rho b = instance q b) by
-      (exact (instance_same_below (next_id s) rho q b TB EQ)).
+    assert (EB : subst_logical rho b = subst_logical q b) by
+      (exact (subst_logical_same_below (next_id s) rho q b TB EQ)).
     assert (EX : rho x = q x) by (apply EQ; exact X).
     eapply IHB; eauto.
     + lia.
     + eapply ids_below_mono; eauto.
     + now rewrite <- EB.
-    + simpl in Z; pose proof (term_size_positive (instance rho a));
+    + simpl in Z; pose proof (term_size_positive (subst_logical rho a));
         rewrite <- EB, <- EX; lia.
   - auto.
 Qed.
@@ -970,14 +970,14 @@ Lemma lower_failure_no_solution : forall x t s rho,
     lower x t s None -> fresh_state s -> fst x < next_id s ->
     ids_below (next_id s) t -> store_model rho (store s) ->
     scoped_instance rho -> ~ walk (store s) t (LVar x) ->
-    rho x <> instance rho t.
+    rho x <> subst_logical rho t.
 Proof.
   intros x t s rho L FS X T M SC ROOT E.
   inversion L as [t0 s0 u result W LH]; subst.
   pose proof (walk_ids_below _ _ _ _ W FS T) as U.
   pose proof (walk_instance _ _ _ _ W M) as EW.
   rewrite EW in E.
-  assert (S : scoped_term (snd x) (instance rho u)) by
+  assert (S : scoped_term (snd x) (subst_logical rho u)) by
     (rewrite <- E; apply SC).
   inversion LH; subst.
   - apply ROOT; exact W.
@@ -986,14 +986,14 @@ Proof.
     pose proof (proj1 (lower_failure_smaller x) a s None H) as F.
     cbn [lower_failure_small] in F; eapply F; eauto.
     simpl in E; rewrite E; simpl.
-    pose proof (term_size_positive (instance rho b)); lia.
+    pose proof (term_size_positive (subst_logical rho b)); lia.
   - apply ids_below_pair in U as [UA UB]; simpl in S; destruct S as [SA SB].
     pose proof (proj1 (lower_extension_mutual x) _ _ _ H) as EXT.
     cbn [lower_extension_property] in EXT.
     destruct (EXT rho FS UA M SC SA)
       as [q [FQ [NQ [AQ [EQ [MQ [SQ QA]]]]]]].
-    assert (EB : instance rho b = instance q b) by
-      (exact (instance_same_below (next_id s) rho q b UB EQ)).
+    assert (EB : subst_logical rho b = subst_logical q b) by
+      (exact (subst_logical_same_below (next_id s) rho q b UB EQ)).
     assert (EX : rho x = q x) by (apply EQ; exact X).
     pose proof (proj1 (lower_failure_smaller x) b s' None H0) as F.
     cbn [lower_failure_small] in F; eapply F with (rho := q); eauto.
@@ -1001,7 +1001,7 @@ Proof.
     + eapply ids_below_mono; eauto.
     + now rewrite <- EB.
     + rewrite <- EB, <- EX, E; simpl.
-      pose proof (term_size_positive (instance rho a)); lia.
+      pose proof (term_size_positive (subst_logical rho a)); lia.
 Qed.
 
 (** При наличии предпосылки существования реляционный результат совпадает с

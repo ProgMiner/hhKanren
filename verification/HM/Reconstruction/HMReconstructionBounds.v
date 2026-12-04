@@ -89,14 +89,14 @@ Theorem hm_reconstruction_factor_term :
     environment_wf bound level env ->
     formula_term_wf bound level t ->
     SI.symbolic_factor bound rho pi delta ->
-    instance delta (instance pi (instantiate env t)) =
-      instance rho (instantiate env t).
+    subst_logical delta (subst_logical pi (apply_bound_env env t)) =
+      subst_logical rho (apply_bound_env env t).
 Proof.
   intros B env t bound level rho pi delta Env Term Factor.
-  pose proof (instantiate_wf t env bound level (instantiate env t)
+  pose proof (instantiate_wf t env bound level (apply_bound_env env t)
     Term Env eq_refl) as [Ids Scope].
-  rewrite instance_compose.
-  apply instance_same_below with (n := bound); [exact Ids|].
+  rewrite subst_logical_compose.
+  apply subst_logical_same_below with (n := bound); [exact Ids|].
   intros x Below. now apply Factor.
 Qed.
 
@@ -110,8 +110,8 @@ Theorem hm_reconstruction_factor_ground_expression :
     formula_term_wf bound level expr ->
     SI.symbolic_factor bound rho pi delta ->
     hm_ground_expression value ->
-    instance pi (instantiate env expr) = value ->
-    instance rho (instantiate env expr) = value.
+    subst_logical pi (apply_bound_env env expr) = value ->
+    subst_logical rho (apply_bound_env env expr) = value.
 Proof.
   intros B env expr bound level rho pi delta value Env Expr Factor Ground Eq.
   rewrite <- (hm_reconstruction_factor_term B env expr bound level rho pi delta
@@ -127,8 +127,8 @@ Theorem hm_reconstruction_factor_saved_names :
     environment_wf bound level env ->
     formula_term_wf bound level ns ->
     SI.symbolic_factor bound rho pi delta ->
-    instance pi (instantiate env ns) = hm_names names ->
-    instance rho (instantiate env ns) = hm_names names.
+    subst_logical pi (apply_bound_env env ns) = hm_names names ->
+    subst_logical rho (apply_bound_env env ns) = hm_names names.
 Proof.
   intros B env ns bound level rho pi delta names Env Term Factor Eq.
   rewrite <- (hm_reconstruction_factor_term B env ns bound level rho pi delta
@@ -147,22 +147,22 @@ Theorem hm_reconstruction_factor_query_head :
     RF.goal_wf bound level (RF.GAtom hm_typeof (args3 expr ns typ)) ->
     SI.symbolic_factor bound rho pi delta ->
     hm_ground_expression value ->
-    instance pi (instantiate env (args3 expr ns typ)) =
-      args3 value (hm_names names) (instance pi target) ->
-    instance rho (instantiate env expr) = value /\
-    instance rho (instantiate env ns) = hm_names names /\
-    instance rho (instantiate env typ) = instance delta (instance pi target).
+    subst_logical pi (apply_bound_env env (args3 expr ns typ)) =
+      args3 value (hm_names names) (subst_logical pi target) ->
+    subst_logical rho (apply_bound_env env expr) = value /\
+    subst_logical rho (apply_bound_env env ns) = hm_names names /\
+    subst_logical rho (apply_bound_env env typ) = subst_logical delta (subst_logical pi target).
 Proof.
   intros B env expr ns typ bound level rho pi delta value names target
     Env Goal Factor Ground Head.
   cbn [RF.goal_wf args3 Terms.term_fold] in Goal.
   destruct Goal as [Expr [Names TyWF]].
-  cbn [args3 instantiate instance] in Head.
-  assert (ExprHead : instance pi (instantiate env expr) = value).
+  cbn [args3 apply_bound_env subst_logical] in Head.
+  assert (ExprHead : subst_logical pi (apply_bound_env env expr) = value).
   { now inversion Head. }
-  assert (NamesHead : instance pi (instantiate env ns) = hm_names names).
+  assert (NamesHead : subst_logical pi (apply_bound_env env ns) = hm_names names).
   { now inversion Head. }
-  assert (TypeHead : instance pi (instantiate env typ) = instance pi target).
+  assert (TypeHead : subst_logical pi (apply_bound_env env typ) = subst_logical pi target).
   { now inversion Head. }
   split.
   - eapply hm_reconstruction_factor_ground_expression; eauto.

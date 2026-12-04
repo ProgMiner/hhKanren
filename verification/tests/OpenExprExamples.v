@@ -72,8 +72,8 @@ Example open_expr_existential_not_universal :
      hm_open_declarative_instance e t rho) /\
   (exists sigma, scoped_instance sigma /\
      store_model sigma (store open_expr_state) /\
-     hm_ground_expression (Terms.instance sigma e) /\
-     hm_type_code (fun _ => False) (Terms.instance sigma t) /\
+     hm_ground_expression (Terms.subst_logical sigma e) /\
+     hm_type_code (fun _ => False) (Terms.subst_logical sigma t) /\
      ~ hm_open_declarative_instance e t sigma) /\
   ~ open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t))
@@ -110,7 +110,7 @@ Qed.
 Example open_expr_all_sorted_not_raw :
   let e := open_expr_tag in
   let t := tarrow tint tint in
-  (forall rho E, Terms.instance rho e = encode_expr E ->
+  (forall rho E, Terms.subst_logical rho e = encode_expr E ->
      hm_has_type [] E (TArrow TInt TInt)) /\
   (exists rho, scoped_instance rho /\ store_model rho (store open_expr_state) /\
      hm_open_declarative_instance e t rho) /\
@@ -210,8 +210,8 @@ Local Definition open_expr_eigen_inhabits (t : runtime_term) (E : hm_expr)
   let c := RuleSearch.RRunning
     (RuleSearch.RLeaf hm_context closed_environment 1 g
       open_expr_eigen_state) in
-  Terms.instance rho e = encode_expr E /\
-  Terms.instance rho t = t /\
+  Terms.subst_logical rho e = encode_expr E /\
+  Terms.subst_logical rho t = t /\
   open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal g) rho /\
   (exists tr, RuleSearch.executes c tr) /\
@@ -225,7 +225,7 @@ Local Definition open_expr_eigen_inhabits (t : runtime_term) (E : hm_expr)
     eigen-лист, а не логическую переменную из обычного кода монотипа. *)
 Local Lemma open_expr_eigen_inhabitant : forall t E T,
   RuleFormulas.goal_wf 2 1 (hm_query (LVar (1, 1)) t) ->
-  Terms.instance (fun x => Terms.EVar (0, snd x))
+  Terms.subst_logical (fun x => Terms.EVar (0, snd x))
     (encode_type (fun i => (i, 1)) T) = t ->
   hm_has_type [] E T ->
   open_expr_eigen_inhabits t E.
@@ -234,9 +234,9 @@ Proof.
   unfold open_expr_eigen_inhabits. cbn zeta.
   pose proof (open_expr_empty_root _ _ _ _ Goal) as Root.
   pose proof (open_expr_fill_scoped E) as Scoped.
-  assert (Fixed : Terms.instance (open_expr_fill E) t = t).
+  assert (Fixed : Terms.subst_logical (open_expr_fill E) t = t).
   { rewrite <- Interpreted. clear - E T.
-    induction T; cbn [encode_type tarrow tpair Terms.instance open_expr_eigen];
+    induction T; cbn [encode_type tarrow tpair Terms.subst_logical open_expr_eigen];
       now rewrite ?IHT1, ?IHT2. }
   assert (Valid :
     open_solution_valid (RuleTranslationContext.translate_context hm_context)

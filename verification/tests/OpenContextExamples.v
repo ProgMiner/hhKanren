@@ -99,7 +99,7 @@ Example hm_open_context_polymorphic_variable_inhabits_int :
     (RuleTranslation.translate_goal
       (typeof (LVar (2, 0)) (LVar (1, 0)) tint))
     sample_rho /\
-  Terms.instance sample_rho (LVar (2, 0)) =
+  Terms.subst_logical sample_rho (LVar (2, 0)) =
     encode_expr (HMDeclarativeSyntax.EVar 0).
 Proof.
   cbv zeta.
@@ -257,7 +257,7 @@ Local Ltac sample_normalizes :=
   intros ? ? H; sample_store_members H; eexists; sample_normal.
 
 Local Ltac sample_unify :=
-  cbv beta iota zeta fix delta [Terms.instantiate extend_environment args3
+  cbv beta iota zeta fix delta [Terms.apply_bound_env extend_environment args3
     hvar hzero hcons hnil tint hm_names v0 v1 v2 v3 binding_fact fresh fst snd
     sample_start_state next_id close_many close_body closeCen closeTerm
     lift_runtime encode_type sample_names Gen gen_vars hm_type_fold env_fv];
@@ -347,7 +347,7 @@ Example hm_open_context_polymorphic_variable_search :
   exists out tr (N : store_normalizes (store out)),
     RS.executes (RS.RRunning sample_inhabitation_leaf) tr /\
     in_stream (RS.RAnswer out) tr /\
-    Terms.instance (normal_substitution (store out) N) (LVar (2, 0)) =
+    Terms.subst_logical (normal_substitution (store out) N) (LVar (2, 0)) =
       encode_expr (HMDeclarativeSyntax.EVar 0) /\
     hm_has_type [Gen [] (TVar 0)] (HMDeclarativeSyntax.EVar 0) TInt.
 Proof.
@@ -553,7 +553,7 @@ Local Definition unrestricted_query_delta (x : variable) : runtime_term :=
 (** Родительская цель требует заполненной среды, хотя константная правая
     часть сама по себе на неё не накладывает ограничений. *)
 Local Definition unrestricted_query_rho (x : variable) : runtime_term :=
-  Terms.instance unrestricted_query_delta (unrestricted_query_pi x).
+  Terms.subst_logical unrestricted_query_delta (unrestricted_query_pi x).
 
 (** Произвольное ребро [GI_rule_query] может потерять целевое чтение:
     RHS-константа типизируется даже при незаполненной среде. Это пример
@@ -614,15 +614,15 @@ Proof.
       split; cbn [typeof hm_saved_goal hm_saved_target];
         split; [|discriminate| |discriminate]; intros _;
         eexists; eexists;
-        cbn [unrestricted_query_env args3 hcons hm_names Terms.instantiate
-          extend_environment Terms.instance v0 v1 v2 v3 v4 v5];
+        cbn [unrestricted_query_env args3 hcons hm_names Terms.apply_bound_env
+          extend_environment Terms.subst_logical v0 v1 v2 v3 v4 v5];
         now rewrite Names.
     + intros [names [locals [_ [_ [pending Read]]]]].
       specialize (Read unrestricted_query_pi ltac:(intros x _; reflexivity)).
       cbn [hm_cover_let_query typeof hm_saved_goal hm_saved_target] in Read.
       destruct (proj1 Read eq_refl) as [e [t Eq]].
-      cbn [args3 unrestricted_query_env unrestricted_query_pi Terms.instantiate
-        extend_environment v0 v3 v5 Terms.instance] in Eq.
+      cbn [args3 unrestricted_query_env unrestricted_query_pi Terms.apply_bound_env
+        extend_environment v0 v3 v5 Terms.subst_logical] in Eq.
       destruct names; discriminate.
 Qed.
 

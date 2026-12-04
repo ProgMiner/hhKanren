@@ -49,7 +49,7 @@ Theorem hm_decl_ranked_layout_empty_store_principal :
       (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 e (hm_names names) (Terms.instance rho target))) ->
+      (args3 e (hm_names names) (Terms.subst_logical rho target))) ->
   hm_layout_expr frames e target start level out ->
   hm_type_code (fun _ => False) target ->
   exists bound result sigma,
@@ -63,7 +63,7 @@ Theorem hm_decl_ranked_layout_empty_store_principal :
       exists residual, scoped_instance residual /\
         store_model residual (store result) /\
         forall x, fst x < bound ->
-          model x = Terms.instance residual (sigma x)).
+          model x = Terms.subst_logical residual (sigma x)).
 Proof.
   intros source h r proof_bound level rho names frames local e target start out
     base Scoped Stack Lexical Linear Frames Ground TargetBound FrameBound
@@ -96,7 +96,7 @@ Theorem hm_relative_empty_store_principal :
       (forall x, In x ports -> model x = fixed x) ->
       exists epsilon, scoped_instance epsilon /\
         forall x, fst x < bound ->
-          model x = Terms.instance epsilon (pi x)).
+          model x = Terms.subst_logical epsilon (pi x)).
 Proof.
   intros work ports fixed Work Scoped Model FixedSorted.
   destruct (hm_relative_ports_bound ports) as [base Below].
@@ -109,7 +109,7 @@ Proof.
   assert (Factor : forall model, scoped_instance model ->
     equations_model model work -> exists delta, scoped_instance delta /\
       forall x, fst x < bound ->
-        model x = Terms.instance delta (sigma x)).
+        model x = Terms.subst_logical delta (sigma x)).
   { intros model S M. destruct (Principal model S M) as [d [D [_ F]]].
     exists d. auto. }
   destruct (hm_relative_equations_principal work ports sigma fixed bound
@@ -141,7 +141,7 @@ Theorem hm_relative_ranked_layout_principal :
       (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 e (hm_names names) (Terms.instance rho target))) ->
+      (args3 e (hm_names names) (Terms.subst_logical rho target))) ->
   hm_layout_expr frames e target start level out ->
   hm_type_code (fun _ => False) target ->
   (forall x, In x ports -> fst x < start) ->
@@ -155,7 +155,7 @@ Theorem hm_relative_ranked_layout_principal :
       (forall x, In x ports -> model x = rho x) ->
       exists epsilon, scoped_instance epsilon /\
         forall x, fst x < bound ->
-          model x = Terms.instance epsilon (pi x)).
+          model x = Terms.subst_logical epsilon (pi x)).
 Proof.
   intros source h r proof_bound level rho names frames local e target start out
     ports Scoped Stack Lexical Linear Frames Ground TargetBound FrameBound
@@ -247,7 +247,7 @@ Theorem hm_decl_context_ranked_relative_principal :
       (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 e (hm_names stack_names) (Terms.instance rho target))) ->
+      (args3 e (hm_names stack_names) (Terms.subst_logical rho target))) ->
   hm_layout_expr frames e target start level out ->
   hm_type_code (fun _ => False) target ->
   (forall x, In x (env_fv g) -> fst (names x) < start) ->
@@ -264,7 +264,7 @@ Theorem hm_decl_context_ranked_relative_principal :
       (forall x, In x (env_fv g) -> model (names x) = rho (names x)) ->
       exists epsilon, scoped_instance epsilon /\
         forall x, fst x < bound ->
-          model x = Terms.instance epsilon (pi x)).
+          model x = Terms.subst_logical epsilon (pi x)).
 Proof.
   intros names g keys ctx source h r proof_bound level rho stack_names frames
     local e target start out Inject Rep Scoped Stack Lexical Linear Frames Ground
@@ -310,19 +310,19 @@ Theorem hm_decl_observed_ranked_sorted_model :
       (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 e (hm_names names) (Terms.instance rho target))) ->
+      (args3 e (hm_names names) (Terms.subst_logical rho target))) ->
   hm_layout_expr frames e target start level out ->
   hm_type_code (fun _ => False) target ->
   Forall (ids_below start) observations ->
   Forall (hm_type_code (fun _ => False)) observations ->
   Forall (fun t =>
-    hm_type_code (fun _ => False) (Terms.instance rho t)) observations ->
+    hm_type_code (fun _ => False) (Terms.subst_logical rho t)) observations ->
   exists sigma,
     scoped_instance sigma /\
     (forall x, hm_type_code (fun _ => False) (sigma x)) /\
     equations_model sigma ((e, e) :: hm_layout_work out) /\
     (forall t, In t observations ->
-      Terms.instance sigma t = Terms.instance rho t).
+      Terms.subst_logical sigma t = Terms.subst_logical rho t).
 Proof.
   intros source h r bound level rho names frames local e target start out
     observations Scoped Stack Lexical Linear Frames Ground TargetBound
@@ -333,11 +333,11 @@ Proof.
     as [table [_ [_ [ExtendedScoped [Same [_ Model]]]]]].
   assert (Images : Forall (fun t =>
     hm_type_code (fun _ => False)
-      (Terms.instance (hm_constraint_extend table rho) t)) observations).
+      (Terms.subst_logical (hm_constraint_extend table rho) t)) observations).
   { apply Forall_forall. intros t InObs.
     apply Forall_forall with (x := t) in ObsBound as Below; [|exact InObs].
     apply Forall_forall with (x := t) in ObsImages as Sorted; [|exact InObs].
-    rewrite (instance_same_below start _ _ t Below Same). exact Sorted. }
+    rewrite (subst_logical_same_below start _ _ t Below Same). exact Sorted. }
   destruct (hm_decl_layout_repair_ground_model frames e target start level out
     e e (hm_constraint_extend table rho) observations Layout Frames TargetSorted
     Ground (hm_ground_expression_instance e Ground _) ObsSorted Images
@@ -345,7 +345,7 @@ Proof.
   exists sigma. split; [exact S|]. split; [exact Sorted|].
   split; [exact Equations|].
   intros t InObs. rewrite (Preserved t InObs).
-  apply instance_same_below with (n := start); [|exact Same].
+  apply subst_logical_same_below with (n := start); [|exact Same].
   now apply Forall_forall with (x := t) in ObsBound.
 Qed.
 
@@ -371,13 +371,13 @@ Theorem hm_decl_identity_input_sorted_principal_model :
       (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 e (hm_names names) (Terms.instance rho target))) ->
+      (args3 e (hm_names names) (Terms.subst_logical rho target))) ->
   hm_layout_expr frames e target start level out ->
   hm_type_code (fun _ => False) target ->
   Forall (ids_below start) observations ->
   Forall (hm_type_code (fun _ => False)) observations ->
   Forall (fun t =>
-    hm_type_code (fun _ => False) (Terms.instance rho t)) observations ->
+    hm_type_code (fun _ => False) (Terms.subst_logical rho t)) observations ->
   exists pi sigma residual,
     scoped_instance pi /\ scoped_instance sigma /\ scoped_instance residual /\
     (forall x, hm_type_code (fun _ => False) (sigma x)) /\
@@ -385,7 +385,7 @@ Theorem hm_decl_identity_input_sorted_principal_model :
     equations_model sigma ((e, e) :: hm_layout_work out) /\
     SI.symbolic_factor (old + n) sigma pi residual /\
     (forall t, In t observations ->
-      Terms.instance sigma t = Terms.instance rho t).
+      Terms.subst_logical sigma t = Terms.subst_logical rho t).
 Proof.
   intros source h r bound level rho old n names frames local e target start out
     observations Start Scoped Stack Lexical Linear Frames Ground ExprBound

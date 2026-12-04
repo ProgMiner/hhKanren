@@ -92,9 +92,9 @@ Qed.
 Lemma hm_open_context_provided_representation :
   forall rho env gamma keys,
   NoDup keys -> length gamma = length keys ->
-  Terms.instance rho env = hm_names keys ->
+  Terms.subst_logical rho env = hm_names keys ->
   (forall x, In x (env_fv gamma) ->
-    Terms.instance rho (hm_open_eigen_leaf (Cantor.of_nat x)) =
+    Terms.subst_logical rho (hm_open_eigen_leaf (Cantor.of_nat x)) =
       hm_open_eigen_leaf (Cantor.of_nat x)) ->
   hm_open_context_representation rho env
     (hm_open_context_canonical gamma keys) gamma keys.

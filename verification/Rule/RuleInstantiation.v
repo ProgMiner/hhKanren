@@ -629,6 +629,43 @@ with sigma_subst_clause {B} (sigma : variable -> runtime_term)
    | RF.DAtom p t => RF.DAtom p (solution_term sigma t)
    | RF.DImplies g p t =>
        RF.DImplies (sigma_subst_goal sigma g) p (solution_term sigma t)
-   | RF.DForall d => RF.DForall (sigma_subst_clause sigma d)
-   | RF.DAnd d e => RF.DAnd (sigma_subst_clause sigma d) (sigma_subst_clause sigma e)
-   end).
+    | RF.DForall d => RF.DForall (sigma_subst_clause sigma d)
+    | RF.DAnd d e => RF.DAnd (sigma_subst_clause sigma d) (sigma_subst_clause sigma e)
+    end).
+
+(** Подстановка сохраняет корректность формул, если образ каждого
+    корректного логического листа корректен на тех же границе и уровне.
+    Связанные имена не заменяются, поэтому под кванторами и телескопами
+    действует то же условие на подстановку. *)
+Theorem sigma_subst_wf :
+  (forall B (g : RF.goal B), forall n l (sig : variable -> runtime_term),
+    (forall y, PureFormulas.formula_term_wf n l (@LVar Empty_set y) ->
+                Terms.proof_term n l (sig y)) ->
+    RF.goal_wf n l g -> RF.goal_wf n l (sigma_subst_goal sig g)) /\
+  (forall B (d : RF.clause B), forall n l (sig : variable -> runtime_term),
+    (forall y, PureFormulas.formula_term_wf n l (@LVar Empty_set y) ->
+                Terms.proof_term n l (sig y)) ->
+    RF.clause_wf n l d -> RF.clause_wf n l (sigma_subst_clause sig d)).
+Proof.
+  apply RF.formula_mutual_ind.
+  - intros B p u n l sig Hs W.
+    simpl. apply TermBinders.solution_term_wf; auto.
+  - intros B a b n l sig Hs [Wa Wb]. simpl. split;
+      apply TermBinders.solution_term_wf; auto.
+  - intros B n l sig Hs _. exact I.
+  - intros B n l sig Hs _. exact I.
+  - intros B a Ha b Hb n l sig Hs [Wa Wb]. simpl. split; auto.
+  - intros B a Ha b Hb n l sig Hs [Wa Wb]. simpl. split; auto.
+  - intros B a Ha n l sig Hs W. simpl. auto.
+  - intros B a Ha n l sig Hs W. simpl. auto.
+  - intros B d Hd a Ha n l sig Hs [Wd Wa]. simpl. split; auto.
+  - intros B q Hq n a Ha d Hd k0 Hk0 n0 l sig Hs [Wq [Wa [Wd Wk0]]].
+    simpl. repeat split; auto.
+  - intros B p u n l sig Hs W.
+    simpl. apply TermBinders.solution_term_wf; auto.
+  - intros B g Hg p u n l sig Hs [Wg Wu]. simpl. split.
+    + auto.
+    + apply TermBinders.solution_term_wf; auto.
+  - intros B d Hd n l sig Hs W. simpl. auto.
+  - intros B d Hd e He n l sig Hs [Wd We]. simpl. split; auto.
+Qed.

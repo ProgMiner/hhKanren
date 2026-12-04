@@ -253,7 +253,7 @@ Qed.
 (** Атом корректного листа переводится в корректный узел выбора. *)
 Lemma atom_select_wf : forall B ctx (env : environment B) level p t u s,
     leaf_wf ctx env level (RF.GAtom p t) s ->
-    instantiate env t = u -> select_wf ctx ctx level u s.
+    apply_bound_env env t = u -> select_wf ctx ctx level u s.
 Proof.
   intros B ctx env level p t u s [State [Ctx [Env T]]] Inst.
   unfold select_wf. split; [exact State|]. split; [exact Ctx|].
@@ -316,7 +316,7 @@ Qed.
 Lemma back_implies_success_wf : forall B ctx (env : environment B) level
     body p head target s h out,
     backchain_wf ctx env level (RF.DImplies body p head) target s ->
-    instantiate env head = h -> unify [(h, target)] s (Some out) ->
+    apply_bound_env env head = h -> unify [(h, target)] s (Some out) ->
     leaf_wf ctx env level body out /\ next_id s <= next_id out.
 Proof.
   intros B ctx env level body p head target s h out
@@ -888,7 +888,7 @@ Proof.
     + exact I.
   - destruct W as [BackW Bound].
     destruct (@back_implies_success_wf B ctx env level body p head t s
-      (instantiate env head) s' BackW eq_refl H0) as [Leaf NextBound].
+      (apply_bound_env env head) s' BackW eq_refl H0) as [Leaf NextBound].
     split; [split; [exact Leaf|lia]|exact I].
 Qed.
 

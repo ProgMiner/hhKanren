@@ -61,7 +61,7 @@ Qed.
     факторизацией, но не доказывает её для произвольной секвенции. *)
 Lemma ranked_semantic_boundary_proxy :
   (forall x, ranked_semantic_boundary_solution x =
-    instance ranked_semantic_boundary_solution ((fun y => LVar y) x)) /\
+    subst_logical ranked_semantic_boundary_solution ((fun y => LVar y) x)) /\
   uniform 1 0 [] Empty_set closed_environment ranked_semantic_boundary_goal.
 Proof.
   split; [reflexivity|].

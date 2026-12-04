@@ -5,6 +5,7 @@ Require Import Terms Store Kripke Substitution.Substitution
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness.
 Require Import Rule.Search.Freshness.RuleSearchFreshnessSupport.
+Require tests.RulePrepareTreeHistorical.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions solution_term_fresh.
@@ -19,7 +20,7 @@ Print Assumptions open_telescope_clause_fresh.
 Print Assumptions close_fresh.
 Print Assumptions close_many_fresh.
 Print Assumptions match_term_preserves_absent.
-Print Assumptions match_tree_preserves_absent.
+Print Assumptions RulePrepareTreeHistorical.match_tree_preserves_absent.
 Print Assumptions prepare_opened_fresh.
 Print Assumptions prepare_match_store_absent.
 Print Assumptions unify_next_id_mono.

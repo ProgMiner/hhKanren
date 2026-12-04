@@ -64,13 +64,11 @@ Proof.
     [exact U | apply lifting_context_rel_refl | exact E].
 Qed.
 
-(** Раскрытие корректного терма в корректном окружении не превосходит
-    уровень [l]: в раскрытии именно корректного терма в корректном
-    окружении нет переменных выше этого уровня. *)
+(** Раскрытие в корректном окружении сохраняет ограничение уровня [l]. *)
 Lemma instantiate_scoped_below : forall B (t : term B) (e : environment B)
     n l u,
     formula_term_wf n l t -> environment_wf n l e ->
-    instantiate e t = u -> scoped_term l u.
+    apply_bound_env e t = u -> scoped_term l u.
 Proof.
   intros B t. induction t as [x|x|x|c|a IHa b IHb];
     intros e n l u W E I; simpl in *.
@@ -79,8 +77,8 @@ Proof.
   - subst u. apply (proj2 (E x)).
   - inversion I; subst. exact I.
   - destruct W as [WA WB]. subst u. split.
-    + exact (IHa e n l (instantiate e a) WA E eq_refl).
-    + exact (IHb e n l (instantiate e b) WB E eq_refl).
+    + exact (IHa e n l (apply_bound_env e a) WA E eq_refl).
+    + exact (IHb e n l (apply_bound_env e b) WB E eq_refl).
 Qed.
 
 (** ** Свежесть eigen-переменной правила всеобщности
@@ -527,7 +525,7 @@ Lemma uniform_atom_inv : forall n l d B (e : environment B) p (t : term B),
     uniform n l d B e (GAtom p t) ->
     exists c, In c d /\
       uniform_back n l d (closure_binders c) (closure_env c)
-        (closure_clause c) p (instantiate e t).
+        (closure_clause c) p (apply_bound_env e t).
 Proof.
   intros n l d B e p t U.
   exact (herbrand_uniform_atomic_back n l d B e (GAtom p t) U).
@@ -538,7 +536,7 @@ Qed.
     Эта лемма позволяет переписывать аргумент атома, не меняя вывода. *)
 Lemma uniform_atom_congr : forall n l d B (e : environment B) p
     (a b : term B),
-    instantiate e a = instantiate e b ->
+    apply_bound_env e a = apply_bound_env e b ->
     uniform n l d B e (GAtom p a) -> uniform n l d B e (GAtom p b).
 Proof.
   intros n l d B e p a b E U.

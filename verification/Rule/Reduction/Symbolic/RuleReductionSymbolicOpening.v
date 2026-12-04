@@ -55,7 +55,7 @@ Require Export Rule.Reduction.Symbolic.RuleReductionSymbolicSupport.
 Lemma symbolic_term_fixed_by_live_names :
   forall alpha t,
     (forall v, In v (term_logical_support t) -> alpha v = LVar v) ->
-    instance alpha t = t.
+    subst_logical alpha t = t.
 Proof.
   intros alpha t. induction t as [x|x|x|c|a IHa b IHb]; intro Fixed;
     simpl in *; try reflexivity.
@@ -94,7 +94,7 @@ Qed.
 Lemma symbolic_open_eigen_avoiding :
   forall ys base level t,
     (forall x, In x ys -> ~ In x (term_logical_support t)) ->
-    instance (symbolic_open_eigen_assignment ys base level) t = t.
+    subst_logical (symbolic_open_eigen_assignment ys base level) t = t.
 Proof.
   intros ys base level t Avoid.
   apply symbolic_term_fixed_by_live_names. intros x X.
@@ -123,7 +123,7 @@ Lemma symbolic_instance_scoped_at_level :
   forall t rho level,
     scoped_term level t ->
     (forall x, snd x <= level -> scoped_term level (rho x)) ->
-    scoped_term level (instance rho t).
+    scoped_term level (subst_logical rho t).
 Proof.
   intros t. induction t as [x|x|x|c|a IHa b IHb];
     intros rho level Scoped Images; simpl in *; try exact I; try assumption.
@@ -137,7 +137,7 @@ Qed.
 Lemma symbolic_open_eigen_scoped :
   forall ys base level t,
     scoped_term level t ->
-    scoped_term level (instance (symbolic_open_eigen_assignment ys base level) t).
+    scoped_term level (subst_logical (symbolic_open_eigen_assignment ys base level) t).
 Proof.
   intros ys base level t Scoped.
   eapply symbolic_instance_scoped_at_level; [exact Scoped|].
@@ -173,15 +173,15 @@ Theorem symbolic_quantified_eigen_witnesses_bounded :
     exists bound ws,
       minimum <= bound /\ base + length ys <= bound /\
       ws = map (fun x =>
-        instance (symbolic_open_eigen_assignment ys base level) (rho x)) xs /\
+        subst_logical (symbolic_open_eigen_assignment ys base level) (rho x)) xs /\
       length ws = length xs /\ Forall (proof_term bound level) ws /\
       forall x, In x xs ->
         RuleDerivedWitnesses.quantified_witness_assignment xs ws x =
-        instance (symbolic_open_eigen_assignment ys base level) (rho x).
+        subst_logical (symbolic_open_eigen_assignment ys base level) (rho x).
 Proof.
   intros xs ys rho base level minimum Scope Levels.
   set (ws := map (fun x =>
-    instance (symbolic_open_eigen_assignment ys base level) (rho x)) xs).
+    subst_logical (symbolic_open_eigen_assignment ys base level) (rho x)) xs).
   destruct (symbolic_finite_terms_ids_bound ws) as [n IDs].
   exists (Nat.max minimum (Nat.max (base + length ys) n)), ws.
   split; [lia|]. split; [lia|]. split; [reflexivity|]. split.
@@ -211,11 +211,11 @@ Corollary symbolic_quantified_eigen_witnesses_fresh :
       minimum <= base /\ Forall (ids_below base) avoid /\
       base + length ys <= bound /\
       ws = map (fun x =>
-        instance (symbolic_open_eigen_assignment ys base level) (rho x)) xs /\
+        subst_logical (symbolic_open_eigen_assignment ys base level) (rho x)) xs /\
       length ws = length xs /\ Forall (proof_term bound level) ws /\
       forall x, In x xs ->
         RuleDerivedWitnesses.quantified_witness_assignment xs ws x =
-        instance (symbolic_open_eigen_assignment ys base level) (rho x).
+        subst_logical (symbolic_open_eigen_assignment ys base level) (rho x).
 Proof.
   intros xs ys rho level minimum avoid Scope Levels.
   destruct (symbolic_finite_terms_ids_bound avoid) as [old Avoid].

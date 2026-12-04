@@ -50,7 +50,7 @@ Qed.
        расширяющее хранилище, поэтому старая нормализация в запросе исчезает
         (прозрачность нормальной подстановки в модели);
     3. [prepare_pure_match_final_compose] — форма композиции: подстановка
-       [fun v => instance rho (match_image vs sigma v)] применяется к
+       [fun v => subst_logical rho (match_image vs sigma v)] применяется к
        нормализованной чистой посылке, и равенство читается как «подстановка
        [rho] после сопоставления». *)
 
@@ -107,7 +107,7 @@ Proof.
   exact (store_model_restrict rho (store s) (store out) Ext M).
 Qed.
 
-(** (3) Форма композиции: подстановка [fun v => instance rho (match_image vs
+(** (3) Форма композиции: подстановка [fun v => subst_logical rho (match_image vs
     sigma v)] применяется к нормализованной чистой посылке. Порядок
     «сначала сопоставление, затем [rho]» сохранён буквально; обратный
     порядок не утверждается. Тип также содержит условия расширения и модели,
@@ -125,7 +125,7 @@ Theorem prepare_pure_match_final_compose : forall B (level : nat)
   inst_pure env (RT.translate_goal a') = Some Ga ->
   lookup_extends (store s) (store out) ->
   store_model rho (store out) ->
-  solution_goal (fun v => instance rho (M.match_image vs sigma v))
+  solution_goal (fun v => subst_logical rho (M.match_image vs sigma v))
      (solution_goal (normal_substitution (store s) S) Ga) =
    solution_goal rho (solution_goal (normal_substitution (store s) S) Gq).
 Proof.
@@ -153,7 +153,7 @@ Corollary prepare_pure_match_final_compose_model : forall B (level : nat)
   inst_pure env (RT.translate_goal a') = Some Ga ->
   lookup_extends (store s) (store out) ->
   store_model rho (store out) ->
-  solution_goal (fun v => instance rho (M.match_image vs sigma v))
+  solution_goal (fun v => subst_logical rho (M.match_image vs sigma v))
      (solution_goal (normal_substitution (store s) S) Ga) =
   solution_goal rho Gq.
 Proof.
@@ -268,7 +268,7 @@ Corollary prepare_pure_match_answered_normal_compose :
   RS.tree_reaches (RS.RLeaf ctx env level q s') u ->
   RS.step u (RS.RAnswer out) next ->
   solution_goal
-    (fun v => instance (normal_substitution (store out) Sout)
+    (fun v => subst_logical (normal_substitution (store out) Sout)
       (M.match_image vs sigma v))
      (solution_goal (normal_substitution (store s) S) Ga) =
   solution_goal (normal_substitution (store out) Sout)
@@ -332,7 +332,7 @@ Corollary instance_final_fresh_insensitive :
   store_absent vs (store out) -> store_model rho (store out) ->
   (forall x, ~ In x vs -> rho' x = rho x) ->
   (forall v, In v vs -> ~ occurs v t) ->
-  instance rho' t = instance rho t.
+  subst_logical rho' t = subst_logical rho t.
 Proof.
   intros out rho rho' vs t Abs M Agree Free.
   exact (instance_fresh_insensitive rho rho' vs t Agree Free).

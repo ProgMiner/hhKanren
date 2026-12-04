@@ -67,8 +67,8 @@ Theorem ranked_uniform_pointwise_mutual :
 Proof.
   apply ranked_uniform_mutind; intros.
   - constructor.
-  - apply RU_eq. rewrite <- (instantiate_environment_pointwise B a e e' H0).
-    rewrite <- (instantiate_environment_pointwise B b e e' H0). exact e0.
+  - apply RU_eq. rewrite <- (apply_bound_env_pointwise B a e e' H0).
+    rewrite <- (apply_bound_env_pointwise B b e e' H0). exact e0.
   - apply RU_and; [eapply H|eapply H0]; eauto.
   - apply RU_or_l. eapply H; eauto.
   - apply RU_or_r. eapply H; eauto.
@@ -91,12 +91,12 @@ Proof.
   - destruct (proj1 H0 c i) as [c' [I R]]. destruct R.
     eapply RU_atom with (c := {| marked_binders := B0;
       marked_body := c; marked_env := e'0 |}); simpl; [exact I|].
-    rewrite <- (instantiate_environment_pointwise B t e e' H1).
+    rewrite <- (apply_bound_env_pointwise B t e e' H1).
     eapply H; eauto.
   - apply RUB_fact.
-    rewrite <- (instantiate_environment_pointwise B head e e' H0). exact e0.
+    rewrite <- (apply_bound_env_pointwise B head e e' H0). exact e0.
   - apply RUB_rule.
-    + rewrite <- (instantiate_environment_pointwise B head e e' H1). exact e0.
+    + rewrite <- (apply_bound_env_pointwise B head e e' H1). exact e0.
     + eapply H; eauto.
   - apply RUB_and_l. eapply H; eauto.
   - apply RUB_and_r. eapply H; eauto.
@@ -463,10 +463,10 @@ Qed.
 Lemma marked_solution_formulas_compose :
   (forall B (g : marked_goal B) rho sigma,
     marked_solution_goal rho (marked_solution_goal sigma g) =
-    marked_solution_goal (fun x => instance rho (sigma x)) g) /\
+    marked_solution_goal (fun x => subst_logical rho (sigma x)) g) /\
   (forall B (c : marked_clause B) rho sigma,
     marked_solution_clause rho (marked_solution_clause sigma c) =
-    marked_solution_clause (fun x => instance rho (sigma x)) c).
+    marked_solution_clause (fun x => subst_logical rho (sigma x)) c).
 Proof.
   apply marked_formula_ind; simpl; intros;
     repeat match goal with H : forall rho sigma, _ = _ |- _ => rewrite H end;
@@ -479,10 +479,10 @@ Qed.
 Lemma marked_instance_absorb_store : forall st
     (S : store_normalizes st) rho t,
   store_model rho st ->
-  instance rho (instance (normal_substitution st S) t) = instance rho t.
+  subst_logical rho (subst_logical (normal_substitution st S) t) = subst_logical rho t.
 Proof.
   intros st S rho t M.
-  rewrite instance_compose.
+  rewrite subst_logical_compose.
   induction t; simpl; try reflexivity.
   - now rewrite (model_absorbs_normal_substitution st S rho M v).
   - now rewrite IHt1, IHt2.
@@ -598,15 +598,15 @@ Theorem ranked_substitute_mutual :
     forall rho, substitution_wf n l rho ->
     ranked_uniform_back h rank n l (marked_solution_context rho ctx) B
       (solution_environment rho env) (marked_solution_clause rho d) p
-      (instance rho t)).
+      (subst_logical rho t)).
 Proof.
   apply ranked_uniform_mutind; intros.
   - constructor.
-  - apply RU_eq. rewrite !instantiate_solution_term, e0. reflexivity.
+  - apply RU_eq. rewrite !apply_bound_env_solution_term, e0. reflexivity.
   - apply RU_and; [eapply H|eapply H0]; eauto.
   - apply RU_or_l. eapply H; eauto.
   - apply RU_or_r. eapply H; eauto.
-  - eapply RU_exists with (t := instance rho t).
+  - eapply RU_exists with (t := subst_logical rho t).
     + now apply instance_proof_term.
     + eapply (proj1 ranked_uniform_pointwise_mutual).
       * eapply H; eauto.
@@ -625,14 +625,14 @@ Proof.
   - apply RU_implies. eapply H; eauto.
   - eapply RU_atom with (c := marked_solution_closure rho c).
     + apply in_map. exact i.
-    + rewrite instantiate_solution_term. eapply H; eauto.
-  - apply RUB_fact. rewrite instantiate_solution_term, e0. reflexivity.
+    + rewrite apply_bound_env_solution_term. eapply H; eauto.
+  - apply RUB_fact. rewrite apply_bound_env_solution_term, e0. reflexivity.
   - apply RUB_rule.
-    + rewrite instantiate_solution_term, e0. reflexivity.
+    + rewrite apply_bound_env_solution_term, e0. reflexivity.
     + eapply H; eauto.
   - apply RUB_and_l. eapply H; eauto.
   - apply RUB_and_r. eapply H; eauto.
-  - eapply RUB_forall with (witness := instance rho witness).
+  - eapply RUB_forall with (witness := subst_logical rho witness).
     + now apply instance_proof_term.
     + eapply (proj2 ranked_uniform_pointwise_mutual).
       * eapply H; eauto.
@@ -738,7 +738,7 @@ Theorem ranked_substitute_scoped_finite :
     (forall x, fst x < n -> snd x <= l -> proof_term n l (rho x)) ->
     ranked_uniform_back h rank n l (marked_solution_context rho ctx) B
       (solution_environment rho env) (marked_solution_clause rho c) p
-      (instance rho t)).
+      (subst_logical rho t)).
 Proof.
   split.
   - intros h rank n l ctx B env g rho U C E G W.
@@ -774,9 +774,9 @@ Lemma ranked_substitute_exists_child : forall h rank n l d B
   proof_term n l witness -> substitution_wf n l rho ->
   ranked_uniform h rank n l d (option B)
     (extend_environment witness env) g ->
-  proof_term n l (instance rho witness) /\
+  proof_term n l (subst_logical rho witness) /\
   ranked_uniform h rank n l (marked_solution_context rho d) (option B)
-    (extend_environment (instance rho witness) (solution_environment rho env))
+    (extend_environment (subst_logical rho witness) (solution_environment rho env))
     (marked_solution_goal rho g).
 Proof.
   intros h rank n l d B env g witness rho W S U. split.
@@ -814,10 +814,10 @@ Lemma ranked_substitute_back_forall_child : forall h rank n l d B
   proof_term n l witness -> substitution_wf n l rho ->
   ranked_uniform_back h rank n l d (option B)
     (extend_environment witness env) c p target ->
-  proof_term n l (instance rho witness) /\
+  proof_term n l (subst_logical rho witness) /\
   ranked_uniform_back h rank n l (marked_solution_context rho d) (option B)
-    (extend_environment (instance rho witness) (solution_environment rho env))
-    (marked_solution_clause rho c) p (instance rho target).
+    (extend_environment (subst_logical rho witness) (solution_environment rho env))
+    (marked_solution_clause rho c) p (subst_logical rho target).
 Proof.
   intros h rank n l d B env c p target witness rho W S U. split.
   - now apply instance_proof_term.

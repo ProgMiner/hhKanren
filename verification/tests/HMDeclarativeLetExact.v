@@ -132,12 +132,12 @@ Theorem hm_declarative_let_quantified_exact :
       Some (vs, a', d', matching) ->
   guided_fresh_frame old 1 level mu ->
   SI.symbolic_factor old mu alpha mu ->
-  ids_below old (instantiate env v3) ->
-  instance alpha (instantiate env v3) = hm_names saved ->
-  instance mu (instantiate env v5) = ground ->
+  ids_below old (apply_bound_env env v3) ->
+  subst_logical alpha (apply_bound_env env v3) = hm_names saved ->
+  subst_logical mu (apply_bound_env env v5) = ground ->
   hm_ground_expression ground ->
   env (Some None) = EVar eigen ->
-  instantiate env v0 = LVar slot ->
+  apply_bound_env env v0 = LVar slot ->
   (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
   hm_cover_quantified mu (fun y => StoreImpl.lookup y matching)
     env (@hm_cover_let_query B) a' d' vs ctx =
@@ -150,15 +150,15 @@ Proof.
   pose proof (hm_cover_prepared_let_fresh_captured_empty B env old level alpha
     vs a' d' matching mu ground saved eigen Prepare Fresh Factor Bound Names Expr
     Ground Key) as Captured.
-  pose proof (hm_cover_factor_saved_names (instantiate env v3) old alpha mu saved
+  pose proof (hm_cover_factor_saved_names (apply_bound_env env v3) old alpha mu saved
     Bound Factor Names) as Saved.
   assert (Query : SG.symbolic_goal_support mu env (@hm_cover_let_query B) =
       term_logical_support (mu slot)).
   { unfold hm_cover_let_query, typeof, args3.
       cbn [RuleSupport.goal_support_by Terms.term_fold].
-    cbn [instantiate v5] in Expr.
-    cbn [instantiate v3] in Saved.
-    cbn [instantiate v0] in Slot.
+    cbn [apply_bound_env v5] in Expr.
+    cbn [apply_bound_env v3] in Saved.
+    cbn [apply_bound_env v0] in Slot.
       cbn [v5 v3 v0 Terms.term_fold].
     rewrite Expr, Saved, Slot.
     simpl.
@@ -210,12 +210,12 @@ Corollary hm_declarative_let_derived_exact :
       Some (vs, a', d', matching) ->
   guided_fresh_frame old 1 level mu ->
   SI.symbolic_factor old mu alpha mu ->
-  ids_below old (instantiate env v3) ->
-  instance alpha (instantiate env v3) = hm_names saved ->
-  instance mu (instantiate env v5) = ground ->
+  ids_below old (apply_bound_env env v3) ->
+  subst_logical alpha (apply_bound_env env v3) = hm_names saved ->
+  subst_logical mu (apply_bound_env env v5) = ground ->
   hm_ground_expression ground ->
   env (Some None) = EVar eigen ->
-  instantiate env v0 = LVar slot ->
+  apply_bound_env env v0 = LVar slot ->
   (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
   SG.symbolic_derived mu (fun x => StoreImpl.lookup x matching) env
     (@hm_cover_let_query B) a' d' vs ctx =

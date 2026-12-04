@@ -51,7 +51,7 @@ Fixpoint hm_layout_fact {B} (c : marked_clause B) :
       option (nat * list variable * runtime_term) with
   | MDAtom p head => fun env key start level =>
       if Nat.eq_dec p hm_binding then
-        match instantiate env head with
+        match apply_bound_env env head with
         | Con (EVar k) typ =>
             if variable_eq_dec k key then Some (start, [], typ) else None
         | _ => None
@@ -84,7 +84,7 @@ Proof.
   intros B c. induction c; intros env key start level stop slots typ Run;
     cbn [hm_layout_fact hm_layout_fact_depth] in Run |- *; try discriminate.
   - destruct (Nat.eq_dec n hm_binding); [|discriminate].
-    destruct (instantiate env t) as [x|x|x|k|a b]; try discriminate.
+    destruct (apply_bound_env env t) as [x|x|x|k|a b]; try discriminate.
     destruct a as [z|k|z|tag|u v]; try discriminate.
     destruct (variable_eq_dec k key); [|discriminate].
     inversion Run. reflexivity.
@@ -116,7 +116,7 @@ Proof.
   intros B c. induction c; intros env key start level stop slots typ Run;
     cbn [hm_layout_fact hm_fact_witness_trace] in *; try discriminate.
   - destruct (Nat.eq_dec n hm_binding) as [P|P]; [subst n|discriminate].
-    destruct (instantiate env t) as [x|x|x|k|a b] eqn:Head;
+    destruct (apply_bound_env env t) as [x|x|x|k|a b] eqn:Head;
       try discriminate.
     destruct a as [z|k|z|tag|u v]; try discriminate.
     destruct (variable_eq_dec k key) as [K|K]; [subst k|discriminate].
@@ -162,7 +162,7 @@ Proof.
   intros B c. induction c; intros env key start level stop slots typ Run;
     cbn [hm_layout_fact] in Run; try discriminate.
   - destruct (Nat.eq_dec n hm_binding); [|discriminate].
-    destruct (instantiate env t) as [x|x|x|k|a b]; try discriminate.
+    destruct (apply_bound_env env t) as [x|x|x|k|a b]; try discriminate.
     destruct a as [z|k|z|tag|u v]; try discriminate.
     destruct (variable_eq_dec k key); [|discriminate].
     inversion Run; subst. simpl. repeat split; auto.

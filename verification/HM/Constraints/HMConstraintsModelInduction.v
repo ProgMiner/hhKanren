@@ -44,9 +44,9 @@ Lemma hm_model_int_focused_type :
       (solution_environment source closed_environment)
       (marked_solution_clause source (marked_translate_clause type_int))
       hm_typeof
-      (instantiate closed_environment
-        (args3 hint (hm_names names) (instance model target))) ->
-    instance model target = tint.
+      (apply_bound_env closed_environment
+        (args3 hint (hm_names names) (subst_logical model target))) ->
+    subst_logical model target = tint.
 Proof.
   intros h r n level ctx source model names target Back.
   cbn [type_int marked_translate_clause marked_solution_clause] in Back.
@@ -56,8 +56,8 @@ Proof.
   pose proof (hm_induction_back_atom_view_valid _ _ _ _ _ _ _ _ _ _ Fact)
     as [_ Head].
   simpl in Head.
-  rewrite Terms.instantiate_runtime in Head.
-  inversion Head. rewrite Terms.instantiate_runtime in H1.
+  rewrite Terms.apply_bound_env_runtime in Head.
+  inversion Head. rewrite Terms.apply_bound_env_runtime in H1.
   symmetry. exact H1.
 Qed.
 
@@ -68,9 +68,9 @@ Lemma hm_model_bool_focused_type :
       (solution_environment source closed_environment)
       (marked_solution_clause source (marked_translate_clause type_bool))
       hm_typeof
-      (instantiate closed_environment
-        (args3 hbool (hm_names names) (instance model target))) ->
-    instance model target = tbool.
+      (apply_bound_env closed_environment
+        (args3 hbool (hm_names names) (subst_logical model target))) ->
+    subst_logical model target = tbool.
 Proof.
   intros h r n level ctx source model names target Back.
   cbn [type_bool marked_translate_clause marked_solution_clause] in Back.
@@ -80,8 +80,8 @@ Proof.
   pose proof (hm_induction_back_atom_view_valid _ _ _ _ _ _ _ _ _ _ Fact)
     as [_ Head].
   simpl in Head.
-  rewrite Terms.instantiate_runtime in Head.
-  inversion Head. rewrite Terms.instantiate_runtime in H1.
+  rewrite Terms.apply_bound_env_runtime in Head.
+  inversion Head. rewrite Terms.apply_bound_env_runtime in H1.
   symmetry. exact H1.
 Qed.
 
@@ -105,7 +105,7 @@ Theorem hm_model_binding_linear_fact :
       (old ++ marked_solution_context source
         (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_binding (Con (EVar key) (instance model target))) ->
+      (MGAtom hm_binding (Con (EVar key) (subst_logical model target))) ->
     exists table,
       map fst table = slots /\
       Forall (fun xt => scoped_term (snd (fst xt)) (snd xt)) table /\
@@ -118,7 +118,7 @@ Proof.
     start stop slots typ Scoped Stack Lexical NameAt FrameAt Linear Bound
     TargetBound Layout Binding.
   destruct (hm_observed_ranked_binding_origin h r n level source model
-    names frames old i key (instance model target) Stack Lexical NameAt Binding)
+    names frames old i key (subst_logical model target) Stack Lexical NameAt Binding)
     as (hb & frame & actual & Height & Selected & Actual & Corresponds & Back).
   rewrite FrameAt in Selected. inversion Selected; subst frame.
   cbn [hm_observed_frame] in Corresponds.
@@ -139,19 +139,19 @@ Theorem hm_model_binding_mono :
       (old ++ marked_solution_context source
         (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_binding (Con (EVar key) (instance model target))) ->
+      (MGAtom hm_binding (Con (EVar key) (subst_logical model target))) ->
     equations_model model [(target, typ)].
 Proof.
   intros h r n level source model names frames old i key typ target
     Stack Lexical NameAt FrameAt Binding.
   destruct (hm_observed_ranked_binding_origin h r n level source model
-    names frames old i key (instance model target) Stack Lexical NameAt Binding)
+    names frames old i key (subst_logical model target) Stack Lexical NameAt Binding)
     as (hb & frame & actual & Height & Selected & Actual & Corresponds & Back).
   rewrite FrameAt in Selected. inversion Selected; subst frame.
   cbn [hm_observed_frame] in Corresponds.
   pose proof (hm_layout_mono_back_type hb r n level
     (old ++ marked_solution_context source (marked_translate_context hm_context))
-    actual key model typ (instance model target) Corresponds Back) as Equal.
+    actual key model typ (subst_logical model target) Corresponds Back) as Equal.
   unfold equations_model. constructor; [exact Equal|constructor].
 Qed.
 
@@ -162,10 +162,10 @@ Lemma hm_layout_instantiate_logical_bound :
     (forall x, In x (term_logical_support t) -> fst x < bound) ->
     (forall b, In b (term_binder_support t) -> forall x,
       In x (term_logical_support (env b)) -> fst x < bound) ->
-    forall x, In x (term_logical_support (instantiate env t)) -> fst x < bound.
+    forall x, In x (term_logical_support (apply_bound_env env t)) -> fst x < bound.
 Proof.
   intros B t env bound Free Bound x Member.
-  destruct (instantiate_logical_origin B t env x Member)
+  destruct (apply_bound_env_logical_origin B t env x Member)
     as [InTerm|[b [InBinders InImage]]].
   - exact (Free x InTerm).
   - exact (Bound b InBinders x InImage).
@@ -195,11 +195,11 @@ Proof.
   intros B c. induction c; intros env key start level stop slots typ Run Bound x Used;
     cbn [hm_layout_fact] in Run; try discriminate.
   - destruct (Nat.eq_dec n hm_binding); [|discriminate].
-    destruct (instantiate env t) as [v|v|v|v|a b] eqn:Head; try discriminate.
+    destruct (apply_bound_env env t) as [v|v|v|v|a b] eqn:Head; try discriminate.
     destruct a as [v|v|v|v|a1 a2]; try discriminate.
     destruct (variable_eq_dec v key); [|discriminate].
     inversion Run; subst stop slots typ.
-    assert (HeadBound : forall y, In y (term_logical_support (instantiate env t)) ->
+    assert (HeadBound : forall y, In y (term_logical_support (apply_bound_env env t)) ->
         fst y < start).
     { eapply hm_layout_instantiate_logical_bound.
       - intros y Y. apply Bound. unfold hm_fact_closure_support. simpl.
@@ -413,7 +413,7 @@ Theorem hm_observed_canonical_layout_model :
         (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof
-        (args3 e (hm_names names) (instance model target))) ->
+        (args3 e (hm_names names) (subst_logical model target))) ->
     hm_layout_expr frames e target start level out ->
     exists table,
       map fst table = hm_layout_slots out /\
@@ -432,21 +432,21 @@ Proof.
     Linear Ground TargetBound FrameBound Derivation.
   - (* Целая константа и пустая таблица. *)
     pose proof (hm_ranked_constant_typing_observe false h r n level source
-      names old (instance model typ) Lexical Derivation) as Equal.
+      names old (subst_logical model typ) Lexical Derivation) as Equal.
     simpl in Equal.
     exists []. simpl. repeat split; auto.
     unfold equations_model. constructor; [|constructor].
     simpl. exact Equal.
   - (* Булева константа и пустая таблица. *)
     pose proof (hm_ranked_constant_typing_observe true h r n level source
-      names old (instance model typ) Lexical Derivation) as Equal.
+      names old (subst_logical model typ) Lexical Derivation) as Equal.
     simpl in Equal.
     exists []. simpl. repeat split; auto.
     unfold equations_model. constructor; [|constructor].
     simpl. exact Equal.
   - (* Мономорфный кадр: точный тип фактического связывания. *)
     destruct (hm_ranked_variable_typing_observe h r n level source
-        names old (hm_index i) (instance model typ) Lexical Derivation)
+        names old (hm_index i) (subst_logical model typ) Lexical Derivation)
         as (hk & rl & rb & w & Less & Rank & Witness &
             LookupClosed & BindingClosed).
       assert (Spec : hm_lookup_context_spec
@@ -463,7 +463,7 @@ Proof.
 
   - (* Линейный факт: таблица реальных свидетелей всех кванторов. *)
     destruct (hm_ranked_variable_typing_observe h r n level source
-        names old (hm_index i) (instance model typ) Lexical Derivation)
+        names old (hm_index i) (subst_logical model typ) Lexical Derivation)
         as (hk & rl & rb & w & Less & Rank & Witness &
             LookupClosed & BindingClosed).
       assert (Spec : hm_lookup_context_spec
@@ -520,12 +520,12 @@ Proof.
       ranked_uniform hs rs n level
         (tail ++ marked_solution_context source
           (marked_translate_context hm_context)) Empty_set closed_environment
-        (MGAtom hm_typeof (args3 value (hm_names saved) (instance model typ)))).
+        (MGAtom hm_typeof (args3 value (hm_names saved) (subst_logical model typ)))).
     {
       assert (KeyAt : nth_error names i = Some key).
       { rewrite Names, <- KeysLen. apply Utils.nth_error_after_prefix. }
       destruct (hm_ranked_variable_typing_observe h r n level source
-        names old (hm_index i) (instance model typ) Lexical Derivation)
+        names old (hm_index i) (subst_logical model typ) Lexical Derivation)
         as (hk & rl & rb & w & Less & Rank & Witness &
             LookupClosed & BindingClosed).
       assert (Spec : hm_lookup_context_spec
@@ -539,7 +539,7 @@ Proof.
         rewrite KeyAt in FoundAt. inversion FoundAt; subst found.
         destruct (hm_observed_ranked_binding_origin hk rb n level source model
           names (prefix ++ hm_claw value :: older) old i key
-          (instance model typ) Stack Lexical KeyAt BindingClosed)
+          (subst_logical model typ) Stack Lexical KeyAt BindingClosed)
           as (backheight & frame & selected & BH & FrameAt & ActualAt &
             Corresponds & SelectedBack).
         assert (ActualPosition : nth_error old i = Some actual).
@@ -547,7 +547,7 @@ Proof.
         rewrite ActualPosition in ActualAt. inversion ActualAt; subst selected.
         destruct (hm_fixed_law_back_observe backheight rb n level _
           (marked_binders actual) (marked_env actual) (marked_body actual)
-          hm_binding (Con (EVar key) (instance model typ)) SelectedBack
+          hm_binding (Con (EVar key) (subst_logical model typ)) SelectedBack
           saved key value Law)
           as (w & subheight & GroundValue & LessHeight & Pred & Target & RHS).
         inversion Target; subst w.
@@ -586,7 +586,7 @@ Proof.
   - (* λ: два слота и мономорфный кадр для тела. *)
     destruct (hm_lexical_typeof_program_focus h r n level source [] names old
       Empty_set closed_environment
-      (args3 (hlam body) (hm_names names) (instance model typ))
+      (args3 (hlam body) (hm_names names) (subst_logical model typ))
       Lexical ltac:(intros d Member; contradiction) Derivation)
       as (hb & d & Height & Program & Back).
     simpl in Back. unfold hm_typing_clauses in Program. simpl in Program.
@@ -612,14 +612,14 @@ Proof.
         as (B & env & bodyName & ns & result & w1 & w2 & h3 & h4 & h5 & re & rf &
             Head & Less & H4 & H5 & Rank & W1 & W2 & EqView & ContextWF &
             EnvWF & Forall & TypeProof).
-      rewrite Terms.instantiate_runtime in Head.
-      cbn [args3 hlam instantiate] in Head.
-      repeat rewrite Terms.instantiate_runtime in Head.
+      rewrite Terms.apply_bound_env_runtime in Head.
+      cbn [args3 hlam apply_bound_env] in Head.
+      repeat rewrite Terms.apply_bound_env_runtime in Head.
       assert (BodyValue : env bodyName = body).
       { unfold args3, hlam in Head. simpl in Head. now inversion Head. }
       assert (NamesEnv : env ns = hm_names names).
       { unfold args3 in Head. simpl in Head. now inversion Head. }
-      assert (Result : env result = instance model typ).
+      assert (Result : env result = subst_logical model typ).
       { unfold args3 in Head. simpl in Head. now inversion Head. }
       rewrite Result in EqView.
       assert (OldWF : context_wf n level (erase_context old)).
@@ -642,7 +642,7 @@ Proof.
         intros z Member. simpl. intros [Equal|[Equal|Impossible]];
           [subst z|subst z|contradiction];
           specialize (FrameBound _ Member); simpl in FrameBound; lia. }
-      assert (BaseTarget : instance base typ = instance model typ).
+      assert (BaseTarget : subst_logical base typ = subst_logical model typ).
       { unfold base, parent.
         apply hm_constraint_extend_old_term with (n := start);
           [repeat constructor; simpl; lia|exact TargetBound]. }
@@ -675,7 +675,7 @@ Proof.
           [discriminate|now apply Linear]. }
       assert (GroundBody : hm_ground_expression body).
       { destruct (hm_lambda_head_decode B env bodyName ns result (hlam body)
-          names (instance model typ) Ground Head) as [GroundBody _].
+          names (subst_logical model typ) Ground Head) as [GroundBody _].
         now rewrite BodyValue in GroundBody. }
       assert (BodyPort : ids_below (S (S start)) (LVar (S start, level))).
       { unfold ids_below. simpl. intros z [Equal|Impossible];
@@ -691,7 +691,7 @@ Proof.
           marked_solution_context source (marked_translate_context hm_context))
         Empty_set closed_environment
         (MGAtom hm_typeof (args3 body (hm_names ((n, S level) :: names))
-          (instance base (LVar (S start, level)))))).
+          (subst_logical base (LVar (S start, level)))))).
       { change (ranked_uniform h5 rf (S n) (S level)
           ((local :: old) ++
             marked_solution_context source (marked_translate_context hm_context))
@@ -701,7 +701,7 @@ Proof.
               (hcons (BVar None) (BVar (Some (Some (Some ns)))))
               (BVar (Some None))))) in TypeProof.
         eapply hm_ranked_atom_instantiate_transport; [|exact TypeProof].
-        rewrite Terms.instantiate_runtime. unfold localenv. simpl.
+        rewrite Terms.apply_bound_env_runtime. unfold localenv. simpl.
         now rewrite BodyValue, NamesEnv, BaseSecond. }
       destruct (IHLayout source h5 rf (S n) base ((n, S level) :: names)
         (local :: old) BaseScoped NextStack NextLexical NextLinear GroundBody
@@ -737,13 +737,13 @@ Proof.
       assert (HeadModel : equations_model (hm_constraint_extend child base)
         [(typ, tarrow (LVar (start, level)) (LVar (S start, level)))]).
       { unfold equations_model. constructor; [|constructor]. simpl.
-        change (instance (hm_constraint_extend child base) typ =
+        change (subst_logical (hm_constraint_extend child base) typ =
           tarrow (hm_constraint_extend child base (start, level))
             (hm_constraint_extend child base (S start, level))).
         rewrite (ChildSame (start, level) ltac:(simpl; lia)).
         rewrite (ChildSame (S start, level) ltac:(simpl; lia)).
         rewrite BaseFirst, BaseSecond.
-        rewrite (instance_same_below (S (S start))
+        rewrite (subst_logical_same_below (S (S start))
           (hm_constraint_extend child base) base typ
           (ids_below_mono start (S (S start)) typ ltac:(lia) TargetBound)
           ChildSame).
@@ -786,7 +786,7 @@ Proof.
   - (* Применение: один общий слот и последовательная композиция. *)
     destruct (hm_lexical_typeof_program_focus h r n level source [] names old
       Empty_set closed_environment
-      (args3 (happ f x) (hm_names names) (instance model typ))
+      (args3 (happ f x) (hm_names names) (subst_logical model typ))
       Lexical ltac:(intros d Member; contradiction) Derivation)
       as (hb & d & Height & Program & Back).
     simpl in Back. unfold hm_typing_clauses in Program. simpl in Program.
@@ -813,11 +813,11 @@ Proof.
           (marked_translate_context hm_context)) source _ Back)
         as (f' & x' & names' & typ' & w & hc & rl & rr & Head & Less &
             Rank & Witness & LeftClosed & RightClosed).
-      rewrite Terms.instantiate_runtime in Head.
+      rewrite Terms.apply_bound_env_runtime in Head.
       unfold args3, happ in Head. simpl in Head.
       injection Head as Hf Hx Hnames Htyp.
       subst f' x' names' typ'.
-      rewrite !Terms.instantiate_runtime
+      rewrite !Terms.apply_bound_env_runtime
         in LeftClosed, RightClosed.
       set (base := hm_constraint_extend [((start, level), w)] model).
       assert (BaseScoped : scoped_instance base).
@@ -828,7 +828,7 @@ Proof.
         intros z Member. simpl. intros [Equal|Impossible]; [|contradiction].
         subst z. specialize (FrameBound (start, level) Member). simpl in *.
         lia. }
-      assert (BaseTarget : instance base typ = instance model typ).
+      assert (BaseTarget : subst_logical base typ = subst_logical model typ).
       { unfold base. apply hm_constraint_extend_old_term with (n := start);
           [constructor; [simpl; lia|constructor]|exact TargetBound]. }
       assert (BaseSlot : base (start, level) = w).
@@ -843,13 +843,13 @@ Proof.
           (marked_translate_context hm_context)) Empty_set closed_environment
         (MGAtom hm_typeof
           (args3 f (hm_names names)
-            (instance base (tarrow (LVar (start, level)) typ))))).
+            (subst_logical base (tarrow (LVar (start, level)) typ))))).
       { change (ranked_uniform hc rl n level
           (old ++ marked_solution_context source
             (marked_translate_context hm_context)) Empty_set closed_environment
           (MGAtom hm_typeof
             (args3 f (hm_names names)
-              (tarrow (base (start, level)) (instance base typ))))).
+              (tarrow (base (start, level)) (subst_logical base typ))))).
         rewrite BaseSlot, BaseTarget. exact LeftClosed. }
       assert (ArrowBound :
         ids_below (S start) (tarrow (LVar (start, level)) typ)).
@@ -876,7 +876,7 @@ Proof.
         (old ++ marked_solution_context source
           (marked_translate_context hm_context)) Empty_set closed_environment
         (MGAtom hm_typeof (args3 x (hm_names names)
-          (instance (hm_constraint_extend first base) (LVar (start, level)))))).
+          (subst_logical (hm_constraint_extend first base) (LVar (start, level)))))).
       { change (ranked_uniform hc rr n level
           (old ++ marked_solution_context source
             (marked_translate_context hm_context)) Empty_set closed_environment
@@ -1011,7 +1011,7 @@ Proof.
   - (* Пара: два порта и последовательная композиция. *)
     destruct (hm_lexical_typeof_program_focus h r n level source [] names old
       Empty_set closed_environment
-      (args3 (hpair x y) (hm_names names) (instance model typ))
+      (args3 (hpair x y) (hm_names names) (subst_logical model typ))
       Lexical ltac:(intros d Member; contradiction) Derivation)
       as (hb & d & Height & Program & Back).
     simpl in Back. unfold hm_typing_clauses in Program. simpl in Program.
@@ -1041,13 +1041,13 @@ Proof.
         as (lhs & rhs & ns & result & w1 & w2 & h3 & h4 & re & rp & rl & rr &
             Head & Less & H4 & Rank3 & Rank4 & W1 & W2 & EqView &
             LeftClosed & RightClosed).
-      rewrite Terms.instantiate_runtime in Head.
+      rewrite Terms.apply_bound_env_runtime in Head.
       unfold args3, hpair in Head. simpl in Head.
       injection Head as HL HR HN HT.
       subst lhs rhs ns result.
-      rewrite !Terms.instantiate_runtime
+      rewrite !Terms.apply_bound_env_runtime
         in EqView, LeftClosed, RightClosed.
-      rewrite !Terms.instantiate_runtime in RightClosed.
+      rewrite !Terms.apply_bound_env_runtime in RightClosed.
       set (parent := [((start, level), w1); ((S start, level), w2)]).
       set (base := hm_constraint_extend parent model).
       assert (ParentUnique : NoDup (map fst parent)).
@@ -1063,7 +1063,7 @@ Proof.
         intros z Member. simpl. intros [Equal|[Equal|Impossible]];
           [subst z|subst z|contradiction];
           specialize (FrameBound _ Member); simpl in FrameBound; lia. }
-      assert (BaseTarget : instance base typ = instance model typ).
+      assert (BaseTarget : subst_logical base typ = subst_logical model typ).
       { unfold base, parent.
         apply hm_constraint_extend_old_term with (n := start);
           [repeat constructor; simpl; lia|exact TargetBound]. }
@@ -1084,7 +1084,7 @@ Proof.
         (old ++ marked_solution_context source
           (marked_translate_context hm_context)) Empty_set closed_environment
         (MGAtom hm_typeof
-          (args3 x (hm_names names) (instance base (LVar (start, level)))))).
+          (args3 x (hm_names names) (subst_logical base (LVar (start, level)))))).
       { change (ranked_uniform h4 rl n level
           (old ++ marked_solution_context source
             (marked_translate_context hm_context)) Empty_set closed_environment
@@ -1106,7 +1106,7 @@ Proof.
         (old ++ marked_solution_context source
           (marked_translate_context hm_context)) Empty_set closed_environment
         (MGAtom hm_typeof (args3 y (hm_names names)
-          (instance (hm_constraint_extend first base) (LVar (S start, level)))))).
+          (subst_logical (hm_constraint_extend first base) (LVar (S start, level)))))).
       { change (ranked_uniform h4 rr n level
           (old ++ marked_solution_context source
             (marked_translate_context hm_context)) Empty_set closed_environment
@@ -1222,7 +1222,7 @@ Proof.
         (hm_constraint_extend (second ++ first) base)
         [(typ, tpair (LVar (start, level)) (LVar (S start, level)))]).
       { unfold equations_model. constructor; [|constructor]. simpl.
-        change (instance (hm_constraint_extend (second ++ first) base) typ =
+        change (subst_logical (hm_constraint_extend (second ++ first) base) typ =
           tpair (hm_constraint_extend (second ++ first) base (start, level))
             (hm_constraint_extend (second ++ first) base (S start, level))).
          assert (FirstPoint :
@@ -1233,7 +1233,7 @@ Proof.
            base (S start, level)) by (apply CombinedSame; simpl; lia).
          rewrite FirstPoint, SecondPoint.
         rewrite BaseFirst, BaseSecond.
-        rewrite (instance_same_below start
+        rewrite (subst_logical_same_below start
           (hm_constraint_extend (second ++ first) base) model typ TargetBound).
         - exact EqView.
          - intros z Below.
@@ -1276,7 +1276,7 @@ Proof.
   - (* let: сохранённый RHS и контекст производной rule. *)
     destruct (hm_lexical_typeof_program_focus h r n level source [] names old
       Empty_set closed_environment
-      (args3 (hlet value body) (hm_names names) (instance model typ))
+      (args3 (hlet value body) (hm_names names) (subst_logical model typ))
       Lexical ltac:(intros d Member; contradiction) Derivation)
       as (hb & d & Height & Program & Back).
     simpl in Back. unfold hm_typing_clauses in Program. simpl in Program.
@@ -1308,16 +1308,16 @@ Proof.
         as (B & env & v & b & ns & result & k & h1 & h2 & hc & rq & rk & w &
             Head & Less & H1 & H2 & HeightRule & Rank & LessQ & LessK &
             ContextWF & EnvWF & Body & Witness & Query & Cont).
-      rewrite Terms.instantiate_runtime in Head.
-      cbn [args3 hlet instantiate] in Head.
-      repeat rewrite Terms.instantiate_runtime in Head.
+      rewrite Terms.apply_bound_env_runtime in Head.
+      cbn [args3 hlet apply_bound_env] in Head.
+      repeat rewrite Terms.apply_bound_env_runtime in Head.
       assert (ValueEnv : env v = value).
       { unfold args3, hlet in Head. simpl in Head. now inversion Head. }
       assert (BodyEnv : env b = body).
       { unfold args3, hlet in Head. simpl in Head. now inversion Head. }
       assert (NamesEnv : env ns = hm_names names).
       { unfold args3 in Head. simpl in Head. now inversion Head. }
-      assert (Result : env result = instance model typ).
+      assert (Result : env result = subst_logical model typ).
       { unfold args3 in Head. simpl in Head. now inversion Head. }
       set (e2 := extend_environment w (extend_environment (EVar (n, S level)) env)).
       set (law := marked_law 1
@@ -1334,11 +1334,11 @@ Proof.
       { eapply hm_lexical_stack_fresh_eigen; eauto. }
       assert (GroundValue : hm_ground_expression value).
       { destruct (hm_let_head_decode B env v b ns result (hlet value body)
-          names (instance model typ) Ground Head) as (GV & _ & _).
+          names (subst_logical model typ) Ground Head) as (GV & _ & _).
         now rewrite ValueEnv in GV. }
       assert (GroundBody : hm_ground_expression body).
       { destruct (hm_let_head_decode B env v b ns result (hlet value body)
-          names (instance model typ) Ground Head) as (_ & GB & _).
+          names (subst_logical model typ) Ground Head) as (_ & GB & _).
         now rewrite BodyEnv in GB. }
       assert (LawAt : HMConstraintsExtraction.hm_lexical_law_at
         names (n, S level) value (marked_env local) (marked_body local)).
@@ -1356,14 +1356,14 @@ Proof.
         Empty_set closed_environment
         (MGAtom hm_typeof (args3 value (hm_names names) w))).
       { eapply hm_ranked_atom_instantiate_transport; [|exact Query].
-        rewrite Terms.instantiate_runtime. simpl.
+        rewrite Terms.apply_bound_env_runtime. simpl.
         now rewrite ValueEnv, NamesEnv. }
       assert (BodyClosed : ranked_uniform hc rk (S n) (S level)
         ((local :: old) ++
           marked_solution_context source (marked_translate_context hm_context))
         Empty_set closed_environment
         (MGAtom hm_typeof
-          (args3 body (hm_names ((n, S level) :: names)) (instance model typ)))).
+          (args3 body (hm_names ((n, S level) :: names)) (subst_logical model typ)))).
       { change (ranked_uniform hc rk (S n) (S level)
           ((local :: old) ++
             marked_solution_context source (marked_translate_context hm_context))
@@ -1373,7 +1373,7 @@ Proof.
               (hcons (BVar (Some None)) (BVar (Some (Some ns))))
               (BVar (Some (Some result)))))) in Cont.
         eapply hm_ranked_atom_instantiate_transport; [|exact Cont].
-        rewrite Terms.instantiate_runtime. unfold e2. simpl.
+        rewrite Terms.apply_bound_env_runtime. unfold e2. simpl.
         now rewrite BodyEnv, NamesEnv, Result. }
       set (parent := [((start, S level), w)]).
       set (base := hm_constraint_extend parent model).
@@ -1385,7 +1385,7 @@ Proof.
         intros z Member. simpl. intros [Equal|Impossible]; [|contradiction].
         subst z. specialize (FrameBound (start, S level) Member).
         simpl in FrameBound. lia. }
-      assert (BaseTarget : instance base typ = instance model typ).
+      assert (BaseTarget : subst_logical base typ = subst_logical model typ).
       { unfold base, parent. apply hm_constraint_extend_old_term with (n := start);
           [constructor; [simpl; lia|constructor]|exact TargetBound]. }
       assert (BaseSlot : base (start, S level) = w).
@@ -1404,7 +1404,7 @@ Proof.
         (old ++ marked_solution_context source
           (marked_translate_context hm_context)) Empty_set closed_environment
         (MGAtom hm_typeof
-          (args3 value (hm_names names) (instance base (LVar (start, S level)))))).
+          (args3 value (hm_names names) (subst_logical base (LVar (start, S level)))))).
       { change (ranked_uniform (S hc) rq (S n) (S level)
           (old ++ marked_solution_context source
             (marked_translate_context hm_context)) Empty_set closed_environment
@@ -1431,8 +1431,8 @@ Proof.
         fst z < hm_layout_stop first).
       { intros z Used. simpl in Used. specialize (FrameBound z Used). lia. }
       assert (FirstTarget :
-        instance (hm_constraint_extend firstTable base) typ = instance model typ).
-      { rewrite (instance_same_below (S start)
+        subst_logical (hm_constraint_extend firstTable base) typ = subst_logical model typ).
+      { rewrite (subst_logical_same_below (S start)
           (hm_constraint_extend firstTable base) base typ
           (ids_below_mono start (S start) typ ltac:(lia) TargetBound) FirstSame).
         exact BaseTarget. }
@@ -1441,7 +1441,7 @@ Proof.
           marked_solution_context source (marked_translate_context hm_context))
         Empty_set closed_environment
         (MGAtom hm_typeof (args3 body (hm_names ((n, S level) :: names))
-          (instance (hm_constraint_extend firstTable base) typ)))).
+          (subst_logical (hm_constraint_extend firstTable base) typ)))).
       { now rewrite FirstTarget. }
       destruct (IHLayout2 source hc rk (S n) (hm_constraint_extend firstTable base)
         ((n, S level) :: names) (local :: old) FirstScoped NextStack NextLexical

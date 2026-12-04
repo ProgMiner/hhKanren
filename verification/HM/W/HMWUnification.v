@@ -133,7 +133,7 @@ Proof.
   unfold equations_model, hm_w_encode_work. rewrite Forall_map.
   unfold hm_w_equations in Model. rewrite Forall_forall in *.
   intros [a b] W. specialize (Model _ W). simpl in Model |- *.
-  assert (Commutes : forall t, Terms.instance (hm_w_runtime p theta)
+  assert (Commutes : forall t, Terms.subst_logical (hm_w_runtime p theta)
       (hm_w_encode p t) = hm_w_encode p (type_subst theta t)).
   { intros t. apply hm_w_encode_instance; [auto|reflexivity]. }
   now rewrite !Commutes, Model.
@@ -193,7 +193,7 @@ Proof.
   unfold hm_w_equations. apply Forall_forall. intros [a b] W.
   specialize (Model _ W). simpl in Model |- *.
   assert (Commutes : forall t, incl (type_fv t) (hm_equations_fv work) ->
-      hm_w_decode (Terms.instance sigma (hm_w_encode p t)) =
+      hm_w_decode (Terms.subst_logical sigma (hm_w_encode p t)) =
       type_subst (hm_w_readback p work sigma) t).
   { intros t Cover. apply hm_w_decode_instance.
     - intros x _. apply hm_w_readback_fixed.
@@ -261,7 +261,7 @@ Proof.
       as [delta [_ [_ F]]].
     specialize (F (x, 0) (hm_w_flex_below p work x X)).
     change (hm_w_encode p (type_subst principal (TVar x)) =
-      Terms.instance delta (sigma (x, 0))) in F.
+      Terms.subst_logical delta (sigma (x, 0))) in F.
     unfold principal in F |- *. rewrite hm_w_readback_inside in F |- *
       by exact X.
     eapply hm_w_repair_reflect; [|symmetry; exact F].
@@ -290,7 +290,7 @@ Proof.
     destruct (in_dec Nat.eq_dec x xs) as [X|X].
     + specialize (F (x, 0) (hm_w_flex_below p work x X)).
       change (hm_w_encode p (type_subst solution (TVar x)) =
-        Terms.instance delta (sigma (x, 0))) in F.
+        Terms.subst_logical delta (sigma (x, 0))) in F.
       rewrite <- (Image x X) in F.
       apply (f_equal hm_w_decode) in F.
       rewrite hm_w_decode_encode in F. rewrite F.

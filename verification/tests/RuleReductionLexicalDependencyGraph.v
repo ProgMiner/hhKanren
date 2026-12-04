@@ -755,7 +755,7 @@ Inductive dependency_origin_uniform : nat -> nat -> dependency_origin_context ->
 | DOU_true : forall n l ctx B (e : environment B),
     dependency_origin_uniform n l ctx B e PF.GTrue []
 | DOU_eq : forall n l ctx B (e : environment B) a b,
-    instantiate e a = instantiate e b ->
+    apply_bound_env e a = apply_bound_env e b ->
     dependency_origin_uniform n l ctx B e (PF.GEq a b) []
 | DOU_and : forall n l ctx B (e : environment B) a b u v,
     dependency_origin_uniform n l ctx B e a u ->
@@ -785,17 +785,17 @@ Inductive dependency_origin_uniform : nat -> nat -> dependency_origin_context ->
 | DOU_atom : forall n l ctx B (e : environment B) p t origin c u,
     In (origin, c) ctx ->
     dependency_origin_back n l ctx (PF.closure_binders c) (PF.closure_env c)
-      (PF.closure_clause c) p (instantiate e t) u ->
+      (PF.closure_clause c) p (apply_bound_env e t) u ->
     dependency_origin_uniform n l ctx B e (PF.GAtom p t)
       (dependency_origin_use origin ++ u)
 with dependency_origin_back : nat -> nat -> dependency_origin_context ->
     forall B, environment B -> PF.clause B -> nat -> runtime_term ->
     list nat -> Prop :=
 | DOB_fact : forall n l ctx B (e : environment B) p h t,
-    instantiate e h = t ->
+    apply_bound_env e h = t ->
     dependency_origin_back n l ctx B e (PF.DAtom p h) p t []
 | DOB_rule : forall n l ctx B (e : environment B) g p h t u,
-    instantiate e h = t ->
+    apply_bound_env e h = t ->
     dependency_origin_uniform n l ctx B e g u ->
     dependency_origin_back n l ctx B e (PF.DImplies g p h) p t u
 | DOB_and_l : forall n l ctx B (e : environment B) a b p t u,

@@ -71,8 +71,8 @@ Theorem hm_w_iff_fohh_answer :
     (N : store_normalizes (store s)) rho,
   hm_supplied_frames keys local ->
   hm_open_context_representation rho env local gamma keys ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho t = hm_open_eigen_encode_type T ->
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho t = hm_open_eigen_encode_type T ->
   RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
     (typeof e env t) s ->
   store_model rho (store s) -> scoped_instance rho ->
@@ -87,7 +87,7 @@ Proof.
   rewrite (hm_w_accepts_iff_instance _ _ _ _ _ Expr TypeEq).
   rewrite (hm_open_context_instance_iff_answer local env e t gamma
     keys level s N rho Stack Rep Root Model Scoped).
-  assert (Sort : hm_type_code (fun _ => True) (Terms.instance rho t)).
+  assert (Sort : hm_type_code (fun _ => True) (Terms.subst_logical rho t)).
   { rewrite TypeEq. apply hm_open_eigen_encode_sorted. }
   tauto.
 Qed.
@@ -128,8 +128,8 @@ Theorem hm_w_iff_fohh_forall_answer :
     (N : store_normalizes (store s)) rho,
   hm_supplied_frames keys local ->
   hm_open_context_representation rho env local gamma keys ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho (hm_open_forall_type k level s t) =
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho (hm_open_forall_type k level s t) =
     hm_open_eigen_encode_type T ->
   RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
     (hm_open_forall_query k e env t) s ->
@@ -148,7 +148,7 @@ Proof.
   unfold hm_open_forall_declarative_instance in R.
   rewrite (hm_w_accepts_iff_instance _ _ _ _ _ Expr TypeEq), R.
   assert (Sort : hm_type_code (fun _ => True)
-    (Terms.instance rho (hm_open_forall_type k level s t))).
+    (Terms.subst_logical rho (hm_open_forall_type k level s t))).
   { rewrite TypeEq. apply hm_open_eigen_encode_sorted. }
   tauto.
 Qed.

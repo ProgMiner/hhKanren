@@ -24,7 +24,7 @@ Fixpoint hm_fact_witness_trace {B} (c : marked_clause B) :
       environment C -> variable -> runtime_term -> list runtime_term -> Prop with
   | MDAtom p head => fun env key typ ws =>
       ws = [] /\ p = hm_binding /\
-      instantiate env head = Con (EVar key) typ
+      apply_bound_env env head = Con (EVar key) typ
   | MDForall body => fun env key typ ws =>
       exists w tail, ws = w :: tail /\
         hm_fact_witness_trace body (extend_environment w env) key typ tail
@@ -53,7 +53,7 @@ Qed.
 Lemma hm_fact_instantiate_environment :
     forall B (t : term B) (left right : environment B),
     (forall b, left b = right b) ->
-    instantiate left t = instantiate right t.
+    apply_bound_env left t = apply_bound_env right t.
 Proof.
   intros B t. induction t; intros left right Equal; simpl; auto.
   now rewrite (IHt1 left right Equal), (IHt2 left right Equal).
@@ -70,12 +70,12 @@ Theorem hm_fact_trace_symbolic_lift :
     hm_fact_witness_trace (marked_solution_clause model c)
       actual key typ witnesses ->
     (forall b, In b (clause_binder_support (erase_clause c)) ->
-      instance model (env b) = actual b) ->
+      subst_logical model (env b) = actual b) ->
     Forall2 (fun x w => model x = w) vars witnesses ->
     exists symbolic,
       hm_constraint_fact B env c key symbolic /\
       hm_fact_witness_trace c env key symbolic (map LVar vars) /\
-      instance model symbolic = typ.
+      subst_logical model symbolic = typ.
 Proof.
   intros B c. induction c; intros env key Shape model actual typ witnesses vars
     Trace Env Vars; cbn [marked_solution_clause hm_fact_witness_trace
@@ -83,9 +83,9 @@ Proof.
   - destruct Shape as [P [u Head]]. subst n.
     destruct Trace as [W [_ Solved]]. subst witnesses.
     inversion Vars; subst vars.
-    assert (E : instance model (instantiate env t) =
-        instantiate actual (solution_term model t)).
-    { rewrite <- instantiate_solution_term.
+    assert (E : subst_logical model (apply_bound_env env t) =
+        apply_bound_env actual (solution_term model t)).
+    { rewrite <- apply_bound_env_solution_term.
       apply instantiate_binder_support_agree.
       intros b Member. apply Env.
       now rewrite solution_term_binder_support in Member. }
@@ -127,7 +127,7 @@ Fixpoint hm_fact_logical_support {B} (c : marked_clause B) : list variable :=
 Lemma hm_fact_instance_support :
     forall t rho sigma,
     (forall x, In x (term_logical_support t) -> rho x = sigma x) ->
-    instance rho t = instance sigma t.
+    subst_logical rho t = subst_logical sigma t.
 Proof.
   induction t; intros rho sigma Agree; simpl in *; try reflexivity.
   - apply Agree. auto.
@@ -186,8 +186,8 @@ Lemma hm_fact_extension_preserves_closure :
     marked_solution_clause (hm_constraint_extend assignments rho) c =
       marked_solution_clause rho c /\
     (forall b, In b (clause_binder_support (erase_clause c)) ->
-      instance (hm_constraint_extend assignments rho) (env b) =
-        instance rho (env b)).
+      subst_logical (hm_constraint_extend assignments rho) (env b) =
+        subst_logical rho (env b)).
 Proof.
   intros B c env key rho assignments Shape Fresh. split.
   - apply (hm_fact_solution_clause_support B c env key Shape).
@@ -388,7 +388,7 @@ Theorem hm_fact_trace_fresh_lift :
       Forall2 (fun x w => model x = w) vars ws /\
       hm_constraint_fact B env c key symbolic /\
       hm_fact_witness_trace c env key symbolic (map LVar vars) /\
-      instance model symbolic = typ /\
+      subst_logical model symbolic = typ /\
       (forall x, In x (hm_fact_closure_support c env) -> model x = rho x).
 Proof.
   intros B c env key rho n typ ws Shape Scoped Trace.
@@ -400,7 +400,7 @@ Proof.
     intros x Member. apply Preserved.
     unfold hm_fact_closure_support. apply in_or_app. now left. }
   assert (Env : forall b, In b (clause_binder_support (erase_clause c)) ->
-      instance model (env b) = solution_environment rho env b).
+      subst_logical model (env b) = solution_environment rho env b).
   { intros b Member. unfold solution_environment. apply hm_fact_instance_support.
     intros x Used. apply Preserved.
     unfold hm_fact_closure_support. apply in_or_app. right.
@@ -464,7 +464,7 @@ Theorem hm_fact_ranked_back_fresh_lift :
         fst y < fst x) /\
       hm_constraint_fact B env c key symbolic /\
       hm_fact_witness_trace c env key symbolic (map LVar vars) /\
-      instance model symbolic = typ /\
+      subst_logical model symbolic = typ /\
       (forall x, In x (hm_fact_closure_support c env) -> model x = rho x).
 Proof.
   intros h r n l ctx B env c key rho typ Shape Scoped Back old_bound.
@@ -496,7 +496,7 @@ Theorem hm_fact_variable_constraint_from_back :
     ranked_uniform_back h r n l ctx (marked_binders c)
       (solution_environment rho (marked_env c))
       (marked_solution_clause rho (marked_body c)) hm_binding
-      (Con (EVar key) (instance rho typ)) ->
+      (Con (EVar key) (subst_logical rho typ)) ->
     exists model (vars : list variable) symbolic,
       scoped_instance model /\ same_below old_bound model rho /\
       NoDup (map fst vars) /\ Forall (fun x => old_bound <= fst x) vars /\
@@ -513,7 +513,7 @@ Proof.
   intros h r n l ctx c key rho typ old_bound stack i
     Shape Scoped Below At Back.
   destruct (hm_fact_ranked_back_fresh_lift h r n l ctx (marked_binders c)
-    (marked_env c) (marked_body c) key rho (instance rho typ)
+    (marked_env c) (marked_body c) key rho (subst_logical rho typ)
     Shape Scoped Back old_bound) as
     (model & vars & symbolic & Model & Same & Unique & UniqueIDs & Above &
       FreshSupport & Choice & SymbolicTrace & Value & Preserved).
@@ -524,7 +524,7 @@ Proof.
   split; [eapply hm_ct_fact; eauto|].
   split; [|exact Preserved].
   unfold equations_model. constructor; [|constructor]. simpl.
-  rewrite (instance_same_below old_bound model rho typ Below Same).
+  rewrite (subst_logical_same_below old_bound model rho typ Below Same).
   symmetry. exact Value.
 Qed.
 

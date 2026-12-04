@@ -73,8 +73,8 @@ Proof.
     start level stop slots typ Cantor.of_nat_inj Run)
     as [opened [OpenFree OpenType]].
   eapply open_context_factor_scheme with
-    (mu := fun x => Terms.instance pi (opened x)).
-  - now rewrite <- instance_compose, OpenType.
+    (mu := fun x => Terms.subst_logical pi (opened x)).
+  - now rewrite <- subst_logical_compose, OpenType.
   - intros x X. rewrite (OpenFree x X). exact (Fixed x X).
 Qed.
 
@@ -109,8 +109,8 @@ Qed.
 (** В символических типовых позициях сортировка коммутирует с моделью. *)
 Local Lemma open_context_repair_instance : forall t,
   hm_type_code (fun _ => False) t -> forall mu,
-  open_context_repair_type (Terms.instance mu t) =
-    Terms.instance (fun x => open_context_repair_type (mu x)) t.
+  open_context_repair_type (Terms.subst_logical mu t) =
+    Terms.subst_logical (fun x => open_context_repair_type (mu x)) t.
 Proof.
   apply hm_type_model_repair_instance; reflexivity.
 Qed.
@@ -149,8 +149,8 @@ Local Theorem open_context_ranked_repair :
         (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 (encode_expr E) (hm_names keys) (Terms.instance model target))) ->
-  exists T, open_context_repair_type (Terms.instance model target) =
+      (args3 (encode_expr E) (hm_names keys) (Terms.subst_logical model target))) ->
+  exists T, open_context_repair_type (Terms.subst_logical model target) =
     hm_open_eigen_encode_type T /\ hm_has_type gamma E T.
 Proof.
   intros gamma keys represented E target model bound level height rank
@@ -164,7 +164,7 @@ Proof.
     (local ++ marked_solution_context mu (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof (args3 (encode_expr E) (hm_names keys)
-      (Terms.instance model target)))) in Derivation.
+      (Terms.subst_logical model target)))) in Derivation.
   pose proof (hm_decl_represented_stack_context names gamma keys represented Rep)
     as Context.
   destruct Rep as [Unique [Length _]].
@@ -219,12 +219,12 @@ Proof.
      apply open_context_repair_fixed.
      exact (hm_open_eigen_encode_sorted (TVar x)). }
    destruct (hm_open_eigen_decode_type _
-     (open_context_repair_sorted (Terms.instance model target))) as [T Code].
+     (open_context_repair_sorted (Terms.subst_logical model target))) as [T Code].
    exists T. split; [exact Code|].
-   assert (TypeSame : hm_open_eigen_encode_type T = Terms.instance pi target).
+   assert (TypeSame : hm_open_eigen_encode_type T = Terms.subst_logical pi target).
    { rewrite <- Code. unfold pi.
      rewrite <- open_context_repair_instance by exact TargetSort.
-     now rewrite (instance_same_below start _ _ target TargetBound Same). }
+     now rewrite (subst_logical_same_below start _ _ target TargetBound Same). }
   assert (OwnerStack : hm_decl_cost_owner_stack hm_open_eigen_encode_type pi
     frames (map hm_cert_owner_scheme gamma)).
    { unfold frames, open_context_frames.
@@ -307,7 +307,7 @@ Qed.
 Local Lemma open_context_bounded_equivalence :
   forall local (env e t : runtime_term) rho gamma T keys bound level,
   hm_open_context_representation rho env local gamma keys ->
-  Terms.instance rho t = hm_open_eigen_encode_type T ->
+  Terms.subst_logical rho t = hm_open_eigen_encode_type T ->
   context_wf bound level
     (solution_context rho
       (RuleTranslationContext.translate_context (local ++ hm_context))) ->
@@ -316,7 +316,7 @@ Local Lemma open_context_bounded_equivalence :
   (open_solution_valid
     (RuleTranslationContext.translate_context (local ++ hm_context))
     closed_environment (RuleTranslation.translate_goal (typeof e env t))
-    rho <-> exists E, Terms.instance rho e = encode_expr E /\
+    rho <-> exists E, Terms.subst_logical rho e = encode_expr E /\
       hm_has_type gamma E T).
 Proof.
   intros local env e t rho gamma T keys bound level
@@ -326,7 +326,7 @@ Proof.
   assert (MarkGoal :
     marked_solution_goal rho (marked_translate_goal (typeof e env t)) =
     MGAtom hm_typeof
-      (args3 (Terms.instance rho e) (hm_names keys) (hm_open_eigen_encode_type T))).
+      (args3 (Terms.subst_logical rho e) (hm_names keys) (hm_open_eigen_encode_type T))).
   { cbn [typeof marked_translate_goal marked_solution_goal args3
       solution_term].
     now rewrite !solution_term_runtime, Env, TypeEq. }
@@ -352,7 +352,7 @@ Proof.
       (marked_solution_context hm_open_eigen_leaf
         (marked_translate_context (represented ++ hm_context)))
       Empty_set closed_environment
-      (MGAtom hm_typeof (args3 (Terms.instance rho e) (hm_names keys)
+      (MGAtom hm_typeof (args3 (Terms.subst_logical rho e) (hm_names keys)
         (hm_open_eigen_encode_type T)))).
     { eapply (proj1 ranked_uniform_pointwise_mutual);
         [exact Marked|exact ContextRel|intros []]. }
@@ -362,11 +362,11 @@ Proof.
       (front ++ marked_solution_context hm_open_eigen_leaf
         (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_typeof (args3 (Terms.instance rho e) (hm_names keys)
+      (MGAtom hm_typeof (args3 (Terms.subst_logical rho e) (hm_names keys)
         (hm_open_eigen_encode_type T)))).
     { unfold front, marked_solution_context, marked_translate_context in *.
       now rewrite !map_app in CanonicalFull. }
-    assert (Ground : hm_ground_expression (Terms.instance rho e)).
+    assert (Ground : hm_ground_expression (Terms.subst_logical rho e)).
     { assert (Keyed : forall c, In c front ->
         exists key,
           hm_environment_keyed_tree key (marked_env c) (marked_body c)).
@@ -381,7 +381,7 @@ Proof.
         now exists key. }
       pose proof (hm_ranked_typeof_ground_reflection height rank bound level
         hm_open_eigen_leaf _ _ _ _ _ _ Keyed Canonical) as Syntactic.
-      now rewrite Terms.instantiate_runtime in Syntactic. }
+      now rewrite Terms.apply_bound_env_runtime in Syntactic. }
     destruct (encode_expr_ground_complete _ Ground) as [E Expr].
     exists E. split; [symmetry; exact Expr|].
     rewrite <- Expr in Canonical.
@@ -482,7 +482,7 @@ Proof.
     exfalso. eapply Fresh; [|eassumption].
     unfold ids. apply in_or_app. right. apply in_map_iff.
     exists x. auto. }
-  assert (Read : Terms.instance model (LVar slot) = raw).
+  assert (Read : Terms.subst_logical model (LVar slot) = raw).
   { change ((if variable_eq_dec slot slot then raw
       else hm_open_eigen_leaf slot) = raw).
     destruct (variable_eq_dec slot slot); congruence. }
@@ -500,14 +500,14 @@ Qed.
 Theorem hm_open_context_raw_typable :
   forall local (env e t : runtime_term) rho gamma E keys level s,
   hm_open_context_representation rho env local gamma keys ->
-  Terms.instance rho e = encode_expr E ->
+  Terms.subst_logical rho e = encode_expr E ->
   RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
     (typeof e env t) s ->
   scoped_instance rho ->
   open_solution_valid
     (RuleTranslationContext.translate_context (local ++ hm_context))
     closed_environment (RuleTranslation.translate_goal (typeof e env t)) rho ->
-  exists T, open_context_repair_type (Terms.instance rho t) =
+  exists T, open_context_repair_type (Terms.subst_logical rho t) =
     hm_open_eigen_encode_type T /\ hm_has_type gamma E T.
 Proof.
   intros local env e t rho gamma E keys level s
@@ -517,8 +517,8 @@ Proof.
     as [bound [height [rank [_ D]]]].
   pose proof (RuleSearchBridge.rule_leaf_wf_translate _ _ _ _ _ _ Root)
     as [_ [_ [_ Goal]]].
-  assert (Scope : scoped_term level (Terms.instance rho t)).
-  { apply instance_scoped; [exact Scoped|].
+  assert (Scope : scoped_term level (Terms.subst_logical rho t)).
+  { apply subst_logical_scoped; [exact Scoped|].
     assert (WF : proof_term (next_id s) level t).
     { apply open_runtime_formula_wf_reverse.
       cbn [typeof RuleTranslation.translate_goal args3 goal_wf Terms.term_fold]
@@ -559,11 +559,11 @@ Qed.
 Theorem hm_open_context_kripke_equivalence :
   forall local (env e t : runtime_term) rho gamma T keys,
   hm_open_context_representation rho env local gamma keys ->
-  Terms.instance rho t = hm_open_eigen_encode_type T ->
+  Terms.subst_logical rho t = hm_open_eigen_encode_type T ->
   (open_solution_valid
     (RuleTranslationContext.translate_context (local ++ hm_context))
     closed_environment (RuleTranslation.translate_goal (typeof e env t))
-    rho <-> exists E, Terms.instance rho e = encode_expr E /\
+    rho <-> exists E, Terms.subst_logical rho e = encode_expr E /\
       hm_has_type gamma E T).
 Proof.
   intros local env e t rho gamma T keys Rep TypeEq.
@@ -578,7 +578,7 @@ Proof.
     hm_open_eigen_leaf_scoped CanonicalWF) as EigenWF.
   set (bound := open_rectangle_bound n l hm_open_eigen_leaf) in EigenWF.
   destruct (TermBinders.open_context_term_bound Empty_set
-    (args3 (Terms.instance rho e) (hm_names keys) (hm_open_eigen_encode_type T)))
+    (args3 (Terms.subst_logical rho e) (hm_names keys) (hm_open_eigen_encode_type T)))
     as [m [k GoalWF]].
   eapply (open_context_bounded_equivalence local env e t rho gamma T
     keys (Nat.max bound m) (Nat.max l k)); try eassumption.
@@ -605,12 +605,12 @@ Qed.
 Theorem hm_open_context_kripke_iff_declarative_instance :
   forall local (env e t : runtime_term) rho gamma keys,
   hm_open_context_representation rho env local gamma keys ->
-  (hm_type_code (fun _ => True) (Terms.instance rho t) /\
+  (hm_type_code (fun _ => True) (Terms.subst_logical rho t) /\
     open_solution_valid
       (RuleTranslationContext.translate_context (local ++ hm_context))
       closed_environment (RuleTranslation.translate_goal (typeof e env t)) rho
-  <-> exists E T, Terms.instance rho e = encode_expr E /\
-    Terms.instance rho t = hm_open_eigen_encode_type T /\ hm_has_type gamma E T).
+  <-> exists E T, Terms.subst_logical rho e = encode_expr E /\
+    Terms.subst_logical rho t = hm_open_eigen_encode_type T /\ hm_has_type gamma E T).
 Proof.
   intros local env e t rho gamma keys Rep. split.
   - intros [Sorted Valid].

@@ -36,7 +36,7 @@ Theorem hm_finite_constraints_scoped_principal :
         exists residual, scoped_instance residual /\
           store_model residual (store out) /\
           forall x, fst x < next_id s ->
-            rho x = instance residual (sigma x).
+            rho x = subst_logical residual (sigma x).
 Proof.
   intros work s Fresh Below Scope Normal [rho [Scoped [Model Equations]]].
   destruct (unify_terminates work s Fresh Normal Below) as [[out|] Run].

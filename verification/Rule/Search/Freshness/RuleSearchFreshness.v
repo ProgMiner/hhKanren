@@ -12,7 +12,7 @@ Module RP := RulePreparation.
 Module RD := RulePreparationDerive.
 Module RS := RuleSearch.
 
-(** * Свежесть выделенных имён [vs] вдоль Rule-поиска
+(** * Свежесть выделенных имён [vs]: состояния, формулы и узлы
 
     Подготовка выделяет имена для открытия закона, но не передаёт
     их запросу. Для переноса равномерного вывода важно, чтобы эти
@@ -41,9 +41,9 @@ Module RS := RuleSearch.
     следствиями [step_eq_preserves_absent],
     [step_back_atom_preserves_absent], [step_back_implies_preserves_absent].
     Чтобы перенести это рассуждение на всё дерево, нужно проверять
-    захваченные окружения и сохранённые продолжения. Начальные условия
-    и однократные унификации рассматриваются здесь; инвариант,
-    сохраняемый на всех шагах, — в разделе о свежести продолжений. *)
+    захваченные окружения и сохранённые продолжения. Здесь доказываются
+    локальные свойства; инвариант всего дерева и его сохранение доказаны
+    в [RuleSearchFreshnessProof]. *)
 
 (** ** Разыменование сохраняет отсутствие
 
@@ -471,7 +471,7 @@ Qed.
 (** ** Инстанциация сохраняет свежесть
 
     Если формула свежа, а все значения окружения чисты, то её runtime-образ
-    (результат [instantiate]) не содержит [vs]. *)
+    (результат [apply_bound_env]) не содержит [vs]. *)
 
 (** Свежесть пары распадается на компоненты. *)
 Lemma term_fresh_con : forall vs B (a b : term B),
@@ -485,7 +485,7 @@ Qed.
 (** Инстанциация свежего терма в свежем окружении даёт runtime-терм,
     не содержащий имён из [vs]. *)
 Lemma instantiate_fresh : forall vs B (t : term B) env,
-    term_fresh vs t -> env_fresh vs env -> rt_absent vs (instantiate env t).
+    term_fresh vs t -> env_fresh vs env -> rt_absent vs (apply_bound_env env t).
 Proof.
   intros vs B t; induction t as [x|x|b|c|a IHa b IHb]; intros env T E; simpl.
   - intros v I O; apply (T v I). simpl; inversion O; auto.
@@ -783,8 +783,8 @@ Lemma step_eq_preserves_absent : forall B (env : environment B)
     store_absent vs (store s) ->
     goal_fresh vs (RF.GEq a b) ->
     env_fresh vs env ->
-    instantiate env a = a' ->
-    instantiate env b = b' ->
+    apply_bound_env env a = a' ->
+    apply_bound_env env b = b' ->
     unify [(a', b')] s (Some s') ->
     store_absent vs (store s').
 Proof.
@@ -805,7 +805,7 @@ Lemma step_back_atom_preserves_absent : forall B (env : environment B)
     term_fresh vs t ->
     env_fresh vs env ->
     rt_absent vs target ->
-    instantiate env t = h ->
+    apply_bound_env env t = h ->
     unify [(h, target)] s (Some s') ->
     store_absent vs (store s').
 Proof.
@@ -825,7 +825,7 @@ Lemma step_back_implies_preserves_absent : forall B (env : environment B)
     term_fresh vs t ->
     env_fresh vs env ->
     rt_absent vs target ->
-    instantiate env t = h ->
+    apply_bound_env env t = h ->
     unify [(h, target)] s (Some s') ->
     store_absent vs (store s').
 Proof.
@@ -834,24 +834,17 @@ Proof.
     vs Below Abs Tf Ef Tt Ih U).
 Qed.
 
-(** ** Свежесть производной программной формулы (обязательство)
-
-
-    [RD.derive] строит программную формулу [∀X′∀Y. σX θ d'] из образа запроса [q],
-    открытого заключения [d'] и хранилища сопоставления [σX]. Если [q],
-    [a'], [d'], окружение, хранилище состояния и образы [σX] не содержат
-    внешних имён [vsx], а [match_vs] не пересекается с [vsx], то и
-    производная программная формула не содержит [vsx]. Ниже свойство задано как
-    утверждение; его доказательство
-    [derived_clause_fresh_proof] находится в
-    [RuleSearchFreshnessSupport] и использует сохранение свежести
-    подстановкой, нормализацией и замыканием. *)
+(** ** Свежесть производной программной формулы *)
 
 (** Для хранилища сопоставления здесь требуется свежесть видимых образов;
     отсутствие отслеживаемых имён среди ключей этим условием не задаётся. *)
 Definition match_store_fresh (vs : list variable) (st : StoreImpl.t) : Prop :=
   forall x t, StoreImpl.lookup x st = Some t -> rt_absent vs t.
 
+(** [RD.derive] строит производную из образа запроса, открытого
+    заключения и хранилища сопоставления. Доказательство
+    [RuleSearchFreshnessSupport.derived_clause_fresh_proof] опирается на
+    свежесть входных данных и непересечение выделенных имён с [vsx]. *)
 Definition derived_clause_fresh : Prop :=
   forall B (s : state) (S : store_normalizes (store s))
     (env : environment B) (q a' : RF.goal B) (d' : RF.clause B)
@@ -867,20 +860,12 @@ Definition derived_clause_fresh : Prop :=
   clause_fresh vsx
     (RD.derive s S env q a' d' match_vs sigma progs).
 
-(** ** Инвариант свежести вдоль всей трассы поиска
+(** ** Свежесть активных узлов
 
-    [tree_fresh vs t] фиксирует: на каждом активном узле [vs] лежат ниже
-    [next_id], отсутствуют в хранилище и в проверяемых формулах и
-    окружениях. Соответствующие случаи унификации используют
-    [step_eq_preserves_absent],
-    [step_back_atom_preserves_absent] и
-    [step_back_implies_preserves_absent]; подготовка [GRule] хранилище не
-    меняет и выделяет имена не ниже [next_id]. Однако [RProduct] не
-    проверяет сохранённое продолжение, а [RRuleProduct] не проверяет все
-    данные сопоставления. Поэтому этот инвариант не сохраняется каждым
-    шагом; контрпример и сильный инвариант даны в
-    [RuleSearchFreshnessProof]. *)
+    В каждом из этих предикатов идентификаторы [vs] лежат ниже [next_id],
+    а сами имена отсутствуют в хранилище и данных, нужных узлу. *)
 
+(** В листе проверяются цель и данные, в которых она будет решаться. *)
 Definition leaf_fresh (vs : list variable) {B} (ctx : RF.context)
     (env : environment B) (g : RF.goal B) (s : state) : Prop :=
   vs_below vs (next_id s) /\
@@ -889,6 +874,7 @@ Definition leaf_fresh (vs : list variable) {B} (ctx : RF.context)
   env_fresh vs env /\
   goal_fresh vs g.
 
+(** Подготовка проверяет также обе части закона и цель продолжения. *)
 Definition prepare_node_fresh (vs : list variable) {B} (ctx : RF.context)
     (env : environment B) (q : RF.goal B) (n : nat)
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
@@ -902,6 +888,7 @@ Definition prepare_node_fresh (vs : list variable) {B} (ctx : RF.context)
   clause_fresh vs d /\
   goal_fresh vs k.
 
+(** При выборе проверяются исходный контекст, остаток и целевой терм. *)
 Definition select_node_fresh (vs : list variable) (ctx rest : RF.context)
     (target : runtime_term) (s : state) : Prop :=
   vs_below vs (next_id s) /\
@@ -910,6 +897,8 @@ Definition select_node_fresh (vs : list variable) (ctx rest : RF.context)
   ctx_fresh vs rest /\
   rt_absent vs target.
 
+(** После выбора проверяются выбранная формула, её окружение и целевой
+    терм вместе с контекстом, в котором будет решаться посылка. *)
 Definition backchain_node_fresh (vs : list variable) {B} (ctx : RF.context)
     (env : environment B) (d : RF.clause B) (target : runtime_term)
     (s : state) : Prop :=
@@ -919,85 +908,6 @@ Definition backchain_node_fresh (vs : list variable) {B} (ctx : RF.context)
   env_fresh vs env /\
   clause_fresh vs d /\
   rt_absent vs target.
-
-Definition rule_continuation_fresh (vs : list variable)
-    (k : RS.rule_continuation) : Prop :=
-  ctx_fresh vs (RS.rr_context k) /\
-  env_fresh vs (RS.rr_env k) /\
-  goal_fresh vs (RS.rr_query k) /\
-  goal_fresh vs (RS.rr_open_premise k) /\
-  clause_fresh vs (RS.rr_open_conclusion k) /\
-  goal_fresh vs (RS.rr_continuation k).
-
-Fixpoint tree_fresh (vs : list variable) (t : RS.search_tree) : Prop :=
-  match t with
-  | RS.RLeaf ctx env level g s => leaf_fresh vs ctx env g s
-  | RS.RSelect ctx rest level _ target s => select_node_fresh vs ctx rest target s
-  | RS.RBackchain ctx env level d _ target s =>
-      backchain_node_fresh vs ctx env d target s
-  | RS.RPrepare ctx env level q n a d k s =>
-      prepare_node_fresh vs ctx env q n a d k s
-  | RS.RSum lhs rhs => tree_fresh vs lhs /\ tree_fresh vs rhs
-  | RS.RProduct lhs _ => tree_fresh vs lhs
-  | RS.RRuleProduct lhs k =>
-      tree_fresh vs lhs /\ rule_continuation_fresh vs k
-  end.
-
-(** ** Перенос инварианта по трассе (условный результат)
-
-    [step_fresh_obligation] — ровно недостающая часть: каждый переход
-    сохраняет [tree_fresh], а метка ответа даёт [store_absent]. При этой
-    гипотезе перенос по достижимости доказывается полностью: инвариант
-    начального листа переходит на каждый достижимый узел, а ответ несёт
-    отсутствие [vs] в своём хранилище.
-
-    Эта гипотеза в действительности ложна: контрпример с продолжением
-    обычного произведения построен в тестах.
-    Условное следствие ниже остаётся корректным, но для фактического ответа
-    следует пользоваться доказанным сильным инвариантом. *)
-
-Definition step_fresh_obligation : Prop :=
-  forall (vs : list variable) (t : RS.search_tree) (l : RS.label)
-    (next : RS.configuration),
-  tree_fresh vs t -> RS.step t l next ->
-  (match l with
-   | RS.RAnswer s => store_absent vs (store s)
-   | _ => True
-   end) /\
-  (match next with
-   | RS.RStop => True
-   | RS.RRunning u => tree_fresh vs u
-   end).
-
-Section FreshTrace.
-  Variable Obl : step_fresh_obligation.
-
-  (** Инвариант переносится по любому конечному продолжению. *)
-  Lemma tree_fresh_reaches : forall (vs : list variable)
-      (t u : RS.search_tree),
-      tree_fresh vs t -> RS.tree_reaches t u -> tree_fresh vs u.
-  Proof.
-    intros vs t u Inv R; revert Inv.
-    induction R as [t|t l v w Stp R IH]; intro Inv.
-    - exact Inv.
-    - apply IH.
-      exact (proj2 (Obl vs t l (RS.RRunning v) Inv Stp)).
-  Qed.
-
-  Theorem answer_store_absent : forall (vs : list variable) B
-      (ctx : RF.context) (env : environment B) level (g : RF.goal B)
-      (s : state) (u : RS.search_tree) (out : state)
-      (next : RS.configuration),
-    tree_fresh vs (RS.RLeaf ctx env level g s) ->
-    RS.tree_reaches (RS.RLeaf ctx env level g s) u ->
-    RS.step u (RS.RAnswer out) next ->
-    store_absent vs (store out).
-  Proof.
-    intros vs B ctx env level g s u out next Inv R Stp.
-    exact (proj1 (Obl vs u (RS.RAnswer out) next
-      (tree_fresh_reaches vs _ _ Inv R) Stp)).
-  Qed.
-End FreshTrace.
 
 (** ** Свежесть контекста и окружения из корректности *)
 
@@ -1047,9 +957,8 @@ Qed.
 
     Если формулы входа корректны на границе [next_id s], а состояние
     свежее, то лист запроса [q] в состоянии [s'] удовлетворяет
-    [tree_fresh]: [vs] ниже [next_id s'] ([prepare_vs_below]), хранилище
-    [s'] не содержит [vs] ([prepare_store_absent]), а [q], окружение и
-    контекст свежи по [goal_fresh_wf] и [ctx_fresh_of_wf]. *)
+     [leaf_fresh]: идентификаторы [vs] ниже [next_id s'], а сами имена
+     отсутствуют в хранилище [s'], запросе, окружении и контексте. *)
 
 Theorem prepare_query_leaf_fresh : forall B level (s : state)
     (S : store_normalizes (store s)) (env : environment B)
@@ -1062,10 +971,10 @@ Theorem prepare_query_leaf_fresh : forall B level (s : state)
   RF.goal_wf (next_id s) level q ->
   @PureFormulas.environment_wf B (next_id s) level env ->
   RF.context_wf (next_id s) level ctx ->
-  tree_fresh vs (RS.RLeaf ctx env level q s').
+  leaf_fresh vs ctx env q s'.
 Proof.
   intros B level s S env ctx q n a d k vs a' d' sigma s' P FS Wq We Wc.
-  unfold tree_fresh, leaf_fresh.
+  unfold leaf_fresh.
   split; [|split; [|split; [|split]]].
   - apply (prepare_vs_below B level s S env q n a d vs a' d' sigma s' P).
   - apply (prepare_store_absent B level s S env q n a d vs a' d' sigma s' P
@@ -1083,10 +992,3 @@ Proof.
       exact (prepare_vs_above B level s S env q n a d vs a' d' sigma s' P v I).
     + exact Wq.
 Qed.
-
-(** [prepare_query_leaf_fresh] даёт начальную свежесть после успешной
-    подготовки. Условный перенос [answer_store_absent] для слабого
-    инварианта ещё не позволяет заключить свежесть фактического ответа:
-    продолжение может содержать имена, которых нет в активной ветви.
-    Поэтому для фактического ответа используется сохранение сильного
-    инварианта [tree_fresh_strong]. *)

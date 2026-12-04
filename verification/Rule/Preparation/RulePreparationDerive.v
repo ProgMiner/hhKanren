@@ -106,8 +106,6 @@ Notation close_body_open :=
   RuleClosingOpening.close_body_open (only parsing).
 
 (** Термовые правила переноса подстановки под связующие. *)
-Notation solution_term_wf :=
-  TermBinders.solution_term_wf (only parsing).
 Notation rename_open_term_agree :=
   TermBinders.rename_open_term_agree (only parsing).
 Notation rename_open_term_comp :=
@@ -292,23 +290,18 @@ Proof.
   - apply NoDup_nodup.
 Qed.
 
-(** ** Достаточные свойства сопоставления для wf производной программной формулы
+(** ** Корректность образов сопоставления для производной формулы
 
-    Обязательство [RuleSearchInvariants.derive_clause_wf_obligation]
-    квантифицирует произвольное [rr_match_store]: без гипотезы на
-    образы [σ] оно ложно. Контрпример (проверен вычислением):
-    граница [1], пустое нормализуемое охваченное хранилище,
-    заключение [DAtom 0 (LVar (0,0))] (корректно на границе 1),
-    [σ] ставит [(0,0) ↦ LVar (100,0)], [vs = []] — [derive_ctx]
-    вычисляется в [DAtom 0 (LVar (100,0))], и [clause_wf 1 0] ложно.
-    Достаточная для [derive_wf] гарантия — wf-инвариант
-    хранилища образов ниже. Свежесть [vs] для [clause_wf] не требуется:
+    Действующее обязательство [RuleSearchInvariants.derive_clause_wf_obligation]
+    получает корректность образов [σ] из инварианта продолжения.
+    Контрпример относится только к прежней формулировке без этой гарантии:
+    подстановка [(0,0) ↦ LVar (100,0)] в незакрываемый лист [LVar (0,0)]
+    нарушает границу [1]. Свежесть [vs] для [clause_wf] не требуется:
     закрываемые переменные связываются маркером и не проходят проверку
     идентификаторов. *)
 
-(** Wf-инвариант хранилища: каждая видимая связь корректна на
-    заданных границе и уровне. Ровно это условие образов [σ]
-    отсутствует в формулировке обязательства. *)
+(** Инвариант хранилища образов: каждая видимая связь корректна на
+    заданных границе и уровне. *)
 Definition store_wf_invariant (bound level : nat) (s : StoreImpl.t) : Prop :=
   forall x t, StoreImpl.lookup x s = Some t ->
               Terms.proof_term bound level t.
@@ -377,123 +370,6 @@ Notation tree_wf_leaves :=
       (fun a b => Terms.proof_term n l a /\ Terms.proof_term n l b)
       True True and and) (only parsing).
 
-(** Деревное сопоставление сохраняет wf-инвариант: на атомах и
-    равенствах — по лемме для термов, на ветвях — по гипотезе индукции
-    с корректными листьями противного дерева. *)
-Lemma match_tree_preserves_wf : forall bindable (x y : RP.goal_tree Empty_set)
-    (s out : StoreImpl.t) n level,
-  RP.match_tree bindable x y s = Some out ->
-  tree_wf_leaves n level y ->
-  store_wf_invariant n level s ->
-  store_wf_invariant n level out.
-Proof.
-  induction x as [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
-    intros y s out n level M Wy Ws; cbn [RP.match_tree] in M;
-    destruct y; cbn [RP.match_tree] in M; try discriminate;
-    try (destruct (Nat.eq_dec p _); try discriminate; cbn in M;
-         apply (match_term_preserves_wf _ _ _ _ _ _ _ M); [exact Wy | exact Ws]);
-    try (inversion M; subst; exact Ws);
-    try destruct (M.match_term _ _ _ _) as [s'|] eqn:E1 in M;
-    try destruct (RP.match_tree _ _ _ _) as [s'|] eqn:E1 in M;
-    try discriminate;
-    try (destruct Wy as [Wb1 Wb2];
-         apply (match_term_preserves_wf _ _ _ _ _ _ _ M);
-         [exact Wb2 |
-          apply (match_term_preserves_wf _ _ _ _ _ _ _ E1);
-          [exact Wb1 | exact Ws]]);
-    try (destruct Wy as [Wy1 Wy2];
-         apply (IH2 y2 s' out n level M Wy2);
-         apply (IH1 y1 s s' n level E1 Wy1); exact Ws).
-Qed.
-
-(** Подстановка образов сопоставления сохраняет корректность формул. *)
-Theorem sigma_subst_wf :
-  (forall B (g : RF.goal B), forall n l (sig : variable -> runtime_term),
-    (forall y, PureFormulas.formula_term_wf n l (@LVar Empty_set y) ->
-                Terms.proof_term n l (sig y)) ->
-    RF.goal_wf n l g -> RF.goal_wf n l (sigma_subst_goal sig g)) /\
-  (forall B (d : RF.clause B), forall n l (sig : variable -> runtime_term),
-    (forall y, PureFormulas.formula_term_wf n l (@LVar Empty_set y) ->
-                Terms.proof_term n l (sig y)) ->
-    RF.clause_wf n l d -> RF.clause_wf n l (sigma_subst_clause sig d)).
-Proof.
-  apply RF.formula_mutual_ind.
-  - intros B p u n l sig Hs W. simpl. apply solution_term_wf; auto.
-  - intros B a b n l sig Hs [Wa Wb]. simpl. split;
-      apply solution_term_wf; auto.
-  - intros B n l sig Hs _. exact I.
-  - intros B n l sig Hs _. exact I.
-  - intros B a Ha b Hb n l sig Hs [Wa Wb]. simpl. split; auto.
-  - intros B a Ha b Hb n l sig Hs [Wa Wb]. simpl. split; auto.
-  - intros B a Ha n l sig Hs W. simpl. auto.
-  - intros B a Ha n l sig Hs W. simpl. auto.
-  - intros B d Hd a Ha n l sig Hs [Wd Wa]. simpl. split; auto.
-  - intros B q Hq n a Ha d Hd k0 Hk0 n0 l sig Hs [Wq [Wa [Wd Wk0]]].
-    simpl. repeat split; auto.
-  - intros B p u n l sig Hs W. simpl. apply solution_term_wf; auto.
-  - intros B g Hg p u n l sig Hs [Wg Wu]. simpl. split.
-    + auto.
-    + apply solution_term_wf; auto.
-  - intros B d Hd n l sig Hs W. simpl. auto.
-  - intros B d Hd e He n l sig Hs [Wd We]. simpl. split; auto.
-Qed.
-
-(** Нормализация термов [θ] сохраняет корректность: образ логической
-    переменной ограничен и охвачен по доказанным свойствам нормальной
-    формы ([normal_ids_below], [normal_preserves_scope]). *)
-Lemma norm_term_wf : forall s S n l B (t : term B),
-  store_below n s -> scoped_store s ->
-  PureFormulas.formula_term_wf n l t ->
-  PureFormulas.formula_term_wf n l (RP.norm_term s S t).
-Proof.
-  intros s S n l B t;
-    induction t as [x|x|b|c|a IHa b IHb]; intros SB SS W;
-    simpl in W |- *.
-  - apply PureFormulas.lift_runtime_wf. split.
-    + apply (normal_ids_below _ _ _ _ (normal_form_correct s S (LVar x)));
-        auto.
-      intros i Hi. simpl in Hi. destruct Hi as [E | []].
-      rewrite <- E. exact (proj1 W).
-    + apply (normal_preserves_scope _ _ _ (normal_form_correct s S (LVar x)));
-        auto.
-      exact (proj2 W).
-  - exact W.
-  - exact W.
-  - exact W.
-  - destruct W as [Wa Wb]. split; [apply IHa | apply IHb]; auto.
-Qed.
-
-(** Нормализация [θ] сохраняет корректность целей и программных формул:
-    под кванторами — по гипотезе индукции, под телескопами [GRule] —
-    теми же аргументами для типа [binders n B]. *)
-Theorem norm_wf :
-  (forall B (g : RF.goal B), forall s S n l,
-    store_below n s -> scoped_store s ->
-    RF.goal_wf n l g -> RF.goal_wf n l (RP.norm_goal s S g)) /\
-  (forall B (d : RF.clause B), forall s S n l,
-    store_below n s -> scoped_store s ->
-    RF.clause_wf n l d -> RF.clause_wf n l (RP.norm_clause s S d)).
-Proof.
-  apply RF.formula_mutual_ind.
-  - intros B p u s S n l SB SS W. simpl. apply norm_term_wf; auto.
-  - intros B a b s S n l SB SS [Wa Wb]. simpl. split; apply norm_term_wf; auto.
-  - intros B s S n l SB SS _. exact I.
-  - intros B s S n l SB SS _. exact I.
-  - intros B a Ha b Hb s S n l SB SS [Wa Wb]. simpl. split; auto.
-  - intros B a Ha b Hb s S n l SB SS [Wa Wb]. simpl. split; auto.
-  - intros B a Ha s S n l SB SS W. simpl. auto.
-  - intros B a Ha s S n l SB SS W. simpl. auto.
-  - intros B d Hd a Ha s S n l SB SS [Wd Wa]. simpl. split; auto.
-  - intros B q Hq n a Ha d Hd k0 Hk0 s S n0 l SB SS [Wq [Wa [Wd Wk0]]].
-    simpl. repeat split; auto.
-  - intros B p u s S n l SB SS W. simpl. apply norm_term_wf; auto.
-  - intros B g Hg p u s S n l SB SS [Wg Wu]. simpl. split.
-    + auto.
-    + apply norm_term_wf; auto.
-  - intros B d Hd s S n l SB SS W. simpl. auto.
-  - intros B d Hd e He s S n l SB SS [Wd We]. simpl. split; auto.
-Qed.
-
 (** Полный формульный matcher выдаёт корректные образы для произвольного
     типа внешних имён. Внутренние связующие операторы сохраняются при
     закрытии и не могут попасть в runtime-образы. *)
@@ -512,7 +388,7 @@ Proof.
   intros B level s S env q n a d vs a' d' sigma s' Prep SB SS W Env.
   assert (Query : RF.goal_wf (next_id s) level
     (RP.norm_goal (store s) S (RP.close_goal env q))).
-  { apply (proj1 norm_wf Empty_set); auto.
+  { apply (proj1 RP.norm_wf Empty_set); auto.
     unfold RP.close_goal.
     eapply (proj1 FI.subst_binders_formulas_wf B q); eauto.
     intros b. apply (proj2 (FI.runtime_formula_wf _ _ (env b))).
@@ -573,10 +449,10 @@ Proof.
   intros B s_mid S_mid env q a' d' vs sigma prog_support bound level
     SB SS HSigma W.
   unfold derive, store_lookup_instance. apply close_many_wf.
-  apply (proj2 norm_wf).
+  apply (proj2 RP.norm_wf).
   - exact SB.
   - exact SS.
-  - apply (proj2 sigma_subst_wf).
+  - apply (proj2 RI.sigma_subst_wf).
     + intros y Wy. destruct (StoreImpl.lookup y sigma) as [t | ] eqn:E.
       * eapply HSigma. exact E.
       * simpl. split.

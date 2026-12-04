@@ -60,28 +60,28 @@ Theorem hm_cover_paired_real_binding :
     (exists context_bound,
       context_wf context_bound old_level (erase_context actual)) ->
     hm_layout_stack_linear frames ->
-    ids_below (fst slot) (instantiate env v5) ->
-    instance rho (instantiate env v5) = value ->
+    ids_below (fst slot) (apply_bound_env env v5) ->
+    subst_logical rho (apply_bound_env env v5) = value ->
     RulePreparationSymbolic.symbolic_prepare old old_level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
     guided_fresh_frame old 1 old_level mu ->
     SI.symbolic_factor old mu alpha mu ->
-    ids_below old (instantiate env v3) ->
-    instance alpha (instantiate env v3) = hm_names names ->
-    instance mu (instantiate env v5) = value ->
-    env (Some None) = EVar key -> instantiate env v0 = LVar slot ->
+    ids_below old (apply_bound_env env v3) ->
+    subst_logical alpha (apply_bound_env env v3) = hm_names names ->
+    subst_logical mu (apply_bound_env env v5) = value ->
+    env (Some None) = EVar key -> apply_bound_env env v0 = LVar slot ->
     RF.context_wf (fst slot) old_level ctx ->
     fst slot < factor_bound ->
     SI.symbolic_factor factor_bound rho pi delta ->
     SI.symbolic_factor factor_bound pi mu gamma ->
     (forall model, scoped_instance model -> guided_absorbs model alpha ->
       equations_model model
-        ((instantiate env v5, value) :: hm_layout_work layout) ->
+        ((apply_bound_env env v5, value) :: hm_layout_work layout) ->
       exists epsilon, scoped_instance epsilon /\
         SI.symbolic_factor factor_bound model pi epsilon) ->
-    let beta := fun x => instance delta (gamma x) in
+    let beta := fun x => subst_logical delta (gamma x) in
     let derived := {| marked_binders := hm_cover_let_binders B;
       marked_body := marked_solution_clause beta
         (marked_translate_clause
@@ -151,12 +151,12 @@ Proof.
     (prefix ++
       {| marked_binders := hm_cover_let_binders B;
          marked_body := marked_solution_clause
-           (fun x => instance delta (gamma x))
+           (fun x => subst_logical delta (gamma x))
            (marked_translate_clause
              (SG.symbolic_derived mu (fun x => StoreImpl.lookup x matching) env
                (@hm_cover_let_query B) a' d' vs ctx));
          marked_env := solution_environment
-           (fun x => instance delta (gamma x)) env |}
+           (fun x => subst_logical delta (gamma x)) env |}
       :: actual ++ marked_solution_context rho (marked_translate_context hm_context))
     Stack (hm_cover_prefix_later names keys prefix law key Prefix Fresh Keyed)
     Law SourceBack KeyValid Scope Layout Level SlotLevel SlotStart SlotFresh

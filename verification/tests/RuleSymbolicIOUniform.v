@@ -36,7 +36,7 @@ Inductive io_uniform :
     initial new out,
     Sym.symbolic_plus_goal_wf old level ctx env (RF.GEq a b) initial ->
     RuleSymbolicStrongFrame.symbolic_strong_framed_mgu old new initial
-      (instantiate env a) (instantiate env b) protected out ->
+      (apply_bound_env env a) (apply_bound_env env b) protected out ->
     io_uniform protected old level ctx B env (RF.GEq a b) initial new out
 | IO_and : forall protected old level ctx B (env : environment B) a b
     initial mid middle new out,
@@ -78,7 +78,7 @@ Inductive io_uniform :
     Sym.symbolic_plus_goal_wf old level ctx env (RF.GAtom p t) initial ->
     In c ctx ->
     io_back protected old level ctx (RF.closure_binders c) (RF.closure_env c)
-      (RF.closure_clause c) p (instantiate env t) initial new out ->
+      (RF.closure_clause c) p (apply_bound_env env t) initial new out ->
     io_uniform protected old level ctx B env (RF.GAtom p t) initial new out
 | IO_rule : forall protected old level ctx B (env : environment B) q count
     (a : RF.goal (RF.binders count B)) (d : RF.clause (RF.binders count B))
@@ -104,13 +104,13 @@ with io_back :
 | IB_fact : forall protected old level ctx B (env : environment B) p h t
     initial new out,
     Sym.symbolic_plus_back_wf old level ctx env (RF.DAtom p h) t initial ->
-    RuleSymbolicStrongFrame.symbolic_strong_framed_mgu old new initial (instantiate env h) t
+    RuleSymbolicStrongFrame.symbolic_strong_framed_mgu old new initial (apply_bound_env env h) t
       protected out ->
     io_back protected old level ctx B env (RF.DAtom p h) p t initial new out
 | IB_rule : forall protected old level ctx B (env : environment B) g p h t
     initial mid middle new out,
     Sym.symbolic_plus_back_wf old level ctx env (RF.DImplies g p h) t initial ->
-    RuleSymbolicStrongFrame.symbolic_strong_framed_mgu old mid initial (instantiate env h) t
+    RuleSymbolicStrongFrame.symbolic_strong_framed_mgu old mid initial (apply_bound_env env h) t
       protected middle ->
     io_uniform protected mid level ctx B env g middle new out ->
     io_back protected old level ctx B env (RF.DImplies g p h) p t initial new out

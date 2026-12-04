@@ -97,7 +97,7 @@ Proof.
       destruct actual as [B d env]. simpl in *.
       unfold closure_wf in Head. simpl in Head.
       destruct Head as [Env Form]. rewrite Body in Form. simpl in Form.
-      assert (Term : proof_term bound level (Con (EVar key) (instance theta typ))).
+      assert (Term : proof_term bound level (Con (EVar key) (subst_logical theta typ))).
       { eapply instantiate_wf; eauto. }
       unfold proof_term in Term. destruct Term as [IDs Scope].
       apply ids_below_pair in IDs. simpl in Scope.
@@ -137,11 +137,11 @@ Corollary hm_cover_observed_read_late_agreement :
     In x (hm_observed_frames_support frames) ->
     rename x = LVar x -> late x = theta x ->
     theta x = hm_cover_encode base (hm_cover_young_values level values)
-      (instance late (rename x)).
+      (subst_logical late (rename x)).
 Proof.
   intros theta names frames actual bound level base values x rename late
     Stack WF Used Rename Same.
-  rewrite Rename. cbn [instance]. rewrite Same. symmetry.
+  rewrite Rename. cbn [subst_logical]. rewrite Same. symmetry.
   eapply hm_cover_observed_read_encoding_identity; eauto.
 Qed.
 
@@ -230,7 +230,7 @@ Proof.
       destruct actual as [B d env]. simpl in *.
       unfold closure_wf in Head. simpl in Head.
       destruct Head as [Env Form]. rewrite Body in Form. simpl in Form.
-      assert (Term : proof_term bound level (Con (EVar key) (instance theta typ))).
+      assert (Term : proof_term bound level (Con (EVar key) (subst_logical theta typ))).
       { eapply instantiate_wf; eauto. }
       destruct Term as [_ Scope]. simpl in Scope.
       eapply hm_cover_raw_eigen_scope_from_instance; [exact (proj2 Scope)|].

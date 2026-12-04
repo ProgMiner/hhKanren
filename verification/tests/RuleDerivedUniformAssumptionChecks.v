@@ -13,6 +13,7 @@ Require Pure.Search.PureSearchCompleteness.
 Require Import Pure.Uniform.PureUniformObservations.
 Require Export Rule.Derived.RuleDerivedActualWitnesses.
 Require Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
+Require Rule.AnswerCoverage.RuleAnswerCoverage.
 Require Import Rule.Derived.RuleDerivedUniform.
 
 (** Проверка совпадения локальной формулировки с контрактом индукции. *)
@@ -29,7 +30,7 @@ Print Assumptions RuleSearch.prepare_opened_formulas_wf.
 Print Assumptions inst_pure_uniform_iff.
 Print Assumptions parallel_final_witness_instance_wf.
 Print Assumptions RuleReductionSyntacticUniformReduction.rule_answer_chain_uniform.
-Print Assumptions RuleReductionSyntacticUniformReduction.rule_execution_uniform_answer_coverage.
+Print Assumptions RuleAnswerCoverage.rule_execution_uniform_answer_coverage.
 Print Assumptions law_binders_environment_solution3.
 Print Assumptions law_binders_environment_base_agree.
 Print Assumptions law_binders_environment_external_agree.

@@ -25,10 +25,10 @@ Lemma instance_lookup_agree : forall bindable t mid out,
     lookup_extends mid out ->
     (forall x, occurs x t -> In x bindable ->
       StoreImpl.lookup x mid = None -> StoreImpl.lookup x out = None) ->
-    instance (match_image bindable out) t = instance (match_image bindable mid) t.
+    subst_logical (match_image bindable out) t = subst_logical (match_image bindable mid) t.
 Proof.
   intros bindable t; induction t as [x|x|z|c|a1 IH1 a2 IH2];
-    intros mid out EXT FREE; cbn [instance].
+    intros mid out EXT FREE; cbn [subst_logical].
   - destruct (in_dec variable_eq_dec x bindable) as [X|X].
     + destruct (StoreImpl.lookup x mid) as [u|] eqn:L.
       * pose proof (EXT x u L) as L'.
@@ -47,7 +47,7 @@ Proof.
   - reflexivity.
   - destruct z.
   - reflexivity.
-  - cbn [instance]. f_equal.
+  - cbn [subst_logical]. f_equal.
     + apply IH1; [exact EXT|].
       intros x Xo X Lm. apply FREE; [|exact X|exact Lm].
       apply (Occurs_left _ _ _ Xo).
@@ -60,7 +60,7 @@ Qed.
     одним применением, без условий на входное хранилище. *)
 Lemma match_term_sound : forall bindable a b s out,
     match_term bindable a b s = Some out ->
-    instance (match_image bindable out) a = b.
+    subst_logical (match_image bindable out) a = b.
 Proof.
   intros bindable a; induction a as [x|x|z|c|a1 IH1 a2 IH2];
     intros b s out H; cbn [match_term] in H.
@@ -70,21 +70,21 @@ Proof.
       * (* Повтор: результат читает уже стоящую связь. *)
         destruct (runtime_term_eq_dec c b) as [E|E].
         -- injection H as H'; subst out.
-           cbn [instance]. unfold match_image; simpl.
+           cbn [subst_logical]. unfold match_image; simpl.
            destruct (in_dec variable_eq_dec x bindable) as [X'|X'];
              [|contradiction]; clear X'.
            rewrite L, E. reflexivity.
         -- discriminate.
       * (* Свежая связь: результат читает поставленный образ. *)
         injection H as H'; subst out.
-        cbn [instance]. unfold match_image; simpl.
+        cbn [subst_logical]. unfold match_image; simpl.
         destruct (in_dec variable_eq_dec x bindable) as [X'|X'];
           [|contradiction]; clear X'.
         rewrite StoreImpl.lookup_set_eq. reflexivity.
     + (* Жёсткая переменная: чтение тождественно по выбору ключей. *)
       destruct (runtime_term_eq_dec (LVar x) b) as [E|E].
       * injection H as H'; subst out.
-        cbn [instance]. unfold match_image; simpl.
+        cbn [subst_logical]. unfold match_image; simpl.
         destruct (in_dec variable_eq_dec x bindable) as [X'|X'];
           [contradiction|exact E].
       * discriminate.
@@ -109,16 +109,16 @@ Proof.
            чтением промежуточного хранилища: выделенные входящие связаны
            в нём, жёсткие новыми связами не становятся по доменному
            ограничению. *)
-        assert (AGREE : instance (match_image bindable out) a1
-                        = instance (match_image bindable mid) a1).
+        assert (AGREE : subst_logical (match_image bindable out) a1
+                        = subst_logical (match_image bindable mid) a1).
         { apply instance_lookup_agree.
           - exact (match_term_extends _ _ _ _ _ H).
           - intros v Vo X Lm.
             destruct (match_term_occurs_bound _ _ _ _ _ M1 v X Vo) as [c Lc].
             rewrite Lc in Lm; discriminate Lm. }
-        assert (Ea2 : instance (match_image bindable out) a2 = b2)
+        assert (Ea2 : subst_logical (match_image bindable out) a2 = b2)
           by (exact (IH2 b2 mid out H)).
-        cbn [instance]. rewrite AGREE, Ea2. f_equal.
+        cbn [subst_logical]. rewrite AGREE, Ea2. f_equal.
         exact (IH1 b1 s mid M1).
       * discriminate.
 Qed.
@@ -134,10 +134,10 @@ Qed.
     Индукция по терму. *)
 Lemma instance_occurs_agree : forall t (rho tau : variable -> runtime_term),
     (forall x, occurs x t -> rho x = tau x) ->
-    instance rho t = instance tau t.
+    subst_logical rho t = subst_logical tau t.
 Proof.
   intros t; induction t as [x|x|z|c|a1 IH1 a2 IH2];
-    intros rho tau A; cbn [instance].
+    intros rho tau A; cbn [subst_logical].
   - apply A; constructor.
   - reflexivity.
   - destruct z.
@@ -152,7 +152,7 @@ Qed.
 Lemma match_term_model_sound : forall bindable a b s out,
     match_term bindable a b s = Some out ->
     forall rho, store_model rho out ->
-    store_model rho s /\ instance rho a = instance rho b.
+    store_model rho s /\ subst_logical rho a = subst_logical rho b.
 Proof.
   intros bindable a b s out H rho M.
   split.
@@ -161,7 +161,7 @@ Proof.
     exact (match_term_extends _ _ _ _ _ H).
   - (* Считывающая подстановка совпадает с моделью на переменных образца. *)
     pose proof (match_term_sound _ _ _ _ _ H) as S.
-    rewrite <- S. rewrite instance_compose.
+    rewrite <- S. rewrite subst_logical_compose.
     apply instance_occurs_agree.
     intros x Xo.
     destruct (in_dec variable_eq_dec x bindable) as [X|X].

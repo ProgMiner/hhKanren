@@ -1,20 +1,12 @@
-From Stdlib Require Import List Arith Lia.
+From Stdlib Require Import List Lia.
 Import ListNotations.
-Require Import Terms Store Kripke Substitution.Substitution
-  Substitution.SubstitutionNormal Substitution.SubstitutionSemantics
-  Unification.Unification
-  Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch Rule.Search.Freshness.RuleSearchFreshness
-  Rule.Search.Freshness.RuleSearchFreshnessSupport.
+Require Import Terms Store Substitution.Substitution
+  Rule.RuleFormulas Rule.Search.RuleSearch
+  tests.RuleSearchFreshnessHistorical.
 
 Module RF := RuleFormulas.
-Module RI := RuleInstantiation.
-Module RP := RulePreparation.
-Module RD := RulePreparationDerive.
 Module RS := RuleSearch.
-Module RSF := RuleSearchFreshness.
 
-Require Import Rule.Search.Freshness.RuleSearchFreshnessProof.
 (** ** Контрпример: [step_fresh_obligation] ложно
 
     Берём [vs = [(0,0)]], пустой контекст, пустое окружение над
@@ -57,7 +49,9 @@ Section Counterexample.
 
   Lemma cx_step2 :
     RS.step cx_tree RTick (RS.RRunning (RS.resume cx_k cx_state)).
-  Proof. apply (RS.Step_product_answer_stop cx_left cx_k cx_state cx_step1). Qed.
+  Proof.
+    apply (RS.Step_product_answer_stop cx_left cx_k cx_state cx_step1).
+  Qed.
 
   (** Итог: обязательство в прежней формулировке невыполнимо. *)
   Theorem step_fresh_obligation_false : ~ step_fresh_obligation.
@@ -70,4 +64,3 @@ Section Counterexample.
     exact (B5 (0, 0) (or_introl eq_refl) (or_introl eq_refl)).
   Qed.
 End Counterexample.
-

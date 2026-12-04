@@ -15,7 +15,7 @@ Require Export Store.
     в соответствующий образ [rho]. Это глобальное требование; при
     унификации со свежими псевдонимами понадобится его ограниченная форма. *)
 Definition factors_through (rho sigma : variable -> runtime_term) : Prop :=
-  exists residual, forall x, rho x = instance residual (sigma x).
+  exists residual, forall x, rho x = subst_logical residual (sigma x).
 
 (** Тождественная подстановка допускает произвольное решение как остаток. *)
 Lemma factors_through_identity : forall rho,
@@ -23,14 +23,14 @@ Lemma factors_through_identity : forall rho,
 Proof. intros rho; exists rho; reflexivity. Qed.
 
 (** Остаточные подстановки компонуются при последовательной факторизации:
-    подставляем одно равенство в другое и используем [instance_compose]. *)
+    подставляем одно равенство в другое и используем [subst_logical_compose]. *)
 Lemma factors_through_trans : forall rho sigma tau,
     factors_through rho sigma -> factors_through sigma tau ->
     factors_through rho tau.
 Proof.
   intros rho sigma tau [r R] [q Q].
-  exists (fun x => instance r (q x)); intro x.
-  rewrite R, Q, instance_compose; reflexivity.
+  exists (fun x => subst_logical r (q x)); intro x.
+  rewrite R, Q, subst_logical_compose; reflexivity.
 Qed.
 
 (** Совпадение ниже [n] транзитивно, если второе совпадение задано до [m ≥ n];
@@ -123,7 +123,7 @@ Qed.
     а не их значений в интерпретации. *)
 Definition store_model (rho : variable -> runtime_term)
     (s : StoreImpl.t) : Prop :=
-  forall x t, StoreImpl.lookup x s = Some t -> rho x = instance rho t.
+  forall x t, StoreImpl.lookup x s = Some t -> rho x = subst_logical rho t.
 
 (** Счётчик превышает идентификаторы всех видимых связей хранилища. *)
 Definition fresh_state s := store_below (next_id s) (store s).
@@ -135,7 +135,7 @@ Lemma store_model_transport : forall n rho sigma s,
 Proof.
   intros n rho sigma s B A M x t I.
   destruct (B x t I) as [X T].
-  rewrite <- (A x X), <- (instance_same_below n rho sigma t T A).
+  rewrite <- (A x X), <- (subst_logical_same_below n rho sigma t T A).
   now apply M.
 Qed.
 
@@ -183,7 +183,7 @@ Proof. unfold lookup_extends, store_model; eauto. Qed.
     модель хранилища переводит [t] в один и тот же терм [u]. Определение
     не предполагает существования такой модели. *)
 Definition state_observes (s : state) (t u : runtime_term) : Prop :=
-  forall rho, store_model rho (store s) -> instance rho t = u.
+  forall rho, store_model rho (store s) -> subst_logical rho t = u.
 
 (** Наблюдение наследуется при расширении хранилища. *)
 Lemma state_observes_extend : forall s mid t u,
@@ -199,7 +199,7 @@ Qed.
 Lemma store_model_cons : forall rho x t s,
     StoreImpl.lookup x s = None ->
     store_model rho (StoreImpl.set x t s) <->
-    rho x = instance rho t /\ store_model rho s.
+    rho x = subst_logical rho t /\ store_model rho s.
 Proof.
   intros rho x t s Fresh; split.
   - intro H; split.

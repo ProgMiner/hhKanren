@@ -549,7 +549,7 @@ Qed.
     произвольный данный остаток не захватывается свежей схемой. *)
 Lemma hm_decl_freshen_gen_safe : forall g principal theta avoid,
   (forall x, In x (env_fv g) -> In x avoid) ->
-  (forall x, In x (subst_type_support theta principal) -> In x avoid) ->
+  (forall x, In x (type_fv (type_subst theta principal)) -> In x avoid) ->
   scheme_subst_safe theta
     (Gen g (type_subst
       (subst_freshen (gen_vars g principal) avoid []) principal)).
@@ -570,7 +570,7 @@ Proof.
       exfalso. apply (fresh_name_not_in avoid z). now apply EnvAvoid.
     - simpl in Image. destruct Image as [<-|[]]. exact Z. }
   apply (BoundAvoid y Bound). apply SupportAvoid.
-  unfold subst_type_support. apply in_flat_map. exists x. split; [exact Original|].
+  apply type_subst_fv_spec. exists x. split; [exact Original|].
   simpl. now rewrite Lookup.
 Qed.
 
@@ -1199,7 +1199,7 @@ Proof.
       ltac:(exists principal; exact RhsPrincipal))
       as [rhs_principal RhsFixedPrincipal].
     set (avoid := protected ++ env_fv (env_subst sigma g) ++
-      type_fv rhs_principal ++ subst_type_support delta rhs_principal).
+       type_fv rhs_principal ++ type_fv (type_subst delta rhs_principal)).
     assert (FreshRhsPrincipal :
       hm_decl_principal_type (env_subst sigma g) rhs
         (type_subst

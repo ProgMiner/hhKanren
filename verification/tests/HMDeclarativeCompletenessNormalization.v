@@ -20,8 +20,8 @@ Lemma hm_decl_normalization_work_images_sorted : forall work pi,
   (forall x, In x (hm_equations_support work) ->
     hm_type_code (fun _ => False) (pi x)) ->
   Forall (fun ab =>
-    hm_type_code (fun _ => False) (Terms.instance pi (fst ab)) /\
-    hm_type_code (fun _ => False) (Terms.instance pi (snd ab))) work.
+    hm_type_code (fun _ => False) (Terms.subst_logical pi (fst ab)) /\
+    hm_type_code (fun _ => False) (Terms.subst_logical pi (snd ab))) work.
 Proof.
   intros work pi Work Support.
   apply Forall_forall. intros [a b] Member.
@@ -43,7 +43,7 @@ Qed.
     типа; другие образы модели остаются произвольными. *)
 Lemma hm_decl_normalization_type_fixed : forall names target pi,
   (forall x, In x (type_fv target) -> pi (names x) = LVar (names x)) ->
-  Terms.instance pi (encode_type names target) = encode_type names target.
+  Terms.subst_logical pi (encode_type names target) = encode_type names target.
 Proof.
   intros names target pi Fixed.
   rewrite (encode_type_instance_agree names target [] [] pi).

@@ -63,7 +63,7 @@ Qed.
 
 (** Интерпретация коммутирует с применением конечной подстановки HM. *)
 Lemma hm_unify_runtime_commutes : forall theta t,
-  Terms.instance (hm_unify_runtime_subst theta) (encode_type hm_unify_names t) =
+  Terms.subst_logical (hm_unify_runtime_subst theta) (encode_type hm_unify_names t) =
     encode_type hm_unify_names (type_subst theta t).
 Proof.
   intros theta t. apply hm_decl_type_subst_encoded_agree.
@@ -88,14 +88,14 @@ Proof.
   rewrite Forall_map.
   split; intros H; apply Forall_forall; intros [a b] Member;
     apply Forall_forall with (x := (a, b)) in H; [|exact Member| |exact Member].
-  - change (Terms.instance (hm_unify_runtime_subst theta)
+  - change (Terms.subst_logical (hm_unify_runtime_subst theta)
       (encode_type hm_unify_names a) =
-      Terms.instance (hm_unify_runtime_subst theta)
+      Terms.subst_logical (hm_unify_runtime_subst theta)
       (encode_type hm_unify_names b)).
     rewrite !hm_unify_runtime_commutes. simpl in H. now rewrite H.
-  - change (Terms.instance (hm_unify_runtime_subst theta)
+  - change (Terms.subst_logical (hm_unify_runtime_subst theta)
       (encode_type hm_unify_names a) =
-      Terms.instance (hm_unify_runtime_subst theta)
+      Terms.subst_logical (hm_unify_runtime_subst theta)
       (encode_type hm_unify_names b)) in H.
     rewrite !hm_unify_runtime_commutes in H. simpl.
     eapply encode_type_injective; [apply hm_unify_names_injective|exact H].
@@ -132,7 +132,7 @@ Theorem hm_unify_encoded_principal :
         work ->
       exists delta, scoped_instance delta /\
         forall v, fst v < bound ->
-          hm_unify_runtime_subst theta v = Terms.instance delta (sigma v)).
+          hm_unify_runtime_subst theta v = Terms.subst_logical delta (sigma v)).
 Proof.
   intros work base [theta Model].
   destruct (hm_decl_empty_store_sorted_principal (hm_unify_encode_work work) base
@@ -182,7 +182,7 @@ Lemma hm_unify_factor_decodes :
     sigma (hm_unify_names x) =
       encode_type hm_unify_names (type_subst principal (TVar x))) ->
   (forall v, fst v < bound ->
-    hm_unify_runtime_subst solution v = Terms.instance delta (sigma v)) ->
+    hm_unify_runtime_subst solution v = Terms.subst_logical delta (sigma v)) ->
   exists residual,
     forall x, x < bound ->
       type_subst solution (TVar x) =
@@ -196,7 +196,7 @@ Proof.
   { intros y Y. unfold support in Y.
     apply in_flat_map in Y as [x [X Y]]. apply in_seq in X.
     assert (Equal :
-      Terms.instance delta
+      Terms.subst_logical delta
         (encode_type hm_unify_names (type_subst principal (TVar x))) =
       encode_type hm_unify_names (type_subst solution (TVar x))).
     { rewrite <- (Images x ltac:(lia)), <- (Factor (hm_unify_names x) ltac:(simpl; lia)).
@@ -206,7 +206,7 @@ Proof.
     (fun x => delta (hm_unify_names x)) support Decode)
     as [residual [Present _]].
   exists residual. intros x X.
-  assert (Image : Terms.instance delta
+  assert (Image : Terms.subst_logical delta
       (encode_type hm_unify_names (type_subst principal (TVar x))) =
       encode_type hm_unify_names
         (type_subst residual (type_subst principal (TVar x)))).
@@ -270,19 +270,19 @@ Proof.
   assert (WorkModel : Forall (fun ab =>
     type_subst principal (fst ab) = type_subst principal (snd ab)) work).
   { apply Forall_forall. intros [a b] Equation. simpl.
-    assert (E : Terms.instance sigma (encode_type hm_unify_names a) =
-                Terms.instance sigma (encode_type hm_unify_names b)).
+    assert (E : Terms.subst_logical sigma (encode_type hm_unify_names a) =
+                Terms.subst_logical sigma (encode_type hm_unify_names b)).
     { unfold equations_model in Model. apply Forall_forall
         with (x := (encode_type hm_unify_names a, encode_type hm_unify_names b))
         in Model.
       - exact Model.
       - unfold hm_unify_encode_work. apply in_map_iff.
         exists (a, b). simpl. auto. }
-    assert (A : Terms.instance sigma (encode_type hm_unify_names a) =
+    assert (A : Terms.subst_logical sigma (encode_type hm_unify_names a) =
                 encode_type hm_unify_names (type_subst principal a)).
     { apply hm_decl_type_subst_encoded_agree. intros x X. apply Images, VarBound.
       eapply hm_unify_work_fv_member; eauto. }
-    assert (B : Terms.instance sigma (encode_type hm_unify_names b) =
+    assert (B : Terms.subst_logical sigma (encode_type hm_unify_names b) =
                 encode_type hm_unify_names (type_subst principal b)).
     { apply hm_decl_type_subst_encoded_agree. intros x X. apply Images, VarBound.
       eapply hm_unify_work_fv_member; eauto. }
@@ -359,8 +359,8 @@ Proof.
   assert (WorkModel : Forall (fun ab =>
     type_subst principal (fst ab) = type_subst principal (snd ab)) work).
   { apply Forall_forall. intros [a b] Equation. simpl.
-    assert (E : Terms.instance pi (encode_type hm_unify_names a) =
-                Terms.instance pi (encode_type hm_unify_names b)).
+    assert (E : Terms.subst_logical pi (encode_type hm_unify_names a) =
+                Terms.subst_logical pi (encode_type hm_unify_names b)).
     { unfold equations_model in Equations. apply Forall_forall
         with (x := (encode_type hm_unify_names a, encode_type hm_unify_names b))
         in Equations.
@@ -369,7 +369,7 @@ Proof.
         exists (a, b). simpl. auto. }
     assert (Agree : forall t,
       (forall x, In x (type_fv t) -> In x (hm_equations_fv work)) ->
-      Terms.instance pi (encode_type hm_unify_names t) =
+      Terms.subst_logical pi (encode_type hm_unify_names t) =
       encode_type hm_unify_names (type_subst principal t)).
     { intros t Support. apply hm_decl_type_subst_encoded_agree.
       intros x X. apply Images, Below, in_or_app. left. now apply Support. }

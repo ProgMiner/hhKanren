@@ -171,23 +171,23 @@ Lemma derived_example_realizable_above :
   forall (d1 : context) B (e : environment B) p (t : term B),
     uniform_back n l (d1 ++ [derived_example_law; derived_example_fact])
       Empty_set closed_environment (DAtom 1 (LVar (0, 0))) p
-      (instantiate e t) ->
+      (apply_bound_env e t) ->
     uniform n l (d1 ++ [derived_example_law; derived_example_fact])
       B e (GAtom p t).
 Proof.
   intros n l N d1 B e p t Bk.
   pose proof (uniform_back_fact_pred n l _ Empty_set closed_environment
-    1 (LVar (0, 0)) p (instantiate e t) Bk) as P.
+    1 (LVar (0, 0)) p (apply_bound_env e t) Bk) as P.
   subst p.
   pose proof (uniform_back_fact_head n l _ Empty_set closed_environment
-    1 (LVar (0, 0)) 1 (instantiate e t) Bk) as E.
+    1 (LVar (0, 0)) 1 (apply_bound_env e t) Bk) as E.
   simpl in E.
   eapply U_atom with (c := derived_example_law).
   - apply in_or_app. right. simpl. auto.
   - change (uniform_back n l (d1 ++ [derived_example_law; derived_example_fact])
       Empty_set closed_environment
       (DForall (DImplies (GAtom 0 (BVar None)) 1 (BVar None))) 1
-      (instantiate e t)).
+      (apply_bound_env e t)).
     eapply UB_forall with (witness := LVar (0, 0)).
     + unfold proof_term, ids_below. simpl.
       split; [intros i [<-|[]]; lia|lia].
@@ -242,7 +242,7 @@ Proof.
     assert (Obs : forall n l d B0 (e : environment B0) (cl : clause B0) p t,
         uniform_back n l d B0 e cl p t ->
         match cl in clause X return environment X -> Prop with
-        | DImplies _ _ h => fun e0 => instantiate e0 h = t
+        | DImplies _ _ h => fun e0 => apply_bound_env e0 h = t
         | _ => fun _ => True
         end e).
     { intros. destruct H0; simpl; auto. }
@@ -383,7 +383,7 @@ Theorem forall_example_arbitrary_prefix_fails :
       uniform_back 1 0 (d1 ++ [forall_example_law; forall_example_program])
         (closure_binders forall_example_derived)
         (closure_env forall_example_derived)
-        (closure_clause forall_example_derived) p (instantiate e t) ->
+        (closure_clause forall_example_derived) p (apply_bound_env e t) ->
       uniform 1 0 (d1 ++ [forall_example_law; forall_example_program])
         B e (GAtom p t)).
 Proof.
@@ -439,24 +439,24 @@ Lemma forall_example_realizable_wf :
       uniform_back n l (d1 ++ [forall_example_law; forall_example_program])
         (closure_binders forall_example_derived)
         (closure_env forall_example_derived)
-        (closure_clause forall_example_derived) p (instantiate e t) ->
+        (closure_clause forall_example_derived) p (apply_bound_env e t) ->
       uniform n l (d1 ++ [forall_example_law; forall_example_program])
         B e (GAtom p t).
 Proof.
   intros n l d1 CW B e p t Bk.
   change (uniform_back n l (d1 ++ [forall_example_law; forall_example_program])
-    Empty_set closed_environment (DAtom 1 (Cst 0)) p (instantiate e t)) in Bk.
+    Empty_set closed_environment (DAtom 1 (Cst 0)) p (apply_bound_env e t)) in Bk.
   pose proof (uniform_back_fact_pred n l _ Empty_set closed_environment
-    1 (Cst 0) p (instantiate e t) Bk) as Ep.
+    1 (Cst 0) p (apply_bound_env e t) Bk) as Ep.
   pose proof (uniform_back_fact_head n l _ Empty_set closed_environment
-    1 (Cst 0) p (instantiate e t) Bk) as Et.
+    1 (Cst 0) p (apply_bound_env e t) Bk) as Et.
   subst p.
   eapply U_atom with (c := forall_example_law).
   - apply in_or_app. right. simpl. auto.
   - change (uniform_back n l
       (d1 ++ [forall_example_law; forall_example_program])
       Empty_set closed_environment (DImplies (GAtom 0 (Cst 0)) 1 (Cst 0))
-      1 (instantiate e t)).
+      1 (apply_bound_env e t)).
     apply UB_rule; [exact Et|].
     eapply U_atom with (c := forall_example_program).
     + apply in_or_app. right. simpl. auto.

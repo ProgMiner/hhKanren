@@ -23,7 +23,7 @@ Lemma hm_ranked_variable_focus_observe :
       (solution_environment source closed_environment)
       (marked_solution_clause source (marked_translate_clause type_var))
       hm_typeof
-      (instantiate closed_environment (args3 (hvar index) names typ)) ->
+      (apply_bound_env closed_environment (args3 (hvar index) names typ)) ->
     exists k rl rb w,
       k < h /\ r = conjunction_rank false rl rb /\
       proof_term n level w /\
@@ -36,13 +36,13 @@ Proof.
   destruct (hm_guarded_spine_body_observe h r n level ctx
     Empty_set (solution_environment source closed_environment)
     (marked_solution_clause source (marked_translate_clause type_var))
-    hm_typeof (instantiate closed_environment (args3 (hvar index) names typ))
+    hm_typeof (apply_bound_env closed_environment (args3 (hvar index) names typ))
     Back (fun B env g p head => hm_variable_rule_shape g p head)
     (hm_type_var_guarded_spine source
       (solution_environment source closed_environment)))
     as (k & B & env & g & head & Less & Shape & Head & Body).
   destruct Shape as (idx & ns & ty & Predicate & Goal & HeadShape).
-  subst g head. rewrite instantiate_runtime in Head.
+  subst g head. rewrite apply_bound_env_runtime in Head.
   assert (Index : env idx = index).
   { unfold args3, hvar in Head. simpl in Head. now inversion Head. }
   assert (Names : env ns = names).
@@ -59,9 +59,9 @@ Proof.
   exists hk, rl, rb, w. split; [lia|].
   split; [exact Rank|]. split; [exact Witness|]. split.
   - eapply hm_ranked_atom_instantiate_transport; [|exact Lookup].
-    rewrite instantiate_runtime. simpl. now rewrite Index, Names.
+    rewrite apply_bound_env_runtime. simpl. now rewrite Index, Names.
   - eapply hm_ranked_atom_instantiate_transport; [|exact Binding].
-    rewrite instantiate_runtime. simpl. now rewrite Result.
+    rewrite apply_bound_env_runtime. simpl. now rewrite Result.
 Qed.
 
 (** Несовместимая голова исключается раскрытием именно выбранной
@@ -86,8 +86,8 @@ Ltac hm_focus_refute_head shape spine Back source :=
   | _ /\ _ => destruct Shape as [? Shape]
   end;
   subst head;
-  rewrite instantiate_runtime in Head;
-  cbn [instantiate args3 hvar hlam happ hpair hlet hint hbool] in Head;
+  rewrite apply_bound_env_runtime in Head;
+  cbn [apply_bound_env args3 hvar hlam happ hpair hlet hint hbool] in Head;
   discriminate Head.
 
 (** Фокус настоящего вывода переменной в лексическом стеке однозначно
@@ -189,8 +189,8 @@ Proof.
       _ _ _ _ _ _ _ _ _ _ Fact) as [_ Head];
     simpl in Head;
     first [discriminate Head |
-      rewrite instantiate_runtime in Head;
-      inversion Head; rewrite instantiate_runtime in H1;
+      rewrite apply_bound_env_runtime in Head;
+      inversion Head; rewrite apply_bound_env_runtime in H1;
       symmetry; exact H1]].
   all: first [
     hm_focus_refute_head (@hm_variable_rule_shape)

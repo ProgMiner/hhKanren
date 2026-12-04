@@ -18,7 +18,6 @@ Require Pure.Search.PureSearchInvariants Pure.Search.PureSearchPreparation
   Rule.RuleFormulas Rule.RuleTranslation Rule.Search.RuleSearch
   Rule.Search.RuleSearchBridge Rule.Search.RuleSearchSoundness
   Rule.Search.Invariants.RuleSearchInvariants
-  Rule.Search.Invariants.RuleSearchInvariantsStore
   Rule.Search.Scheduling.RuleSearchScheduling
   Rule.Search.Scheduling.RuleSearchSchedulingFairness
   Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism
@@ -43,6 +42,39 @@ Module RC := RuleReductionRankedSyntax.
     выбирающего позицию запроса при данном каноническом входе. Подъём
     по рангу и высоте строит наблюдение ответа в заданном исполнении,
     а не один ответ на все подстановки или свидетельство остановки. *)
+
+(** Правая ветвь использует лишь рост счётчика и совпадение оценок на
+    старых ключах. Ранг и высота её собственного вывода сохраняются. *)
+Lemma guided_right_leaf_transport :
+  forall {h rank bound B} {b : RF.goal B} {ctx env level s mid rho sigma},
+  RS.leaf_wf ctx env level b s -> search_state_wf mid ->
+  next_id s <= next_id mid -> same_below (next_id s) rho sigma ->
+  ranked_uniform h rank bound level
+    (marked_solution_context rho (marked_translate_context ctx)) B
+    (solution_environment rho env)
+    (marked_solution_goal rho (marked_translate_goal b)) ->
+  RS.leaf_wf ctx env level b mid /\
+  ranked_uniform h rank (Nat.max bound (next_id mid)) level
+    (marked_solution_context sigma (marked_translate_context ctx)) B
+    (solution_environment sigma env)
+    (marked_solution_goal sigma (marked_translate_goal b)).
+Proof.
+  intros h rank bound B b ctx env level s mid rho sigma
+    [_ [CW [EW BW]]] SW Bound Same U.
+  split.
+  - unfold RS.leaf_wf. split; [exact SW|]. split.
+    + eapply RuleSearchInvariants.context_wf_mono;
+        [exact Bound|apply le_n|exact CW].
+    + split.
+      * intros x. eapply runtime_wf_mono; [exact Bound|apply le_n|apply EW].
+      * eapply (proj1 RF.formulas_wf_mono); [exact Bound|apply le_n|exact BW].
+  - eapply (proj1 ranked_bound_mutual); [|apply Nat.le_max_l].
+    eapply ranked_wide_solution_same_below; eauto.
+    + rewrite erase_marked_translate_context.
+      now apply RuleTranslationContext.translate_context_wf.
+    + rewrite (proj1 erase_marked_translate).
+      apply (proj2 (proj1 RuleTranslation.translate_wf _ b _ _)). exact BW.
+Qed.
 
 (** Перенос правой ветви конъюнкции дополнительно сохраняет совпадение
     остаточной оценки со старой на всех старых уровнях; это требуется для
@@ -79,25 +111,12 @@ Proof.
     (next_id s) Structural Step) as [_ [SW Bound]].
   destruct (represents_below_residual _ _ _ (proj1 (proj2 SW)) Rep)
     as [sigma [SC [Model Same]]].
-  destruct W as [_ [CW [EW [AW BW]]]].
-  assert (PW : context_wf (next_id s) level
-    (erase_context (marked_translate_context ctx))).
-  { rewrite erase_marked_translate_context.
-    now apply RuleTranslationContext.translate_context_wf. }
-  assert (PB : goal_wf (next_id s) level (erase_goal (marked_translate_goal b))).
-  { rewrite (proj1 erase_marked_translate).
-    apply (proj2 (proj1 RuleTranslation.translate_wf _ b _ _)). exact BW. }
-  exists sigma. split.
-  - unfold RS.leaf_wf. split; [exact SW|]. split.
-    + eapply RuleSearchInvariants.context_wf_mono;
-        [exact Bound|apply le_n|exact CW].
-    + split.
-      * intros x. eapply runtime_wf_mono; [exact Bound|apply le_n|apply EW].
-      * eapply (proj1 RF.formulas_wf_mono); [exact Bound|apply le_n|exact BW].
-  - split; [exact Model|]. split; [exact SC|]. split; [exact Same|]. split.
-    + eapply (proj1 ranked_bound_mutual); [|apply Nat.le_max_l].
-      eapply ranked_wide_solution_same_below; eauto.
-    + intros out R. eapply represents_below_same_trans; eauto.
+  assert (WB : RS.leaf_wf ctx env level b s).
+  { unfold RS.leaf_wf in *; simpl in *; tauto. }
+  destruct (guided_right_leaf_transport WB SW Bound Same U) as [Leaf ProofB].
+  exists sigma. split; [exact Leaf|]. split; [exact Model|].
+  split; [exact SC|]. split; [exact Same|]. split; [exact ProofB|].
+  intros out R. eapply represents_below_same_trans; eauto.
 Qed.
 
 (** Унификация головы возвращает ту же информацию о совпадении оценок,
@@ -107,11 +126,11 @@ Lemma guided_backchain_unifier : forall h rank bound B d
   PureSearchInvariants.backchain_wf (erase_context d) env level
     (DImplies (erase_goal body) p head) target s ->
   store_model rho (store s) -> scoped_instance rho ->
-  instance rho (instantiate env head) = instance rho target ->
+  subst_logical rho (apply_bound_env env head) = subst_logical rho target ->
   ranked_uniform h rank bound level (marked_solution_context rho d) B
     (solution_environment rho env) (marked_solution_goal rho body) ->
   exists mid sigma,
-    Unification.unify [(instantiate env head, target)] s (Some mid) /\
+    Unification.unify [(apply_bound_env env head, target)] s (Some mid) /\
     PureSearchInvariants.leaf_wf (erase_context d) env level (erase_goal body) mid /\
     next_id s <= next_id mid /\
     store_model sigma (store mid) /\ scoped_instance sigma /\
@@ -124,7 +143,7 @@ Lemma guided_backchain_unifier : forall h rank bound B d
 Proof.
   intros h rank bound B d env level body p head target s rho W M SC Eq U.
   destruct W as [SW [D [E [[Body Head] Target]]]].
-  destruct (instantiate_wf head env (next_id s) level (instantiate env head)
+  destruct (instantiate_wf head env (next_id s) level (apply_bound_env env head)
     Head E eq_refl) as [HB _].
   destruct (PureSearchPreparation.equation_has_representing_unifier
     _ _ _ _ SW HB (proj1 Target) M SC Eq) as [mid [Unify Rep]].
@@ -168,11 +187,10 @@ Qed.
     локального выбора; замкнутость используется на остальных рёбрах.
 
     В случае [GRule] меньший ранг позволяет получить ответ запроса,
-    представляющий выбранную [pi]. Представление даёт остаток [gamma],
-    но ещё не даёт вывода запроса при канонической подстановке ответа
-    [mu]. Такой вывод даёт сведение фактического ответа:
-    [rule_query_answer_uniform]. Помечаем этот вывод и передаём его в
-    локальный контракт, который даёт продолжение меньшего ранга.
+     представляющий выбранную [pi]. [guided_actual_query_refinement]
+     даёт остаток [gamma] из представления, а вывод запроса при
+     канонической подстановке [mu] — из самой выдачи. Помечаем этот вывод
+     и передаём его в локальный контракт для продолжения меньшего ранга.
     Малая модель нужна только для успеха [prepare]; она не заменяет [rho]. *)
 
 (** Прямое индуктивное утверждение с поточечно заданным каноническим входом. *)
@@ -242,7 +260,7 @@ Theorem guided_indexed_conditional_lifting_mutual :
       (marked_solution_context rho (marked_translate_context ctx)) B
       (solution_environment rho env)
       (marked_solution_clause rho (marked_translate_clause d)) p
-      (instance rho target) ->
+      (subst_logical rho target) ->
     RS.executes (RS.RRunning (RS.RBackchain ctx env level d p target s)) tr ->
     exists out, in_stream (RS.RAnswer out) tr /\
       represents_below (next_id s) rho out).
@@ -275,13 +293,13 @@ Proof.
         apply in_map_iff in In. destruct In as [translated [Eq In]].
         apply in_map_iff in In. destruct In as [[C clause e] [EqT Member]].
         subst selected translated. simpl in Der.
-        rewrite instantiate_solution_term in Der.
+        rewrite apply_bound_env_solution_term in Der.
         set (cl := {| RF.closure_binders := C; RF.closure_clause := clause;
           RF.closure_env := e |}).
         assert (ClauseReach : A (Guided_indexed_back C ctx e (next_id s) level
-          alpha rho clause pred (instantiate env term))).
+          alpha rho clause pred (apply_bound_env env term))).
         { guided_follow_edge Closed Reach. eapply GI_select. exact Member. }
-        assert (BW : RS.backchain_wf ctx e level clause (instantiate env term) s).
+        assert (BW : RS.backchain_wf ctx e level clause (apply_bound_env env term) s).
         { destruct W as [SW [DW [EW TW]]].
           pose proof DW as CW. apply Forall_forall with (x := cl) in CW;
             [|exact Member].
@@ -289,24 +307,24 @@ Proof.
           unfold RS.backchain_wf. split; [exact SW|]. split; [exact DW|].
           split; [exact CE|]. split; [exact CP|].
           eapply instantiate_wf; eauto. }
-        assert (SelectW : RS.select_wf ctx ctx level (instantiate env term) s).
+        assert (SelectW : RS.select_wf ctx ctx level (apply_bound_env env term) s).
         { eapply RuleSearchInvariants.atom_select_wf; [exact W|reflexivity]. }
         assert (Step : RS.step (RS.RLeaf ctx env level (RF.GAtom pred term) s)
           RS.RTick (RS.RRunning (RS.RSelect ctx ctx level pred
-            (instantiate env term) s))).
+            (apply_bound_env env term) s))).
         { eapply RS.Step_atom; reflexivity. }
         pose proof (matching_well_formed_step _ _ _ Match Step) as SelectGood.
         assert (BackGood : matching_well_formed
-          (RS.RBackchain ctx e level clause pred (instantiate env term) s)).
+          (RS.RBackchain ctx e level clause pred (apply_bound_env env term) s)).
         { change (matching_well_formed
             (RS.RBackchain ctx (RF.closure_env cl) level
-              (RF.closure_clause cl) pred (instantiate env term) s)).
+              (RF.closure_clause cl) pred (apply_bound_env env term) s)).
           eapply rule_select_member_matching; eassumption. }
         destruct (RuleSearchScheduling.structural_execution_exists
-          (RS.RBackchain ctx e level clause pred (instantiate env term) s)
+          (RS.RBackchain ctx e level clause pred (apply_bound_env env term) s)
           (next_id s) ltac:(simpl; auto)) as [bt BT].
         destruct ((proj2 (HeightIH h ltac:(lia))) C ctx e level clause pred
-          (instantiate env term) s N alpha rho bt bound Alpha ClauseReach BW
+          (apply_bound_env env term) s N alpha rho bt bound Alpha ClauseReach BW
           BackGood Model Scoped Bound Der BT) as [out [Answer Rep]].
         inversion Ex; subst.
         match goal with
@@ -363,43 +381,23 @@ Proof.
           (RuleSearchInvariants.leaf_structural_initial _ _ _ _ _ _ WA)) as [lt L].
         destruct (AIH _ ctx env level a s N alpha rho lt bound Alpha RA WA MA
           Model Scoped Bound UA L) as [mid [In Rep]].
-        destruct (guided_conjunction_transport h rb bound B a b ctx env level
-          s rho lt mid W UB L In Rep)
-          as [residual [WB [MR [SR [Same [UR Preserve]]]]]].
-        pose proof (proj1 (proj2 (proj1 WB))) as MidNormal.
-        set (mu := normal_substitution (store mid) MidNormal).
         destruct (proj1 (RuleReductionSyntacticStreamBridge.executes_answer_reaches
           (RS.RLeaf ctx env level a s) mid lt L) In) as [u [next [Path AnswerStep]]].
-        pose proof (RuleSearchScheduling.tree_structural_reaches _ _ _
-          (RuleSearchInvariants.leaf_structural_initial _ _ _ _ _ _ WA) Path)
-          as Structural.
-        destruct (RuleSearchInvariants.structural_step u (RS.RAnswer mid) next
-          (next_id s) Structural AnswerStep) as [_ [MidW Counter]].
-        pose proof (RuleSearchInvariantsStore.leaf_answer_lookup_extends
-          _ ctx env level a s u mid next Path AnswerStep) as Ext.
-        assert (MuShape : symbolic_canonical_shape (next_id mid) mu).
-        { unfold mu. apply symbolic_canonical_shape_from_store;
-            [exact (proj1 MidW)|exact (proj2 (proj2 MidW))]. }
-        assert (InitialFactor : RulePreparationSymbolicInterface.symbolic_factor
-          (next_id s) mu alpha mu).
-        { intros x X. rewrite Alpha. unfold mu.
-          eapply canonical_query_compatible; eauto. }
-        assert (Abs : guided_absorbs residual mu).
-        { unfold mu, guided_absorbs. now apply model_absorbs_normal_substitution. }
-        assert (Factor : RulePreparationSymbolicInterface.symbolic_factor
-          (next_id s) rho mu residual).
-        { intros x X. rewrite Abs. symmetry. now apply Same. }
-        assert (Refinement : guided_indexed_refinement (next_id s) (next_id mid)
-          alpha rho mu residual).
-        { unfold guided_indexed_refinement.
-          split; [exact Counter|]. split; [exact MuShape|].
-          split; [exact InitialFactor|]. split; [exact SR|].
-          split; assumption. }
-        destruct (rule_query_answer_uniform _ ctx env level a s mid lt MidNormal
-          WA L In) as [bmu [_ MuProof]].
+        destruct (guided_actual_query_refinement Alpha WA Path AnswerStep Rep)
+          as [MidW [residual [bmu [Refinement MuProof]]]].
+        set (MidNormal := proj1 (proj2 MidW)) in *.
+        set (mu := normal_substitution (store mid) MidNormal) in *.
         assert (RB : A (Guided_indexed_goal B ctx env (next_id mid) level
           mu residual b)).
         { guided_follow_edge Closed Reach. eapply GI_and_r; eauto. }
+        destruct Refinement as [Counter [_ [_ [SR [Fac Abs]]]]].
+        pose proof (Factor.guided_factor_same_below _ _ _ _ Fac Abs) as Same.
+        pose proof (proj1 (Factor.guided_normal_absorbs_iff _ MidNormal _) Abs)
+          as MR.
+        assert (WB0 : RS.leaf_wf ctx env level b s) by
+          (unfold RS.leaf_wf in *; simpl in *; tauto).
+        destruct (guided_right_leaf_transport WB0 MidW Counter Same UB)
+          as [WB UR].
         assert (MB : matching_well_formed (RS.RLeaf ctx env level b mid)).
         { change (matching_well_formed (RS.resume kont mid)).
           eapply matching_well_formed_product_resume; eassumption. }
@@ -418,7 +416,7 @@ Proof.
         -- constructor.
            eapply (RuleSearchScheduling.and_product_executes_in B ctx env level
              a b s mid lt rt rest (RS.RAnswer out)); eauto.
-        -- now apply Preserve.
+        -- eapply represents_below_same_trans; eassumption.
       * rename a into B. rename b into a. rename g1 into b.
         assert (WA : RS.leaf_wf ctx env level a s) by
           (unfold RS.leaf_wf in *; simpl in *; tauto).
@@ -509,7 +507,7 @@ Proof.
           eapply (proj1 ranked_uniform_pointwise_mutual); [exact Body| |].
           - eapply marked_solution_context_same_below; eauto.
           - intros [x|]; simpl.
-            + eapply instance_same_below; [exact (proj1 (PEW x))|exact Same].
+            + eapply subst_logical_same_below; [exact (proj1 (PEW x))|exact Same].
             + symmetry. exact ThetaW. }
         assert (Sub : A (Guided_indexed_goal _ ctx
           (extend_environment (LVar (next_id s, level)) env)
@@ -702,11 +700,14 @@ Proof.
           (RuleSearchInvariants.leaf_structural_initial _ _ _ _ _ _
             PreparedQueryW)) as [qt QueryExec].
         assert (PiLess : rpi < rank) by (rewrite Rank; exact PiRank).
-        destruct (proj1 (RankIH rpi PiLess hpi) q ctx env level n prepared
-          (proj1 (proj2 PreparedW)) alpha pi qt bpi) as [mid [QueryIn QueryRep]].
+        assert (PreparedAlpha : forall x, alpha x =
+          normal_substitution (store prepared) (proj1 (proj2 PreparedW)) x).
         { intros x. rewrite Alpha.
           eapply normal_deterministic; [apply normal_substitution_correct|].
           rewrite <- PreparedStore. apply normal_substitution_correct. }
+        destruct (proj1 (RankIH rpi PiLess hpi) q ctx env level n prepared
+          (proj1 (proj2 PreparedW)) alpha pi qt bpi) as [mid [QueryIn QueryRep]].
+        { exact PreparedAlpha. }
         { exact QueryReach. }
         { exact PreparedQueryW. }
         { exact QueryGood. }
@@ -719,23 +720,15 @@ Proof.
           (RuleReductionSyntacticStreamBridge.executes_answer_reaches
             (RS.RLeaf ctx env level n prepared) mid qt QueryExec) QueryIn)
           as [qu [qn [QueryPath QueryStep]]].
-        pose proof (RuleSearchScheduling.tree_structural_reaches _ _ _
-          (RuleSearchInvariants.leaf_structural_initial _ _ _ _ _ _
-            PreparedQueryW) QueryPath) as QueryStructural.
-        destruct (RuleSearchInvariants.structural_step qu (RS.RAnswer mid) qn
-          (next_id prepared) QueryStructural QueryStep) as [_ [MidW MidBound]].
-        pose proof (proj1 (proj2 MidW)) as MidNormal.
-        destruct (rule_query_answer_single_factor (next_id prepared) prepared mid
-          pi MidNormal (le_n _) QueryRep)
-          as [gamma [GammaScoped [GammaModel PiFactor]]].
-        set (mu := normal_substitution (store mid) MidNormal).
-        assert (MuShape : symbolic_canonical_shape (next_id mid) mu).
-        { unfold mu. apply symbolic_canonical_shape_from_store.
-          - exact (proj1 MidW).
-          - exact (proj2 (proj2 MidW)). }
-        assert (GammaAbs : guided_absorbs gamma mu).
-        { unfold mu, guided_absorbs.
-          now apply model_absorbs_normal_substitution. }
+        destruct (guided_actual_query_refinement PreparedAlpha PreparedQueryW
+          QueryPath QueryStep QueryRep)
+          as [MidW [gamma [bmu [QueryRefinement MuUniform]]]].
+        set (MidNormal := proj1 (proj2 MidW)) in *.
+        set (mu := normal_substitution (store mid) MidNormal) in *.
+        destruct QueryRefinement as
+          [MidBound [MuShape [PreparedFactor [GammaScoped [PiFactor GammaAbs]]]]].
+        pose proof (proj1 (Factor.guided_normal_absorbs_iff _ MidNormal _)
+          GammaAbs) as GammaModel.
         assert (Frame : guided_fresh_frame (next_id s) a level mu).
         { unfold mu. eapply guided_actual_query_fresh_frame with
             (N := N0) (vs := vs) (a' := a') (d' := d') (matching := sigma)
@@ -744,9 +737,6 @@ Proof.
           - exact (proj1 (proj2 (proj2 (proj2 W)))).
           - exact (proj1 (proj2 (proj2 W))).
           - exact (proj1 (proj2 W)). }
-        destruct (rule_query_answer_uniform _ ctx env level n prepared mid qt
-          MidNormal PreparedQueryW QueryExec QueryIn)
-          as [bmu [MuBound MuUniform]].
         destruct (proj1 uniform_has_bounded_height _ _ _ _ _ _ MuUniform)
           as [hmu MuBounded].
         assert (MuMarked : exists rmu, ranked_uniform hmu rmu bmu level
@@ -757,14 +747,9 @@ Proof.
           - now rewrite erase_solution_context, erase_marked_translate_context.
           - now rewrite (proj1 erase_marked_solution), (proj1 erase_marked_translate). }
         destruct MuMarked as [rmu MuMarked].
-        pose proof (RuleSearchInvariantsStore.leaf_answer_lookup_extends
-          _ ctx env level n prepared qu mid qn QueryPath QueryStep) as ExtPrepared.
-        assert (ExtInitial : lookup_extends (store s) (store mid)).
-        { rewrite <- PreparedStore. exact ExtPrepared. }
         assert (InitialFactor : RulePreparationSymbolicInterface.symbolic_factor
           (next_id s) mu alpha mu).
-        { intros x X. rewrite Alpha0. unfold mu.
-          eapply canonical_query_compatible; eauto. }
+        { intros x X. apply PreparedFactor. lia. }
         assert (PiFactor' : RulePreparationSymbolicInterface.symbolic_factor
           (next_id s + a) pi mu gamma).
         { rewrite <- PreparedNext. exact PiFactor. }
@@ -845,7 +830,7 @@ Proof.
         _ _ _ _ _ _ _ _ _ U0 eq_refl) as Obs.
       destruct d; simpl in Obs; try contradiction.
       destruct Obs as [P Eq]. subst p.
-      rewrite instantiate_solution_term in Eq.
+      rewrite apply_bound_env_solution_term in Eq.
       eapply rule_backchain_fact_complete; eassumption.
     + destruct d as [pred head|body pred head|body|a b].
       * pose proof ((proj2 ranked_uniform_erase) _ _ _ _ _ _ _ _ _ _ U) as U0.
@@ -855,7 +840,7 @@ Proof.
           _ _ _ _ _ _ _ _
           ((proj2 bounded_uniform_forget) _ _ _ _ _ _ _ _ _ U0)) as Obs.
         simpl in Obs. destruct Obs as [P Eq]. subst p.
-        rewrite instantiate_solution_term in Eq.
+        rewrite apply_bound_env_solution_term in Eq.
         eapply rule_backchain_fact_complete; eassumption.
       * rename body into B. rename pred into body. rename head into pred.
         rename t into head.
@@ -863,7 +848,7 @@ Proof.
         cbn [RC.ranked_back_rule_view marked_translate_clause
           marked_solution_clause] in Obs.
         destruct Obs as [P [Eq [h' [Height Body]]]]. subst p.
-        inversion Height; subst h'. rewrite instantiate_solution_term in Eq.
+        inversion Height; subst h'. rewrite apply_bound_env_solution_term in Eq.
         assert (PW : PureSearchInvariants.backchain_wf
           (erase_context (marked_translate_context ctx)) env level
           (DImplies (erase_goal (marked_translate_goal body)) pred head) target s).
@@ -883,7 +868,7 @@ Proof.
         pose proof (proj1 (proj2 (proj1 PureW))) as MidNormal.
         set (mu := normal_substitution (store mid) MidNormal).
         assert (MGU : symbolic_pair_mgu (next_id s) (next_id mid)
-          alpha (instantiate env head) target mu).
+          alpha (apply_bound_env env head) target mu).
         { eapply symbolic_pair_mgu_initial_pointwise
             with (alpha := normal_substitution (store s) N).
           - intro x. symmetry. apply Alpha.
@@ -892,7 +877,7 @@ Proof.
             + exact (proj1 PureW).
             + destruct W as [_ [_ [EW [[_ HW] _]]]].
               exact (proj1 (instantiate_wf head env (next_id s) level
-                (instantiate env head) HW EW eq_refl)).
+                (apply_bound_env env head) HW EW eq_refl)).
             + exact (proj1 (proj2 (proj2 (proj2 (proj2 W))))). }
         assert (Abs : guided_absorbs residual mu).
         { unfold mu, guided_absorbs. now apply model_absorbs_normal_substitution. }
@@ -957,14 +942,14 @@ Proof.
           (marked_solution_context theta (marked_translate_context ctx)) (option B)
           (solution_environment theta (extend_environment (fst (fresh level s)) env))
           (marked_solution_clause theta (marked_translate_clause body)) p
-          (instance theta target)).
+          (subst_logical theta target)).
         { rewrite <- (proj2 marked_solution_formulas_same_below _
             (marked_translate_clause body) (next_id s) level rho theta PC Same).
-          rewrite <- (instance_same_below _ _ _ _ (proj1 TW) Same).
+          rewrite <- (subst_logical_same_below _ _ _ _ (proj1 TW) Same).
           eapply (proj2 ranked_uniform_pointwise_mutual); [exact Der| |].
           - eapply marked_solution_context_same_below; eauto.
           - intros [x|]; simpl.
-            + eapply instance_same_below; [exact (proj1 (EW x))|exact Same].
+            + eapply subst_logical_same_below; [exact (proj1 (EW x))|exact Same].
             + symmetry. exact ThetaW. }
         assert (Sub : A (Guided_indexed_back _ ctx
           (extend_environment (LVar (next_id s, level)) env)

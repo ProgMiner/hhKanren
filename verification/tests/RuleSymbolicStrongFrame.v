@@ -32,8 +32,8 @@ Module SI := RulePreparationSymbolicInterface.
     конечность носителя терма отдельно не предполагаются. *)
 Definition symbolic_frame_extension
     (protected : list variable) (initial out : variable -> runtime_term) : Prop :=
-  forall t, Terms.rt_absent protected (instance initial t) ->
-    Terms.rt_absent protected (instance out t).
+  forall t, Terms.rt_absent protected (subst_logical initial t) ->
+    Terms.rt_absent protected (subst_logical out t).
 
 
 (** Frame последовательно выполненных шагов сохраняется с тем же списком
@@ -88,7 +88,7 @@ Lemma symbolic_frame_extension_preserves_clean_images :
       Terms.rt_absent protected (out x).
 Proof.
   intros protected initial out Frame Clean x X.
-  change (Terms.rt_absent protected (instance out (LVar x))).
+  change (Terms.rt_absent protected (subst_logical out (LVar x))).
   apply Frame. change (Terms.rt_absent protected (initial x)).
   now apply Clean.
 Qed.
@@ -384,9 +384,9 @@ Definition symbolic_strong_framed_mgu old new initial a b protected out : Prop :
 Lemma symbolic_gamma_preserves_alpha_normal :
   forall alpha gamma,
     (forall v, alpha v = LVar v ->
-      instance alpha (gamma v) = gamma v) ->
-    forall t, instance alpha t = t ->
-      instance alpha (instance gamma t) = instance gamma t.
+      subst_logical alpha (gamma v) = gamma v) ->
+    forall t, subst_logical alpha t = t ->
+      subst_logical alpha (subst_logical gamma t) = subst_logical gamma t.
 Proof.
   intros alpha gamma Stable t.
   induction t as [x|x|x|c|a IHa b IHb]; intro Normal; simpl in *;
@@ -403,13 +403,13 @@ Qed.
     ограничиваются этим условием. *)
 Corollary symbolic_compose_idempotent_from_fixed_images :
   forall alpha gamma,
-    (forall x, instance alpha (alpha x) = alpha x) ->
-    (forall x, instance gamma (gamma x) = gamma x) ->
+    (forall x, subst_logical alpha (alpha x) = alpha x) ->
+    (forall x, subst_logical gamma (gamma x) = gamma x) ->
     (forall v, alpha v = LVar v ->
-      instance alpha (gamma v) = gamma v) ->
+      subst_logical alpha (gamma v) = gamma v) ->
     forall x,
-      instance (fun y => instance gamma (alpha y))
-        (instance gamma (alpha x)) = instance gamma (alpha x).
+      subst_logical (fun y => subst_logical gamma (alpha y))
+        (subst_logical gamma (alpha x)) = subst_logical gamma (alpha x).
 Proof.
   intros alpha gamma AlphaIdem GammaIdem Stable.
   apply symbolic_compose_idempotent_if_alpha_stable; [exact GammaIdem|].
@@ -421,13 +421,13 @@ Qed.
     бесконечной оценки, произвольного уровня и вложенных пар. *)
 Lemma symbolic_evaluated_term_live_fixed :
   forall alpha t v,
-    (forall x, instance alpha (alpha x) = alpha x) ->
-    In v (term_logical_support (instance alpha t)) ->
+    (forall x, subst_logical alpha (alpha x) = alpha x) ->
+    In v (term_logical_support (subst_logical alpha t)) ->
     alpha v = LVar v.
 Proof.
   intros alpha t v Idem Live.
   eapply symbolic_fixed_term_live; [|exact Live].
-  apply Terms.instance_idempotent_term. exact Idem.
+  apply Terms.subst_logical_idempotent. exact Idem.
 Qed.
 
 (** Нормальный результат фактической унификации уже оценённых термов
@@ -445,10 +445,10 @@ Qed.
 Theorem symbolic_evaluated_unifier_preserves_alpha_normal :
   forall old alpha a b actual (Sout : store_normalizes (store actual)),
     symbolic_canonical_shape old alpha ->
-    unify [(instance alpha a, instance alpha b)]
+    unify [(subst_logical alpha a, subst_logical alpha b)]
       {| store := StoreImpl.empty; next_id := old |} (Some actual) ->
     forall x, alpha x = LVar x ->
-      instance alpha (normal_substitution (store actual) Sout x) =
+      subst_logical alpha (normal_substitution (store actual) Sout x) =
         normal_substitution (store actual) Sout x.
 Proof.
   intros old alpha a b actual Sout Canon U x FixedX.
@@ -463,11 +463,11 @@ Proof.
       exfalso. apply NotFixed. now apply AlphaFresh. }
     assert (Different : v <> x).
     { intro E. subst v. contradiction. }
-    assert (AbsentA : Terms.rt_absent [v] (instance alpha a)).
+    assert (AbsentA : Terms.rt_absent [v] (subst_logical alpha a)).
     { intros w [E|[]] Occ. subst w. apply NotFixed.
       eapply symbolic_evaluated_term_live_fixed; [exact AlphaIdem|].
       apply (proj2 (Terms.runtime_support_occurs _ _)). exact Occ. }
-    assert (AbsentB : Terms.rt_absent [v] (instance alpha b)).
+    assert (AbsentB : Terms.rt_absent [v] (subst_logical alpha b)).
     { intros w [E|[]] Occ. subst w. apply NotFixed.
       eapply symbolic_evaluated_term_live_fixed; [exact AlphaIdem|].
       apply (proj2 (Terms.runtime_support_occurs _ _)). exact Occ. }
@@ -479,10 +479,10 @@ Proof.
     assert (Below : Terms.vs_below [v] old).
     { intros w [E|[]]. subst w. exact Old. }
     assert (Work : RuleSearchFreshness.work_absent [v]
-      [(instance alpha a, instance alpha b)]).
+      [(subst_logical alpha a, subst_logical alpha b)]).
     { constructor; [simpl; auto|constructor]. }
     pose proof (RuleSearchFreshness.unify_preserves_absent [v]
-      [(instance alpha a, instance alpha b)]
+      [(subst_logical alpha a, subst_logical alpha b)]
       {| store := StoreImpl.empty; next_id := old |} actual U Below Work
       AbsentStore) as OutputAbsent.
     assert (InputAbsent : Terms.rt_absent [v] (LVar x)).
@@ -507,10 +507,10 @@ Theorem symbolic_evaluated_actual_compose_canonical :
     old <= new ->
     symbolic_canonical_shape old alpha ->
     symbolic_canonical_shape new (normal_substitution (store actual) Sout) ->
-    unify [(instance alpha a, instance alpha b)]
+    unify [(subst_logical alpha a, subst_logical alpha b)]
       {| store := StoreImpl.empty; next_id := old |} (Some actual) ->
     symbolic_canonical_shape new
-      (fun x => instance (normal_substitution (store actual) Sout) (alpha x)).
+      (fun x => subst_logical (normal_substitution (store actual) Sout) (alpha x)).
 Proof.
   intros old new alpha a b actual Sout Bound Alpha Gamma U.
   destruct Alpha as [AS [AB [AF AI]]].
@@ -555,16 +555,16 @@ Theorem symbolic_select_store_free_framed_mgu :
     ids_below old a -> ids_below old b ->
     Terms.vs_below protected old ->
     (forall v, In v protected -> alpha v = LVar v) ->
-    Terms.rt_absent protected (instance alpha a) ->
-    Terms.rt_absent protected (instance alpha b) ->
+    Terms.rt_absent protected (subst_logical alpha a) ->
+    Terms.rt_absent protected (subst_logical alpha b) ->
     scoped_instance target -> Terms.instance_absorbs target alpha ->
-    instance target a = instance target b ->
+    subst_logical target a = subst_logical target b ->
     exists new out residual,
       symbolic_framed_pair_mgu old new alpha a b protected out /\
       scoped_instance residual /\ Terms.instance_absorbs residual out /\
       SI.symbolic_factor old target out residual /\
-      forall t, Terms.rt_absent protected (instance alpha t) ->
-        Terms.rt_absent protected (instance out t).
+      forall t, Terms.rt_absent protected (subst_logical alpha t) ->
+        Terms.rt_absent protected (subst_logical out t).
 Proof.
   intros old alpha a b protected target Alpha A B Below Fixed FA FB
     TargetScope TargetAlpha Equation.
@@ -576,11 +576,11 @@ Proof.
     - split; [exact SubstitutionNormal.empty_store_normalizes|].
       unfold scoped_store. intros x t H.
       rewrite StoreImpl.lookup_empty in H. discriminate. }
-  assert (EvalA : ids_below old (instance alpha a)).
+  assert (EvalA : ids_below old (subst_logical alpha a)).
   { eapply symbolic_instance_ids_below_transfer with (old := old);
       [lia|exact A|].
     intros x X. exact (proj1 (proj2 Alpha) x X). }
-  assert (EvalB : ids_below old (instance alpha b)).
+  assert (EvalB : ids_below old (subst_logical alpha b)).
   { eapply symbolic_instance_ids_below_transfer with (old := old);
       [lia|exact B|].
     intros x X. exact (proj1 (proj2 Alpha) x X). }
@@ -592,18 +592,18 @@ Proof.
   { unfold s. simpl. intros v t H.
     rewrite StoreImpl.lookup_empty in H. discriminate. }
   assert (Evaluated :
-    instance target (instance alpha a) = instance target (instance alpha b)).
+    subst_logical target (subst_logical alpha a) = subst_logical target (subst_logical alpha b)).
   { rewrite !(Terms.instance_absorbs_term target alpha TargetAlpha).
     exact Equation. }
   destruct (symbolic_select_actual_local_mgu protected
-    (instance alpha a) (instance alpha b) s
+    (subst_logical alpha a) (subst_logical alpha b) s
     SubstitutionNormal.empty_store_normalizes target
     SW EvalA EvalB Below FA FB Store TargetScope TargetModel Evaluated)
     as [actual [Sout [unused [AW [U [ActualMGU [Absent [GammaFixed
       [UnusedScope [UnusedAbs UnusedFactor]]]]]]]]]].
   set (gamma := normal_substitution (store actual) Sout).
   assert (GammaMGU : symbolic_pair_mgu old (next_id actual) symbolic_identity
-    (instance alpha a) (instance alpha b) gamma).
+    (subst_logical alpha a) (subst_logical alpha b) gamma).
   { eapply symbolic_pair_mgu_initial_pointwise; [|exact ActualMGU].
     intros x. unfold s, symbolic_identity. simpl.
     apply symbolic_empty_normal_pointwise. }
@@ -611,16 +611,16 @@ Proof.
   assert (GammaCanon : symbolic_canonical_shape (next_id actual) gamma)
     by exact (proj1 (proj2 GammaMGU)).
   assert (CompCanon : symbolic_canonical_shape (next_id actual)
-    (fun x => instance gamma (alpha x))).
+    (fun x => subst_logical gamma (alpha x))).
   { unfold gamma. eapply symbolic_evaluated_actual_compose_canonical;
       [exact Bound|exact Alpha|exact GammaCanon|exact U]. }
   assert (CompMGU : symbolic_pair_mgu old (next_id actual) alpha a b
-    (fun x => instance gamma (alpha x))).
+    (fun x => subst_logical gamma (alpha x))).
   { eapply symbolic_evaluated_mgu_compose; eauto. }
   destruct CompMGU as [N [Canon [Abs [Solved Principal]]]].
   destruct (Principal target TargetScope TargetAlpha Equation)
     as [residual [ResidualScope [ResidualAbs Factor]]].
-  exists (next_id actual), (fun x => instance gamma (alpha x)), residual.
+  exists (next_id actual), (fun x => subst_logical gamma (alpha x)), residual.
   split.
   - split.
     + split; [exact N|]. split; [exact Canon|]. split; [exact Abs|].
@@ -628,13 +628,13 @@ Proof.
     + intros v V. rewrite Fixed by exact V. simpl. apply GammaFixed. exact V.
   - split; [exact ResidualScope|]. split; [exact ResidualAbs|].
     split; [exact Factor|].
-    intros t FreshTerm. rewrite <- instance_compose.
+    intros t FreshTerm. rewrite <- subst_logical_compose.
     unfold gamma.
     rewrite (instance_normal_substitution (store actual)
       (normal_substitution (store actual) Sout)
       (fun x => normal_substitution_correct (store actual) Sout x)
-      (instance alpha t) (normal_form (store actual) Sout (instance alpha t))
-      (normal_form_correct (store actual) Sout (instance alpha t))).
+      (subst_logical alpha t) (normal_form (store actual) Sout (subst_logical alpha t))
+      (normal_form_correct (store actual) Sout (subst_logical alpha t))).
     eapply RuleSearchFreshness.normal_absent;
       [apply normal_form_correct|exact FreshTerm|exact Absent].
 Qed.

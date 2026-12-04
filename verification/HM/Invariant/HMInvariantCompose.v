@@ -92,7 +92,7 @@ Corollary hm_complete_absorbing_ranked_composition :
     guided_absorbs pi alpha ->
     ranked_uniform h r bound level (marked_solution_context pi raw) B
       (solution_environment pi env) (marked_solution_goal pi g) ->
-    let tau := fun x => instance pi (alpha x) in
+    let tau := fun x => subst_logical pi (alpha x) in
     ranked_uniform h r bound level (marked_solution_context tau raw) B
       (solution_environment tau env) (marked_solution_goal tau g).
 Proof.
@@ -106,18 +106,18 @@ Qed.
     композицию. Остаток и ограничение относятся ко всем уровням имён. *)
 Theorem hm_complete_principal_literal_composition :
     forall alpha pi sigma delta rho work bound expr value,
-    (forall x, pi x = instance sigma (alpha x)) ->
+    (forall x, pi x = subst_logical sigma (alpha x)) ->
     scoped_instance sigma -> scoped_instance pi -> scoped_instance delta ->
     guided_absorbs pi alpha -> SI.symbolic_factor bound rho pi delta ->
-    instance pi expr = value -> equations_model pi work ->
+    subst_logical pi expr = value -> equations_model pi work ->
     (forall model, scoped_instance model -> guided_absorbs model alpha ->
       equations_model model ((expr, value) :: work) ->
       exists residual, scoped_instance residual /\
         SI.symbolic_factor bound model pi residual) ->
-    let tau := fun x => instance sigma (alpha x) in
+    let tau := fun x => subst_logical sigma (alpha x) in
     scoped_instance tau /\ guided_absorbs tau alpha /\
     SI.symbolic_factor bound rho tau delta /\
-    instance tau expr = value /\ equations_model tau work /\
+    subst_logical tau expr = value /\ equations_model tau work /\
     (forall model, scoped_instance model -> guided_absorbs model alpha ->
       equations_model model ((expr, value) :: work) ->
       exists residual, scoped_instance residual /\
@@ -125,9 +125,9 @@ Theorem hm_complete_principal_literal_composition :
 Proof.
   intros alpha pi sigma delta rho work bound expr value Eq Sigma Pi Delta
     Abs Factor Expr Model Principal. cbn zeta.
-  set (tau := fun x => instance sigma (alpha x)).
+  set (tau := fun x => subst_logical sigma (alpha x)).
   assert (Same : forall x, pi x = tau x) by exact Eq.
-  assert (SameTerm : forall t, instance pi t = instance tau t).
+  assert (SameTerm : forall t, subst_logical pi t = subst_logical tau t).
   { apply symbolic_runtime_instance_pointwise. exact Same. }
   split.
   - intros x. rewrite <- Same. apply Pi.
@@ -153,15 +153,15 @@ Corollary hm_complete_absorbing_principal_composition :
     forall alpha pi delta rho work bound expr value,
     scoped_instance pi -> scoped_instance delta ->
     guided_absorbs pi alpha -> SI.symbolic_factor bound rho pi delta ->
-    instance pi expr = value -> equations_model pi work ->
+    subst_logical pi expr = value -> equations_model pi work ->
     (forall model, scoped_instance model -> guided_absorbs model alpha ->
       equations_model model ((expr, value) :: work) ->
       exists residual, scoped_instance residual /\
         SI.symbolic_factor bound model pi residual) ->
-    let tau := fun x => instance pi (alpha x) in
+    let tau := fun x => subst_logical pi (alpha x) in
     scoped_instance tau /\ guided_absorbs tau alpha /\
     SI.symbolic_factor bound rho tau delta /\
-    instance tau expr = value /\ equations_model tau work /\
+    subst_logical tau expr = value /\ equations_model tau work /\
     (forall model, scoped_instance model -> guided_absorbs model alpha ->
       equations_model model ((expr, value) :: work) ->
       exists residual, scoped_instance residual /\

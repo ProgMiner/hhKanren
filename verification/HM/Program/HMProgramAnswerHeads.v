@@ -31,13 +31,13 @@ Lemma hm_success_fields : forall a b c x y z s mid rho,
   unify [(args3 a b c, args3 x y z)] s (Some mid) ->
   store_model rho (store mid) ->
   store_model rho (store s) /\
-  instance rho a = instance rho x /\
-  instance rho b = instance rho y /\
-  instance rho c = instance rho z.
+  subst_logical rho a = subst_logical rho x /\
+  subst_logical rho b = subst_logical rho y /\
+  subst_logical rho c = subst_logical rho z.
 Proof.
   intros a b c x y z s mid rho U M.
   destruct (unify_single_model_sound _ _ _ _ _ U M) as [A Eq].
-  cbn [args3 instance] in Eq. injection Eq. auto.
+  cbn [args3 subst_logical] in Eq. injection Eq. auto.
 Qed.
 
 (** Жёсткие входные поля цели передаются голове после унификации. *)
@@ -58,7 +58,7 @@ Fixpoint hm_linear_key {B} (d : RF.clause B) :
     environment B -> variable -> Prop :=
   match d in RF.clause C return environment C -> variable -> Prop with
   | RF.DAtom p h => fun env key =>
-      p = hm_binding /\ exists typ, instantiate env h = Con (EVar key) typ
+      p = hm_binding /\ exists typ, apply_bound_env env h = Con (EVar key) typ
   | RF.DForall body => fun env key => forall w,
       hm_linear_key body (extend_environment w env) key
   | _ => fun _ _ => False
@@ -71,7 +71,7 @@ Proof.
   intros B d. induction d; intros env key H; simpl in *;
     try contradiction; auto.
   - destruct H as [-> (typ & ->)]. split; [reflexivity|].
-    exists (instantiate env typ). reflexivity.
+    exists (apply_bound_env env typ). reflexivity.
 Qed.
 
 (** Преобразования вывода [let] сохраняют связанный жёсткий ключ.
@@ -83,7 +83,7 @@ Proof.
   intros B d. induction d; intros b env key H Fact E; simpl in *;
     try contradiction.
   - destruct H as [-> (typ & ->)]. split; [reflexivity|].
-    exists (instantiate env typ). simpl. now rewrite E.
+    exists (apply_bound_env env typ). simpl. now rewrite E.
   - intro w. eapply IHd with (b := Some b); eauto.
 Qed.
 
@@ -168,7 +168,7 @@ Proof.
     destruct Out as [_ [N _]].
     pose proof (proj2 (unify_single_model_sound _ _ _ _ _ U
       (normal_substitution_is_model _ N))) as Eq.
-    cbn [instance] in Eq. assert (key = query) by congruence.
+    cbn [subst_logical] in Eq. assert (key = query) by congruence.
     destruct (Keep eq_refl H) as [A C]. auto.
   - eapply spec_back_forall; [exact W|]. intro W'.
     eapply IHd; eauto.
@@ -194,7 +194,7 @@ Proof.
     set (rho := normal_substitution (store out) N).
     destruct (unify_single_model_sound _ _ _ _ rho U
       (normal_substitution_is_model _ N)) as [Mo Eq].
-    cbn [instance] in Eq. rewrite (Obs rho Mo) in Eq.
+    cbn [subst_logical] in Eq. rewrite (Obs rho Mo) in Eq.
     assert (key = query) by congruence.
     destruct (Keep H) as [A C]. auto.
   - eapply spec_back_forall; [exact W|]. intro W'.
@@ -301,15 +301,15 @@ Theorem hm_spec_lookup : forall i xs keys local B (env : environment B)
     level x names raw s,
   hm_linear_stack keys local ->
   RS.leaf_wf (local ++ hm_context) env level (lookup x names raw) s ->
-  state_observes s (instantiate env x) (hm_index i) ->
-  state_observes s (instantiate env names) (hm_names xs) ->
+  state_observes s (apply_bound_env env x) (hm_index i) ->
+  state_observes s (apply_bound_env env names) (hm_names xs) ->
   answer_spec (RS.RLeaf (local ++ hm_context) env level
-    (lookup x names raw) s) 1 (hm_lookup_post xs i (instantiate env raw)).
+    (lookup x names raw) s) 1 (hm_lookup_post xs i (apply_bound_env env raw)).
 Proof.
   induction i as [|i IH]; intros xs keys local B env level x names raw s
     Linear W Index Names.
   all: apply spec_atom; [exact W|].
-  all: cbn [instantiate args3].
+  all: cbn [apply_bound_env args3].
   all: change 1 with (0 + 1); apply select_specs_app;
     [eapply hm_select_locals_other; [exact Linear|discriminate]|].
   - apply (hm_static_select _ _ _ _ _ _ 1 0 0 0 0 0 0 0 0).
@@ -323,9 +323,9 @@ Proof.
       * exists key. split; [reflexivity|]. intros rho Mo.
         destruct (hm_success_fields _ _ _ _ _ _ _ _ _ U Mo)
           as [Init [_ [EqName EqResult]]].
-        rewrite (Names rho Init) in EqName. cbn [instance hcons] in EqName.
-        cbn [v0 v1 instantiate extend_environment] in EqName, EqResult.
-        cbn [fresh fst instance] in EqResult.
+        rewrite (Names rho Init) in EqName. cbn [subst_logical hcons] in EqName.
+        cbn [v0 v1 apply_bound_env extend_environment] in EqName, EqResult.
+        cbn [fresh fst subst_logical] in EqResult.
         injection EqName. congruence.
     + hm_open_static_clause. intros mid _ U W' _.
       pose proof (hm_success_inputs _ _ _ _ _ _ _ _ _ _
@@ -345,20 +345,20 @@ Proof.
       destruct xs as [|key xs].
       * destruct (state_observes_consistent _ _ _ (proj1 W') ObsNs)
           as [rho Eq]. discriminate Eq.
-      * cbn [instantiate hsucc hcons] in ObsI, ObsNs.
+      * cbn [apply_bound_env hsucc hcons] in ObsI, ObsNs.
         match type of ObsI with
         | state_observes _ (Con _ ?a) _ =>
           assert (Idx : state_observes mid a (hm_index i))
         end.
         { intros rho Model. specialize (ObsI rho Model).
-          cbn [instance hm_index] in ObsI. unfold hsucc in ObsI.
+          cbn [subst_logical hm_index] in ObsI. unfold hsucc in ObsI.
           now injection ObsI. }
         match type of ObsNs with
         | state_observes _ (Con _ (Con _ ?a)) _ =>
           assert (Tail : state_observes mid a (hm_names xs))
         end.
         { intros rho Model. specialize (ObsNs rho Model).
-          cbn [instance hm_names] in ObsNs. unfold hcons in ObsNs.
+          cbn [subst_logical hm_names] in ObsNs. unfold hcons in ObsNs.
           now injection ObsNs. }
         destruct (IH xs keys local _ _ _ _ _ _ _ Linear W' Idx Tail)
           as [N Post].
@@ -371,6 +371,6 @@ Proof.
         { eapply leaf_answer_lookup_extends; eassumption. }
         destruct (hm_success_fields _ _ _ _ _ _ _ _ _ U
           (store_model_restrict _ _ _ Ext Mo)) as [_ [_ [_ Eq]]].
-        cbn [instantiate v0 extend_environment] in Eq, Obs.
+        cbn [apply_bound_env v0 extend_environment] in Eq, Obs.
         congruence.
 Qed.

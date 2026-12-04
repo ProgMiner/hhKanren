@@ -136,9 +136,9 @@ Fixpoint step_graph (t : search_tree) (out : label * configuration) : Prop :=
       (match g in RF.goal B return environment B -> Prop with
        | RF.GAtom p term => fun e =>
            out = (RTick, RRunning
-             (RSelect ctx ctx level p (instantiate e term) s))
+             (RSelect ctx ctx level p (apply_bound_env e term) s))
        | RF.GEq a b => fun e =>
-           exists r, unify [(instantiate e a, instantiate e b)] s r /\
+           exists r, unify [(apply_bound_env e a, apply_bound_env e b)] s r /\
              out = unify_answer r
        | RF.GTrue => fun _ => out = (RAnswer s, RStop)
        | RF.GFalse => fun _ => out = (RDeadEnd, RStop)
@@ -185,12 +185,12 @@ Fixpoint step_graph (t : search_tree) (out : label * configuration) : Prop :=
              (snd (fresh level s))))
        | RF.DAtom q head => fun e =>
            if Nat.eq_dec q p then
-             exists r, unify [(instantiate e head, target)] s r /\
+             exists r, unify [(apply_bound_env e head, target)] s r /\
                out = unify_answer r
            else out = (RDeadEnd, RStop)
        | RF.DImplies body q head => fun e =>
            if Nat.eq_dec q p then
-             exists r, unify [(instantiate e head, target)] s r /\
+             exists r, unify [(apply_bound_env e head, target)] s r /\
                out = unify_body ctx e level body r
            else out = (RDeadEnd, RStop)
        end) env

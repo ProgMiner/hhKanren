@@ -31,7 +31,6 @@ Module FI := RuleMatchingSyntaxFullInvariant.
       [prepare_match_store_absent] использует инвариант
       [RuleMatchingSyntaxFullInvariant.match_closed_goal_good] для закрытого
       нормализованного запроса и пустого начального хранилища;
-      леммы для [match_tree] рассматривают частный древовидный фрагмент;
     - монотонность [next_id] вдоль [lower] и [unify], не требующая
       гипотез о свежести;
     - итоговое доказательство [derived_clause_fresh] через
@@ -439,7 +438,7 @@ Proof.
   - simpl. apply close_body_fresh. exact IH.
 Qed.
 
-(** ** Свежесть хранилища образов в частном древовидном фрагменте
+(** ** Свежесть при сопоставлении термов
 
     Сопоставление [Matching.match_term] образца [a] с субъектом [b] либо
     сохраняет прежние связи, либо добавляет связь к голове [LVar x] с
@@ -481,58 +480,6 @@ Proof.
       try discriminate.
     destruct (rt_absent_con vs b1 b2 Tb) as [Tb1 Tb2].
     exact (IH2 b2 s' out vs Disj Mat Tb2 (IH1 b1 s s' vs Disj E1 Tb1 As)).
-Qed.
-
-(** Обход дерева [RulePreparation.match_tree] сохраняет то же свойство:
-    листья сводятся к [match_term] с чистым листом субъекта, ветви
-    рекурсируют с чистыми поддеревьями. *)
-
-Lemma match_tree_preserves_absent : forall bindable
-    (x y : RP.goal_tree Empty_set) (s out : StoreImpl.t) vs,
-  (forall v, In v bindable -> ~ In v vs) ->
-  RP.match_tree bindable x y s = Some out ->
-  tree_absent vs x ->
-  tree_absent vs y ->
-  store_absent vs s ->
-  store_absent vs out.
-Proof.
-  intros bindable x; induction x as
-    [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
-    intros y s out vs Disj Mat Tx Ty As;
-    destruct y as [p' t'|b1 b2| | |y1 y2|y1 y2]; simpl in Mat;
-    try discriminate; try solve [injection Mat as <-; exact As].
-  - destruct (Nat.eq_dec p p') as [E|E]; [|discriminate].
-    apply (match_term_preserves_absent bindable t t' s out vs Disj Mat).
-    + intros v I O. exact (Ty v I O).
-    + exact As.
-  - (* GTEq: два сопоставления термов, рекурсии по дереву нет *)
-    destruct (M.match_term bindable a1 b1 s) as [mid|] eqn:E1;
-      try discriminate.
-    assert (Tb1 : rt_absent vs b1)
-      by (intros w Iw Ow; exact (Ty w Iw (or_introl Ow))).
-    assert (Tb2 : rt_absent vs b2)
-      by (intros w Iw Ow; exact (Ty w Iw (or_intror Ow))).
-    apply (match_term_preserves_absent bindable a2 b2 mid out vs Disj Mat).
-    + exact Tb2.
-    + exact (match_term_preserves_absent bindable a1 b1 s mid vs Disj E1 Tb1 As).
-  - destruct (RP.match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-      try discriminate.
-    apply (IH2 y2 mid out vs Disj Mat).
-    + intros v I O. exact (Tx v I (or_intror O)).
-    + intros v I O. exact (Ty v I (or_intror O)).
-    + apply (IH1 y1 s mid vs Disj E1).
-      * intros v I O. exact (Tx v I (or_introl O)).
-      * intros v I O. exact (Ty v I (or_introl O)).
-      * exact As.
-  - destruct (RP.match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-      try discriminate.
-    apply (IH2 y2 mid out vs Disj Mat).
-    + intros v I O. exact (Tx v I (or_intror O)).
-    + intros v I O. exact (Ty v I (or_intror O)).
-    + apply (IH1 y1 s mid vs Disj E1).
-      * intros v I O. exact (Tx v I (or_introl O)).
-      * intros v I O. exact (Ty v I (or_introl O)).
-      * exact As.
 Qed.
 
 (** ** Форма результата [prepare]

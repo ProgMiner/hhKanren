@@ -237,7 +237,7 @@ Inductive ranked_uniform : nat -> nat -> nat -> nat -> marked_context ->
 | RU_true : forall h n l d B (e : environment B),
     ranked_uniform h 0 n l d B e MGTrue
 | RU_eq : forall h n l d B (e : environment B) a b,
-    instantiate e a = instantiate e b ->
+    apply_bound_env e a = apply_bound_env e b ->
     ranked_uniform h 0 n l d B e (MGEq a b)
 | RU_and : forall h r s n l d B (e : environment B) tag a b,
     ranked_uniform h r n l d B e a ->
@@ -268,15 +268,15 @@ Inductive ranked_uniform : nat -> nat -> nat -> nat -> marked_context ->
 | RU_atom : forall h r n l d B (e : environment B) p t c,
     In c d ->
     ranked_uniform_back h r n l d (marked_binders c) (marked_env c)
-      (marked_body c) p (instantiate e t) ->
+      (marked_body c) p (apply_bound_env e t) ->
     ranked_uniform (S h) r n l d B e (MGAtom p t)
 with ranked_uniform_back : nat -> nat -> nat -> nat -> marked_context ->
     forall B, environment B -> marked_clause B -> nat -> runtime_term -> Prop :=
 | RUB_fact : forall h n l d B (e : environment B) p head t,
-    instantiate e head = t ->
+    apply_bound_env e head = t ->
     ranked_uniform_back h 0 n l d B e (MDAtom p head) p t
 | RUB_rule : forall h r n l d B (e : environment B) g p head t,
-    instantiate e head = t -> ranked_uniform h r n l d B e g ->
+    apply_bound_env e head = t -> ranked_uniform h r n l d B e g ->
     ranked_uniform_back (S h) r n l d B e (MDImplies g p head) p t
 | RUB_and_l : forall h r n l d B (e : environment B) a b p t,
     ranked_uniform_back h r n l d B e a p t ->
@@ -589,7 +589,7 @@ Qed.
 Definition ranked_eq_view {B} (env : environment B) (g : marked_goal B)
     : Prop :=
   (match g in marked_goal C return environment C -> Prop with
-  | MGEq a b => fun e => instantiate e a = instantiate e b
+  | MGEq a b => fun e => apply_bound_env e a = apply_bound_env e b
   | _ => fun _ => True
   end) env.
 
@@ -715,7 +715,7 @@ Definition ranked_back_rule_view h rank n l ctx B (env : environment B)
     (c : marked_clause B) p t : Prop :=
   (match c in marked_clause X return environment X -> nat -> runtime_term -> Prop with
    | MDImplies g pred head => fun e p' target =>
-       p' = pred /\ instantiate e head = target /\
+       p' = pred /\ apply_bound_env e head = target /\
        exists h', h = S h' /\ ranked_uniform h' rank n l ctx _ e g
    | _ => fun _ _ _ => True
    end) env p t.
@@ -780,7 +780,7 @@ Definition ranked_atom_view h rank n l ctx B (env : environment B)
    | MGAtom p t => fun e =>
        exists h' c, h = S h' /\ In c ctx /\
          ranked_uniform_back h' rank n l ctx (marked_binders c)
-           (marked_env c) (marked_body c) p (instantiate e t)
+           (marked_env c) (marked_body c) p (apply_bound_env e t)
    | _ => fun _ => True
    end) env.
 
@@ -825,7 +825,7 @@ Definition ranked_back_atom_view (h r n l : nat)
     (ctx : marked_context) B (env : environment B)
     (c : marked_clause B) p target : Prop :=
   (match c in marked_clause C return environment C -> Prop with
-   | MDAtom q head => fun e => p = q /\ instantiate e head = target
+   | MDAtom q head => fun e => p = q /\ apply_bound_env e head = target
    | _ => fun _ => True
    end) env.
 

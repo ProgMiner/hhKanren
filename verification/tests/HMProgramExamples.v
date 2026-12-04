@@ -236,7 +236,7 @@ Proof.
     typeof, binding_fact, identity, args3, hnil, hlam, hvar, hzero, tarrow,
     hm_typeof, hm_binding, v0.
    cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
-      Terms.term_fold instantiate].
+      Terms.term_fold apply_bound_env].
   repeat rewrite hm_empty_normal_form.
   cbn [term_fold app Utils.list_minus filter nodup].
   rewrite StoreImpl.lookup_set_eq.

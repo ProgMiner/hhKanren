@@ -101,13 +101,13 @@ Qed.
     образа. Разыменование сохраняет образ головы, а для пары индукционные
     предположения позволяют отдельно заменить обе компоненты. *)
 Lemma normal_instance : forall s t u rho,
-    normal s t u -> store_model rho s -> instance rho t = instance rho u.
+    normal s t u -> store_model rho s -> subst_logical rho t = subst_logical rho u.
 Proof.
   intros s t u rho H; induction H; intros Hmodel.
   - eapply walk_instance; eauto.
   - eapply walk_instance; eauto.
   - eapply walk_instance; eauto.
-  - transitivity (instance rho (Con a b)).
+  - transitivity (subst_logical rho (Con a b)).
     + eapply walk_instance; eauto.
     + simpl. now rewrite IHnormal1, IHnormal2 by assumption.
 Qed.
@@ -160,7 +160,7 @@ Qed.
 Lemma normal_bind_root : forall s x u t v,
     StoreImpl.lookup x s = None -> unbound_term (StoreImpl.set x u s) u ->
     normal s t v ->
-    normal (StoreImpl.set x u s) t (instance (instance_single x u) v).
+    normal (StoreImpl.set x u s) t (subst_logical (instance_single x u) v).
 Proof.
   intros s x u t v Free U N; induction N; simpl.
   - pose proof (walk_bind_root _ _ _ _ _ Free U H) as W.
@@ -547,7 +547,7 @@ Qed.
 (** Выбор нормальных форм не меняет свободный терм; индукция по терму. *)
 Lemma instance_unbound_normal_substitution : forall s sigma,
     normalizes_variables s sigma ->
-    forall t, unbound_term s t -> instance sigma t = t.
+    forall t, unbound_term s t -> subst_logical sigma t = t.
 Proof.
   intros s sigma N t; induction t as [x|x|z|c|a IA b IB];
     intros U; simpl; try reflexivity.
@@ -563,7 +563,7 @@ Qed.
     использует единственность для переменных и инверсию walk для остальных. *)
 Lemma instance_normal_substitution : forall s sigma,
     normalizes_variables s sigma ->
-    forall t u, normal s t u -> instance sigma t = u.
+    forall t u, normal s t u -> subst_logical sigma t = u.
 Proof.
   intros s sigma N t; induction t as [x|x|z|c|a IA b IB];
     intros u H; simpl.
@@ -616,7 +616,7 @@ Qed.
 Lemma state_observes_consistent : forall s t u,
   search_state_wf s ->
   state_observes s t u ->
-  exists rho, instance rho t = u.
+  exists rho, subst_logical rho t = u.
 Proof.
   intros s t u [_ [N _]] H.
   exists (normal_substitution (store s) N).
@@ -629,7 +629,7 @@ Qed.
 Lemma model_absorbs_normal_substitution :
   forall st (S : store_normalizes st) rho,
   store_model rho st ->
-  forall x, instance rho (normal_substitution st S x) = rho x.
+  forall x, subst_logical rho (normal_substitution st S x) = rho x.
 Proof.
   intros st S rho Model x. symmetry.
   exact (normal_instance st (LVar x) (normal_substitution st S x) rho
@@ -639,8 +639,8 @@ Qed.
 (** Применение нормализующей подстановки не зависит от свидетельства
     нормализуемости: оба результата являются нормальными формами терма. *)
 Lemma normal_substitution_instance_independent : forall s S S' t,
-    instance (normal_substitution s S) t =
-    instance (normal_substitution s S') t.
+    subst_logical (normal_substitution s S) t =
+    subst_logical (normal_substitution s S') t.
 Proof.
   intros s S S' t.
   rewrite (instance_normal_substitution s (normal_substitution s S)
@@ -664,7 +664,7 @@ Lemma normal_root_rename : forall s old fresh t u,
     old <> fresh -> StoreImpl.lookup old s = None -> StoreImpl.lookup fresh s = None ->
     normal s t u ->
     normal (StoreImpl.set old (LVar fresh) s) t
-      (instance (instance_single old (LVar fresh)) u).
+      (subst_logical (instance_single old (LVar fresh)) u).
 Proof.
   intros s old fresh t u Ne Old Fresh N.
   induction N; simpl.
@@ -707,7 +707,7 @@ Definition represents_below (bound : nat) (rho : variable -> runtime_term)
   exists residual, scoped_instance residual /\
     store_model residual (store out) /\
     forall x u, fst x < bound -> normal (store out) (LVar x) u ->
-      rho x = instance residual u.
+      rho x = subst_logical residual u.
 
 (** Ниже границы образ переменной факторизуется через её каноническую
     нормальную форму с допустимой остаточной моделью. *)
@@ -716,7 +716,7 @@ Lemma represents_below_normal_result : forall bound q out rho
   fst q < bound ->
   represents_below bound rho out ->
   exists delta, scoped_instance delta /\ store_model delta (store out) /\
-    instance delta (normal_substitution (store out) N q) = rho q.
+    subst_logical delta (normal_substitution (store out) N q) = rho q.
 Proof.
   intros bound q out rho N Old [delta [Scoped [Model Factor]]].
   exists delta. split; [exact Scoped|]. split; [exact Model|].
@@ -784,7 +784,7 @@ Proof.
   intros rule_out pure_out S Bound Scoped Rep rho SC M.
   destruct Rep as [P [PSC [PM RepP]]].
   (** Единый остаток для всех переменных: композиция модели с [P]. *)
-  exists (fun x => instance rho (P x)).
+  exists (fun x => subst_logical rho (P x)).
   split.
   - (** Композиция допустимых подстановок допустима. *)
     exact (scoped_instance_compose rho P SC PSC).
@@ -792,18 +792,18 @@ Proof.
     + (** Композиция моделирует целевое хранилище: применение [rho]
         к обеим частям уравнения модели [P] даёт уравнение для композиции. *)
       intros x t L.
-      change (instance rho (P x) =
-        instance (fun y => instance rho (P y)) t).
-      rewrite <- (instance_compose rho P t).
+      change (subst_logical rho (P x) =
+        subst_logical (fun y => subst_logical rho (P y)) t).
+      rewrite <- (subst_logical_compose rho P t).
       now rewrite (PM x t L).
     + (** Каноническая нормальная форма исходного хранилища сохраняет образ
         в [rho]; сама форма раскрывается через [P] по предположению
         о представлении. *)
       intros x u X N.
-      transitivity (instance rho (normal_substitution (store rule_out) S x)).
+      transitivity (subst_logical rho (normal_substitution (store rule_out) S x)).
       * exact (normal_instance (store rule_out) (LVar x)
           (normal_substitution (store rule_out) S x) rho
           (normal_substitution_correct (store rule_out) S x) M).
       * rewrite (RepP x u X N).
-        exact (instance_compose rho P u).
+        exact (subst_logical_compose rho P u).
 Qed.

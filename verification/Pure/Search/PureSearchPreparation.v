@@ -16,7 +16,7 @@ Require Export Pure.PureSolution Pure.Uniform.PureUniformObservations
     удовлетворяющая [scoped_instance] и моделирующая [store out].
     Для всякой переменной [x] с [fst x < bound] (на любом
     уровне) и всякой её нормальной формы [u] в [store out] выполняется
-    [rho x = instance residual u]. Остаток выбирается до [x] и [u],
+    [rho x = subst_logical residual u]. Остаток выбирается до [x] и [u],
     а не отдельно для каждого наблюдения. Граница здесь — входной
     счётчик [next_id s], а не счётчик ответа [next_id out].
     Начнём с истины и равенства, затем покажем, как ответ выбранной ветви
@@ -44,7 +44,7 @@ Qed.
 Lemma equation_has_representing_unifier : forall a b s rho,
     state_wf s -> ids_below (next_id s) a -> ids_below (next_id s) b ->
     store_model rho (store s) -> scoped_instance rho ->
-    instance rho a = instance rho b ->
+    subst_logical rho a = subst_logical rho b ->
     exists out, unify [(a, b)] s (Some out) /\
       represents_below (next_id s) rho out.
 Proof.
@@ -66,16 +66,16 @@ Theorem equality_search_complete : forall B d (env : environment B)
     level a b s rho tr,
     leaf_wf d env level (GEq a b) s ->
     store_model rho (store s) -> scoped_instance rho ->
-    instance rho (instantiate env a) = instance rho (instantiate env b) ->
+    subst_logical rho (apply_bound_env env a) = subst_logical rho (apply_bound_env env b) ->
     executes (Running (Leaf d env level (GEq a b) s)) tr ->
     exists out, in_stream (Answer out) tr /\
       represents_below (next_id s) rho out.
 Proof.
   intros B d env level a b s rho tr W M SC E Ex.
   destruct W as [SW [D [Env [A B0]]]].
-  destruct (instantiate_wf a env (next_id s) level (instantiate env a)
+  destruct (instantiate_wf a env (next_id s) level (apply_bound_env env a)
     A Env eq_refl) as [AB _].
-  destruct (instantiate_wf b env (next_id s) level (instantiate env b)
+  destruct (instantiate_wf b env (next_id s) level (apply_bound_env env b)
     B0 Env eq_refl) as [BB _].
   destruct (equation_has_representing_unifier _ _ _ _ SW AB BB M SC E)
     as [out [U R]].

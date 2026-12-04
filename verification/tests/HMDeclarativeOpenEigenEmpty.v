@@ -27,12 +27,12 @@ Require Import
 (** Лексическое раскрытие коммутирует с абстрагированием. *)
 Local Lemma hm_open_eigen_abstract_instantiate : forall B base
     (e : environment B) (t : term B),
-  Terms.instantiate (fun b => hm_open_eigen_abstract base (e b))
+  Terms.apply_bound_env (fun b => hm_open_eigen_abstract base (e b))
     (hm_open_eigen_abstract base t) =
-  hm_open_eigen_abstract base (Terms.instantiate e t).
+  hm_open_eigen_abstract base (Terms.apply_bound_env e t).
 Proof.
   intros B base e t. induction t;
-    try (destruct v as [i l]; cbn [hm_open_eigen_abstract Terms.instantiate];
+    try (destruct v as [i l]; cbn [hm_open_eigen_abstract Terms.apply_bound_env];
          destruct (i <? base); reflexivity).
   - reflexivity.
   - reflexivity.
@@ -253,8 +253,8 @@ Theorem hm_open_valid_declarative_eigen :
   forall e t E T level s rho,
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho t = hm_open_eigen_encode_type T ->
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho t = hm_open_eigen_encode_type T ->
   open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho ->
   hm_has_type [] E T.
@@ -293,8 +293,8 @@ Theorem hm_declarative_open_eigen_valid :
   forall e t E T level s rho,
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho t = hm_open_eigen_encode_type T ->
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho t = hm_open_eigen_encode_type T ->
   hm_has_type [] E T ->
   open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho.
@@ -310,8 +310,8 @@ Qed.
     код HM; eigen-имя в позиции выражения само по себе кода не образует.
     Жёсткие листья типа сохраняются и получают отдельные имена. *)
 Definition hm_open_eigen_declarative_instance e t rho : Prop :=
-  exists E T, Terms.instance rho e = encode_expr E /\
-    Terms.instance rho t = hm_open_eigen_encode_type T /\ hm_has_type [] E T.
+  exists E T, Terms.subst_logical rho e = encode_expr E /\
+    Terms.subst_logical rho t = hm_open_eigen_encode_type T /\ hm_has_type [] E T.
 
 (** Для произвольных исходных шаблонов сортированная общезначимость
     и декларативная типизация экземпляра равносильны. Форма выражения
@@ -324,7 +324,7 @@ Theorem hm_open_eigen_declarative_instance_iff_kripke :
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
   (hm_open_eigen_declarative_instance e t rho <->
-    hm_type_code (fun _ => True) (Terms.instance rho t) /\
+    hm_type_code (fun _ => True) (Terms.subst_logical rho t) /\
     open_solution_valid (RuleTranslationContext.translate_context hm_context)
       closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho).
 Proof.
@@ -348,7 +348,7 @@ Theorem hm_open_eigen_declarative_instance_iff_answer :
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho -> store_model rho (store s) ->
   (hm_open_eigen_declarative_instance e t rho <->
-    hm_type_code (fun _ => True) (Terms.instance rho t) /\
+    hm_type_code (fun _ => True) (Terms.subst_logical rho t) /\
     forall tr,
       RuleSearch.executes
         (RuleSearch.RRunning
@@ -454,8 +454,8 @@ Theorem hm_open_eigen_kripke_iff_all_type_values :
   forall e t E T level s rho,
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho t = hm_open_eigen_encode_type T ->
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho t = hm_open_eigen_encode_type T ->
   (open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho <->
    forall logical eigen,

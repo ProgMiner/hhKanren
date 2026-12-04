@@ -179,7 +179,7 @@ Qed.
     раскрытием связанных имён. *)
 Lemma hm_matching_close_term :
     forall B (env : environment B) (t : term B),
-    RP.subst_binders_term env t = instantiate env t.
+    RP.subst_binders_term env t = apply_bound_env env t.
 Proof.
   intros B env t. induction t; simpl; congruence.
 Qed.
@@ -189,7 +189,7 @@ Qed.
 Lemma hm_matching_close_typeof :
     forall B (env : environment B) (e ns t : term B),
     RP.close_goal env (typeof e ns t) =
-      typeof (instantiate env e) (instantiate env ns) (instantiate env t).
+      typeof (apply_bound_env env e) (apply_bound_env env ns) (apply_bound_env env t).
 Proof.
   intros B env e ns t. unfold RP.close_goal, typeof.
   simpl. rewrite !hm_matching_close_term.
@@ -206,8 +206,8 @@ Theorem hm_matching_prepare_open_typeof :
       (e ns typ : term B) (a : RF.goal (RF.binders 1 B))
       (d : RF.clause (RF.binders 1 B)),
     fresh_state s ->
-    ids_below (next_id s) (instantiate env e) ->
-    ids_below (next_id s) (instantiate env ns) ->
+    ids_below (next_id s) (apply_bound_env env e) ->
+    ids_below (next_id s) (apply_bound_env env ns) ->
     RI.open_telescope_goal (Cst 0) [LVar (next_id s, level)] 1 a =
       typeof e ns (LVar (next_id s, level)) ->
     exists vs a' d' sigma prepared,
@@ -216,9 +216,9 @@ Theorem hm_matching_prepare_open_typeof :
 Proof.
   intros B level s S env e ns typ a d Fresh EBound NBound Open.
   set (v := (next_id s, level)).
-  set (en := normal_form (store s) S (instantiate env e)).
-  set (nn := normal_form (store s) S (instantiate env ns)).
-  set (tn := normal_form (store s) S (instantiate env typ)).
+  set (en := normal_form (store s) S (apply_bound_env env e)).
+  set (nn := normal_form (store s) S (apply_bound_env env ns)).
+  set (tn := normal_form (store s) S (apply_bound_env env typ)).
   assert (Absent : StoreImpl.lookup v (store s) = None).
   { destruct (StoreImpl.lookup v (store s)) eqn:Lookup; [|reflexivity].
     exfalso. destruct (Fresh v r Lookup) as [Bound _].
@@ -235,16 +235,16 @@ Proof.
   eapply hm_matching_prepare_one_typeof with (expr := en) (names := nn) (typ := tn).
   - rewrite Open, hm_matching_close_typeof.
      cbn [RuleInstantiation.sigma_subst_goal typeof args3
-       Terms.solution_term instantiate].
-    change (typeof (RP.norm_term (store s) S (instantiate env e))
-      (RP.norm_term (store s) S (instantiate env ns))
+       Terms.solution_term apply_bound_env].
+    change (typeof (RP.norm_term (store s) S (apply_bound_env env e))
+      (RP.norm_term (store s) S (apply_bound_env env ns))
       (RP.norm_term (store s) S (LVar v)) = typeof en nn (LVar v)).
     now rewrite VNorm, !norm_term_normal_form.
   - rewrite hm_matching_close_typeof.
      cbn [RuleInstantiation.sigma_subst_goal typeof args3 Terms.solution_term].
-    change (typeof (RP.norm_term (store s) S (instantiate env e))
-      (RP.norm_term (store s) S (instantiate env ns))
-      (RP.norm_term (store s) S (instantiate env typ)) = typeof en nn tn).
+    change (typeof (RP.norm_term (store s) S (apply_bound_env env e))
+      (RP.norm_term (store s) S (apply_bound_env env ns))
+      (RP.norm_term (store s) S (apply_bound_env env typ)) = typeof en nn tn).
     now rewrite !norm_term_normal_form.
   - eapply (hm_matching_ids_fresh en (next_id s) (next_id s, level) EB).
     simpl. lia.
@@ -270,8 +270,8 @@ Theorem hm_matching_prepare_type_let :
     forall B level s (S : store_normalizes (store s)) (env : environment B)
       (e ns typ : term B) (d : RF.clause (RF.binders 1 B)),
     fresh_state s ->
-    ids_below (next_id s) (instantiate env e) ->
-    ids_below (next_id s) (instantiate env ns) ->
+    ids_below (next_id s) (apply_bound_env env e) ->
+    ids_below (next_id s) (apply_bound_env env ns) ->
     exists vs a' d' sigma prepared,
       RP.prepare level s S env (typeof e ns typ) 1
         (typeof (TermBinders.guard_rename_term Some e)
@@ -307,12 +307,12 @@ Proof.
   destruct State as (Fresh & _).
   cbn [RF.goal_wf typeof args3 Terms.term_fold] in Goal.
   destruct Goal as ((E & Names & Ty) & Rest).
-  assert (EB : ids_below (next_id s) (instantiate env e)).
+  assert (EB : ids_below (next_id s) (apply_bound_env env e)).
   { apply (proj1 (instantiate_wf e env (next_id s) level
-      (instantiate env e) E Env eq_refl)). }
-  assert (NB : ids_below (next_id s) (instantiate env ns)).
+      (apply_bound_env env e) E Env eq_refl)). }
+  assert (NB : ids_below (next_id s) (apply_bound_env env ns)).
   { apply (proj1 (instantiate_wf ns env (next_id s) level
-      (instantiate env ns) Names Env eq_refl)). }
+      (apply_bound_env env ns) Names Env eq_refl)). }
   eapply hm_matching_prepare_type_let; eauto.
 Qed.
 

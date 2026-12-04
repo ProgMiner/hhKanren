@@ -107,7 +107,7 @@ Qed.
 
 (** Применение подстановки к листьям дерева коммутирует со стандартным
     применением той же подстановки к чистой формуле: на листьях
-    [instance rho] и [solution_term rho] совпадают
+    [subst_logical rho] и [solution_term rho] совпадают
     ([solution_term_runtime]). *)
 Lemma tree_goal_solution : forall (rho : variable -> runtime_term)
     (x : RP.goal_tree Empty_set),
@@ -127,7 +127,7 @@ Qed.
 (** ** 3. Синтаксическое инстанцирование чистых формул окружением
 
     [inst_pure env g] повторяет вычисление [inst_tree env g], но на чистых
-    формулах: листья раскрываются [instantiate env], конструкторы фрагмента
+    формулах: листья раскрываются [apply_bound_env env], конструкторы фрагмента
     сохраняются, а кванторы и импликации отклоняются ([None]). Сам [GRule]
     не является конструктором чистой цели; его перевод содержит конструкцию
     вне поддерживаемого фрагмента. Когда [inst_tree] успешно строит дерево
@@ -141,9 +141,9 @@ Fixpoint inst_pure {B} (env : environment B) (g : PureFormulas.goal B)
   (match g in PureFormulas.goal B0
    return environment B0 -> option (PureFormulas.goal Empty_set) with
    | PureFormulas.GAtom p t => fun e =>
-       Some (PureFormulas.GAtom p (instantiate e t))
+       Some (PureFormulas.GAtom p (apply_bound_env e t))
    | PureFormulas.GEq a b => fun e =>
-       Some (PureFormulas.GEq (instantiate e a) (instantiate e b))
+       Some (PureFormulas.GEq (apply_bound_env e a) (apply_bound_env e b))
    | PureFormulas.GTrue => fun _ => Some PureFormulas.GTrue
    | PureFormulas.GFalse => fun _ => Some PureFormulas.GFalse
    | PureFormulas.GAnd a b => fun e =>
@@ -168,7 +168,7 @@ Notation tree_to_rule :=
 
 (** Закрытие одного терма совпадает с обычным инстанцированием. *)
 Lemma subst_binders_instantiate : forall B (env : environment B) (t : term B),
-  RP.subst_binders_term env t = instantiate env t.
+  RP.subst_binders_term env t = apply_bound_env env t.
 Proof.
   intros B env t; induction t; simpl; congruence.
 Qed.
@@ -190,10 +190,10 @@ Proof.
         tree_to_goal t = G /\ RP.close_goal env g = tree_to_rule t)
     (fun B (d : RF.clause B) => True)).
   - intros B p u env G H. simpl in H. inversion H; subst G.
-    exists (RP.GTAtom p (instantiate env u)). repeat split; simpl.
+    exists (RP.GTAtom p (apply_bound_env env u)). repeat split; simpl.
     unfold RP.close_goal; simpl. now rewrite subst_binders_instantiate.
   - intros B a b env G H. simpl in H. inversion H; subst G.
-    exists (RP.GTEq (instantiate env a) (instantiate env b)).
+    exists (RP.GTEq (apply_bound_env env a) (apply_bound_env env b)).
     repeat split; simpl.
     unfold RP.close_goal; simpl. now rewrite !subst_binders_instantiate.
   - intros B env G H. simpl in H. inversion H; subst G.
@@ -363,7 +363,7 @@ Proof.
   transitivity (RP.tree_instance (fun v => LVar v) x).
   - exact (RP.tree_instance_agree rho (fun v => LVar v) x H).
   - clear H. induction x; simpl; try reflexivity;
-      f_equal; auto using instance_identity.
+      f_equal; auto using subst_logical_identity.
 Qed.
 
 (** Чтение пустого хранилища тождественно. *)

@@ -23,21 +23,21 @@ Section TypeModelRepair.
       политика обработки листьев в образах модели не ограничена. *)
   Lemma hm_type_model_repair_instance : forall t,
     hm_type_code (fun _ => False) t -> forall rho,
-    repair (Terms.instance rho t) =
-      Terms.instance (fun x => repair (rho x)) t.
+    repair (Terms.subst_logical rho t) =
+      Terms.subst_logical (fun x => repair (rho x)) t.
   Proof.
     intros t Sort. induction Sort; intros rho.
     - reflexivity.
     - contradiction.
     - exact RepairInt.
     - exact RepairBool.
-    - change (repair (tarrow (Terms.instance rho a) (Terms.instance rho b)) =
-        tarrow (Terms.instance (fun x => repair (rho x)) a)
-          (Terms.instance (fun x => repair (rho x)) b)).
+    - change (repair (tarrow (Terms.subst_logical rho a) (Terms.subst_logical rho b)) =
+        tarrow (Terms.subst_logical (fun x => repair (rho x)) a)
+          (Terms.subst_logical (fun x => repair (rho x)) b)).
       now rewrite RepairArrow, IHSort1, IHSort2.
-    - change (repair (tpair (Terms.instance rho a) (Terms.instance rho b)) =
-        tpair (Terms.instance (fun x => repair (rho x)) a)
-          (Terms.instance (fun x => repair (rho x)) b)).
+    - change (repair (tpair (Terms.subst_logical rho a) (Terms.subst_logical rho b)) =
+        tpair (Terms.subst_logical (fun x => repair (rho x)) a)
+          (Terms.subst_logical (fun x => repair (rho x)) b)).
       now rewrite RepairPair, IHSort1, IHSort2.
   Qed.
 
@@ -72,8 +72,8 @@ Qed.
     подстановкой, включая произвольные несортированные её образы. *)
 Lemma hm_repair_instance : forall t,
   hm_type_code (fun _ => False) t -> forall rho,
-  hm_repair_type (Terms.instance rho t) =
-    Terms.instance (fun x => hm_repair_type (rho x)) t.
+  hm_repair_type (Terms.subst_logical rho t) =
+    Terms.subst_logical (fun x => hm_repair_type (rho x)) t.
 Proof.
   apply hm_type_model_repair_instance; reflexivity.
 Qed.
@@ -93,9 +93,9 @@ Qed.
 (** Сортированный наблюдаемый результат исходной модели не изменяется. *)
 Lemma hm_repair_observed : forall t rho,
   hm_type_code (fun _ => False) t ->
-  hm_type_code (fun _ => False) (Terms.instance rho t) ->
-  Terms.instance (fun x => hm_repair_type (rho x)) t =
-    Terms.instance rho t.
+  hm_type_code (fun _ => False) (Terms.subst_logical rho t) ->
+  Terms.subst_logical (fun x => hm_repair_type (rho x)) t =
+    Terms.subst_logical rho t.
 Proof.
   intros t rho T Result. rewrite <- (hm_repair_instance t T rho).
   now apply hm_repair_sorted_identity.
@@ -111,7 +111,7 @@ Theorem hm_repair_model_preserves_observations :
     hm_type_code (fun _ => False) (snd ab)) work ->
   Forall (hm_type_code (fun _ => False)) observations ->
   Forall (fun t =>
-    hm_type_code (fun _ => False) (Terms.instance rho t)) observations ->
+    hm_type_code (fun _ => False) (Terms.subst_logical rho t)) observations ->
   equations_model rho work ->
   scoped_instance rho ->
   exists sigma,
@@ -119,7 +119,7 @@ Theorem hm_repair_model_preserves_observations :
     (forall x, hm_type_code (fun _ => False) (sigma x)) /\
     equations_model sigma work /\
     (forall t, In t observations ->
-      Terms.instance sigma t = Terms.instance rho t).
+      Terms.subst_logical sigma t = Terms.subst_logical rho t).
 Proof.
   intros work observations rho Work Obs Results Model Scoped.
   exists (fun x => hm_repair_type (rho x)).
@@ -140,7 +140,7 @@ Definition hm_repair_prune (protected : list variable) (x : variable) :
 (** Операция не изменяет терм, все логические листья которого защищены. *)
 Lemma hm_repair_prune_fixed : forall t protected,
   (forall x, In x (term_logical_support t) -> In x protected) ->
-  Terms.instance (hm_repair_prune protected) t = t.
+  Terms.subst_logical (hm_repair_prune protected) t = t.
 Proof.
   induction t as [x|x|x|c|a IHa b IHb]; intros protected Cover; simpl in *.
   - unfold hm_repair_prune. destruct (in_dec variable_eq_dec x protected).
@@ -166,7 +166,7 @@ Qed.
 Lemma hm_repair_prune_sorted : forall protected t,
   hm_type_code (fun _ => False) t ->
   hm_type_code (fun _ => False)
-    (Terms.instance (hm_repair_prune protected) t).
+    (Terms.subst_logical (hm_repair_prune protected) t).
 Proof.
   intros protected t T. eapply hm_type_code_instance; [exact T|].
   intros x _. unfold hm_repair_prune.
@@ -176,7 +176,7 @@ Qed.
 (** После фильтра все логические имена результата входят в защищённый
     конечный список, даже если исходный терм был произвольным. *)
 Lemma hm_repair_prune_support : forall t protected x,
-  In x (term_logical_support (Terms.instance (hm_repair_prune protected) t)) ->
+  In x (term_logical_support (Terms.subst_logical (hm_repair_prune protected) t)) ->
   In x protected.
 Proof.
   induction t as [v|v|v|c|a IHa b IHb]; intros protected x H; simpl in H.
@@ -201,9 +201,9 @@ Theorem hm_repair_finite_model :
     hm_type_code (fun _ => False) (snd ab)) work ->
   Forall (hm_type_code (fun _ => False)) observations ->
   Forall (fun t =>
-    hm_type_code (fun _ => False) (Terms.instance rho t)) observations ->
+    hm_type_code (fun _ => False) (Terms.subst_logical rho t)) observations ->
   (forall t x, In t observations ->
-    In x (term_logical_support (Terms.instance rho t)) -> In x protected) ->
+    In x (term_logical_support (Terms.subst_logical rho t)) -> In x protected) ->
   equations_model rho work -> scoped_instance rho ->
   exists sigma,
     scoped_instance sigma /\
@@ -211,12 +211,12 @@ Theorem hm_repair_finite_model :
     (forall x y, In y (term_logical_support (sigma x)) -> In y protected) /\
     equations_model sigma work /\
     (forall t, In t observations ->
-      Terms.instance sigma t = Terms.instance rho t).
+      Terms.subst_logical sigma t = Terms.subst_logical rho t).
 Proof.
   intros work observations rho protected Work Obs Results Cover Model Scoped.
   destruct (hm_repair_model_preserves_observations work observations rho
     Work Obs Results Model Scoped) as [sigma [S [Sorted [Equations Same]]]].
-  exists (fun x => Terms.instance (hm_repair_prune protected) (sigma x)).
+  exists (fun x => Terms.subst_logical (hm_repair_prune protected) (sigma x)).
   split.
   - apply scoped_instance_compose; [apply hm_repair_prune_scoped|exact S].
   - split.
@@ -227,8 +227,8 @@ Proof.
         -- unfold equations_model in *. apply Forall_forall.
            intros [a b] InWork.
            apply Forall_forall with (x := (a, b)) in Equations; [|exact InWork].
-           simpl in *. rewrite <- !instance_compose. now rewrite Equations.
-        -- intros t Member. rewrite <- instance_compose, (Same t Member).
+           simpl in *. rewrite <- !subst_logical_compose. now rewrite Equations.
+        -- intros t Member. rewrite <- subst_logical_compose, (Same t Member).
            apply hm_repair_prune_fixed. intros x X. now apply (Cover t x).
 Qed.
 
@@ -241,17 +241,17 @@ Corollary hm_repair_canonical_finite_model :
     hm_type_code (fun _ => False) (snd ab)) work ->
   Forall (hm_type_code (fun _ => False)) observations ->
   Forall (fun t =>
-    hm_type_code (fun _ => False) (Terms.instance rho t)) observations ->
+    hm_type_code (fun _ => False) (Terms.subst_logical rho t)) observations ->
   equations_model rho work -> scoped_instance rho ->
   exists sigma,
     scoped_instance sigma /\
     (forall x, hm_type_code (fun _ => False) (sigma x)) /\
     (forall x y, In y (term_logical_support (sigma x)) ->
       In y (flat_map
-        (fun t => term_logical_support (Terms.instance rho t)) observations)) /\
+        (fun t => term_logical_support (Terms.subst_logical rho t)) observations)) /\
     equations_model sigma work /\
     (forall t, In t observations ->
-      Terms.instance sigma t = Terms.instance rho t).
+      Terms.subst_logical sigma t = Terms.subst_logical rho t).
 Proof.
   intros work observations rho Work Obs Results Model Scoped.
   eapply hm_repair_finite_model; eauto.

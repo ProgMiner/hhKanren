@@ -274,11 +274,11 @@ Lemma rule_search_equality_complete :
 Proof.
   intros B ctx env level a b s rho tr W Model Scoped U Exec.
   pose proof (uniform_equality_observation _ _ _ _ _ _ U) as Eq.
-  simpl in Eq. repeat rewrite instantiate_solution_term in Eq.
+  simpl in Eq. repeat rewrite apply_bound_env_solution_term in Eq.
   destruct W as [SW [CW [EW [AW BW]]]].
-  destruct (instantiate_wf a env (next_id s) level (instantiate env a)
+  destruct (instantiate_wf a env (next_id s) level (apply_bound_env env a)
     AW EW eq_refl) as [A _].
-  destruct (instantiate_wf b env (next_id s) level (instantiate env b)
+  destruct (instantiate_wf b env (next_id s) level (apply_bound_env env b)
     BW EW eq_refl) as [B0 _].
   destruct (equation_has_representing_unifier _ _ _ _ SW A B0
     Model Scoped Eq) as [out [Unify Rep]].
@@ -299,7 +299,7 @@ Lemma rule_backchain_fact_complete :
   forall B (ctx : RF.context) (env : environment B) level p head target s rho tr,
   RS.backchain_wf ctx env level (RF.DAtom p head) target s ->
   store_model rho (store s) -> scoped_instance rho ->
-  instance rho (instantiate env head) = instance rho target ->
+  subst_logical rho (apply_bound_env env head) = subst_logical rho target ->
   RS.executes (RS.RRunning (RS.RBackchain ctx env level
     (RF.DAtom p head) p target s)) tr ->
   exists out, in_stream (RS.RAnswer out) tr /\
@@ -307,7 +307,7 @@ Lemma rule_backchain_fact_complete :
 Proof.
   intros B ctx env level p head target s rho tr W M SC Eq Ex.
   destruct W as [SW [CW [EW [HW TW]]]].
-  destruct (instantiate_wf head env (next_id s) level (instantiate env head)
+  destruct (instantiate_wf head env (next_id s) level (apply_bound_env env head)
     HW EW eq_refl) as [Head _].
   destruct (equation_has_representing_unifier _ _ _ _ SW Head (proj1 TW)
     M SC Eq) as [out [Unify Rep]].
@@ -386,7 +386,7 @@ Lemma rule_query_factor_same_below :
   same_below old rho residual.
 Proof.
   intros old st S rho residual Model Factor x X.
-  transitivity (instance residual (normal_substitution st S x)).
+  transitivity (subst_logical residual (normal_substitution st S x)).
   - symmetry. now apply Factor.
   - symmetry. exact (normal_instance st (LVar x) (normal_substitution st S x)
       residual (normal_substitution_correct st S x) Model).
@@ -440,7 +440,7 @@ Proof.
   cbn zeta. intro U.
   set (theta := normal_substitution st S) in *.
   assert (Agree : RuleReductionSyntacticUniformReduction.scoped_agree old level
-    (fun x => instance residual (theta x)) residual).
+    (fun x => subst_logical residual (theta x)) residual).
   { intros x Id Lev. unfold theta.
     now apply model_absorbs_normal_substitution. }
   rewrite (proj1 RuleReductionSyntacticMatchTransport.solution_goal_compose_both
@@ -463,7 +463,7 @@ Proof.
       * destruct (Backward c In) as [c' [In' R]].
         exists c'. split; [now right|exact R].
   - intro x. unfold solution_environment.
-    rewrite instance_compose.
+    rewrite subst_logical_compose.
     eapply RuleReductionSyntacticUniformReduction.instance_scoped_agree; eauto.
 Qed.
 

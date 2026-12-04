@@ -46,7 +46,7 @@ Proof.
   repeat split; auto using scoped_identity.
   - lia.
   - lia.
-  - intros x _. apply instance_identity.
+  - intros x _. apply subst_logical_identity.
   - eapply (proj1 ranked_bound_mutual); [exact Query|]. lia.
 Qed.
 
@@ -78,7 +78,7 @@ Theorem hm_reachable_indexed_rule_query_witness :
       hm_family_origin_stack names locals /\
       d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ /\
       env b = EVar key /\
-      instance alpha (instantiate env arg) =
+      subst_logical alpha (apply_bound_env env arg) =
         args3 value (hm_names names) result /\
       hm_saved_goal (key :: names) None env alpha k /\
       scoped_instance pi /\ scoped_instance delta /\

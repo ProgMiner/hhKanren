@@ -24,7 +24,7 @@ Import ListNotations.
 Theorem hm_decl_factor_encoded_scheme_instance :
   forall names s result rho,
   (forall x y, names x = names y -> x = y) ->
-  Terms.instance rho (encode_type names (scheme_body s)) =
+  Terms.subst_logical rho (encode_type names (scheme_body s)) =
     encode_type names result ->
   (forall x, In x (scheme_fv s) -> rho (names x) = LVar (names x)) ->
   HMDeclarativeSyntax.instance s result.
@@ -50,7 +50,7 @@ Proof.
       { apply scheme_fv_spec. split; [exact X|].
         intro B. apply existsb_nat_eqb_spec in B. congruence. }
       now rewrite (Fixed x Free). }
-  assert (Code : Terms.instance rho (encode_type names (scheme_body s)) =
+  assert (Code : Terms.subst_logical rho (encode_type names (scheme_body s)) =
     encode_type names (instantiate_type (scheme_bound s) theta (scheme_body s))).
   { now apply encode_type_instance_agree. }
   rewrite Equal in Code.
@@ -65,7 +65,7 @@ Qed.
 Theorem hm_decl_factor_encoded_gen_instance :
   forall names g principal result rho,
   (forall x y, names x = names y -> x = y) ->
-  Terms.instance rho (encode_type names principal) = encode_type names result ->
+  Terms.subst_logical rho (encode_type names principal) = encode_type names result ->
   (forall x, In x (env_fv g) -> rho (names x) = LVar (names x)) ->
   HMDeclarativeSyntax.instance (Gen g principal) result.
 Proof.
@@ -88,7 +88,7 @@ Proof.
       { destruct (in_dec Nat.eq_dec x (env_fv g)); auto.
         exfalso. apply NotGen, gen_vars_spec. auto. }
       rewrite (EnvFixed x InEnv). simpl. now apply Fixed. }
-  assert (Code : Terms.instance rho (encode_type names principal) =
+  assert (Code : Terms.subst_logical rho (encode_type names principal) =
       encode_type names (type_subst theta principal)).
   { now apply hm_decl_type_subst_encoded_agree. }
   rewrite Equal in Code.
@@ -111,7 +111,7 @@ Theorem hm_decl_relative_principal_gen_instance :
     (forall x, In x (env_fv g) -> model (names x) = LVar (names x)) ->
     exists epsilon, scoped_instance epsilon /\
       forall x, fst x < bound ->
-        model x = Terms.instance epsilon (pi x)) ->
+        model x = Terms.subst_logical epsilon (pi x)) ->
   forall model result,
     scoped_instance model -> equations_model model work ->
     (forall x, In x (env_fv g) -> model (names x) = LVar (names x)) ->
@@ -309,7 +309,7 @@ Theorem hm_decl_reindexed_relative_gen :
     (forall x, In x (env_fv g) -> model (names x) = LVar (names x)) ->
     exists epsilon, scoped_instance epsilon /\
       forall x, fst x < bound ->
-        model x = Terms.instance epsilon (pi x)) ->
+        model x = Terms.subst_logical epsilon (pi x)) ->
   exists extended principal,
     (forall x y, extended x = extended y -> x = y) /\
     hm_decl_context_representation extended g keys ctx /\
@@ -391,7 +391,7 @@ Proof.
     (forall x, In x (env_fv g) -> m (names x) = LVar (names x)) ->
     exists epsilon, scoped_instance epsilon /\
       forall x, fst x < bound ->
-        m x = Terms.instance epsilon (pi x)).
+        m x = Terms.subst_logical epsilon (pi x)).
   { intros m S M A. apply Relative; auto.
     intros v V. unfold ports in V. apply in_map_iff in V as [x [<- X]].
     rewrite (Env x X). now apply A. }
@@ -454,7 +454,7 @@ Proof.
     (local ++ marked_solution_context source (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 e (hm_names stack_names) (Terms.instance rho (LVar slot))))).
+      (args3 e (hm_names stack_names) (Terms.subst_logical rho (LVar slot))))).
   { exact Derivation. }
   destruct (hm_observed_canonical_layout_model source h r proof_bound level rho
     stack_names frames local e (LVar slot) start out Scoped Stack Lexical Linear

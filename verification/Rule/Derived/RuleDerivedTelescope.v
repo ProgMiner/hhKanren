@@ -40,15 +40,15 @@ Lemma mid_final_witness_normal_factor :
     (Sout : store_normalizes (store out)) tau,
     lookup_extends (store mid) (store out) ->
     forall x,
-      instance (fun y => instance tau (normal_substitution (store out) Sout y))
+      subst_logical (fun y => subst_logical tau (normal_substitution (store out) Sout y))
         (normal_substitution (store mid) Smid x) =
-      instance tau (normal_substitution (store out) Sout x).
+      subst_logical tau (normal_substitution (store out) Sout x).
 Proof.
   intros mid out Smid Sout tau Ext x.
   symmetry.
   exact (normal_instance (store mid) (LVar x)
     (normal_substitution (store mid) Smid x)
-    (fun y => instance tau (normal_substitution (store out) Sout y))
+    (fun y => subst_logical tau (normal_substitution (store out) Sout y))
     (normal_form_correct (store mid) Smid (LVar x))
     (store_model_restrict _ _ _ Ext
       (answer_normal_model_postcompose out Sout tau))).
@@ -63,14 +63,14 @@ Lemma mid_final_witness_term_factor :
     (Sout : store_normalizes (store out)) tau,
     lookup_extends (store mid) (store out) ->
     forall t,
-      instance
-        (fun y => instance tau (normal_substitution (store out) Sout y))
-        (instance (normal_substitution (store mid) Smid) t) =
-      instance
-        (fun y => instance tau (normal_substitution (store out) Sout y)) t.
+      subst_logical
+        (fun y => subst_logical tau (normal_substitution (store out) Sout y))
+        (subst_logical (normal_substitution (store mid) Smid) t) =
+      subst_logical
+        (fun y => subst_logical tau (normal_substitution (store out) Sout y)) t.
 Proof.
   intros mid out Smid Sout tau Ext t.
-  rewrite instance_compose.
+  rewrite subst_logical_compose.
   induction t as [x|x|b|c|a IHa b IHb]; simpl; try reflexivity.
   - apply mid_final_witness_normal_factor. exact Ext.
   - now rewrite IHa, IHb.
@@ -86,29 +86,29 @@ Lemma mid_final_witness_formulas_factor :
     (Sout : store_normalizes (store out)) tau,
     lookup_extends (store mid) (store out) ->
     solution_goal
-      (fun y => instance tau (normal_substitution (store out) Sout y))
+      (fun y => subst_logical tau (normal_substitution (store out) Sout y))
       (solution_goal (normal_substitution (store mid) Smid) g) =
     solution_goal
-      (fun y => instance tau (normal_substitution (store out) Sout y)) g) /\
+      (fun y => subst_logical tau (normal_substitution (store out) Sout y)) g) /\
   (forall B (d : clause B), forall mid out
     (Smid : store_normalizes (store mid))
     (Sout : store_normalizes (store out)) tau,
     lookup_extends (store mid) (store out) ->
     solution_clause
-      (fun y => instance tau (normal_substitution (store out) Sout y))
+      (fun y => subst_logical tau (normal_substitution (store out) Sout y))
       (solution_clause (normal_substitution (store mid) Smid) d) =
     solution_clause
-      (fun y => instance tau (normal_substitution (store out) Sout y)) d).
+      (fun y => subst_logical tau (normal_substitution (store out) Sout y)) d).
 Proof.
   assert (Term : forall B (t : term B) mid out
     (Smid : store_normalizes (store mid))
     (Sout : store_normalizes (store out)) tau,
     lookup_extends (store mid) (store out) ->
     solution_term
-      (fun y => instance tau (normal_substitution (store out) Sout y))
+      (fun y => subst_logical tau (normal_substitution (store out) Sout y))
       (solution_term (normal_substitution (store mid) Smid) t) =
     solution_term
-      (fun y => instance tau (normal_substitution (store out) Sout y)) t).
+      (fun y => subst_logical tau (normal_substitution (store out) Sout y)) t).
   { intros B t mid out Smid Sout tau Ext.
     rewrite RuleReductionSyntacticBridge.bridge_solution_term_comp.
     induction t as [x|x|b|c|a IHa b IHb]; simpl; try reflexivity.
@@ -143,10 +143,10 @@ Lemma mid_final_witness_environment_factor :
     lookup_extends (store mid) (store out) ->
     forall b,
       solution_environment
-        (fun y => instance tau (normal_substitution (store out) Sout y))
+        (fun y => subst_logical tau (normal_substitution (store out) Sout y))
         (solution_environment (normal_substitution (store mid) Smid) e) b =
       solution_environment
-        (fun y => instance tau (normal_substitution (store out) Sout y)) e b.
+        (fun y => subst_logical tau (normal_substitution (store out) Sout y)) e b.
 Proof.
   intros B e mid out Smid Sout tau Ext b.
   unfold solution_environment.
@@ -166,11 +166,11 @@ Lemma derived_body_mid_final_factor :
     (sigma tau : variable -> runtime_term),
     lookup_extends (store mid) (store out) ->
     solution_clause
-      (fun y => instance tau (normal_substitution (store out) Sout y))
+      (fun y => subst_logical tau (normal_substitution (store out) Sout y))
       (RT.translate_clause
         (RP.norm_clause (store mid) Smid (RD.sigma_subst_clause sigma d))) =
     solution_clause
-      (fun y => instance tau (normal_substitution (store out) Sout y))
+      (fun y => subst_logical tau (normal_substitution (store out) Sout y))
       (solution_clause sigma (RT.translate_clause d)).
 Proof.
   intros B d mid out Smid Sout sigma tau Ext.
@@ -237,18 +237,18 @@ Theorem derive_mid_opened_matching :
       generalization_substitution bound lev quantified
         (quantified_witness_assignment quantified ws) x = w) /\
     RuleMatchingSyntaxFormulas.sigma_subst_goal
-      (fun x => instance
+      (fun x => subst_logical
         (generalization_substitution bound lev quantified
           (quantified_witness_assignment quantified ws)) (theta x))
       (RuleMatchingSyntaxFormulas.sigma_subst_goal
         (Matching.Matching.match_image vs sigma) (RP.close_goal env a')) =
     RuleMatchingSyntaxFormulas.sigma_subst_goal
-      (fun x => instance
+      (fun x => subst_logical
         (generalization_substitution bound lev quantified
           (quantified_witness_assignment quantified ws)) (theta x))
       (RP.close_goal env q) /\
     solution_clause
-      (fun x => instance
+      (fun x => subst_logical
         (generalization_substitution bound lev quantified
           (quantified_witness_assignment quantified ws)) (theta x))
       (RT.translate_clause
@@ -257,7 +257,7 @@ Theorem derive_mid_opened_matching :
             (fun x => match StoreImpl.lookup x sigma with
                       | Some u => u | None => LVar x end) d'))) =
     solution_clause
-      (fun x => instance
+      (fun x => subst_logical
         (generalization_substitution bound lev quantified
           (quantified_witness_assignment quantified ws)) (theta x))
       (solution_clause
@@ -306,20 +306,20 @@ Qed.
 
 (** Открытие и подстановка на расширенном синтаксисе коммутируют, если
     вставляемый до подстановки свидетель [v] заменяется после неё на
-    [instance rho v]. На runtime-образах самой [rho] открытие тождественно;
+    [subst_logical rho v]. На runtime-образах самой [rho] открытие тождественно;
     под телескопом [GRule] обе операции используют одно поднятое отображение. *)
 Lemma rename_open_sigma_subst :
   (forall B (g : RF.goal B), forall (C : Type) (pm : B -> option C) v rho,
-    RuleInstantiation.rename_open_goal pm (instance rho v)
+    RuleInstantiation.rename_open_goal pm (subst_logical rho v)
       (RD.sigma_subst_goal rho g) =
     RD.sigma_subst_goal rho (RuleInstantiation.rename_open_goal pm v g)) /\
   (forall B (d : RF.clause B), forall (C : Type) (pm : B -> option C) v rho,
-    RuleInstantiation.rename_open_clause pm (instance rho v)
+    RuleInstantiation.rename_open_clause pm (subst_logical rho v)
       (RD.sigma_subst_clause rho d) =
     RD.sigma_subst_clause rho (RuleInstantiation.rename_open_clause pm v d)).
 Proof.
   assert (T : forall B (t : term B) (C : Type) (pm : B -> option C) v rho,
-    RuleInstantiation.rename_open_term pm (instance rho v) (solution_term rho t) =
+    RuleInstantiation.rename_open_term pm (subst_logical rho v) (solution_term rho t) =
     solution_term rho (RuleInstantiation.rename_open_term pm v t)).
   { intros B t; induction t as [x|x|b|c|a IHa b IHb];
       intros C pm v rho; simpl; try reflexivity.
@@ -383,7 +383,7 @@ Proof.
     rewrite (H2 sh ms det x w rho H3 H4).
     rewrite <- (proj1 rename_open_sigma_subst _ _ _ _ (Cst 0) rho).
     rewrite <- (proj2 rename_open_sigma_subst _ _ _ _ (Cst 0) rho).
-    simpl instance.
+    simpl subst_logical.
     assert (E1 : forall (A : RF.goal (option (RF.binders n B))),
       RuleInstantiation.rename_open_goal
         (fun b => Some (RD.swapRep n b)) (Cst 0) A =
@@ -769,7 +769,7 @@ Proof.
       uniform_back n0 l0 D0 B0 e0 cl p0 t0 ->
       match cl in clause X return environment X -> Prop with
       | DImplies body pred head => fun e1 =>
-          p0 = pred /\ instantiate e1 head = t0 /\
+          p0 = pred /\ apply_bound_env e1 head = t0 /\
           uniform n0 l0 D0 _ e1 body
       | _ => fun _ => True
       end e0).
@@ -836,7 +836,7 @@ Fixpoint law_binders_environment {B : Type} (n : nat)
 Lemma law_binders_environment_solution :
   forall n B (e : environment B) f rho b,
     solution_environment rho (law_binders_environment n f e) b =
-    law_binders_environment n (fun i => instance rho (f i))
+    law_binders_environment n (fun i => subst_logical rho (f i))
       (solution_environment rho e) b.
 Proof.
   induction n as [|n IH]; intros B e f rho b.
@@ -855,7 +855,7 @@ Lemma law_binders_environment_solution3 :
       (solution_environment theta
         (solution_environment sigma (law_binders_environment n f e))) b =
     law_binders_environment n
-      (fun i => instance parallel (instance theta (instance sigma (f i))))
+      (fun i => subst_logical parallel (subst_logical theta (subst_logical sigma (f i))))
       (solution_environment parallel
         (solution_environment theta (solution_environment sigma e))) b.
 Proof.
@@ -921,8 +921,8 @@ Lemma law_telescope_atom_instantiate :
     (dflt : runtime_term) ts p (h : term B),
     RuleInstantiation.open_telescope_goal dflt ts n (RF.GAtom p t) =
       RF.GAtom p h ->
-    instantiate env h =
-    instantiate (law_binders_environment n (fun i => nth i ts dflt) env) t.
+    apply_bound_env env h =
+    apply_bound_env (law_binders_environment n (fun i => nth i ts dflt) env) t.
 Proof.
   induction n as [|n IH]; intros B t env dflt ts p h Open.
   - simpl in Open.
@@ -939,7 +939,7 @@ Proof.
       (RuleInstantiation.rename_open_term (fun b => b) (hd dflt ts) t)
       env dflt (tl ts) p h Open).
     rewrite IH, RuleReductionSyntacticBridge.bridge_instantiate_open_term.
-    apply instantiate_environment_pointwise. intros [b|]; simpl.
+    apply apply_bound_env_pointwise. intros [b|]; simpl.
     + apply law_binders_environment_pointwise. intros i I.
       destruct ts as [|v ts]; [destruct i|]; reflexivity.
     + destruct ts; reflexivity.
@@ -952,16 +952,16 @@ Qed.
 Lemma law_binders_instantiate_solution :
   forall n B (e : environment B) f rho
     (t : term (RF.binders n B)),
-    instantiate
-      (law_binders_environment n (fun i => instance rho (f i))
+    apply_bound_env
+      (law_binders_environment n (fun i => subst_logical rho (f i))
         (solution_environment rho e))
       (solution_term rho t) =
-    instance rho (instantiate (law_binders_environment n f e) t).
+    subst_logical rho (apply_bound_env (law_binders_environment n f e) t).
 Proof.
   intros n B e f rho t.
-  rewrite <- (instantiate_solution_term
+  rewrite <- (apply_bound_env_solution_term
     (RF.binders n B) (law_binders_environment n f e) rho t).
-  apply instantiate_environment_pointwise.
+  apply apply_bound_env_pointwise.
   intro b. symmetry. apply law_binders_environment_solution.
 Qed.
 
@@ -1056,14 +1056,14 @@ Qed.
     и к вставляемому свидетелю. Повторной подстановки в его образ нет. *)
 Lemma pure_open_solution_commute :
   (forall B (g : goal B), forall C (pm : B -> option C) w rho,
-    pure_open_goal pm (instance rho w) (solution_goal rho g) =
+    pure_open_goal pm (subst_logical rho w) (solution_goal rho g) =
     solution_goal rho (pure_open_goal pm w g)) /\
   (forall B (d : clause B), forall C (pm : B -> option C) w rho,
-    pure_open_clause pm (instance rho w) (solution_clause rho d) =
+    pure_open_clause pm (subst_logical rho w) (solution_clause rho d) =
     solution_clause rho (pure_open_clause pm w d)).
 Proof.
   assert (T : forall B (t : term B) C (pm : B -> option C) w rho,
-    RuleInstantiation.rename_open_term pm (instance rho w)
+    RuleInstantiation.rename_open_term pm (subst_logical rho w)
       (solution_term rho t) =
     solution_term rho (RuleInstantiation.rename_open_term pm w t)).
   { intros B t. induction t as [x|x|b|c|a IHa b IHb];
@@ -1093,7 +1093,7 @@ Qed.
     свидетелей и без равенства функций свидетелей. *)
 Lemma pure_telescope_solution_commute :
   forall n B (d : clause (RF.binders n B)) f rho,
-    pure_telescope_open_clause n (fun i => instance rho (f i))
+    pure_telescope_open_clause n (fun i => subst_logical rho (f i))
       (solution_clause rho d) =
     solution_clause rho (pure_telescope_open_clause n f d).
 Proof.
@@ -1126,17 +1126,17 @@ Lemma pure_telescope_solution_three :
       (solution_clause theta (solution_clause sigma
         (pure_telescope_open_clause n f d))) =
     pure_telescope_open_clause n
-      (fun i => instance parallel (instance theta (instance sigma (f i))))
+      (fun i => subst_logical parallel (subst_logical theta (subst_logical sigma (f i))))
       (solution_clause parallel
         (solution_clause theta (solution_clause sigma d))).
 Proof.
   intros.
   rewrite <- (pure_telescope_solution_commute n B d f sigma).
   rewrite <- (pure_telescope_solution_commute n B
-    (solution_clause sigma d) (fun i => instance sigma (f i)) theta).
+    (solution_clause sigma d) (fun i => subst_logical sigma (f i)) theta).
   rewrite <- (pure_telescope_solution_commute n B
     (solution_clause theta (solution_clause sigma d))
-    (fun i => instance theta (instance sigma (f i))) parallel).
+    (fun i => subst_logical theta (subst_logical sigma (f i))) parallel).
   reflexivity.
 Qed.
 

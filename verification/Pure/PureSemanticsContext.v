@@ -179,7 +179,7 @@ Lemma sequent_valid_fact : forall B C d (e : environment B)
     (f : environment C) p a h,
     In {| closure_binders := C; closure_clause := DAtom p h;
           closure_env := f |} d ->
-    instantiate e a = instantiate f h -> sequent_valid d e (GAtom p a).
+    apply_bound_env e a = apply_bound_env f h -> sequent_valid d e (GAtom p a).
 Proof.
   intros B C d e f p a h InD Eq M w rho V D.
   apply Forall_forall with
@@ -190,7 +190,7 @@ Proof.
     (environment_valuation M rho e) (environment_valuation_agrees M B rho e)).
   rewrite Eq.
   rewrite (eval_runtime_logical_agrees M _ _ (environment_valuation M rho e)
-    (environment_valuation M rho f) (instantiate f h)) by reflexivity.
+    (environment_valuation M rho f) (apply_bound_env f h)) by reflexivity.
   rewrite <- (instantiate_semantics M C h f (environment_valuation M rho f)
     (environment_valuation_agrees M C rho f)).
   exact D.

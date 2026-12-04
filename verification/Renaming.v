@@ -179,9 +179,9 @@ Qed.
     если переименовано и окружение. В индукции случай связанной переменной
     выполняется по определению, а случай пары следует из двух гипотез. *)
 Lemma rename_full_instantiate : forall B (t : term B) e f,
-    instantiate (fun x => rename_full_term f (e x))
+    apply_bound_env (fun x => rename_full_term f (e x))
       (rename_full_term f t) =
-    rename_full_term f (instantiate e t).
+    rename_full_term f (apply_bound_env e t).
 Proof.
   intros B t; induction t; intros; simpl; try reflexivity.
   now rewrite IHt1, IHt2.
@@ -398,8 +398,8 @@ Fixpoint search_eigens_below n (t : runtime_term) : Prop :=
     этом остаются буквально теми же. *)
 Lemma search_instance_precompose : forall t n m q,
     search_eigens_below n t ->
-    instance (fun x => q (search_rename_var n m x)) t =
-      instance q (search_rename_term (search_rename_var n m) t).
+    subst_logical (fun x => q (search_rename_var n m x)) t =
+      subst_logical q (search_rename_term (search_rename_var n m) t).
 Proof.
   induction t as [x|x|x|c|a IH b IH']; intros n m q E; simpl in *;
     try reflexivity; try destruct x.
@@ -425,8 +425,8 @@ Definition search_env_rel {B} (f : variable -> variable)
 (** Инстанцирование коммутирует с переименованием связанных окружений. *)
 Lemma search_instantiate_rel : forall B (t : term B) e e' f,
     search_env_rel f e e' ->
-    instantiate e' (search_rename_term f t) =
-      search_rename_term f (instantiate e t).
+    apply_bound_env e' (search_rename_term f t) =
+      search_rename_term f (apply_bound_env e t).
 Proof.
   intros B t; induction t; intros e e' f E; simpl; try reflexivity.
   - apply E.

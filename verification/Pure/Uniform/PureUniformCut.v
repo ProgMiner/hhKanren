@@ -35,7 +35,7 @@ Definition substitution_wf (n l : nat) (rho : variable -> runtime_term)
     заменяются образами с идентификаторами ниже границы, собственные
     идентификаторы остальных конструкторов не меняются. *)
 Lemma instance_ids_below : forall n l rho (t : runtime_term),
-    ids_below n t -> substitution_wf n l rho -> ids_below n (instance rho t).
+    ids_below n t -> substitution_wf n l rho -> ids_below n (subst_logical rho t).
 Proof.
   intros n l rho t. induction t as [x|x|x|c|a IHa b IHb];
     intros I W; simpl in *.
@@ -50,7 +50,7 @@ Qed.
 (** Подстановка сохраняет ограниченность уровней. *)
 Lemma instance_scoped_bounded : forall n l rho (t : runtime_term),
     scoped_term l t -> substitution_wf n l rho ->
-    scoped_term l (instance rho t).
+    scoped_term l (subst_logical rho t).
 Proof.
   intros n l rho t. induction t as [x|x|x|c|a IHa b IHb];
     intros S W; simpl in *.
@@ -64,7 +64,7 @@ Qed.
 (** Допустимый runtime-терм остаётся допустимым после подстановки. *)
 Lemma instance_proof_term : forall n l rho (t : runtime_term),
     proof_term n l t -> substitution_wf n l rho ->
-    proof_term n l (instance rho t).
+    proof_term n l (subst_logical rho t).
 Proof.
   intros n l rho t [I S] W. split.
   - apply (instance_ids_below n l rho t); assumption.
@@ -167,18 +167,18 @@ Theorem uniform_substitute_mutual :
      forall rho, substitution_wf n l rho ->
        uniform_back n l (solution_context rho d) B
          (solution_environment rho e) (solution_clause rho cl) p
-         (instance rho t)).
+         (subst_logical rho t)).
 Proof.
   apply uniform_renaming_mutind; intros.
   - apply U_true.
   - apply U_eq.
-    rewrite instantiate_solution_term.
-    rewrite instantiate_solution_term.
+    rewrite apply_bound_env_solution_term.
+    rewrite apply_bound_env_solution_term.
     rewrite e0. reflexivity.
   - apply U_and; [eapply H|eapply H0]; eauto.
   - apply U_or_l. eapply H; eauto.
   - apply U_or_r. eapply H; eauto.
-  - eapply U_exists with (t := instance rho t).
+  - eapply U_exists with (t := subst_logical rho t).
     + apply instance_proof_term; assumption.
     + eapply uniform_env_pointwise.
       * eapply H; eauto.
@@ -195,15 +195,15 @@ Proof.
   - apply U_implies. eapply H; eauto.
   - eapply U_atom with (c := solution_closure rho c).
     + apply in_map; assumption.
-    + rewrite instantiate_solution_term. eapply H; eauto.
-  - apply UB_fact. rewrite instantiate_solution_term. rewrite e0.
+    + rewrite apply_bound_env_solution_term. eapply H; eauto.
+  - apply UB_fact. rewrite apply_bound_env_solution_term. rewrite e0.
     reflexivity.
   - apply UB_rule.
-    + rewrite instantiate_solution_term. rewrite e0. reflexivity.
+    + rewrite apply_bound_env_solution_term. rewrite e0. reflexivity.
     + eapply H; eauto.
   - apply UB_and_l. eapply H; eauto.
   - apply UB_and_r. eapply H; eauto.
-  - eapply UB_forall with (witness := instance rho witness).
+  - eapply UB_forall with (witness := subst_logical rho witness).
     + apply instance_proof_term; assumption.
     + eapply uniform_back_env_pointwise.
       * eapply H; eauto.
@@ -226,7 +226,7 @@ Corollary uniform_back_substitute : forall n l d B (e : environment B)
     forall rho, substitution_wf n l rho ->
       uniform_back n l (solution_context rho d) B
         (solution_environment rho e) (solution_clause rho cl) p
-        (instance rho t).
+        (subst_logical rho t).
 Proof. exact (proj2 uniform_substitute_mutual). Qed.
 
 (** Удаление замыкания из середины списка: элемент либо совпадает с удаляемым

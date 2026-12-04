@@ -200,9 +200,9 @@ Lemma hm_complete_bounded_let_rhs :
     forall B (env : environment
       (option (option (option (option (option B)))))) old level,
     environment_wf old level env ->
-    ids_below old (instantiate
+    ids_below old (apply_bound_env
       (extend_environment (LVar (old, level)) env) v5) /\
-    instantiate (extend_environment (LVar (old, level)) env) v0 =
+    apply_bound_env (extend_environment (LVar (old, level)) env) v0 =
       LVar (old, level).
 Proof.
   intros B env old level Env. split.

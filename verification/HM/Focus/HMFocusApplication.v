@@ -47,7 +47,7 @@ Proof.
   - symmetry. exact Head.
   - split; [lia|]. split; [exact Rank|]. split; [exact Witness|]. split.
     + eapply hm_ranked_atom_instantiate_transport; [|exact Left].
-      rewrite instantiate_runtime. reflexivity.
+      rewrite apply_bound_env_runtime. reflexivity.
     + eapply hm_ranked_atom_instantiate_transport; [|exact Right].
-      rewrite instantiate_runtime. reflexivity.
+      rewrite apply_bound_env_runtime. reflexivity.
 Qed.

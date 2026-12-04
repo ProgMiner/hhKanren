@@ -310,15 +310,15 @@ Definition env_of_pmap {B C} (pm : B -> option C) (v : runtime_term)
 Lemma bridge_instantiate_rename_open_term : forall B C
     (pm : B -> option C) (v : runtime_term) (env : environment C)
     (u : term B),
-  instantiate env (rename_open_term pm v u) =
-  instantiate (env_of_pmap pm v env) u.
+  apply_bound_env env (rename_open_term pm v u) =
+  apply_bound_env (env_of_pmap pm v env) u.
 Proof.
   intros B C pm v env u; induction u as [x|x|b|c|a IHa b0 IHb]; simpl.
   - reflexivity.
   - reflexivity.
   - cbv [env_of_pmap]. destruct (pm b) as [c'|].
     + reflexivity.
-    + apply instantiate_lift_runtime.
+    + apply apply_bound_env_lift_runtime.
   - reflexivity.
   - now rewrite IHa, IHb.
 Qed.

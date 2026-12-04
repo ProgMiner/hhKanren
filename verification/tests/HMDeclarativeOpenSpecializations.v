@@ -39,11 +39,11 @@ Theorem hm_open_context_declarative_iff_answer :
     (N : store_normalizes (store s)) rho,
   hm_supplied_frames keys local ->
   hm_open_context_representation rho env local gamma keys ->
-  Terms.instance rho t = hm_open_eigen_encode_type T ->
+  Terms.subst_logical rho t = hm_open_eigen_encode_type T ->
   RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
     (typeof e env t) s ->
   store_model rho (store s) -> scoped_instance rho ->
-  ((exists E, Terms.instance rho e = encode_expr E /\ hm_has_type gamma E T)
+  ((exists E, Terms.subst_logical rho e = encode_expr E /\ hm_has_type gamma E T)
    <->
    forall tr, RuleSearch.executes (RuleSearch.RRunning (RuleSearch.RLeaf
      (local ++ hm_context) closed_environment level (typeof e env t) s)) tr ->
@@ -66,8 +66,8 @@ Corollary hm_open_forall_kripke_iff_all_type_values :
   RuleSearch.leaf_wf hm_context closed_environment level
     (hm_open_forall_query k e hnil t) s ->
   scoped_instance rho ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho (hm_open_forall_type k level s t) =
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho (hm_open_forall_type k level s t) =
     hm_open_eigen_encode_type T ->
   (open_solution_valid (RuleTranslationContext.translate_context hm_context)
      closed_environment
@@ -91,12 +91,12 @@ Theorem hm_open_forall_declarative_iff_answer :
     (N : store_normalizes (store s)) rho,
   hm_supplied_frames keys local ->
   hm_open_context_representation rho env local gamma keys ->
-  Terms.instance rho (hm_open_forall_type k level s t) =
+  Terms.subst_logical rho (hm_open_forall_type k level s t) =
     hm_open_eigen_encode_type T ->
   RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
     (hm_open_forall_query k e env t) s ->
   store_model rho (store s) -> scoped_instance rho ->
-  ((exists E, Terms.instance rho e = encode_expr E /\ hm_has_type gamma E T)
+  ((exists E, Terms.subst_logical rho e = encode_expr E /\ hm_has_type gamma E T)
    <->
    forall tr, RuleSearch.executes (RuleSearch.RRunning (RuleSearch.RLeaf
       (local ++ hm_context) closed_environment level

@@ -32,8 +32,8 @@ Module SC := RuleSearchCompletenessSymbolic.
 Fixpoint hm_cover_goal_reads {B} (g : RF.goal B) :
     environment B -> list runtime_term :=
   match g in RF.goal C return environment C -> list runtime_term with
-  | RF.GAtom _ t => fun e => [instantiate e t]
-  | RF.GEq a b => fun e => [instantiate e a; instantiate e b]
+  | RF.GAtom _ t => fun e => [apply_bound_env e t]
+  | RF.GEq a b => fun e => [apply_bound_env e a; apply_bound_env e b]
   | RF.GTrue | RF.GFalse => fun _ => []
   | RF.GAnd a b | RF.GOr a b => fun e =>
       hm_cover_goal_reads a e ++ hm_cover_goal_reads b e
@@ -50,9 +50,9 @@ Fixpoint hm_cover_goal_reads {B} (g : RF.goal B) :
 with hm_cover_clause_reads {B} (d : RF.clause B) :
     environment B -> list runtime_term :=
   match d in RF.clause C return environment C -> list runtime_term with
-  | RF.DAtom _ t => fun e => [instantiate e t]
+  | RF.DAtom _ t => fun e => [apply_bound_env e t]
   | RF.DImplies g _ t => fun e =>
-      hm_cover_goal_reads g e ++ [instantiate e t]
+      hm_cover_goal_reads g e ++ [apply_bound_env e t]
   | RF.DForall body => fun e =>
       hm_cover_clause_reads body (extend_environment (Cst 0) e)
   | RF.DAnd a b => fun e =>
@@ -70,11 +70,11 @@ Definition hm_cover_context_reads (ctx : RF.context) : list runtime_term :=
 Theorem hm_cover_reads_exact_support :
     (forall B (g : RF.goal B), forall env mu,
       SG.symbolic_goal_support mu env g =
-      flat_map (fun t => term_logical_support (instance mu t))
+      flat_map (fun t => term_logical_support (subst_logical mu t))
         (hm_cover_goal_reads g env)) /\
     (forall B (d : RF.clause B), forall env mu,
       SG.symbolic_clause_support mu env d =
-      flat_map (fun t => term_logical_support (instance mu t))
+      flat_map (fun t => term_logical_support (subst_logical mu t))
         (hm_cover_clause_reads d env)).
 Proof.
   apply RF.formula_mutual_ind; intros;
@@ -114,7 +114,7 @@ Qed.
 Lemma hm_cover_single_read_wf :
     forall B (t : term B) env bound level,
     formula_term_wf bound level t -> environment_wf bound level env ->
-    Forall (proof_term bound level) [instantiate env t].
+    Forall (proof_term bound level) [apply_bound_env env t].
 Proof.
   intros. constructor; [eapply instantiate_wf; eauto|constructor].
 Qed.
@@ -137,9 +137,9 @@ Proof.
     eauto using hm_cover_single_read_wf, hm_cover_reads_extend_wf,
       hm_cover_reads_binders_wf.
   constructor.
-  - exact (instantiate_wf t env bound level (instantiate env t) H H0 eq_refl).
+  - exact (instantiate_wf t env bound level (apply_bound_env env t) H H0 eq_refl).
   - constructor.
-    + exact (instantiate_wf t0 env bound level (instantiate env t0) H1 H0 eq_refl).
+    + exact (instantiate_wf t0 env bound level (apply_bound_env env t0) H1 H0 eq_refl).
     + constructor.
 Qed.
 
@@ -148,7 +148,7 @@ Qed.
 Lemma hm_cover_context_reads_exact :
     forall ctx mu,
     SG.symbolic_context_support mu ctx =
-      flat_map (fun t => term_logical_support (instance mu t))
+      flat_map (fun t => term_logical_support (subst_logical mu t))
         (hm_cover_context_reads ctx).
 Proof.
   induction ctx as [|c ctx IH]; intros mu.
@@ -182,7 +182,7 @@ Theorem hm_cover_context_support_runtime_read :
     In x (SG.symbolic_context_support mu ctx) ->
     exists t, In t (hm_cover_context_reads ctx) /\
       proof_term bound level t /\
-      In x (term_logical_support (instance mu t)).
+      In x (term_logical_support (subst_logical mu t)).
 Proof.
   intros ctx mu bound level x WF Used.
   rewrite hm_cover_context_reads_exact in Used.
@@ -210,12 +210,12 @@ Theorem hm_cover_context_support_free_alias :
         SI.symbolic_factor factor_bound rho pi delta ->
         SI.symbolic_factor factor_bound pi mu gamma ->
         In x (SG.symbolic_context_support mu ctx) ->
-        hm_cover_decode base xs (instance epsilon (gamma x)) =
-          instance delta (gamma x)).
+        hm_cover_decode base xs (subst_logical epsilon (gamma x)) =
+          subst_logical delta (gamma x)).
 Proof.
   intros ctx rho bound level extra WF.
   destruct (term_constants_finite_bound
-    (extra ++ map (instance rho) (hm_cover_context_reads ctx)))
+    (extra ++ map (subst_logical rho) (hm_cover_context_reads ctx)))
     as [base Fresh].
   exists base. split.
   - intros t c InExtra InTerm. apply (Fresh t c); [|exact InTerm].
@@ -229,7 +229,7 @@ Proof.
         (model := model) (rho := rho) (pi := pi) (mu := mu);
       [exact Bound|exact (proj1 RawWF)|exact Same|exact FactorModel|
         exact FactorRho|exact FactorGamma| |exact Occurs].
-    intros c InTerm. left. apply (Fresh (instance rho t) c); [|exact InTerm].
+    intros c InTerm. left. apply (Fresh (subst_logical rho t) c); [|exact InTerm].
     apply in_or_app. right. apply in_map. exact Read.
 Qed.
 
@@ -245,12 +245,12 @@ Theorem hm_cover_let_nonquantified_free_alias :
         Some (vs, a', d', matching) ->
     guided_fresh_frame old 1 level mu ->
     SI.symbolic_factor old mu alpha mu ->
-    ids_below old (instantiate env v3) ->
-    instance alpha (instantiate env v3) = hm_names saved ->
-    instance mu (instantiate env v5) = ground ->
+    ids_below old (apply_bound_env env v3) ->
+    subst_logical alpha (apply_bound_env env v3) = hm_names saved ->
+    subst_logical mu (apply_bound_env env v5) = ground ->
     hm_ground_expression ground ->
     env (Some None) = EVar eigen ->
-    instantiate env v0 = LVar slot ->
+    apply_bound_env env v0 = LVar slot ->
     RF.context_wf (fst slot) level ctx ->
     exists base,
       (forall t c, In t extra -> In c (term_constants t) -> c < base) /\
@@ -264,8 +264,8 @@ Theorem hm_cover_let_nonquantified_free_alias :
         ~ In x (hm_cover_quantified mu
           (fun y => StoreImpl.lookup y matching) env (@hm_cover_let_query B)
           a' d' vs ctx) ->
-        hm_cover_decode base xs (instance epsilon (gamma x)) =
-          instance delta (gamma x)).
+        hm_cover_decode base xs (subst_logical epsilon (gamma x)) =
+          subst_logical delta (gamma x)).
 Proof.
   intros B env old level alpha vs a' d' matching mu ground saved eigen slot ctx
     rho extra Prepare Fresh Factor Bound Names Expr Ground Key Output WF.

@@ -54,7 +54,7 @@ Require Export Rule.Reduction.Symbolic.RuleReductionSymbolicMGU.
     Порядок и кратность сохраняются; eigen-имена не заменяются. *)
 Lemma symbolic_instance_support_flat_map :
   forall t sigma,
-    term_logical_support (instance sigma t) =
+    term_logical_support (subst_logical sigma t) =
     flat_map (fun x => term_logical_support (sigma x))
       (term_logical_support t).
 Proof.
@@ -71,7 +71,7 @@ Qed.
     никакой общей границей. *)
 Lemma symbolic_term_support_compose :
   forall B (t : term B) (env : environment B) alpha residual,
-    SG.symbolic_term_support (fun x => instance residual (alpha x)) env t =
+    SG.symbolic_term_support (fun x => subst_logical residual (alpha x)) env t =
     flat_map (fun x => term_logical_support (residual x))
       (SG.symbolic_term_support alpha env t).
 Proof.
@@ -79,7 +79,7 @@ Proof.
     intros env alpha residual; simpl.
   - apply symbolic_instance_support_flat_map.
   - reflexivity.
-  - rewrite <- instance_compose. apply symbolic_instance_support_flat_map.
+  - rewrite <- subst_logical_compose. apply symbolic_instance_support_flat_map.
   - reflexivity.
   - rewrite IHa, IHb, flat_map_app. reflexivity.
 Qed.
@@ -94,11 +94,11 @@ Qed.
     квантифицированных производных. *)
 Theorem symbolic_formula_support_compose :
   (forall B (g : RF.goal B) (env : environment B) alpha residual,
-    SG.symbolic_goal_support (fun x => instance residual (alpha x)) env g =
+    SG.symbolic_goal_support (fun x => subst_logical residual (alpha x)) env g =
     flat_map (fun x => term_logical_support (residual x))
       (SG.symbolic_goal_support alpha env g)) /\
   (forall B (d : RF.clause B) (env : environment B) alpha residual,
-    SG.symbolic_clause_support (fun x => instance residual (alpha x)) env d =
+    SG.symbolic_clause_support (fun x => subst_logical residual (alpha x)) env d =
     flat_map (fun x => term_logical_support (residual x))
       (SG.symbolic_clause_support alpha env d)).
 Proof.
@@ -115,7 +115,7 @@ Qed.
     замыкания; порядок замыканий и повторные имена не теряются. *)
 Theorem symbolic_context_support_compose :
   forall ctx alpha residual,
-    SG.symbolic_context_support (fun x => instance residual (alpha x)) ctx =
+    SG.symbolic_context_support (fun x => subst_logical residual (alpha x)) ctx =
     flat_map (fun x => term_logical_support (residual x))
       (SG.symbolic_context_support alpha ctx).
 Proof.
@@ -129,7 +129,7 @@ Qed.
 Lemma symbolic_term_support_instantiated :
   forall B (t : term B) env alpha,
     SG.symbolic_term_support alpha env t =
-    term_logical_support (instance alpha (instantiate env t)).
+    term_logical_support (subst_logical alpha (apply_bound_env env t)).
 Proof.
   intros B t. induction t as [x|x|x|c|a IHa b IHb];
     intros env alpha; simpl; try reflexivity.
@@ -148,8 +148,8 @@ Lemma symbolic_term_support_same_below :
 Proof.
   intros B t env old level alpha gamma T E Same.
   rewrite !symbolic_term_support_instantiated.
-  f_equal. apply instance_same_below with (n := old); [|exact Same].
-  exact (proj1 (instantiate_wf t env old level (instantiate env t) T E eq_refl)).
+  f_equal. apply subst_logical_same_below with (n := old); [|exact Same].
+  exact (proj1 (instantiate_wf t env old level (apply_bound_env env t) T E eq_refl)).
 Qed.
 
 (** Добавление фиктивного связанного имени константой не меняет границы и
@@ -233,10 +233,10 @@ Lemma symbolic_goal_support_bounded_factor :
         (SG.symbolic_goal_support actual env g).
 Proof.
   intros B g env old level symbolic actual residual W E Factor.
-  assert (Same : same_below old symbolic (fun x => instance residual (actual x))).
+  assert (Same : same_below old symbolic (fun x => subst_logical residual (actual x))).
   { intros x X. symmetry. now apply Factor. }
   rewrite (proj1 symbolic_formula_support_same_below B g env old level
-    symbolic (fun x => instance residual (actual x)) W E Same).
+    symbolic (fun x => subst_logical residual (actual x)) W E Same).
   apply (proj1 symbolic_formula_support_compose).
 Qed.
 
@@ -251,10 +251,10 @@ Lemma symbolic_clause_support_bounded_factor :
         (SG.symbolic_clause_support actual env d).
 Proof.
   intros B d env old level symbolic actual residual W E Factor.
-  assert (Same : same_below old symbolic (fun x => instance residual (actual x))).
+  assert (Same : same_below old symbolic (fun x => subst_logical residual (actual x))).
   { intros x X. symmetry. now apply Factor. }
   rewrite (proj2 symbolic_formula_support_same_below B d env old level
-    symbolic (fun x => instance residual (actual x)) W E Same).
+    symbolic (fun x => subst_logical residual (actual x)) W E Same).
   apply (proj2 symbolic_formula_support_compose).
 Qed.
 
@@ -269,9 +269,9 @@ Lemma symbolic_context_support_bounded_factor :
         (SG.symbolic_context_support actual ctx).
 Proof.
   intros ctx old level symbolic actual residual W Factor.
-  assert (Same : same_below old symbolic (fun x => instance residual (actual x))).
+  assert (Same : same_below old symbolic (fun x => subst_logical residual (actual x))).
   { intros x X. symmetry. now apply Factor. }
   rewrite (symbolic_context_support_same_below ctx old level symbolic
-    (fun x => instance residual (actual x)) W Same).
+    (fun x => subst_logical residual (actual x)) W Same).
   apply symbolic_context_support_compose.
 Qed.

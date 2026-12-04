@@ -219,7 +219,7 @@ Lemma hm_layout_mono_back_type :
     hm_constraint_mono_closure rho key typ c ->
     ranked_uniform_back h r n level ctx (marked_binders c) (marked_env c)
       (marked_body c) hm_binding (Con (EVar key) actual) ->
-    actual = instance rho typ.
+    actual = subst_logical rho typ.
 Proof.
   intros h r n level ctx c key rho typ actual (head & Body & Head) Back.
   rewrite Body in Back.
@@ -237,7 +237,7 @@ Theorem hm_layout_mono_actual_model :
     scoped_instance rho -> hm_constraint_mono_closure rho key typ c ->
     nth_error stack i = Some (hm_cmono typ) ->
     ranked_uniform_back h r n level ctx (marked_binders c) (marked_env c)
-      (marked_body c) hm_binding (Con (EVar key) (instance rho target)) ->
+      (marked_body c) hm_binding (Con (EVar key) (subst_logical rho target)) ->
     exists out,
       hm_layout_expr stack (hvar (hm_index i)) target start level out /\
       hm_layout_work out = [(target, typ)] /\
@@ -247,7 +247,7 @@ Proof.
   intros h r n level ctx c key rho typ target stack i start
     Scoped Mono At Back.
   pose proof (hm_layout_mono_back_type h r n level ctx c key rho typ
-    (instance rho target) Mono Back) as Eq.
+    (subst_logical rho target) Mono Back) as Eq.
   exists {| hm_layout_stop := start; hm_layout_slots := [];
             hm_layout_work := [(target, typ)] |}.
   split; [now apply hm_layout_mono|].
@@ -275,7 +275,7 @@ Theorem hm_layout_scheme_all_clean_backchains :
         ranked_uniform_back h r n level ctx (marked_binders c)
           (solution_environment rho (marked_env c))
           (marked_solution_clause rho (marked_body c)) hm_binding
-          (Con (EVar key) (instance rho target)) ->
+          (Con (EVar key) (subst_logical rho target)) ->
         exists assignments,
           map fst assignments = slots /\
           Forall (fun xt => scoped_term (snd (fst xt)) (snd xt)) assignments /\
@@ -292,12 +292,12 @@ Proof.
   split; [reflexivity|]. split; [reflexivity|].
   intros h r n ctx rho Scoped Back.
   destruct (hm_linear_layout_ranked_model h r n level ctx (marked_binders c)
-    (marked_env c) (marked_body c) key rho (instance rho target)
+    (marked_env c) (marked_body c) key rho (subst_logical rho target)
     old_bound start stop slots symbolic Shape Scoped Old Bound Layout Back)
     as (assignments & Slots & Table & Model & Same & Value & Preserved).
   exists assignments. split; [exact Slots|]. split; [exact Table|].
   split; [exact Model|]. split; [exact Same|].
   unfold equations_model. simpl. constructor; [|constructor]. simpl.
-  rewrite (instance_same_below old_bound (hm_constraint_extend assignments rho)
+  rewrite (subst_logical_same_below old_bound (hm_constraint_extend assignments rho)
     rho target Below Same). now symmetry.
 Qed.

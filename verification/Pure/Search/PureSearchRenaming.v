@@ -273,9 +273,9 @@ Lemma search_atom_successor : forall n m B d d' (e e' : environment B)
     level p (t : term B) s s',
     search_context_rel (search_rename_var n m) d d' ->
     search_env_rel (search_rename_var n m) e e' -> search_state_rel n m s s' ->
-    search_tree_rel n m (Select d d level p (instantiate e t) s)
+    search_tree_rel n m (Select d d level p (apply_bound_env e t) s)
       (Select d' d' level p
-        (instantiate e' (search_rename_term (search_rename_var n m) t)) s').
+        (apply_bound_env e' (search_rename_term (search_rename_var n m) t)) s').
 Proof.
   intros n m B d d' e e' level p t s s' D E S.
   rewrite (search_instantiate_rel B t e e' _ E). constructor; assumption.
@@ -399,7 +399,7 @@ Proof.
         as [BI BS].
       pose proof (instantiate_wf t e (next_id s) level _ TW EW eq_refl)
         as [TI TS].
-      destruct (search_unify_pair_rename n m (instantiate e b) (instantiate e t)
+      destruct (search_unify_pair_rename n m (apply_bound_env e b) (apply_bound_env e t)
         s s' r NM H1 BI TI U) as [r' [U' RR]].
       rewrite <- (search_instantiate_rel a b e e' _ H0),
         <- (search_instantiate_rel a t e e' _ H0) in U'.
@@ -438,7 +438,7 @@ Proof.
         destruct W as [[SW [DW [EW [HW [TI TS]]]]] Bound].
         pose proof (instantiate_wf head e (next_id s) level _ HW EW eq_refl)
           as [HI HS].
-        destruct (search_unify_pair_rename n m (instantiate e head) t
+        destruct (search_unify_pair_rename n m (apply_bound_env e head) t
           s s' r NM H1 HI TI U) as [r' [U' RR]].
         rewrite <- (search_instantiate_rel T head e e' _ H0) in U'.
         destruct r as [out|], r' as [out'|]; simpl in Eq, RR;
@@ -456,7 +456,7 @@ Proof.
         destruct W as [[SW [DW [EW [[Body HW] [TI TS]]]]] Bound].
         pose proof (instantiate_wf head e (next_id s) level _ HW EW eq_refl)
           as [HI HS].
-        destruct (search_unify_pair_rename n m (instantiate e head) t
+        destruct (search_unify_pair_rename n m (apply_bound_env e head) t
           s s' r NM H1 HI TI U) as [r' [U' RR]].
         rewrite <- (search_instantiate_rel T head e e' _ H0) in U'.
         destruct r as [out|], r' as [out'|]; simpl in Eq, RR;

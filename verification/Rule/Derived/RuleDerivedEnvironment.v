@@ -41,8 +41,8 @@ with full_env_clause {B C : Type} (f : B -> term C) (d : clause B) : clause C :=
     терма составленным окружением; равенство типа имён не требуется. *)
 Lemma full_env_instantiate_term : forall B C (f : B -> term C)
     (e : environment C) (t : term B),
-  instantiate e (RP.subst_binders_term f t) =
-  instantiate (fun b => instantiate e (f b)) t.
+  apply_bound_env e (RP.subst_binders_term f t) =
+  apply_bound_env (fun b => apply_bound_env e (f b)) t.
 Proof.
   intros B C f e t; induction t; simpl; try reflexivity.
   now rewrite IHt1, IHt2.
@@ -194,8 +194,8 @@ Qed.
     окружения, в том числе если остальные имена раскрываются разными термами. *)
 Lemma full_env_lift_instantiate : forall B C (f : B -> term C)
     (e : environment C) w b,
-  instantiate (extend_environment w e) (RP.lift_term_env f b) =
-  extend_environment w (fun x => instantiate e (f x)) b.
+  apply_bound_env (extend_environment w e) (RP.lift_term_env f b) =
+  extend_environment w (fun x => apply_bound_env e (f x)) b.
 Proof.
   intros B C f e w [b|]; simpl; [|reflexivity].
   induction (f b); simpl; try reflexivity.
@@ -234,17 +234,6 @@ Proof.
   apply formula_mutual_ind; intros; simpl; try reflexivity;
     try solve [f_equal; eauto using full_env_term_pointwise].
   all: f_equal; apply H; intros [b|]; simpl; [now rewrite H0|reflexivity].
-Qed.
-
-(** Подстановка связанных имён не меняет уже закрытый runtime-терм. *)
-Lemma full_env_lift_runtime : forall B (f : Empty_set -> term B)
-    (t : runtime_term),
-  RP.subst_binders_term f t = lift_runtime t.
-Proof.
-  intros B f t; induction t as [x|x|b|c|a IHa d IHd]; simpl;
-    try reflexivity.
-  - destruct b.
-  - now rewrite IHa, IHd.
 Qed.
 
 (** Любая подстановка связанных имён сохраняет вложенный runtime-терм. *)

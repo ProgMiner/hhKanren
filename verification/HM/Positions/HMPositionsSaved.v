@@ -24,11 +24,11 @@ Definition hm_saved_target (names : list variable)
     (alpha : variable -> runtime_term) (p : nat) (target : runtime_term) : Prop :=
   (p = hm_typeof ->
     exists value typ,
-      instance alpha target = args3 value (hm_names names) typ) /\
+      subst_logical alpha target = args3 value (hm_names names) typ) /\
   (p = hm_lookup ->
     exists prefix suffix index name,
       names = prefix ++ suffix /\
-      instance alpha target = args3 index (hm_names suffix) name).
+      subst_logical alpha target = args3 index (hm_names suffix) name).
 
 (** Ожидающее eigen-имя вводится [forall], но добавляется к активной
     среде только при последующей локальной импликации или продолжении
@@ -38,7 +38,7 @@ Fixpoint hm_saved_goal {B} (names : list variable) (pending : option variable)
     (g : RF.goal B) : Prop :=
   (match g in RF.goal C return environment C -> Prop with
   | RF.GAtom p target => fun e =>
-      hm_saved_target names alpha p (instantiate e target)
+      hm_saved_target names alpha p (apply_bound_env e target)
   | RF.GAnd a b | RF.GOr a b => fun e =>
       hm_saved_goal names pending e alpha a /\
       hm_saved_goal names pending e alpha b

@@ -204,6 +204,55 @@ Notation norm_clause s S :=
   (RuleInstantiation.sigma_subst_clause (normal_substitution s S))
   (only parsing).
 
+(** Нормальная форма логического листа сохраняет границу идентификаторов
+    и уровень благодаря ограниченности и охваченности хранилища. *)
+Local Lemma norm_logical_leaf_wf : forall s S n l x,
+  store_below n s -> scoped_store s ->
+  PureFormulas.formula_term_wf n l (@LVar Empty_set x) ->
+  Terms.proof_term n l (normal_substitution s S x).
+Proof.
+  intros s S n l x SB SS [Id Level].
+  pose proof (normal_substitution_correct s S x) as Normal.
+  split.
+  - apply (normal_ids_below _ _ _ _ Normal SB).
+    intros i [<-|[]]. exact Id.
+  - exact (normal_preserves_scope _ _ _ Normal SS l Level).
+Qed.
+
+(** Сохранение корректности при нормализации терма следует из
+    корректности образов логических листьев при подстановке. *)
+Lemma norm_term_wf : forall s S n l B (t : term B),
+  store_below n s -> scoped_store s ->
+  PureFormulas.formula_term_wf n l t ->
+  PureFormulas.formula_term_wf n l (norm_term s S t).
+Proof.
+  intros s S n l B t SB SS W.
+  apply TermBinders.solution_term_wf.
+  - intros x X. exact (norm_logical_leaf_wf s S n l x SB SS X).
+  - exact W.
+Qed.
+
+(** Формульная нормализация наследует сохранение корректности
+    у [RuleInstantiation.sigma_subst_wf] с той же гарантией на листьях. *)
+Theorem norm_wf :
+  (forall B (g : RF.goal B), forall s S n l,
+    store_below n s -> scoped_store s ->
+    RF.goal_wf n l g -> RF.goal_wf n l (norm_goal s S g)) /\
+  (forall B (d : RF.clause B), forall s S n l,
+    store_below n s -> scoped_store s ->
+    RF.clause_wf n l d -> RF.clause_wf n l (norm_clause s S d)).
+Proof.
+  split.
+  - intros B g s S n l SB SS W.
+    apply (proj1 RI.sigma_subst_wf).
+    + intros x X. exact (norm_logical_leaf_wf s S n l x SB SS X).
+    + exact W.
+  - intros B d s S n l SB SS W.
+    apply (proj2 RI.sigma_subst_wf).
+    + intros x X. exact (norm_logical_leaf_wf s S n l x SB SS X).
+    + exact W.
+Qed.
+
 Section Norm.
   Context (s : StoreImpl.t) (S : store_normalizes s).
 
@@ -213,11 +262,11 @@ Section Norm.
       имени совпадает по определению инстанцирования. *)
   Lemma norm_term_instance : forall B (env : environment B) rho t,
     store_model rho s ->
-    instance rho (instantiate env (norm_term s S t)) =
-    instance rho (instantiate env t).
+    subst_logical rho (apply_bound_env env (norm_term s S t)) =
+    subst_logical rho (apply_bound_env env t).
   Proof.
     intros B env rho t M; induction t as [x|x|b|c|a IHa b IHb]; simpl.
-    - rewrite instantiate_lift_runtime. symmetry.
+    - rewrite apply_bound_env_lift_runtime. symmetry.
       exact (normal_instance _ _ _ _ (normal_form_correct s S (LVar x)) M).
     - reflexivity.
     - reflexivity.
@@ -229,7 +278,7 @@ Section Norm.
       содержит связанных листьев, а пустого разбора имён [Empty_set]
       достаточно на каждом листе. *)
   Lemma instantiate_closed_env : forall u : runtime_term,
-    instantiate closed_environment u = u.
+    apply_bound_env closed_environment u = u.
   Proof.
     intros u; induction u as [x|x|x|c|a IHa b IHb]; simpl;
       try reflexivity.
@@ -241,12 +290,12 @@ Section Norm.
       нормализация не меняет применения подстановки в модели хранилища. *)
   Lemma norm_term_instance_closed : forall rho t,
     store_model rho s ->
-    instance rho (norm_term s S (t : runtime_term)) = instance rho t.
+    subst_logical rho (norm_term s S (t : runtime_term)) = subst_logical rho t.
   Proof.
     intros rho t M.
     rewrite <- (instantiate_closed_env (norm_term s S t)).
     rewrite (norm_term_instance Empty_set closed_environment rho t M).
-    exact (f_equal (instance rho) (instantiate_closed_env t)).
+    exact (f_equal (subst_logical rho) (instantiate_closed_env t)).
   Qed.
 
 End Norm.
@@ -281,24 +330,12 @@ Definition match_closed_goals {B} (s : StoreImpl.t)
     (norm_goal s S (close_goal env pattern))
     (norm_goal s S (close_goal env target)) StoreImpl.empty.
 
-(** ** Используемые свойства сопоставления термов
+(** ** Представление бескванторного фрагмента
 
-    Свойства функции [Matching.match_term] здесь не дублируются: слой
-    [Matching] поставляет синтаксическую звуковость
-    [MatchingSoundness.match_term_sound] ([instance (match_image bindable out)
-    a = b]), модельную звуковость [match_term_model_sound], сохранение
-    хранилища [match_term_extends] и ограничение домена
-    [match_term_domain]; ниже они используются при обходе дерева. *)
-
-(** ** Дерево поддерживаемого фрагмента
-
-    Элаборация сопоставлений с листьями-термами на конкретном типе имён
-    [Empty_set] ветвится по параметру шаблонного типа [term], поэтому
-    исполняемые обходы работают на дереве фрагмента: [goal_tree B]
-    параметризован типом имён, листья несут термы того же типа, и
-    сопоставление на [goal_tree Empty_set] — обычное сопоставление по
-    индуктиву с параметром. Перевод формулы в дерево частичен: кванторы,
-    импликации и вложенные [GRule] отклоняются. *)
+    [goal_tree B] хранит листья-термы над именами типа [B]. Это
+    представление используется при формулировке свойств поддержки имён
+    и корректности листьев. Перевод формулы в дерево частичен, но это
+    не ограничивает формульное сопоставление [match_closed_goals]. *)
 Inductive goal_tree (B : Type) : Type :=
 | GTAtom : nat -> term B -> goal_tree B
 | GTEq : term B -> term B -> goal_tree B
@@ -344,9 +381,9 @@ Fixpoint inst_tree {B} (env : environment B) (g : RF.goal B)
     : option (goal_tree Empty_set) :=
   (match g in RF.goal B0
    return environment B0 -> option (goal_tree Empty_set) with
-  | RF.GAtom p t => fun e => Some (GTAtom p (instantiate e t))
+  | RF.GAtom p t => fun e => Some (GTAtom p (apply_bound_env e t))
   | RF.GEq a b => fun e =>
-      Some (GTEq (instantiate e a) (instantiate e b))
+      Some (GTEq (apply_bound_env e a) (apply_bound_env e b))
   | RF.GTrue => fun _ => Some GTTrue
   | RF.GFalse => fun _ => Some GTFalse
   | RF.GAnd a b => fun e =>
@@ -383,7 +420,7 @@ Fixpoint rf_binders {B} (g : RF.goal B) : list B :=
     индукцией по терму. *)
 Lemma instantiate_binder_free : forall B (env env' : environment B)
     (t : term B),
-  term_binder_support t = [] -> instantiate env t = instantiate env' t.
+  term_binder_support t = [] -> apply_bound_env env t = apply_bound_env env' t.
 Proof.
   intros B env env' t; induction t as [x|x|b|c|a IHa b' IHb];
     simpl; intros E; try reflexivity.
@@ -437,62 +474,6 @@ Proof.
     injection Ib' as <-. reflexivity.
 Qed.
 
-(** ** Обход дерева сопоставлением
-
-    Исполняемый обход фазы сопоставления (шаг 1 первичного описания):
-    деревья
-    читаются конструктор в конструктор, листья-пары термов передаются в
-    [Matching.match_term], а его результат — накопленное хранилище связей —
-    последовательно подаётся дальше слева направо. Выделенными являются
-    ровно переменные из [bindable]; отказ любого шага обрывает обход.
-    Совпадающие константы [GTTrue] и [GTFalse] не изменяют хранилище. *)
-Fixpoint match_tree (bindable : list variable)
-    (x y : goal_tree Empty_set) (s : StoreImpl.t) : option StoreImpl.t :=
-  match x, y with
-  | GTAtom p t, GTAtom p' t' =>
-      if Nat.eq_dec p p' then M.match_term bindable t t' s else None
-  | GTEq a1 a2, GTEq b1 b2 =>
-      match M.match_term bindable a1 b1 s with
-      | Some s' => M.match_term bindable a2 b2 s'
-      | None => None
-      end
-  | GTTrue, GTTrue => Some s
-  | GTFalse, GTFalse => Some s
-  | GTAnd x1 x2, GTAnd y1 y2 =>
-      match match_tree bindable x1 y1 s with
-      | Some s' => match_tree bindable x2 y2 s'
-      | None => None
-      end
-  | GTOr x1 x2, GTOr y1 y2 =>
-      match match_tree bindable x1 y1 s with
-      | Some s' => match_tree bindable x2 y2 s'
-      | None => None
-      end
-  | _, _ => None
-  end.
-
-(** ** Семантическое условие листьев
-
-    [tree_pairs_hold rho x y] — условие, выражающее успешное сопоставление
-    деревьев через образы термов: совпадение предикатов атомов и равенство
-    образов листьев рекурсивно по конструкторам; несовпадение конструкторов
-    делает условие ложным. *)
-Fixpoint tree_pairs_hold (rho : variable -> runtime_term)
-    (x y : goal_tree Empty_set) : Prop :=
-  match x, y with
-  | GTAtom p t, GTAtom p' t' =>
-      p = p' /\ instance rho t = instance rho t'
-  | GTEq a1 a2, GTEq b1 b2 =>
-      instance rho a1 = instance rho b1 /\ instance rho a2 = instance rho b2
-  | GTTrue, GTTrue => True
-  | GTFalse, GTFalse => True
-  | GTAnd x1 x2, GTAnd y1 y2 =>
-      tree_pairs_hold rho x1 y1 /\ tree_pairs_hold rho x2 y2
-  | GTOr x1 x2, GTOr y1 y2 =>
-      tree_pairs_hold rho x1 y1 /\ tree_pairs_hold rho x2 y2
-  | _, _ => False
-  end.
-
 (** Замена листьев дерева термов функцией: используется для нормализации
     вычисленной [normal_form] по текущему хранилищу. *)
 Notation tree_map_term :=
@@ -500,65 +481,6 @@ Notation tree_map_term :=
     @goal_tree_fold Empty_set (goal_tree Empty_set)
       (fun p t => GTAtom p (f t)) (fun a b => GTEq (f a) (f b))
       GTTrue GTFalse GTAnd GTOr) (only parsing).
-
-(** Нормализация листьев не меняет выполнимости условия листьев: образы
-    термов сохраняются в любой модели хранилища по [norm_term_instance].
-    Индукция по дереву-посылке с разбором дерева-запроса. *)
-Lemma tree_pairs_hold_map_norm : forall s (S : store_normalizes s) rho x y,
-  store_model rho s ->
-  (tree_pairs_hold rho (tree_map_term (norm_term s S) x)
-     (tree_map_term (norm_term s S) y) <->
-   tree_pairs_hold rho x y).
-Proof.
-  intros s S rho x; induction x as
-    [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
-    intros y M; destruct y as [p' t'|b1 b2| | |y1 y2|y1 y2];
-      simpl; try tauto.
-  - rewrite (norm_term_instance_closed s S rho t M),
-      (norm_term_instance_closed s S rho t' M). tauto.
-  - rewrite (norm_term_instance_closed s S rho a1 M),
-      (norm_term_instance_closed s S rho b1 M),
-      (norm_term_instance_closed s S rho a2 M),
-      (norm_term_instance_closed s S rho b2 M). tauto.
-  - rewrite (IH1 y1 M), (IH2 y2 M). tauto.
-  - rewrite (IH1 y1 M), (IH2 y2 M). tauto.
-Qed.
-
-(** Успешный обход дерева расширяет хранилище: всякая прежняя видимая
-    запись сохраняется. Листы — [match_term_extends] слоя [Matching],
-    промежуточные хранилища связываются [lookup_extends_trans]. *)
-Lemma match_tree_extends : forall bindable x y s s',
-  match_tree bindable x y s = Some s' -> lookup_extends s s'.
-Proof.
-  intros bindable x; induction x as
-    [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
-    intros y s s' H;
-    destruct y as [p' t'|b1 b2| | |y1 y2|y1 y2]; simpl in H;
-    try discriminate;
-    try solve [destruct (Nat.eq_dec p p') as [E|E]; try discriminate;
-      exact (M.match_term_extends bindable t t' s s' H)];
-    try solve [destruct (M.match_term bindable a1 b1 s) as [mid|] eqn:E1;
-      try discriminate;
-      exact (lookup_extends_trans s mid s'
-        (M.match_term_extends bindable a1 b1 s mid E1)
-        (M.match_term_extends bindable a2 b2 mid s' H))];
-    try solve [injection H as <-; unfold lookup_extends; auto];
-    try solve [destruct (match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-      try discriminate;
-      exact (lookup_extends_trans s mid s' (IH1 y1 s mid E1)
-        (IH2 y2 mid s' H))].
-Qed.
-
-(** Успешный обход сохраняет модели исходного хранилища: модель результата
-    ограничивается на исходное хранилище через расширение. *)
-Lemma match_tree_store_restrict : forall bindable x y s s',
-  match_tree bindable x y s = Some s' ->
-  forall rho, store_model rho s' -> store_model rho s.
-Proof.
-  intros bindable x y s s' H rho M.
-  exact (store_model_restrict rho s s'
-    (match_tree_extends bindable x y s s' H) M).
-Qed.
 
 (** Вхождения логических переменных в дерево: листья-термы и рекурсия
     по конъюнкциям и дизъюнкциям. *)
@@ -568,87 +490,8 @@ Notation tree_occurs :=
       (fun _ t => occurs v t) (fun a b => occurs v a \/ occurs v b)
       False False or or) (only parsing).
 
-(** Всякая выделенная переменная, встречающаяся в образце дерева, связана
-    в результате: лист — [match_term_occurs_bound] слоя [Matching],
-    составные случаи — индукция с протаскиванием хранилища. *)
-Lemma match_tree_occurs_bound : forall bindable x y s s',
-  match_tree bindable x y s = Some s' ->
-  forall v, In v bindable -> tree_occurs v x ->
-  exists t, StoreImpl.lookup v s' = Some t.
-Proof.
-  intros bindable x; induction x as
-    [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
-    intros y s s' H v X O;
-    destruct y as [p' t'|b1 b2| | |y1 y2|y1 y2]; simpl in H;
-    try discriminate; try solve [simpl in O; contradiction].
-  - destruct (Nat.eq_dec p p') as [E|E]; try discriminate.
-    exact (M.match_term_occurs_bound bindable t t' s s' H v X O).
-  - destruct (M.match_term bindable a1 b1 s) as [mid|] eqn:E1;
-      try discriminate.
-    destruct O as [O|O].
-    + destruct (M.match_term_occurs_bound bindable a1 b1 s mid E1 v X O)
-        as [u Lu].
-      exact (ex_intro _ u
-        (M.match_term_extends bindable a2 b2 mid s' H v u Lu)).
-    + exact (M.match_term_occurs_bound bindable a2 b2 mid s' H v X O).
-  - destruct O as [O|O].
-    + destruct (match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-        try discriminate.
-      destruct (IH1 y1 s mid E1 v X O) as [u Lu].
-      exact (ex_intro _ u
-        (match_tree_extends bindable x2 y2 mid s' H v u Lu)).
-    + destruct (match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-        try discriminate.
-      exact (IH2 y2 mid s' H v X O).
-  - destruct O as [O|O].
-    + destruct (match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-        try discriminate.
-      destruct (IH1 y1 s mid E1 v X O) as [u Lu].
-      exact (ex_intro _ u
-        (match_tree_extends bindable x2 y2 mid s' H v u Lu)).
-    + destruct (match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-        try discriminate.
-      exact (IH2 y2 mid s' H v X O).
-Qed.
-
-(** Считывающие подстановки двух хранилищ, связанных расширением,
-    совпадают на связанной в меньшем переменной: расширение сохраняет
-    связь, остальные выделенные и прочие имена читаются одинаково. *)
-Lemma match_image_agree_bindable : forall bindable v mid out,
-  lookup_extends mid out ->
-  (exists u, StoreImpl.lookup v mid = Some u) ->
-  M.match_image bindable out v = M.match_image bindable mid v.
-Proof.
-  intros bindable v mid out EXT [u Lu].
-  unfold M.match_image.
-  destruct (in_dec variable_eq_dec v bindable) as [X|X].
-  - rewrite (EXT v u Lu), Lu. reflexivity.
-  - reflexivity.
-Qed.
-
-(** Считывающие подстановки результата и промежуточного хранилища
-    совпадают на терме, все выделенные вхождения которого связаны
-    промежуточным хранилищем. Следствие для переноса образа с листа
-    первого шага на результат всего обхода. *)
-Lemma match_image_agree_occurs : forall bindable t mid out,
-  lookup_extends mid out ->
-  (forall v, occurs v t -> In v bindable ->
-    exists u, StoreImpl.lookup v mid = Some u) ->
-  instance (M.match_image bindable out) t =
-  instance (M.match_image bindable mid) t.
-Proof.
-  intros bindable t mid out EXT BOUND.
-  apply MS.instance_occurs_agree. intros v O.
-  destruct (in_dec variable_eq_dec v bindable) as [X|X].
-  - exact (match_image_agree_bindable bindable v mid out EXT
-      (BOUND v O X)).
-  - unfold M.match_image.
-    destruct (in_dec variable_eq_dec v bindable) as [X'|X'];
-      [contradiction|reflexivity].
-Qed.
-
-(** Применение [instance] к листьям использует общий обход дерева. *)
-Notation tree_instance := (fun f => tree_map_term (instance f)) (only parsing).
+(** Применение [subst_logical] к листьям использует общий обход дерева. *)
+Notation tree_instance := (fun f => tree_map_term (subst_logical f)) (only parsing).
 
 (** Применения подстановок, совпадающих на вхождениях дерева, дают
     одинаковые образы дерева. Индукция по дереву; листья —
@@ -671,132 +514,6 @@ Proof.
   - f_equal.
     + apply IH1. intros v O. apply A. left. exact O.
     + apply IH2. intros v O. apply A. right. exact O.
-Qed.
-
-(** Ключевая синтаксическая связь подготовки — аналог исполнения
-    первичного описания (сопоставление [σX GX = G]): успешный обход
-    дерева означает, что образ
-    образца при считывающей подстановке результата в точности (синтаксически,
-    без модельных посредников) совпадает с целью. Листья — синтаксическая
-    звуковость [match_term_sound]; перенос считывающей подстановки через
-    промежуточные хранилища — [match_image_agree_occurs] с
-    [match_tree_occurs_bound] и [match_tree_extends]. *)
-Lemma match_tree_image_component : forall bindable x1 x2 y1 y2 s mid s',
-  match_tree bindable x1 y1 s = Some mid ->
-  match_tree bindable x2 y2 mid = Some s' ->
-  (forall y s0 s0', match_tree bindable x1 y s0 = Some s0' ->
-     tree_instance (M.match_image bindable s0') x1 = y) ->
-  tree_instance (M.match_image bindable s') x1 = y1.
-Proof.
-  intros bindable x1 x2 y1 y2 s mid s' E1 E2 IH1.
-  rewrite <- (IH1 y1 s mid E1).
-  apply (tree_instance_agree
-    (M.match_image bindable s') (M.match_image bindable mid) x1).
-  intros v O.
-  destruct (in_dec variable_eq_dec v bindable) as [X|X].
-  - exact (match_image_agree_bindable bindable v mid s'
-      (match_tree_extends bindable x2 y2 mid s' E2)
-      (match_tree_occurs_bound bindable x1 y1 s mid E1 v X O)).
-  - unfold M.match_image.
-    destruct (in_dec variable_eq_dec v bindable) as [X'|X'];
-      [contradiction|reflexivity].
-Qed.
-
-(** Весь успешный обход даёт синтаксическое равенство образа первого дерева
-    второму. Индукция использует предыдущий перенос результата первого
-    прохода через хранилище, полученное на втором проходе. *)
-Lemma match_tree_image : forall bindable x y s s',
-  match_tree bindable x y s = Some s' ->
-  tree_instance (M.match_image bindable s') x = y.
-Proof.
-  intros bindable x; induction x as
-    [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
-    intros y s s' H;
-    destruct y as [p' t'|b1 b2| | |y1 y2|y1 y2]; simpl in H;
-    try discriminate;
-    try solve [destruct (Nat.eq_dec p p') as [E|E]; try discriminate;
-      exact (f_equal2 (@GTAtom Empty_set) E
-        (MS.match_term_sound bindable t t' s s' H))];
-    try solve [destruct (M.match_term bindable a1 b1 s) as [mid|] eqn:E1;
-      try discriminate;
-      simpl; f_equal;
-      [rewrite <- (MS.match_term_sound bindable a1 b1 s mid E1);
-       apply (match_image_agree_occurs bindable a1 mid s');
-       [exact (M.match_term_extends bindable a2 b2 mid s' H)|
-        intros v O X;
-        exact (M.match_term_occurs_bound bindable a1 b1 s mid E1 v X O)]
-      |exact (MS.match_term_sound bindable a2 b2 mid s' H)]];
-    try solve [injection H as <-; reflexivity];
-    try solve [destruct (match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-      try discriminate;
-      simpl; f_equal;
-      [exact (match_tree_image_component bindable x1 x2 y1 y2 s mid s'
-         E1 H IH1)
-      |exact (IH2 y2 mid s' H)]].
-Qed.
-
-(** Успешный обход сопоставляет посылку с запросом: в любой модели
-    результата выполнено условие листьев. Шаги листьев —
-    [match_term_model_sound] слоя [MatchingSoundness], дающая и сохранение
-    модели, и равенство образов; промежуточные модели ограничиваются
-    расширением обхода. *)
-Lemma match_tree_hold : forall bindable x y s s',
-  match_tree bindable x y s = Some s' ->
-  forall rho, store_model rho s' -> tree_pairs_hold rho x y.
-Proof.
-  intros bindable x; induction x as
-    [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
-    intros y s s' H rho M;
-    destruct y as [p' t'|b1 b2| | |y1 y2|y1 y2]; simpl in H;
-    try discriminate;
-    try solve [destruct (Nat.eq_dec p p') as [E|E]; try discriminate;
-      split; [exact E|];
-      exact (proj2 (MS.match_term_model_sound bindable t t' s s' H rho M))];
-    try solve [destruct (M.match_term bindable a1 b1 s) as [mid|] eqn:E1;
-      try discriminate;
-      split;
-      [exact (proj2 (MS.match_term_model_sound bindable a1 b1 s mid E1
-          rho (store_model_restrict rho mid s'
-            (M.match_term_extends bindable a2 b2 mid s' H) M)))
-      |exact (proj2 (MS.match_term_model_sound bindable a2 b2 mid s'
-          H rho M))]];
-    try exact I;
-    try solve [destruct (match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-      try discriminate;
-      split;
-      [exact (IH1 y1 s mid E1 rho
-          (store_model_restrict rho mid s'
-            (match_tree_extends bindable x2 y2 mid s' H) M))
-      |exact (IH2 y2 mid s' H rho M)]].
-Qed.
-
-(** Новые связи успешного обхода касаются только выделенных переменных:
-    свободный в исходном хранилище ключ, занятый в результате, обязан
-    лежать в [bindable]. Шаги листьев — [match_term_domain] слоя
-    [Matching]. *)
-Lemma match_tree_domain : forall bindable x y s s',
-  match_tree bindable x y s = Some s' ->
-  forall z t, StoreImpl.lookup z s = None ->
-  StoreImpl.lookup z s' = Some t -> In z bindable.
-Proof.
-  intros bindable x; induction x as
-    [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
-    intros y s s' H z0 w Ls Ls';
-    destruct y as [p' t'|b1 b2| | |y1 y2|y1 y2]; simpl in H;
-    try discriminate;
-    try solve [destruct (Nat.eq_dec p p') as [E|E]; try discriminate;
-      exact (M.match_term_domain bindable t t' s s' H z0 w Ls Ls')];
-    try solve [destruct (M.match_term bindable a1 b1 s) as [mid|] eqn:E1;
-      try discriminate;
-      destruct (StoreImpl.lookup z0 mid) as [u|] eqn:Lm;
-      [exact (M.match_term_domain bindable a1 b1 s mid E1 z0 u Ls Lm)
-      |exact (M.match_term_domain bindable a2 b2 mid s' H z0 w Lm Ls')]];
-    try solve [injection H as <-; rewrite Ls in Ls'; discriminate];
-    try solve [destruct (match_tree bindable x1 y1 s) as [mid|] eqn:E1;
-      try discriminate;
-      destruct (StoreImpl.lookup z0 mid) as [u|] eqn:Lm;
-      [exact (IH1 y1 s mid E1 z0 u Ls Lm)
-      |exact (IH2 y2 mid s' H z0 w Lm Ls')]].
 Qed.
 
 (** ** Исполняемая подготовка

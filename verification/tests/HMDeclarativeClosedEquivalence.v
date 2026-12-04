@@ -63,10 +63,10 @@ Proof.
   rewrite !solution_term_runtime in D.
   rewrite (hm_ground_expression_instance _ (encode_expr_ground e) rho) in D.
   assert (TypeFixed :
-    Terms.instance rho (encode_type names t) = encode_type names t).
+    Terms.subst_logical rho (encode_type names t) = encode_type names t).
   { rewrite (hm_decl_encode_type_instance_ext t names rho (fun x => LVar x)
       Fixed).
-    apply instance_identity. }
+    apply subst_logical_identity. }
   rewrite TypeFixed in D.
   eapply (proj1 ranked_uniform_pointwise_mutual)
     with (e := solution_environment rho closed_environment); [exact D| |].
@@ -105,7 +105,7 @@ Proof.
   { unfold bound. apply (proj1 open_rectangle_solution_formulas_wf);
       assumption. }
   assert (TypeWF : proof_term bound level
-    (Terms.instance rho (encode_type names t))).
+    (Terms.subst_logical rho (encode_type names t))).
   { cbn [hm_query typeof RuleTranslation.translate_goal solution_goal args3
       solution_term goal_wf Terms.term_fold hnil] in SolvedGoal.
     rewrite !solution_term_runtime in SolvedGoal.

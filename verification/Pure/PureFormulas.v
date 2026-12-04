@@ -180,7 +180,7 @@ Definition extend_environment {B} (t : runtime_term) (env : environment B)
 Lemma solution_environment_extend_pointwise : forall rho B
     (e : environment B) t x,
     solution_environment rho (extend_environment t e) x =
-    extend_environment (instance rho t) (solution_environment rho e) x.
+    extend_environment (subst_logical rho t) (solution_environment rho e) x.
 Proof.
   intros rho B e t [y|]; reflexivity.
 Qed.
@@ -251,7 +251,7 @@ Qed.
     runtime-терм. Индукция использует окружение для связанных переменных. *)
 Lemma instantiate_wf : forall {B} (t : term B) env n level u,
     formula_term_wf n level t ->
-    environment_wf n level env -> instantiate env t = u ->
+    environment_wf n level env -> apply_bound_env env t = u ->
     proof_term n level u.
 Proof.
   intros B t; induction t as [x|x|i|c|a IHa b IHb];
@@ -271,7 +271,7 @@ Qed.
 (** Инстанцирование всегда имеет результат; указанная корректность терма
     для этого не нужна, свидетель — само значение функции. *)
 Lemma instantiate_exists : forall {B} (t : term B) (env : environment B) n level,
-    formula_term_wf n level t -> exists u, instantiate env t = u.
+    formula_term_wf n level t -> exists u, apply_bound_env env t = u.
 Proof. intros; eexists; reflexivity. Qed.
 
 (** Наблюдаемы логические переменные программных формул и используемых

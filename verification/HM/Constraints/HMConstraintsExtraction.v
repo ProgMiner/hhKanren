@@ -26,7 +26,7 @@ Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform.
 Inductive hm_constraint_fact : forall B, environment B ->
     marked_clause B -> variable -> runtime_term -> Prop :=
 | hm_cf_atom : forall B (env : environment B) head key typ,
-    instantiate env head = Con (EVar key) typ ->
+    apply_bound_env env head = Con (EVar key) typ ->
     hm_constraint_fact B env (MDAtom hm_binding head) key typ
 | hm_cf_forall : forall B (env : environment B) body key typ w,
     hm_constraint_fact (option B) (extend_environment w env) body key typ ->
@@ -90,13 +90,13 @@ Definition hm_constraint_mono_closure (rho : variable -> runtime_term)
     (key : variable) (typ : runtime_term) (c : marked_closure) : Prop :=
   exists head : term (marked_binders c),
     marked_body c = MDAtom hm_binding head /\
-    instantiate (marked_env c) head = Con (EVar key) (instance rho typ).
+    apply_bound_env (marked_env c) head = Con (EVar key) (subst_logical rho typ).
 
 (** Фактический атом параметра λ соответствует символическому типу,
     когда его раскрытый тип равен образу этого терма под моделью. *)
 Lemma hm_constraint_lambda_mono :
     forall B (env : environment B) b key (arg : term B) rho typ,
-    env b = EVar key -> instantiate env arg = instance rho typ ->
+    env b = EVar key -> apply_bound_env env arg = subst_logical rho typ ->
     hm_constraint_mono_closure rho key typ
       {| marked_binders := B;
          marked_body := MDAtom hm_binding (Con (BVar b) arg);
@@ -251,7 +251,7 @@ Proof.
   - destruct g; cbn [hm_lexical_law_query] in Query; try contradiction.
     destruct Query as [Pred Args]. subst n0.
     eapply hm_ranked_atom_instantiate_transport; [|eassumption].
-    rewrite instantiate_runtime. exact Args.
+    rewrite apply_bound_env_runtime. exact Args.
 Qed.
 
 (** Выбор закрытого закона также раскрывает его конкретного свидетеля и
@@ -336,20 +336,20 @@ Inductive hm_constraint_tree :
 Inductive hm_constraint_meaning (rho : variable -> runtime_term) :
     list hm_constraint_frame -> runtime_term -> runtime_term -> Prop :=
 | hm_cm_int : forall stack typ,
-    instance rho typ = tint ->
+    subst_logical rho typ = tint ->
     hm_constraint_meaning rho stack hint typ
 | hm_cm_bool : forall stack typ,
-    instance rho typ = tbool ->
+    subst_logical rho typ = tbool ->
     hm_constraint_meaning rho stack hbool typ
 | hm_cm_mono : forall stack i typ u,
     nth_error stack i = Some (hm_cmono u) ->
-    instance rho typ = instance rho u ->
+    subst_logical rho typ = subst_logical rho u ->
     hm_constraint_meaning rho stack (hvar (hm_index i)) typ
 | hm_cm_fact : forall stack i typ key c u,
     nth_error stack i = Some (hm_cfact key c) ->
     hm_constraint_fact (marked_binders c) (marked_env c)
       (marked_body c) key u ->
-    instance rho typ = instance rho u ->
+    subst_logical rho typ = subst_logical rho u ->
     hm_constraint_meaning rho stack (hvar (hm_index i)) typ
 | hm_cm_law : forall prefix older i value typ,
     length prefix = i ->
@@ -357,7 +357,7 @@ Inductive hm_constraint_meaning (rho : variable -> runtime_term) :
     hm_constraint_meaning rho (prefix ++ hm_claw value :: older)
       (hvar (hm_index i)) typ
 | hm_cm_lam : forall stack body typ a b,
-    instance rho typ = tarrow (rho a) (rho b) ->
+    subst_logical rho typ = tarrow (rho a) (rho b) ->
     hm_constraint_meaning rho (hm_cmono (LVar a) :: stack) body (LVar b) ->
     hm_constraint_meaning rho stack (hlam body) typ
 | hm_cm_app : forall stack f x typ a,
@@ -365,7 +365,7 @@ Inductive hm_constraint_meaning (rho : variable -> runtime_term) :
     hm_constraint_meaning rho stack x (LVar a) ->
     hm_constraint_meaning rho stack (happ f x) typ
 | hm_cm_pair : forall stack x y typ a b,
-    instance rho typ = tpair (rho a) (rho b) ->
+    subst_logical rho typ = tpair (rho a) (rho b) ->
     hm_constraint_meaning rho stack x (LVar a) ->
     hm_constraint_meaning rho stack y (LVar b) ->
     hm_constraint_meaning rho stack (hpair x y) typ
@@ -421,7 +421,7 @@ Theorem hm_constraint_tree_scoped_principal :
         exists residual, scoped_instance residual /\
           store_model residual (store out) /\
           forall x, fst x < next_id s ->
-            rho x = instance residual (sigma x).
+            rho x = subst_logical residual (sigma x).
 Proof.
   intros stack e typ work fresh s Tree Fresh Below Scoped Normal Model.
   destruct (hm_finite_constraints_scoped_principal work s
@@ -493,10 +493,10 @@ Qed.
 Lemma hm_constraint_extend_old_term : forall assignments rho n t,
     Forall (fun xt => n <= fst (fst xt)) assignments ->
     ids_below n t ->
-    instance (hm_constraint_extend assignments rho) t = instance rho t.
+    subst_logical (hm_constraint_extend assignments rho) t = subst_logical rho t.
 Proof.
   intros assignments rho n t Above Below.
-  apply instance_same_below with (n := n); [exact Below|].
+  apply subst_logical_same_below with (n := n); [exact Below|].
   now apply hm_constraint_extend_same_below.
 Qed.
 

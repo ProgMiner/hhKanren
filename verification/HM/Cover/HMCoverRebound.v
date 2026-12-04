@@ -33,7 +33,7 @@ Proof.
   - apply RUB_fact. rewrite (instantiate_valid_agree B head k l e env').
     + assumption.
     + match goal with
-      | H : instantiate e head = t |- _ => now rewrite H
+      | H : apply_bound_env e head = t |- _ => now rewrite H
       end.
     + exact Agree.
   - contradiction.

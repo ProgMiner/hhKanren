@@ -10,7 +10,10 @@ Module M := Matching.
 Module MS := MatchingSoundness.
 
 Require Import Rule.Preparation.RulePreparation.
+Require Import tests.RulePrepareTreeHistorical.
 
+(** Эти два регрессионных примера используют прежний обход дерева.
+    Примеры действующей подготовки идут отдельным блоком ниже. *)
 Section CorrespondenceCounterexamples.
 
   (** Постоянное окружение для двух вычислительных контрпримеров. *)

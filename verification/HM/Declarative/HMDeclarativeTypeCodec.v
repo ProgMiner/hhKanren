@@ -21,7 +21,7 @@ Definition hm_open_eigen_leaf (x : variable) : runtime_term :=
 
 (** Код типа использует обычную грамматику HM и два сорта листьев. *)
 Definition hm_open_eigen_encode_type (T : hm_type) : runtime_term :=
-  Terms.instance hm_open_eigen_leaf (encode_type Cantor.of_nat T).
+  Terms.subst_logical hm_open_eigen_leaf (encode_type Cantor.of_nat T).
 
 (** Восстановление логического листа из его чётного имени. *)
 Lemma hm_open_eigen_leaf_logical : forall i l,
@@ -93,7 +93,7 @@ Lemma hm_open_eigen_abstract_encode : forall base T,
     encode_type Cantor.of_nat T.
 Proof.
   intros base T. unfold hm_open_eigen_encode_type.
-  induction T; cbn [encode_type Terms.instance tarrow tpair
+  induction T; cbn [encode_type Terms.subst_logical tarrow tpair
     hm_open_eigen_abstract]; intros Bound; try reflexivity.
   - now apply hm_open_eigen_abstract_leaf.
   - apply ids_below_pair in Bound as [_ Bound].
@@ -127,10 +127,10 @@ Lemma hm_open_eigen_decode_type : forall t,
 Proof.
   intros t Sort. induction Sort.
   - destruct x as [i l]. exists (TVar (Cantor.to_nat (2 * i, l))).
-    cbn [hm_open_eigen_encode_type encode_type Terms.instance].
+    cbn [hm_open_eigen_encode_type encode_type Terms.subst_logical].
     rewrite Cantor.cancel_of_to. symmetry. apply hm_open_eigen_leaf_logical.
   - destruct x as [i l]. exists (TVar (Cantor.to_nat (S (2 * i), l))).
-    cbn [hm_open_eigen_encode_type encode_type Terms.instance].
+    cbn [hm_open_eigen_encode_type encode_type Terms.subst_logical].
     rewrite Cantor.cancel_of_to. symmetry. apply hm_open_eigen_leaf_rigid.
   - exists TInt. reflexivity.
   - exists TBool. reflexivity.
@@ -176,7 +176,7 @@ Qed.
 Lemma hm_decl_type_subst_encoded_agree : forall names t theta rho,
   (forall x, In x (type_fv t) ->
     rho (names x) = encode_type names (type_subst theta (TVar x))) ->
-  Terms.instance rho (encode_type names t) =
+  Terms.subst_logical rho (encode_type names t) =
     encode_type names (type_subst theta t).
 Proof.
   intros names t. induction t; intros theta rho Agree; simpl in *.
@@ -194,7 +194,7 @@ Qed.
 (** Локальная проверка схемы: только связанные имена получают декодированные
     свидетели. Свободные имена трактуются одинаково во всех кадрах и типах. *)
 Lemma open_context_factor_scheme : forall s result mu,
-  Terms.instance mu (encode_type Cantor.of_nat (scheme_body s)) =
+  Terms.subst_logical mu (encode_type Cantor.of_nat (scheme_body s)) =
     hm_open_eigen_encode_type result ->
   (forall x, In x (scheme_fv s) ->
     mu (Cantor.of_nat x) = hm_open_eigen_leaf (Cantor.of_nat x)) ->
@@ -231,22 +231,22 @@ Proof.
       mu (Cantor.of_nat x) =
         hm_open_eigen_encode_type
           (instantiate_type (scheme_bound s) theta (TVar x))) ->
-    Terms.instance mu (encode_type Cantor.of_nat t) =
+    Terms.subst_logical mu (encode_type Cantor.of_nat t) =
       hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t)).
   { induction t; intros A.
     - apply A. simpl. now left.
     - reflexivity.
     - reflexivity.
-    - change (tarrow (Terms.instance mu (encode_type Cantor.of_nat t1))
-          (Terms.instance mu (encode_type Cantor.of_nat t2)) =
+    - change (tarrow (Terms.subst_logical mu (encode_type Cantor.of_nat t1))
+          (Terms.subst_logical mu (encode_type Cantor.of_nat t2)) =
         tarrow
           (hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t1))
           (hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t2))).
       rewrite IHt1, IHt2 by
         (intros x X; apply A; simpl; apply in_or_app; auto).
       reflexivity.
-    - change (tpair (Terms.instance mu (encode_type Cantor.of_nat t1))
-          (Terms.instance mu (encode_type Cantor.of_nat t2)) =
+    - change (tpair (Terms.subst_logical mu (encode_type Cantor.of_nat t1))
+          (Terms.subst_logical mu (encode_type Cantor.of_nat t2)) =
         tpair
           (hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t1))
           (hm_open_eigen_encode_type (instantiate_type (scheme_bound s) theta t2))).
@@ -272,7 +272,7 @@ Fixpoint open_context_tag_type (t : runtime_term) : runtime_term :=
 
 (** Сортировка отбрасывает нетиповые части, сохраняя оба сорта листьев. *)
 Definition open_context_repair_type t :=
-  Terms.instance hm_open_eigen_leaf
+  Terms.subst_logical hm_open_eigen_leaf
     (hm_repair_type (open_context_tag_type t)).
 
 (** Каждый исправленный образ декодируется как монотип. *)
@@ -336,7 +336,7 @@ Qed.
     типовой сорт. Гибкие теги и контейнеры аргументов исправляются в
     константу, тогда как подстановка не меняет внешний конструктор. *)
 Lemma open_context_repair_reflect : forall u delta,
-  Terms.instance delta u = open_context_repair_type u ->
+  Terms.subst_logical delta u = open_context_repair_type u ->
   hm_type_code (fun _ => True) u.
 Proof.
   fix IH 1. intros u d Eq.
@@ -351,12 +351,12 @@ Proof.
       try (do 15 (destruct c as [|c]; [discriminate|]); discriminate).
     do 13 (destruct c as [|c]; [discriminate|]).
     destruct c as [|[|c]]; [| |discriminate].
-    + change (tarrow (Terms.instance d b1) (Terms.instance d b2) =
+    + change (tarrow (Terms.subst_logical d b1) (Terms.subst_logical d b2) =
         tarrow (open_context_repair_type b1) (open_context_repair_type b2))
         in Eq.
       apply hm_tarrow_injective in Eq as [A B].
       apply HTC_arrow; [exact (IH b1 d A)|exact (IH b2 d B)].
-    + change (tpair (Terms.instance d b1) (Terms.instance d b2) =
+    + change (tpair (Terms.subst_logical d b1) (Terms.subst_logical d b2) =
         tpair (open_context_repair_type b1) (open_context_repair_type b2))
         in Eq.
       apply hm_tpair_injective in Eq as [A B].
@@ -402,17 +402,17 @@ Qed.
     декодирование такого остатка не меняет этот параметр. *)
 Lemma hm_w_runtime_factor_is_instance : forall gamma level A B delta,
   hm_w_rigid_query_env gamma level ->
-  Terms.instance delta (hm_open_eigen_encode_type A) =
+  Terms.subst_logical delta (hm_open_eigen_encode_type A) =
     hm_open_eigen_encode_type B ->
   HMDeclarativeSyntax.instance (Gen gamma A) B.
 Proof.
   intros gamma level A B delta R Eq.
   eapply open_context_factor_scheme with
-    (mu := fun v => Terms.instance delta (hm_open_eigen_leaf v)).
-  - change (Terms.instance (fun v => Terms.instance delta
+    (mu := fun v => Terms.subst_logical delta (hm_open_eigen_leaf v)).
+  - change (Terms.subst_logical (fun v => Terms.subst_logical delta
         (hm_open_eigen_leaf v)) (encode_type Cantor.of_nat A) =
       hm_open_eigen_encode_type B).
-    rewrite <- instance_compose. exact Eq.
+    rewrite <- subst_logical_compose. exact Eq.
   - intros x X. apply Gen_fv_spec in X as [_ X].
     destruct (R x X) as [v [-> _]]. reflexivity.
 Qed.
@@ -681,13 +681,13 @@ Lemma hm_w_encode_instance : forall p t theta rho,
     type_subst theta (TVar x) = TVar x) ->
   (forall x, In x (type_fv t) -> ~ In x p ->
     rho (x, 0) = hm_w_encode p (type_subst theta (TVar x))) ->
-  Terms.instance rho (hm_w_encode p t) = hm_w_encode p (type_subst theta t).
+  Terms.subst_logical rho (hm_w_encode p t) = hm_w_encode p (type_subst theta t).
 Proof.
   induction t; intros theta rho R L.
-  - change (Terms.instance rho (hm_w_atom p n) =
+  - change (Terms.subst_logical rho (hm_w_atom p n) =
       hm_w_encode p (type_subst theta (TVar n))).
     unfold hm_w_atom at 1.
-    destruct (existsb (Nat.eqb n) p) eqn:B; simpl Terms.instance.
+    destruct (existsb (Nat.eqb n) p) eqn:B; simpl Terms.subst_logical.
     + rewrite (R n (or_introl eq_refl)) by now apply existsb_nat_eqb_spec.
       cbn [hm_w_encode]. now unfold hm_w_atom;
         rewrite B.
@@ -712,11 +712,11 @@ Lemma hm_w_decode_instance : forall p t theta rho,
     type_subst theta (TVar x) = TVar x) ->
   (forall x, In x (type_fv t) -> ~ In x p ->
     hm_w_decode (rho (x, 0)) = type_subst theta (TVar x)) ->
-  hm_w_decode (Terms.instance rho (hm_w_encode p t)) = type_subst theta t.
+  hm_w_decode (Terms.subst_logical rho (hm_w_encode p t)) = type_subst theta t.
 Proof.
   induction t; intros theta rho R L.
   - cbn [hm_w_encode]. unfold hm_w_atom.
-    destruct (existsb (Nat.eqb n) p) eqn:B; simpl Terms.instance.
+    destruct (existsb (Nat.eqb n) p) eqn:B; simpl Terms.subst_logical.
     + symmetry. apply R; [now left|now apply existsb_nat_eqb_spec].
     + apply L; [now left|].
       intro P. apply existsb_nat_eqb_spec in P. congruence.
@@ -767,7 +767,7 @@ Qed.
     листьев обеспечивает точность восстановления их конструкторов. *)
 Lemma hm_w_repair_reflect : forall p xs t rho,
   term_leaves_in (hm_w_flex p xs) (hm_w_rigid p xs) t ->
-  Terms.instance rho t = hm_w_encode p (hm_w_decode t) ->
+  Terms.subst_logical rho t = hm_w_encode p (hm_w_decode t) ->
   hm_w_encode p (hm_w_decode t) = t.
 Proof.
   intros p xs t rho Local Equal.

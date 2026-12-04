@@ -54,9 +54,9 @@ Theorem hm_cover_open_let_captured_empty :
       (mu : variable -> runtime_term) ground saved eigen,
     In v vs ->
     mu v = LVar v ->
-    instance mu (env expr) = ground ->
+    subst_logical mu (env expr) = ground ->
     hm_ground_expression ground ->
-    instance mu (env names) = hm_names saved ->
+    subst_logical mu (env names) = hm_names saved ->
     env key = EVar eigen ->
     hm_cover_captured mu env
       (typeof (BVar expr) (BVar names) (LVar v))
@@ -84,7 +84,7 @@ Proof.
     Terms.term_fold] in Used.
   cbv beta in Used.
   rewrite Expr, Names, Key, Fresh in Used.
-  cbn [instance term_fold] in Used.
+  cbn [subst_logical term_fold] in Used.
   rewrite GroundSupport, NamesSupport in Used.
   simpl in Used. destruct Used as [Equal|[Equal|[]]];
     subst x; contradiction.
@@ -129,9 +129,9 @@ Theorem hm_cover_prepared_let_captured_empty :
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     mu (old, level) = LVar (old, level) ->
-    instance mu (instantiate env v5) = ground ->
+    subst_logical mu (apply_bound_env env v5) = ground ->
     hm_ground_expression ground ->
-    instance mu (instantiate env v3) = hm_names saved ->
+    subst_logical mu (apply_bound_env env v3) = hm_names saved ->
     env (Some None) = EVar eigen ->
     hm_cover_captured mu env a' d' vs = [].
 Proof.
@@ -159,13 +159,13 @@ Lemma hm_cover_factor_saved_names :
     forall t old alpha mu saved,
     ids_below old t ->
     SI.symbolic_factor old mu alpha mu ->
-    instance alpha t = hm_names saved ->
-    instance mu t = hm_names saved.
+    subst_logical alpha t = hm_names saved ->
+    subst_logical mu t = hm_names saved.
 Proof.
   intros t old alpha mu saved Below Factor Names.
-  assert (Same : instance mu (instance alpha t) = instance mu t).
-  { rewrite instance_compose.
-    apply instance_same_below with (n := old); [exact Below|exact Factor]. }
+  assert (Same : subst_logical mu (subst_logical alpha t) = subst_logical mu t).
+  { rewrite subst_logical_compose.
+    apply subst_logical_same_below with (n := old); [exact Below|exact Factor]. }
   rewrite Names, hm_names_instance in Same. symmetry. exact Same.
 Qed.
 
@@ -180,9 +180,9 @@ Corollary hm_cover_prepared_let_fresh_captured_empty :
         Some (vs, a', d', matching) ->
     guided_fresh_frame old 1 level mu ->
     SI.symbolic_factor old mu alpha mu ->
-    ids_below old (instantiate env v3) ->
-    instance alpha (instantiate env v3) = hm_names saved ->
-    instance mu (instantiate env v5) = ground ->
+    ids_below old (apply_bound_env env v3) ->
+    subst_logical alpha (apply_bound_env env v3) = hm_names saved ->
+    subst_logical mu (apply_bound_env env v5) = ground ->
     hm_ground_expression ground ->
     env (Some None) = EVar eigen ->
     hm_cover_captured mu env a' d' vs = [].
@@ -200,14 +200,14 @@ Qed.
     типизации: это полное имя после [mu], а не только его ID. *)
 Lemma hm_cover_let_query_slot_support :
     forall B (env : environment (hm_cover_let_binders B)) mu slot x,
-    instantiate env v0 = LVar slot ->
+    apply_bound_env env v0 = LVar slot ->
     In x (term_logical_support (mu slot)) ->
     In x (SG.symbolic_goal_support mu env (@hm_cover_let_query B)).
 Proof.
   intros B env mu slot x Output Used.
   unfold hm_cover_let_query, typeof, args3.
     cbn [RuleSupport.goal_support_by Terms.term_fold].
-  cbn [instantiate v0] in Output.
+  cbn [apply_bound_env v0] in Output.
     cbn [v0 Terms.term_fold].
   rewrite Output. simpl.
   apply in_or_app. right. apply in_or_app. now right.
@@ -224,12 +224,12 @@ Theorem hm_cover_let_nonquantified_slot_context :
         Some (vs, a', d', matching) ->
     guided_fresh_frame old 1 level mu ->
     SI.symbolic_factor old mu alpha mu ->
-    ids_below old (instantiate env v3) ->
-    instance alpha (instantiate env v3) = hm_names saved ->
-    instance mu (instantiate env v5) = ground ->
+    ids_below old (apply_bound_env env v3) ->
+    subst_logical alpha (apply_bound_env env v3) = hm_names saved ->
+    subst_logical mu (apply_bound_env env v5) = ground ->
     hm_ground_expression ground ->
     env (Some None) = EVar eigen ->
-    instantiate env v0 = LVar slot ->
+    apply_bound_env env v0 = LVar slot ->
     In x (term_logical_support (mu slot)) ->
     ~ In x (hm_cover_quantified mu
       (fun y => StoreImpl.lookup y matching) env (@hm_cover_let_query B)
@@ -276,5 +276,5 @@ Proof.
   rewrite Binding. cbn [binding_fact RD.sigma_subst_clause solution_term v1].
   rewrite Match. cbn [solution_term].
   rewrite RuleReductionSyntacticMatchTransport.solution_term_lift_runtime.
-  cbn [instance]. reflexivity.
+  cbn [subst_logical]. reflexivity.
 Qed.

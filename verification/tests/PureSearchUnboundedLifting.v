@@ -172,11 +172,11 @@ Lemma backchain_rule_unifier : forall B d (env : environment B) level
     body p head target s rho,
     backchain_wf d env level (DImplies body p head) target s ->
     store_model rho (store s) -> scoped_instance rho ->
-    instance rho (instantiate env head) = instance rho target ->
+    subst_logical rho (apply_bound_env env head) = subst_logical rho target ->
     uniform (next_id s) level (solution_context rho d) B
       (solution_environment rho env) (solution_goal rho body) ->
     exists mid q,
-      unify [(instantiate env head, target)] s (Some mid) /\
+      unify [(apply_bound_env env head, target)] s (Some mid) /\
       leaf_wf d env level body mid /\ store_model q (store mid) /\
       scoped_instance q /\
       uniform (next_id mid) level (solution_context q d) B
@@ -186,7 +186,7 @@ Lemma backchain_rule_unifier : forall B d (env : environment B) level
 Proof.
   intros B d env level body p head target s rho W M SC Eq U.
   destruct W as [SW [D [E [[Body Head] Target]]]].
-  destruct (instantiate_wf head env (next_id s) level (instantiate env head)
+  destruct (instantiate_wf head env (next_id s) level (apply_bound_env env head)
     Head E eq_refl) as [HB _].
   destruct (equation_has_representing_unifier _ _ _ _ SW HB (proj1 Target)
     M SC Eq) as [mid [Unify Rep]].
@@ -213,7 +213,7 @@ Lemma backchain_rule_complete : forall B d (env : environment B) level
     lifting_property body ->
     backchain_wf d env level (DImplies body p head) target s ->
     store_model rho (store s) -> scoped_instance rho ->
-    instance rho (instantiate env head) = instance rho target ->
+    subst_logical rho (apply_bound_env env head) = subst_logical rho target ->
     uniform (next_id s) level (solution_context rho d) B
       (solution_environment rho env) (solution_goal rho body) ->
     executes (Running (Backchain d env level (DImplies body p head) p target s)) tr ->
@@ -245,7 +245,7 @@ Theorem uniform_back_search_lifting : forall B d (env : environment B) level
     scoped_instance rho ->
     uniform_back (next_id s) level (solution_context rho d) B
       (solution_environment rho env) (solution_clause rho c) p
-      (instance rho target) ->
+      (subst_logical rho target) ->
     executes (Running (Backchain d env level c p target s)) tr ->
     exists out, in_stream (Answer out) tr /\
       represents_below (next_id s) rho out.
@@ -330,14 +330,14 @@ Proof.
   assert (BQ : uniform_back (next_id s) level (solution_context q d) (option B)
       (solution_environment q (extend_environment
         (fst (fresh level s)) env)) (solution_clause q body) p
-      (instance q target)).
+      (subst_logical q target)).
   { rewrite <- (proj2 solution_formulas_same_below _ body (next_id s) level
       rho q CW Same).
-    rewrite <- (instance_same_below _ _ _ _ (proj1 TW) Same).
+    rewrite <- (subst_logical_same_below _ _ _ _ (proj1 TW) Same).
     eapply (proj2 lifting_uniform_pointwise_mutual); [exact Der| |].
     - eapply solution_context_same_below; eauto.
     - intros [x|]; simpl.
-      + eapply instance_same_below; [exact (proj1 (EW x))|exact Same].
+      + eapply subst_logical_same_below; [exact (proj1 (EW x))|exact Same].
       + symmetry. exact QW. }
   assert (WForall : backchain_wf d env level (DForall body) target s).
   { unfold backchain_wf; simpl; auto. }
@@ -364,7 +364,7 @@ Lemma uniform_back_rule_observation : forall n level d B
     (env : environment B) (c : clause B) p t,
     uniform_back n level d B env c p t ->
     match c in clause C return environment C -> Prop with
-    | DImplies body q head => fun e => q = p /\ instantiate e head = t /\
+    | DImplies body q head => fun e => q = p /\ apply_bound_env e head = t /\
         uniform n level d _ e body
     | _ => fun _ => True
     end env.
@@ -380,7 +380,7 @@ Lemma lifting_back_fact_derivation : forall B p (head : term B)
     backchain_wf d env level (DAtom p head) target s ->
     store_model rho (store s) -> scoped_instance rho ->
     uniform_back n level solved_d B solved_env
-      (DAtom p (solution_term rho head)) p (instance rho target) ->
+      (DAtom p (solution_term rho head)) p (subst_logical rho target) ->
     executes (Running (Backchain d env level (DAtom p head) p target s)) tr ->
     exists out, in_stream (Answer out) tr /\
       represents_below (next_id s) rho out.
@@ -389,8 +389,8 @@ Proof.
     Env W M SC U Ex.
   pose proof (uniform_back_fact_observation _ _ _ _ _ _ _ _ U) as Obs.
   simpl in Obs. destruct Obs as [_ Eq].
-  rewrite (instantiate_environment_pointwise _ _ _ _ Env) in Eq.
-  rewrite instantiate_solution_term in Eq.
+  rewrite (apply_bound_env_pointwise _ _ _ _ Env) in Eq.
+  rewrite apply_bound_env_solution_term in Eq.
   eapply backchain_fact_complete; eassumption.
 Qed.
 
@@ -402,7 +402,7 @@ Proof.
   intros B body p head IH d env level target_p target s rho tr W M SC U Ex.
   pose proof (uniform_back_rule_observation _ _ _ _ _ _ _ _ U) as Obs.
   simpl in Obs. destruct Obs as [P [Eq Der]]. subst target_p.
-  rewrite instantiate_solution_term in Eq.
+  rewrite apply_bound_env_solution_term in Eq.
   eapply backchain_rule_complete; eassumption.
 Qed.
 
@@ -413,7 +413,7 @@ Lemma uniform_atom_observation : forall n level d B (env : environment B)
     match g in goal C return environment C -> Prop with
     | GAtom p t => fun e => exists c, In c d /\
         uniform_back n level d (closure_binders c) (closure_env c)
-          (closure_clause c) p (instantiate e t)
+          (closure_clause c) p (apply_bound_env e t)
     | _ => fun _ => True
     end env.
 Proof. intros n level d B env g H; destruct H; simpl; eauto. Qed.
@@ -433,10 +433,10 @@ Lemma lifting_atom_selected_derivation : forall B p (t : term B)
       In source d -> lifting_closure_rel chosen (solution_closure rho source) ->
       uniform_back n level solved_d (closure_binders chosen) (closure_env chosen)
         (closure_clause chosen) p
-        (instantiate solved_env (solution_term rho t)) ->
+        (apply_bound_env solved_env (solution_term rho t)) ->
       forall bt,
         executes (Running (Backchain d (closure_env source) level
-          (closure_clause source) p (instantiate env t) s)) bt ->
+          (closure_clause source) p (apply_bound_env env t) s)) bt ->
         exists out, in_stream (Answer out) bt /\
           represents_below (next_id s) rho out) ->
     executes (Running (Leaf d env level (GAtom p t) s)) tr ->
@@ -449,7 +449,7 @@ Proof.
   destruct (proj1 Rel c In) as [c' [In' R]].
   unfold solution_context in In'. apply in_map_iff in In'.
   destruct In' as [[C selected_clause e] [Eq In']]. subst c'.
-  assert (BW : backchain_wf d e level selected_clause (instantiate env t) s).
+  assert (BW : backchain_wf d e level selected_clause (apply_bound_env env t) s).
   { destruct W as [SW [DW [EW TW]]].
     pose proof DW as CW. apply Forall_forall with
       (x := {| closure_binders := C; closure_clause := selected_clause;
@@ -458,7 +458,7 @@ Proof.
     split; [exact DW|]. split; [exact CE|]. split; [exact CP|].
     eapply instantiate_wf; eauto. }
   destruct (structural_execution_exists
-    (Backchain d e level selected_clause p (instantiate env t) s) (next_id s)
+    (Backchain d e level selected_clause p (apply_bound_env env t) s) (next_id s)
     ltac:(simpl; auto)) as [bt BT].
   destruct (IH {| closure_binders := C; closure_clause := selected_clause;
                   closure_env := e |} c In' R Der bt BT)
@@ -467,7 +467,7 @@ Proof.
   match goal with
   | H0 : step (Leaf d env level (GAtom p t) s) _ _ |- _ =>
       destruct (step_unique _ _ _ _ _ H0
-        (Step_atom B d env level p t (instantiate env t) s eq_refl)) as [L K];
+        (Step_atom B d env level p t (apply_bound_env env t) s eq_refl)) as [L K];
         subst
   end.
   exists out; split; [|exact Rep]. constructor.
@@ -496,8 +496,8 @@ Proof.
   simpl in Obs. destruct Obs as [c [In Der]].
   unfold solution_context in In. apply in_map_iff in In.
   destruct In as [[C selected_clause e] [Eq In]]. subst c. simpl in Der.
-  rewrite instantiate_solution_term in Der.
-  assert (BW : backchain_wf d e level selected_clause (instantiate env t) s).
+  rewrite apply_bound_env_solution_term in Der.
+  assert (BW : backchain_wf d e level selected_clause (apply_bound_env env t) s).
   { destruct W as [SW [DW [EW TW]]].
     pose proof DW as CW. apply Forall_forall with
       (x := {| closure_binders := C; closure_clause := selected_clause;
@@ -506,17 +506,17 @@ Proof.
     split; [exact DW|]. split; [exact CE|]. split; [exact CP|].
     eapply instantiate_wf; eauto. }
   destruct (structural_execution_exists
-    (Backchain d e level selected_clause p (instantiate env t) s) (next_id s)
+    (Backchain d e level selected_clause p (apply_bound_env env t) s) (next_id s)
     ltac:(simpl; auto)) as [bt BT].
   specialize (Back {| closure_binders := C; closure_clause := selected_clause;
     closure_env := e |} In). simpl in Back.
-  destruct (Back d e level p (instantiate env t) s rho bt BW M SC Der BT)
+  destruct (Back d e level p (apply_bound_env env t) s rho bt BW M SC Der BT)
     as [out [Answer Rep]].
   inversion Ex; subst.
   match goal with
   | H : step (Leaf d env level (GAtom p t) s) _ _ |- _ =>
       destruct (step_unique _ _ _ _ _ H
-        (Step_atom B d env level p t (instantiate env t) s eq_refl)) as [L C0];
+        (Step_atom B d env level p t (apply_bound_env env t) s eq_refl)) as [L C0];
         subst
   end.
   exists out; split; [|exact Rep]. constructor.

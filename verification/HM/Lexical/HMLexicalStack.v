@@ -32,7 +32,7 @@ Fixpoint hm_lexical_fact_tree (key : variable) {B}
     (env : environment B) (c : marked_clause B) : Prop :=
   (match c in marked_clause C return environment C -> Prop with
   | MDAtom p h => fun e =>
-      p = hm_binding /\ exists t, instantiate e h = Con (EVar key) t
+      p = hm_binding /\ exists t, apply_bound_env e h = Con (EVar key) t
   | MDForall d => fun e =>
       forall w, hm_lexical_fact_tree key (extend_environment w e) d
   | MDAnd a b => fun e =>
@@ -46,7 +46,7 @@ Definition hm_lexical_law_query (older : list variable) (value w : runtime_term)
     {B} (env : environment B) (g : marked_goal B) : Prop :=
   (match g in marked_goal C return environment C -> Prop with
   | MGAtom p query => fun e =>
-      p = hm_typeof /\ instantiate e query = args3 value (hm_names older) w
+      p = hm_typeof /\ apply_bound_env e query = args3 value (hm_names older) w
   | _ => fun _ => False
   end) env.
 
@@ -58,7 +58,7 @@ Definition hm_lexical_law_instance (older : list variable) (key : variable)
   (match c in marked_clause C return environment C -> Prop with
   | MDImplies g p head => fun e =>
       hm_lexical_law_query older value w e g /\ p = hm_binding /\
-      instantiate e head = Con (EVar key) w
+      apply_bound_env e head = Con (EVar key) w
   | _ => fun _ => False
   end) env.
 
@@ -177,8 +177,8 @@ Proof. intros. apply hm_lexical_incl_push; auto. Qed.
     без изменений независимо от значения связанного параметра. *)
 Lemma hm_lexical_under_binder_instantiate :
     forall t w,
-    instantiate (extend_environment w closed_environment) (lift_runtime t) = t.
-Proof. intros; apply instantiate_lift_runtime. Qed.
+    apply_bound_env (extend_environment w closed_environment) (lift_runtime t) = t.
+Proof. intros; apply apply_bound_env_lift_runtime. Qed.
 
 (** Фактический программный закон [let] фиксирует именно переданный RHS. *)
 Lemma hm_let_law_at : forall value older key,
@@ -189,8 +189,8 @@ Proof.
   intros value older key Ground. cbn [hm_let_law marked_translate_clause
     hm_lexical_law_at]. split; [exact Ground|].
   intros w. cbn [hm_lexical_law_instance hm_lexical_law_query typeof args3
-    instantiate extend_environment v0 hm_binding hm_typeof].
-  cbn [marked_translate_goal typeof hm_lexical_law_query args3 instantiate v0
+    apply_bound_env extend_environment v0 hm_binding hm_typeof].
+  cbn [marked_translate_goal typeof hm_lexical_law_query args3 apply_bound_env v0
     extend_environment].
   repeat rewrite hm_lexical_under_binder_instantiate.
   repeat split; reflexivity.
@@ -212,8 +212,8 @@ Qed.
     runtime-терм при последующем добавлении нового связанного значения. *)
 Lemma hm_lexical_instantiate_rename_some :
     forall B (t : term B) (env : environment B) w,
-    instantiate (extend_environment w env) (RuleGuard.guard_rename_term Some t) =
-      instantiate env t.
+    apply_bound_env (extend_environment w env) (RuleGuard.guard_rename_term Some t) =
+      apply_bound_env env t.
 Proof.
   intros B t. induction t; intros env w; simpl; auto.
   now rewrite IHt1, IHt2.
@@ -225,8 +225,8 @@ Qed.
     Окружение остаётся зависимым; его не требуется заменять равной функцией. *)
 Lemma hm_marked_rule_law_lexical :
     forall B (env : environment B) (value names : term B) b key saved F,
-    instantiate env value = F -> hm_ground_expression F ->
-    instantiate env names = hm_names saved -> env b = EVar key ->
+    apply_bound_env env value = F -> hm_ground_expression F ->
+    apply_bound_env env names = hm_names saved -> env b = EVar key ->
     hm_lexical_law saved key env
       (marked_law 1
         (MGAtom hm_typeof
@@ -237,7 +237,7 @@ Proof.
   intros B env value names b key saved F Value Ground Names Key.
   cbn [marked_law marked_guard_close marked_guard hm_lexical_law].
   exists F. split; [exact Ground|]. intros w.
-  cbn [hm_lexical_law_instance hm_lexical_law_query instantiate args3
+  cbn [hm_lexical_law_instance hm_lexical_law_query apply_bound_env args3
     extend_environment].
   rewrite !hm_lexical_instantiate_rename_some.
   rewrite Value, Names, Key. repeat split; reflexivity.
@@ -247,8 +247,8 @@ Qed.
     [F]; никакой независимый existential-свидетель здесь не выбирается. *)
 Lemma hm_marked_rule_law_lexical_at :
     forall B (env : environment B) (value names : term B) b key saved F,
-    instantiate env value = F -> hm_ground_expression F ->
-    instantiate env names = hm_names saved -> env b = EVar key ->
+    apply_bound_env env value = F -> hm_ground_expression F ->
+    apply_bound_env env names = hm_names saved -> env b = EVar key ->
     hm_lexical_law_at saved key F env
       (marked_law 1
         (MGAtom hm_typeof
@@ -259,7 +259,7 @@ Proof.
   intros B env value names b key saved F Value Ground Names Key.
   cbn [hm_lexical_law_at marked_law marked_guard_close marked_guard].
   split; [exact Ground|]. intros w.
-  cbn [hm_lexical_law_instance hm_lexical_law_query instantiate args3
+  cbn [hm_lexical_law_instance hm_lexical_law_query apply_bound_env args3
     extend_environment].
   rewrite !hm_lexical_instantiate_rename_some.
   rewrite Value, Names, Key. repeat split; reflexivity.
@@ -446,9 +446,9 @@ Proof.
   intros B g. destruct g; intros env older value w h r bound l source target
     Shape IH D; cbn [hm_lexical_law_query] in Shape; try contradiction.
   destruct Shape as [P E]. subst.
-  assert (Eq : instantiate env t =
-      instantiate closed_environment (args3 value (hm_names older) w)).
-  { rewrite instantiate_runtime. exact E. }
+  assert (Eq : apply_bound_env env t =
+      apply_bound_env closed_environment (args3 value (hm_names older) w)).
+  { rewrite apply_bound_env_runtime. exact E. }
   eapply hm_ranked_atom_instantiate_transport; [symmetry; exact Eq|].
   apply IH. eapply hm_ranked_atom_instantiate_transport; eauto.
 Qed.
@@ -477,31 +477,6 @@ Proof.
   intros ProofSource. apply (IH h); [lia|exact ProofSource].
 Qed.
 
-(** Всеобщий старый [let]-закон переносится вместе со свидетелем
-    специализации. Его RHS рекурсивно обрабатывается на меньшей высоте
-    и именно в сохранённом старом стеке. *)
-Lemma hm_lexical_law_back_replay :
-    forall h r n l source B (env : environment B) c p t older key,
-    ranked_uniform_back h r n l source B env c p t ->
-    hm_lexical_law older key env c ->
-    forall target,
-    (forall value, hm_ground_expression value -> forall w k, k < h ->
-      ranked_uniform k r n l source Empty_set closed_environment
-        (MGAtom hm_typeof (args3 value (hm_names older) w)) ->
-      ranked_uniform k r n l target Empty_set closed_environment
-        (MGAtom hm_typeof (args3 value (hm_names older) w))) ->
-    ranked_uniform_back h r n l target B env c p t.
-Proof.
-  intros h r n l source B env c p t older key D.
-  induction D; intros Shape target IH;
-    cbn [hm_lexical_law] in Shape; try contradiction.
-  destruct Shape as [value [Ground All]].
-  eapply RUB_forall; [exact H|].
-  eapply hm_lexical_law_instance_back_replay; [exact D|apply All|].
-  intros k K ProofSource. eapply IH; [exact Ground| |exact ProofSource].
-  lia.
-Qed.
-
 (** Вариант шага старого закона с заранее фиксированным значением RHS.
     Индукционная гипотеза используется именно для этого значения, без
     замены его другим existential-свидетелем лексической формы. *)
@@ -524,6 +499,29 @@ Proof.
   eapply RUB_forall; [exact H|].
   eapply hm_lexical_law_instance_back_replay; [exact D|apply Shape|].
   intros k K ProofSource. eapply IH; [lia|exact ProofSource].
+Qed.
+
+(** Всеобщий старый [let]-закон переносится вместе со свидетелем
+    специализации. Его RHS рекурсивно обрабатывается на меньшей высоте
+    и именно в сохранённом старом стеке. *)
+Lemma hm_lexical_law_back_replay :
+    forall h r n l source B (env : environment B) c p t older key,
+    ranked_uniform_back h r n l source B env c p t ->
+    hm_lexical_law older key env c ->
+    forall target,
+    (forall value, hm_ground_expression value -> forall w k, k < h ->
+      ranked_uniform k r n l source Empty_set closed_environment
+        (MGAtom hm_typeof (args3 value (hm_names older) w)) ->
+      ranked_uniform k r n l target Empty_set closed_environment
+        (MGAtom hm_typeof (args3 value (hm_names older) w))) ->
+    ranked_uniform_back h r n l target B env c p t.
+Proof.
+  intros h r n l source B env c p t older key D Shape target Replay.
+  apply hm_lexical_law_iff_at in Shape as [value At].
+  pose proof (proj1 (hm_lexical_law_at_ground_outside _ c env
+    older key value) At) as [Ground _].
+  eapply hm_lexical_law_at_back_replay; [exact D|exact At|].
+  exact (Replay value Ground).
 Qed.
 
 (** Голова старого закона также связывает исключительно собственный ключ,
@@ -1078,7 +1076,7 @@ Lemma hm_lexical_typeof_static_focus :
         (later ++ stack ++
           marked_solution_context rho (marked_translate_context hm_context))
         (marked_binders selected) (marked_env selected) (marked_body selected)
-        hm_typeof (instantiate env t).
+        hm_typeof (apply_bound_env env t).
 Proof.
   intros h r n l rho later names stack B env t Stack Later D.
   pose proof (hm_ranked_atomic_focus h r n l
@@ -1162,7 +1160,7 @@ Lemma hm_lexical_typeof_program_focus :
           marked_solution_context rho (marked_translate_context hm_context))
         Empty_set (solution_environment rho closed_environment)
         (marked_solution_clause rho (marked_translate_clause d))
-        hm_typeof (instantiate env t).
+        hm_typeof (apply_bound_env env t).
 Proof.
   intros h r n l rho later names stack B env t Stack Later D.
   destruct (hm_lexical_typeof_static_focus h r n l rho later names stack
@@ -1175,7 +1173,7 @@ Proof.
       marked_solution_context rho (marked_translate_context hm_context))
     Empty_set (solution_environment rho closed_environment)
     (marked_solution_clause rho (marked_translate_clause d))
-    hm_typeof (instantiate env t)) in Back.
+    hm_typeof (apply_bound_env env t)) in Back.
   exists hb, d. split; [exact Height|]. split.
   - eapply hm_program_typeof_clause; eauto.
   - exact Back.
@@ -1198,7 +1196,7 @@ Lemma hm_lexical_incl_typeof_program_focus :
           marked_solution_context rho (marked_translate_context hm_context))
         Empty_set (solution_environment rho closed_environment)
         (marked_solution_clause rho (marked_translate_clause d))
-        hm_typeof (instantiate env t).
+        hm_typeof (apply_bound_env env t).
 Proof.
   intros h r n l rho later names stack B env t Stack Later D.
   pose proof (hm_ranked_atomic_focus h r n l
@@ -1223,7 +1221,7 @@ Proof.
           marked_solution_context rho (marked_translate_context hm_context))
         Empty_set (solution_environment rho closed_environment)
         (marked_solution_clause rho (marked_translate_clause d))
-        hm_typeof (instantiate env t)) in Back.
+        hm_typeof (apply_bound_env env t)) in Back.
       exists hb, d. split; [exact Height|]. split.
       * eapply hm_program_typeof_clause; eauto.
       * exact Back.
@@ -1260,7 +1258,7 @@ Lemma hm_static_fact_typeof_replay :
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause d))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names names) typ)) ->
     ranked_uniform (S hb) r n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
@@ -1274,7 +1272,7 @@ Proof.
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause d))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names names) typ))).
     eapply hm_marked_fact_only_back_replay; eauto.
 Qed.
@@ -1288,7 +1286,7 @@ Lemma hm_static_typeof_from_back :
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause d))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names names) typ)) ->
     ranked_uniform (S hb) r n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
@@ -1345,7 +1343,7 @@ Proof.
       eapply IH; [exact Tail|exact Ground| |exact Body]. lia. }
     subst h. eapply RU_atom with (c := selected).
     + apply in_or_app. now left.
-    + rewrite instantiate_runtime. exact Back'.
+    + rewrite apply_bound_env_runtime. exact Back'.
   - exfalso. eapply hm_static_no_binding_back; eauto.
 Qed.
 
@@ -1399,7 +1397,7 @@ Proof.
       eapply IH; [exact Sub|exact Ground| |exact Body]. lia. }
     subst h. eapply RU_atom with (c := selected).
     + apply in_or_app. now left.
-    + rewrite instantiate_runtime. exact Back'.
+    + rewrite apply_bound_env_runtime. exact Back'.
   - exfalso. eapply hm_static_no_binding_back; eauto.
 Qed.
 
@@ -1454,7 +1452,7 @@ Proof.
       eapply IH; [exact Sub|exact Ground| |exact Body]. lia. }
     subst h. eapply RU_atom with (c := selected).
     + apply in_or_app. now left.
-    + rewrite instantiate_runtime. exact Back'.
+    + rewrite apply_bound_env_runtime. exact Back'.
   - exfalso. eapply hm_static_no_binding_back; eauto.
 Qed.
 
@@ -1469,8 +1467,8 @@ Theorem hm_lexical_variable_branches_replay :
     (forall c, In c later ->
       exists key, ~ In key names /\
         hm_environment_keyed_tree key (marked_env c) (marked_body c)) ->
-    instantiate env idx = hm_index index ->
-    instantiate env ns = hm_names names ->
+    apply_bound_env env idx = hm_index index ->
+    apply_bound_env env ns = hm_names names ->
     (forall older suffix, hm_lexical_stack older suffix ->
       forall value, hm_ground_expression value -> forall w k, k < hb ->
       ranked_uniform k rb n l
@@ -1521,19 +1519,19 @@ Proof.
     + intros c I.
       destruct (hm_lexical_stack_keyed names stack Stack c I) as [key [_ K]].
       now exists key.
-  - assert (ArgEq : instantiate env (Con name ty) =
-      instantiate closed_environment (Con (EVar oldkey) (instantiate env ty))).
-    { simpl. rewrite Name. now rewrite instantiate_runtime. }
+  - assert (ArgEq : apply_bound_env env (Con name ty) =
+      apply_bound_env closed_environment (Con (EVar oldkey) (apply_bound_env env ty))).
+    { simpl. rewrite Name. now rewrite apply_bound_env_runtime. }
     assert (Closed : ranked_uniform hb rb n l
       (later ++ stack ++
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_binding (Con (EVar oldkey) (instantiate env ty)))).
+      (MGAtom hm_binding (Con (EVar oldkey) (apply_bound_env env ty)))).
     { eapply hm_ranked_atom_instantiate_transport; eauto. }
     assert (Replayed : ranked_uniform hb rb n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_binding (Con (EVar oldkey) (instantiate env ty)))).
+      (MGAtom hm_binding (Con (EVar oldkey) (apply_bound_env env ty)))).
     { eapply hm_lexical_binding_replay; eauto. }
     eapply hm_ranked_atom_instantiate_transport; [symmetry; exact ArgEq|exact Replayed].
 Qed.
@@ -1548,8 +1546,8 @@ Theorem hm_lexical_variable_branches_replay_incl :
     (forall c, In c later ->
       exists key, ~ In key names /\
         hm_environment_keyed_tree key (marked_env c) (marked_body c)) ->
-    instantiate env idx = hm_index index ->
-    instantiate env ns = hm_names saved ->
+    apply_bound_env env idx = hm_index index ->
+    apply_bound_env env ns = hm_names saved ->
     (forall older, incl older names ->
       forall value, hm_ground_expression value -> forall w k, k < hb ->
       ranked_uniform k rb n l
@@ -1600,19 +1598,19 @@ Proof.
     + intros c I.
       destruct (hm_lexical_stack_keyed names stack Stack c I) as [key [_ K]].
       now exists key.
-  - assert (ArgEq : instantiate env (Con name ty) =
-      instantiate closed_environment (Con (EVar oldkey) (instantiate env ty))).
-    { simpl. rewrite Name. now rewrite instantiate_runtime. }
+  - assert (ArgEq : apply_bound_env env (Con name ty) =
+      apply_bound_env closed_environment (Con (EVar oldkey) (apply_bound_env env ty))).
+    { simpl. rewrite Name. now rewrite apply_bound_env_runtime. }
     assert (Closed : ranked_uniform hb rb n l
       (later ++ stack ++
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_binding (Con (EVar oldkey) (instantiate env ty)))).
+      (MGAtom hm_binding (Con (EVar oldkey) (apply_bound_env env ty)))).
     { eapply hm_ranked_atom_instantiate_transport; eauto. }
     assert (Replayed : ranked_uniform hb rb n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_binding (Con (EVar oldkey) (instantiate env ty)))).
+      (MGAtom hm_binding (Con (EVar oldkey) (apply_bound_env env ty)))).
     { eapply hm_lexical_binding_replay_incl; eauto. }
     eapply hm_ranked_atom_instantiate_transport; [symmetry; exact ArgEq|exact Replayed].
 Qed.
@@ -1626,8 +1624,8 @@ Theorem hm_lexical_incl_variable_replay :
     (forall c, In c later ->
       exists key, ~ In key names /\
         hm_environment_keyed_tree key (marked_env c) (marked_body c)) ->
-    instantiate env idx = hm_index index ->
-    instantiate env ns = hm_names saved ->
+    apply_bound_env env idx = hm_index index ->
+    apply_bound_env env ns = hm_names saved ->
     (forall captured, incl captured names ->
       forall value, hm_ground_expression value -> forall w k, k < hb ->
       ranked_uniform k rb n l
@@ -1680,19 +1678,19 @@ Proof.
       destruct (hm_lexical_incl_stack_keyed names stack Stack c I)
         as [key [_ K]].
       now exists key.
-  - assert (ArgEq : instantiate env (Con name ty) =
-      instantiate closed_environment (Con (EVar oldkey) (instantiate env ty))).
-    { simpl. rewrite Name. now rewrite instantiate_runtime. }
+  - assert (ArgEq : apply_bound_env env (Con name ty) =
+      apply_bound_env closed_environment (Con (EVar oldkey) (apply_bound_env env ty))).
+    { simpl. rewrite Name. now rewrite apply_bound_env_runtime. }
     assert (Closed : ranked_uniform hb rb n l
       (later ++ stack ++
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_binding (Con (EVar oldkey) (instantiate env ty)))).
+      (MGAtom hm_binding (Con (EVar oldkey) (apply_bound_env env ty)))).
     { eapply hm_ranked_atom_instantiate_transport; eauto. }
     assert (Replayed : ranked_uniform hb rb n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_binding (Con (EVar oldkey) (instantiate env ty)))).
+      (MGAtom hm_binding (Con (EVar oldkey) (apply_bound_env env ty)))).
     { eapply hm_lexical_incl_binding_replay; eauto. }
     eapply hm_ranked_atom_instantiate_transport; [symmetry; exact ArgEq|exact Replayed].
 Qed.
@@ -1803,7 +1801,7 @@ Qed.
 Lemma hm_variable_head_decode :
     forall B (env : environment B) idx ns ty F saved t,
     hm_ground_expression F ->
-    instantiate env (args3 (hvar (BVar idx)) (BVar ns) (BVar ty)) =
+    apply_bound_env env (args3 (hvar (BVar idx)) (BVar ns) (BVar ty)) =
       args3 F (hm_names saved) t ->
     exists index, env idx = hm_index index /\ env ns = hm_names saved.
 Proof.
@@ -1841,13 +1839,13 @@ Theorem hm_type_var_focused_replay :
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_var))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)) ->
     ranked_uniform_back h r n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_var))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)).
 Proof.
   intros h r n l rho later names stack saved value typ
@@ -1857,7 +1855,7 @@ Proof.
   - intros B env g p head k Less Shape Predicate Head Body.
     destruct Shape as [idx [ns [ty [P [Goal HeadShape]]]]].
     subst p g head.
-    rewrite instantiate_runtime in Head.
+    rewrite apply_bound_env_runtime in Head.
     destruct (hm_variable_head_decode B env idx ns ty value saved typ Ground Head)
       as [index [Index Names]].
     eapply hm_open_variable_body_replay; [exact Stack|exact Included|exact Later|
@@ -1907,7 +1905,7 @@ Qed.
 Lemma hm_lambda_head_decode :
     forall B (env : environment B) body ns result F saved t,
     hm_ground_expression F ->
-    instantiate env (args3 (hlam (BVar body)) (BVar ns) (BVar result)) =
+    apply_bound_env env (args3 (hlam (BVar body)) (BVar ns) (BVar result)) =
       args3 F (hm_names saved) t ->
     hm_ground_expression (env body) /\ env ns = hm_names saved.
 Proof.
@@ -2036,13 +2034,13 @@ Theorem hm_type_lam_focused_replay :
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_lam))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)) ->
     ranked_uniform_back h r n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_lam))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)).
 Proof.
   intros h r n l rho later names stack saved value typ Ground Stack Included
@@ -2051,7 +2049,7 @@ Proof.
   - apply hm_type_lam_guarded_spine.
   - intros B env g p head k Less Shape Predicate Head Body.
     destruct Shape as [body [ns [result [P [Goal HeadShape]]]]].
-    subst p g head. rewrite instantiate_runtime in Head.
+    subst p g head. rewrite apply_bound_env_runtime in Head.
     destruct (hm_lambda_head_decode B env body ns result value saved typ Ground Head)
       as [GF Names].
     eapply hm_open_lambda_body_replay with (F := env body);
@@ -2107,7 +2105,7 @@ Qed.
 Lemma hm_let_head_decode :
     forall B (env : environment B) value body ns result F saved t,
     hm_ground_expression F ->
-    instantiate env
+    apply_bound_env env
       (args3 (hlet (BVar value) (BVar body)) (BVar ns) (BVar result)) =
       args3 F (hm_names saved) t ->
     hm_ground_expression (env value) /\ hm_ground_expression (env body) /\
@@ -2245,13 +2243,13 @@ Theorem hm_type_let_focused_replay :
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_let))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)) ->
     ranked_uniform_back h r n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_let))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)).
 Proof.
   intros h r n l rho later names stack saved value typ Ground Stack Included
@@ -2260,7 +2258,7 @@ Proof.
   - apply hm_type_let_guarded_spine.
   - intros B env g p head k Less Shape Predicate Head BodyProof.
     destruct Shape as [v [body [ns [result [P [Goal HeadShape]]]]]].
-    subst p g head. rewrite instantiate_runtime in Head.
+    subst p g head. rewrite apply_bound_env_runtime in Head.
     destruct (hm_let_head_decode B env v body ns result value saved typ Ground Head)
       as [GF [GX Names]].
     eapply hm_open_let_body_replay with (F := env v) (X := env body);
@@ -2377,7 +2375,7 @@ Qed.
 Lemma hm_application_head_decode :
     forall B (env : environment B) fn arg ns result F saved t,
     hm_ground_expression F ->
-    instantiate env
+    apply_bound_env env
       (args3 (happ (BVar fn) (BVar arg)) (BVar ns) (BVar result)) =
       args3 F (hm_names saved) t ->
     hm_ground_expression (env fn) /\ hm_ground_expression (env arg) /\
@@ -2410,13 +2408,13 @@ Theorem hm_type_app_focused_replay :
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_app))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)) ->
     ranked_uniform_back h r n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_app))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)).
 Proof.
   intros h r n l rho later names stack saved value typ Ground Included IH Back.
@@ -2424,7 +2422,7 @@ Proof.
   - apply hm_type_app_guarded_spine.
   - intros B env g p head k Less Shape Predicate Head Body.
     destruct Shape as [fn [arg [ns [result [P [Goal HeadShape]]]]]].
-    subst p g head. rewrite instantiate_runtime in Head.
+    subst p g head. rewrite apply_bound_env_runtime in Head.
     destruct (hm_application_head_decode B env fn arg ns result value saved typ
       Ground Head) as [GF [GX Names]].
     eapply hm_open_application_body_replay with (F := env fn) (X := env arg);
@@ -2525,7 +2523,7 @@ Qed.
 Lemma hm_pair_head_decode :
     forall B (env : environment B) left right ns result F saved t,
     hm_ground_expression F ->
-    instantiate env
+    apply_bound_env env
       (args3 (hpair (BVar left) (BVar right)) (BVar ns) (BVar result)) =
       args3 F (hm_names saved) t ->
     hm_ground_expression (env left) /\ hm_ground_expression (env right) /\
@@ -2558,13 +2556,13 @@ Theorem hm_type_pair_focused_replay :
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_pair))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)) ->
     ranked_uniform_back h r n l
       (stack ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_pair))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)).
 Proof.
   intros h r n l rho later names stack saved value typ Ground Included IH Back.
@@ -2572,7 +2570,7 @@ Proof.
   - apply hm_type_pair_guarded_spine.
   - intros B env g p head k Less Shape Predicate Head Body.
     destruct Shape as [left [right [ns [result [P [Goal HeadShape]]]]]].
-    subst p g head. rewrite instantiate_runtime in Head.
+    subst p g head. rewrite apply_bound_env_runtime in Head.
     destruct (hm_pair_head_decode B env left right ns result value saved typ
       Ground Head) as [GF [GX Names]].
     eapply hm_open_pair_body_replay with (F := env left) (X := env right);

@@ -155,7 +155,7 @@ Definition encode_substitution (names : nat -> variable)
 Lemma encode_type_instance_agree : forall names t bound s rho,
     (forall x, In x (type_fv t) ->
       rho (names x) = encode_type names (instantiate_type bound s (TVar x))) ->
-    Terms.instance rho (encode_type names t) =
+    Terms.subst_logical rho (encode_type names t) =
       encode_type names (instantiate_type bound s t).
 Proof.
   intros names t; induction t; intros bound s rho A; simpl in *.
@@ -174,7 +174,7 @@ Qed.
     исключает смешение имён и не накладывает запретов на имена в образах. *)
 Lemma encode_substitution_commutes : forall names decode bound s t,
     (forall x, decode (names x) = Some x) ->
-    Terms.instance (encode_substitution names decode bound s)
+    Terms.subst_logical (encode_substitution names decode bound s)
       (encode_type names t) =
     encode_type names (instantiate_type bound s t).
 Proof.
@@ -209,7 +209,7 @@ Lemma encode_type_scoped_instance : forall names t bound s rho level,
 Proof.
   intros names t bound s rho level R T A.
   rewrite <- (encode_type_instance_agree names t bound s rho A).
-  now apply instance_scoped.
+  now apply subst_logical_scoped.
 Qed.
 
 (** Обобщаемые имена — в точности вхождения в коде типа, отсутствующие

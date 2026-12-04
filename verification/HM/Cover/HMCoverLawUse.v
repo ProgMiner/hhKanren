@@ -104,7 +104,7 @@ Theorem hm_cover_fixed_law_encoded_model :
       scoped_instance model /\ same_below (fst slot) model rho /\
       guided_absorbs model alpha /\ equations_model model (hm_layout_work out) /\
       (forall expr frozen, ids_below (fst slot) expr ->
-        instance rho expr = frozen -> hm_ground_expression frozen ->
+        subst_logical rho expr = frozen -> hm_ground_expression frozen ->
         equations_model model ((expr, frozen) :: hm_layout_work out)) /\
       (forall x, ~ In x (slot :: hm_layout_slots out) -> model x = rho x) /\
       model slot = hm_cover_encode base xs witness /\

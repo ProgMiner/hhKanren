@@ -35,11 +35,11 @@ Module PF := PureFormulas.
     и связанные переменные. Фиксируем композицию и согласованность с
     переводом и нормализацией. *)
 
-(** Подстановка внутрь вставленного runtime-терма совпадает с [instance]. *)
+(** Подстановка внутрь вставленного runtime-терма совпадает с [subst_logical]. *)
 Lemma bridge_solution_term_lift : forall B (f : variable -> runtime_term)
     (u : runtime_term),
   Terms.solution_term f (@lift_runtime B u) =
-  lift_runtime (instance f u).
+  lift_runtime (subst_logical f u).
 Proof.
   intros B f u; induction u as [x|x|z|c|a IHa b IHb]; simpl;
     try reflexivity.
@@ -48,12 +48,12 @@ Proof.
 Qed.
 
 (** Композиция двух подстановок образов на терме сводится к поточечной
-    композиции через [instance]. Индукция по терму; случай вставленного
+    композиции через [subst_logical]. Индукция по терму; случай вставленного
     образа использует предыдущую лемму. *)
 Lemma bridge_solution_term_comp : forall (f g : variable -> runtime_term)
     B (t : term B),
   Terms.solution_term f (Terms.solution_term g t) =
-  Terms.solution_term (fun x => instance f (g x)) t.
+  Terms.solution_term (fun x => subst_logical f (g x)) t.
 Proof.
   intros f g B t; induction t as [x|x|b|c|a IHa b0 IHb]; simpl;
     try reflexivity.
@@ -67,10 +67,10 @@ Qed.
 Lemma bridge_sigma_subst_comp :
   (forall B (g : RF.goal B), forall f h : variable -> runtime_term,
     RD.sigma_subst_goal f (RD.sigma_subst_goal h g) =
-    RD.sigma_subst_goal (fun x => instance f (h x)) g) /\
+    RD.sigma_subst_goal (fun x => subst_logical f (h x)) g) /\
   (forall B (d : RF.clause B), forall f h : variable -> runtime_term,
     RD.sigma_subst_clause f (RD.sigma_subst_clause h d) =
-    RD.sigma_subst_clause (fun x => instance f (h x)) d).
+    RD.sigma_subst_clause (fun x => subst_logical f (h x)) d).
 Proof.
   apply RF.formula_mutual_ind; intros; simpl.
   - now rewrite bridge_solution_term_comp.
@@ -232,15 +232,15 @@ Qed.
     неизменность вложенного runtime-терма при инстанцировании. *)
 Lemma bridge_instantiate_open_term : forall B (env : environment B)
     (w : runtime_term) (u : term (option B)),
-  instantiate env (RI.rename_open_term (fun x => x) w u) =
-  instantiate (extend_environment w env) u.
+  apply_bound_env env (RI.rename_open_term (fun x => x) w u) =
+  apply_bound_env (extend_environment w env) u.
 Proof.
   intros B env w u; induction u as [x|x|b|c|a IHa b0 IHb]; simpl.
   - reflexivity.
   - reflexivity.
   - destruct b as [b'|].
     + reflexivity.
-    + apply instantiate_lift_runtime.
+    + apply apply_bound_env_lift_runtime.
   - reflexivity.
   - now rewrite IHa, IHb.
 Qed.
@@ -267,7 +267,7 @@ Qed.
     единственности нормализации. Индукция по терму. *)
 Lemma bridge_instance_normal_fixed : forall s S u,
   (forall z, occurs z u -> StoreImpl.lookup z s = None) ->
-  instance (normal_substitution s S) u = u.
+  subst_logical (normal_substitution s S) u = u.
 Proof.
   intros s S u; induction u as [x|x|z|c|a IHa b0 IHb]; intros F; simpl.
   - pose proof (F x (Occurs_variable x)) as Free.

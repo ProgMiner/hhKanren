@@ -54,7 +54,7 @@ Theorem hm_decl_Gen_instance_context_bridge :
   hm_decl_context_representation names g keys ctx ->
   instance (Gen g t) u ->
   exists rho,
-    Terms.instance rho (encode_type names t) = encode_type names u /\
+    Terms.subst_logical rho (encode_type names t) = encode_type names u /\
     (forall x, In x (env_fv g) -> rho (names x) = LVar (names x)) /\
     SG.symbolic_context_support rho ctx =
       SG.symbolic_context_support (fun v => LVar v) ctx.
@@ -96,7 +96,7 @@ Definition hm_decl_local_witness names (decode : variable -> option nat)
   match decode v with
   | Some x =>
       if in_dec Nat.eq_dec x (type_fv body) then
-        Terms.instance rho
+        Terms.subst_logical rho
           (encode_type names (instantiate_type bound theta (TVar x)))
       else Cst 0
   | None => Cst 0
@@ -106,8 +106,8 @@ Definition hm_decl_local_witness names (decode : variable -> option nat)
 Lemma hm_decl_encode_type_instance_ext :
   forall t names rho sigma,
   (forall x, In x (type_fv t) -> rho (names x) = sigma (names x)) ->
-  Terms.instance rho (encode_type names t) =
-  Terms.instance sigma (encode_type names t).
+  Terms.subst_logical rho (encode_type names t) =
+  Terms.subst_logical sigma (encode_type names t).
 Proof.
   induction t; intros names rho sigma Agree; simpl in *; try reflexivity.
   - apply Agree. now left.
@@ -125,9 +125,9 @@ Lemma hm_decl_instance_image_proof_term :
   forall t names bound theta rho n level x,
   In x (type_fv t) ->
   proof_term n level
-    (Terms.instance rho (encode_type names (instantiate_type bound theta t))) ->
+    (Terms.subst_logical rho (encode_type names (instantiate_type bound theta t))) ->
   proof_term n level
-    (Terms.instance rho
+    (Terms.subst_logical rho
       (encode_type names (instantiate_type bound theta (TVar x)))).
 Proof.
   induction t; intros names bound theta rho lim level x Occ Valid; simpl in Occ.
@@ -155,18 +155,18 @@ Theorem hm_decl_instance_witness_vector :
   (forall x, In x (scheme_bound s ++ type_fv (scheme_body s)) ->
     decode (names x) = Some x) ->
   instance s t ->
-  proof_term n level (Terms.instance rho (encode_type names t)) ->
+  proof_term n level (Terms.subst_logical rho (encode_type names t)) ->
   exists ws,
     length ws = length (scheme_bound s) /\
     Forall (proof_term n level) ws /\
-    Terms.instance
+    Terms.subst_logical
       (fun v =>
         if in_dec variable_eq_dec v (map names (scheme_bound s)) then
           RuleDerivedWitnesses.quantified_witness_assignment
             (map names (scheme_bound s)) ws v
         else rho v)
       (encode_type names (scheme_body s)) =
-    Terms.instance rho (encode_type names t).
+    Terms.subst_logical rho (encode_type names t).
 Proof.
   intros names decode s t rho n level Decode [theta E] Valid.
   set (bound := scheme_bound s).
@@ -189,7 +189,7 @@ Proof.
     + unfold instantiate in E.
       change (instantiate_type bound theta body = t) in E.
       assert (Code :
-        Terms.instance (encode_substitution names decode bound theta)
+        Terms.subst_logical (encode_substitution names decode bound theta)
           (encode_type names body) =
         encode_type names (instantiate_type bound theta body)).
       { apply encode_type_instance_agree. intros x X.
@@ -198,7 +198,7 @@ Proof.
         simpl. destruct (existsb (Nat.eqb x) bound);
           destruct (subst_lookup x theta); reflexivity. }
       rewrite <- E, <- Code.
-      rewrite instance_compose.
+      rewrite subst_logical_compose.
       apply hm_decl_encode_type_instance_ext. intros x Occurs.
       destruct (in_dec variable_eq_dec (names x) (map names bound))
         as [InBound|OutBound].
@@ -241,7 +241,7 @@ Theorem hm_decl_instance_binding_back :
   (forall x, In x (scheme_bound s ++ type_fv (scheme_body s)) ->
     decode (names x) = Some x) ->
   instance s t ->
-  proof_term n level (Terms.instance rho (encode_type names t)) ->
+  proof_term n level (Terms.subst_logical rho (encode_type names t)) ->
   exists ws,
     length ws = length (scheme_bound s) /\
     Forall (proof_term n level) ws /\
@@ -252,7 +252,7 @@ Theorem hm_decl_instance_binding_back :
             (binding_fact (Terms.EVar key)
               (lift_runtime (encode_type names (scheme_body s)))))))
       hm_binding
-      (Con (Terms.EVar key) (Terms.instance rho (encode_type names t))).
+      (Con (Terms.EVar key) (Terms.subst_logical rho (encode_type names t))).
 Proof.
   intros names decode s t rho n level ctx key Decode Inst Valid.
   destruct (hm_decl_instance_witness_vector names decode s t rho n level
@@ -269,8 +269,8 @@ Proof.
   specialize (Back Unique ltac:(now rewrite length_map) Well).
   cbn [solution_term instantiate] in Back.
   rewrite solution_term_lift_runtime in Back.
-  cbn [Terms.instantiate] in Back.
-  rewrite instantiate_lift_runtime in Back.
+  cbn [Terms.apply_bound_env] in Back.
+  rewrite apply_bound_env_lift_runtime in Back.
   now rewrite Equal in Back.
 Qed.
 
@@ -280,18 +280,18 @@ Corollary hm_decl_instance_witness_vector_injective :
   forall names s t rho n level,
   (forall x y, names x = names y -> x = y) ->
   instance s t ->
-  proof_term n level (Terms.instance rho (encode_type names t)) ->
+  proof_term n level (Terms.subst_logical rho (encode_type names t)) ->
   exists ws,
     length ws = length (scheme_bound s) /\
     Forall (proof_term n level) ws /\
-    Terms.instance
+    Terms.subst_logical
       (fun v =>
         if in_dec variable_eq_dec v (map names (scheme_bound s)) then
           RuleDerivedWitnesses.quantified_witness_assignment
             (map names (scheme_bound s)) ws v
         else rho v)
       (encode_type names (scheme_body s)) =
-    Terms.instance rho (encode_type names t).
+    Terms.subst_logical rho (encode_type names t).
 Proof.
   intros names s t rho n level Inject Inst Valid.
   eapply (hm_decl_instance_witness_vector names
@@ -308,7 +308,7 @@ Corollary hm_decl_instance_binding_back_injective :
   forall names s t rho n level ctx key,
   (forall x y, names x = names y -> x = y) ->
   instance s t ->
-  proof_term n level (Terms.instance rho (encode_type names t)) ->
+  proof_term n level (Terms.subst_logical rho (encode_type names t)) ->
   exists ws,
     length ws = length (scheme_bound s) /\
     Forall (proof_term n level) ws /\
@@ -319,7 +319,7 @@ Corollary hm_decl_instance_binding_back_injective :
             (binding_fact (Terms.EVar key)
               (lift_runtime (encode_type names (scheme_body s)))))))
       hm_binding
-      (Con (Terms.EVar key) (Terms.instance rho (encode_type names t))).
+      (Con (Terms.EVar key) (Terms.subst_logical rho (encode_type names t))).
 Proof.
   intros names s t rho n level ctx key Inject Inst Valid.
   eapply (hm_decl_instance_binding_back names
@@ -378,7 +378,7 @@ Theorem hm_decl_generalization_quantified_exact :
   (forall x, In x (env_fv g) -> mu (names x) = LVar (renamed x)) ->
   nodup variable_eq_dec
     (RD.list_minus
-      (term_logical_support (Terms.instance mu (encode_type names t)))
+      (term_logical_support (Terms.subst_logical mu (encode_type names t)))
       (SG.symbolic_context_support mu (ctx ++ hm_context))) =
   map renamed (scheme_bound (Gen g t)).
 Proof.
@@ -397,7 +397,7 @@ Qed.
 Lemma hm_decl_encode_type_renamed :
   forall t names renamed mu,
   (forall x, In x (type_fv t) -> mu (names x) = LVar (renamed x)) ->
-  Terms.instance mu (encode_type names t) = encode_type renamed t.
+  Terms.subst_logical mu (encode_type names t) = encode_type renamed t.
 Proof.
   induction t; intros names renamed mu Agree; simpl in *; try reflexivity.
   - apply Agree. now left.
@@ -422,11 +422,11 @@ Theorem hm_decl_generalization_frame_exact :
   (forall x, In x (env_fv g) -> mu (names x) = LVar (renamed x)) ->
   let quantified := nodup variable_eq_dec
     (RD.list_minus
-      (term_logical_support (Terms.instance mu (encode_type names t)))
+      (term_logical_support (Terms.subst_logical mu (encode_type names t)))
       (SG.symbolic_context_support mu (ctx ++ hm_context))) in
   RD.close_many quantified
     (binding_fact key
-      (lift_runtime (Terms.instance mu (encode_type names t)))) =
+      (lift_runtime (Terms.subst_logical mu (encode_type names t)))) =
   RD.close_many (map renamed (scheme_bound (Gen g t)))
     (binding_fact key (lift_runtime (encode_type renamed t))) /\
   SG.symbolic_context_support mu (ctx ++ hm_context) =
@@ -509,7 +509,7 @@ Theorem hm_decl_Gen_open_back_preserves_context :
     (marked_solution_clause rho
       (marked_translate_clause
         (RD.close_many xs (RuleFormulas.DAtom pred head))))
-    pred (Terms.instantiate env (solution_term opened head)).
+    pred (Terms.apply_bound_env env (solution_term opened head)).
 Proof.
   intros names g t keys local rho ws n level proof_ctx B env head pred
     Inject Rep Length Valid. cbn zeta.
@@ -538,7 +538,7 @@ Theorem hm_decl_Gen_instance_back_context :
   (forall x y, names x = names y -> x = y) ->
   hm_decl_context_representation names g keys local ->
   instance (Gen g t) u ->
-  proof_term n level (Terms.instance rho (encode_type names u)) ->
+  proof_term n level (Terms.subst_logical rho (encode_type names u)) ->
   exists ws,
     length ws = length (gen_vars g t) /\
     Forall (proof_term n level) ws /\
@@ -556,7 +556,7 @@ Theorem hm_decl_Gen_instance_back_context :
           (RD.close_many (map names (gen_vars g t))
             (binding_fact (Terms.EVar key) (lift_runtime (encode_type names t))))))
       hm_binding
-      (Con (Terms.EVar key) (Terms.instance rho (encode_type names u))).
+      (Con (Terms.EVar key) (Terms.subst_logical rho (encode_type names u))).
 Proof.
   intros names g t u keys local rho n level proof_ctx key Inject Rep Inst Valid.
   destruct (hm_decl_instance_binding_back_injective names (Gen g t) u rho

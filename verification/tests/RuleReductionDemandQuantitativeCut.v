@@ -42,7 +42,7 @@ Definition quantitative_atomic_realizer (derived : closure) (base : context)
   forall prefix B (env : environment B) p (t : term B),
   bounded_uniform_back h n l (prefix ++ base)
     (closure_binders derived) (closure_env derived) (closure_clause derived)
-    p (instantiate env t) ->
+    p (apply_bound_env env t) ->
   bounded_uniform (h + cost) n l (prefix ++ base) B env (GAtom p t).
 
 (** Удаление выбранного вхождения при количественном атомарном обслуживании.
@@ -186,7 +186,7 @@ Definition quantitative_atomic_realizer_wf (derived : closure)
   context_wf n l (prefix ++ base) ->
   bounded_uniform_back h n l (prefix ++ base)
     (closure_binders derived) (closure_env derived)
-    (closure_clause derived) p (instantiate env t) ->
+    (closure_clause derived) p (apply_bound_env env t) ->
   bounded_uniform (h + cost) n l (prefix ++ base) B env (GAtom p t).
 
 (** Взаимный количественный разрез даёт границу [h * S cost] для прямого

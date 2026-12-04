@@ -3,7 +3,7 @@ Import ListNotations.
 Require Import Terms Store Substitution.Substitution
   Substitution.SubstitutionNormal Pure.PureFormulas
   Rule.RuleFormulas Rule.RuleInstantiation Rule.RuleGuard
-  Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch
+  Rule.Preparation.RulePreparation Rule.Search.RuleSearch
   Rule.MatchingSyntax.RuleMatchingSyntax
   Rule.MatchingSyntax.RuleMatchingSyntaxFormulas
   Rule.MatchingSyntax.RuleMatchingSyntaxFullSpec
@@ -12,7 +12,6 @@ Require Import Terms Store Substitution.Substitution
 Module RF := RuleFormulas.
 Module RI := RuleInstantiation.
 Module RP := RulePreparation.
-Module RD := RulePreparationDerive.
 Module RS := RuleSearch.
 Module F := RuleMatchingSyntaxFormulas.
 Module Spec := RuleMatchingSyntaxFullSpec.
@@ -77,7 +76,7 @@ Proof.
   unfold RS.prepare_wf, RS.leaf_wf, RS.state_wf in W.
   cbn [RF.goal_wf] in W.
   destruct W as [[Fresh [_ Scoped]] [_ [Env [Query _]]]].
-  apply (proj1 RD.norm_wf Empty_set (RP.close_goal env q)
+  apply (proj1 RP.norm_wf Empty_set (RP.close_goal env q)
     (store s) N (next_id s) level).
   - exact Fresh.
   - exact Scoped.

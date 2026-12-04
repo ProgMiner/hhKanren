@@ -855,15 +855,15 @@ Lemma hm_family_mgu_head_saved_names :
     forall B (env : environment B) (value ns typ : term B)
       old new alpha mu target F saved T,
     symbolic_pair_mgu old new alpha
-      (instantiate env (args3 value ns typ)) target mu ->
-    instance mu target = args3 F (hm_names saved) T ->
-    instance mu (instantiate env ns) = hm_names saved.
+      (apply_bound_env env (args3 value ns typ)) target mu ->
+    subst_logical mu target = args3 F (hm_names saved) T ->
+    subst_logical mu (apply_bound_env env ns) = hm_names saved.
 Proof.
   intros B env value ns typ old new alpha mu target F saved T MGU Target.
   unfold symbolic_pair_mgu in MGU.
   destruct MGU as [_ [_ [_ [Head _]]]].
   rewrite Target in Head.
-  cbn [args3 instantiate instance] in Head.
+  cbn [args3 apply_bound_env subst_logical] in Head.
   inversion Head. reflexivity.
 Qed.
 
@@ -871,8 +871,8 @@ Qed.
     список содержит только жёсткие eigen-имена и конструкторы. *)
 Lemma hm_family_saved_names_after_instance :
     forall mu delta term saved,
-    instance mu term = hm_names saved ->
-    instance delta (instance mu term) = hm_names saved.
+    subst_logical mu term = hm_names saved ->
+    subst_logical delta (subst_logical mu term) = hm_names saved.
 Proof.
   intros mu delta term saved Names. rewrite Names.
   apply hm_names_instance.
@@ -913,7 +913,7 @@ Definition hm_family_saved_atom {B} (env : environment B)
     (alpha : variable -> runtime_term) (arg : term B)
     (saved : list variable) : Prop :=
   exists value typ,
-    instance alpha (instantiate env arg) = args3 value (hm_names saved) typ.
+    subst_logical alpha (apply_bound_env env arg) = args3 value (hm_names saved) typ.
 
 (** Глобальное поглощение сохраняет saved-список вызывающего атома без
     ограничений на поддержку терма или результаты подстановки. *)
@@ -924,9 +924,9 @@ Lemma hm_family_saved_atom_absorption :
     hm_family_saved_atom env mu arg saved.
 Proof.
   intros B env alpha mu arg saved Abs [value [typ Saved]].
-  exists (instance mu value), (instance mu typ).
-  rewrite <- (Terms.instance_absorbs_term mu alpha Abs (instantiate env arg)).
-  rewrite Saved. cbn [instance args3]. now rewrite hm_names_instance.
+  exists (subst_logical mu value), (subst_logical mu typ).
+  rewrite <- (Terms.instance_absorbs_term mu alpha Abs (apply_bound_env env arg)).
+  rewrite Saved. cbn [subst_logical args3]. now rewrite hm_names_instance.
 Qed.
 
 (** В правой ветви конъюнкции и продолжении правила сохраняется как
@@ -959,14 +959,14 @@ Lemma hm_family_refinement_saved_names :
     forall old new alpha rho mu sigma raw saved,
     symbolic_canonical_shape old alpha ->
     guided_indexed_refinement old new alpha rho mu sigma ->
-    instance alpha raw = hm_names saved ->
-    instance mu raw = hm_names saved /\
-    instance sigma raw = hm_names saved.
+    subst_logical alpha raw = hm_names saved ->
+    subst_logical mu raw = hm_names saved /\
+    subst_logical sigma raw = hm_names saved.
 Proof.
   intros old new alpha rho mu sigma raw saved Canon Refine Saved.
   assert (Abs : Terms.instance_absorbs mu alpha).
   { eapply hm_family_refinement_absorbs_input; eauto. }
-  assert (Mu : instance mu raw = hm_names saved).
+  assert (Mu : subst_logical mu raw = hm_names saved).
   { rewrite <- (Terms.instance_absorbs_term mu alpha Abs raw).
     rewrite Saved. apply hm_names_instance. }
   split; [exact Mu|].
@@ -985,17 +985,17 @@ Theorem hm_family_mgu_saved_from_input :
     forall B (env : environment B) (value ns typ : term B)
       old new alpha mu target F saved T,
     symbolic_pair_mgu old new alpha
-      (instantiate env (args3 value ns typ)) target mu ->
-    instance alpha target = args3 F (hm_names saved) T ->
-    instance mu (instantiate env ns) = hm_names saved.
+      (apply_bound_env env (args3 value ns typ)) target mu ->
+    subst_logical alpha target = args3 F (hm_names saved) T ->
+    subst_logical mu (apply_bound_env env ns) = hm_names saved.
 Proof.
   intros B env value ns typ old new alpha mu target F saved T MGU Input.
   assert (Abs : Terms.instance_absorbs mu alpha).
   { unfold symbolic_pair_mgu in MGU. tauto. }
   assert (Target :
-    instance mu target = args3 (instance mu F) (hm_names saved) (instance mu T)).
+    subst_logical mu target = args3 (subst_logical mu F) (hm_names saved) (subst_logical mu T)).
   { rewrite <- (Terms.instance_absorbs_term mu alpha Abs target).
-    rewrite Input. cbn [instance args3]. rewrite hm_names_instance.
+    rewrite Input. cbn [subst_logical args3]. rewrite hm_names_instance.
     reflexivity. }
   eapply hm_family_mgu_head_saved_names; eauto.
 Qed.
@@ -1006,9 +1006,9 @@ Corollary hm_family_mgu_saved_from_input_stable :
     forall B (env : environment B) (value ns typ : term B)
       old new alpha mu target F saved T delta,
     symbolic_pair_mgu old new alpha
-      (instantiate env (args3 value ns typ)) target mu ->
-    instance alpha target = args3 F (hm_names saved) T ->
-    instance delta (instance mu (instantiate env ns)) = hm_names saved.
+      (apply_bound_env env (args3 value ns typ)) target mu ->
+    subst_logical alpha target = args3 F (hm_names saved) T ->
+    subst_logical delta (subst_logical mu (apply_bound_env env ns)) = hm_names saved.
 Proof.
   intros B env value ns typ old new alpha mu target F saved T delta MGU Input.
   apply hm_family_saved_names_after_instance.

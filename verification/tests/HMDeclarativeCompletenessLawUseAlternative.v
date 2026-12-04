@@ -32,7 +32,7 @@ Theorem hm_decl_encoded_model_gen_instance :
     fst (names x) < bound /\ pi (names x) = LVar (names x) /\
     model (names x) = LVar (names x)) ->
   (forall x, fst x < bound ->
-    model x = Terms.instance delta (pi x)) ->
+    model x = Terms.subst_logical delta (pi x)) ->
   14 < base ->
   model slot = hm_cover_encode base xs (encode_type names result) ->
   HMDeclarativeSyntax.instance (Gen g principal) result.
@@ -97,7 +97,7 @@ Theorem hm_decl_real_law_use_gen_instance :
     (forall x, In x (env_fv g) -> model (names x) = LVar (names x)) ->
     exists delta, scoped_instance delta /\
       forall x, fst x < factor_bound ->
-        model x = Terms.instance delta (pi x)) ->
+        model x = Terms.subst_logical delta (pi x)) ->
   14 < base ->
   HMDeclarativeSyntax.instance (Gen g principal) result.
 Proof.

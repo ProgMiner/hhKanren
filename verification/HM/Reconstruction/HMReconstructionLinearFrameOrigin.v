@@ -135,7 +135,7 @@ Proof.
   intros B c. induction c; intros b env key Shape Key; simpl in *;
     try contradiction.
   - destruct Shape as [-> [u ->]]. split; [reflexivity|].
-    exists (instantiate env u). simpl. now rewrite Key.
+    exists (apply_bound_env env u). simpl. now rewrite Key.
   - intros w. apply IHc with (b := Some b); simpl; auto.
 Qed.
 
@@ -169,14 +169,14 @@ Proof.
   - exists []. split; [intros key c In; contradiction|].
     intro theta. constructor.
   - destruct IHOrigin as [frames [Linear All]].
-    exists (hm_cmono (instantiate env typ) :: frames). split.
+    exists (hm_cmono (apply_bound_env env typ) :: frames). split.
     + intros selected c [Equal|Member]; [discriminate|].
       eapply Linear; eauto.
     + intro theta. simpl.
       eapply hm_cs_mono; [apply All|exact H|].
       eapply hm_constraint_lambda_mono.
-      * change (instance theta (env b) = EVar key). now rewrite H0.
-      * apply instantiate_solution_term.
+      * change (subst_logical theta (env b) = EVar key). now rewrite H0.
+      * apply apply_bound_env_solution_term.
   - destruct IHOrigin as [frames [Linear All]].
     set (derived := SG.symbolic_derived theta matching env q a
       (binding_fact (BVar b) typ) vs (locals ++ hm_context)).

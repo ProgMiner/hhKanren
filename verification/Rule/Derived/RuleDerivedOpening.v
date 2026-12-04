@@ -103,9 +103,9 @@ Proof.
   - apply U_true.
   - apply U_eq.
     rewrite !RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-    rewrite <- (instantiate_environment_pointwise B a e
+    rewrite <- (apply_bound_env_pointwise B a e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')).
-    + rewrite <- (instantiate_environment_pointwise B b e
+    + rewrite <- (apply_bound_env_pointwise B b e
         (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
       intros z. exact (H6 z).
     + intros z. exact (H6 z).
@@ -154,7 +154,7 @@ Proof.
                closure_clause := pure_open_clause pm0 w (closure_clause c);
                closure_env := ec |}); [exact I|].
     rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-    rewrite <- (instantiate_environment_pointwise B t e
+    rewrite <- (apply_bound_env_pointwise B t e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')).
     + pose proof H1 as CW. pose proof H4 as CW'.
       apply Forall_forall with (x := c) in CW; [|exact i].
@@ -166,12 +166,12 @@ Proof.
     + intros z. exact (H7 z).
   - apply UB_fact.
     rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-    rewrite <- (instantiate_environment_pointwise B h e
+    rewrite <- (apply_bound_env_pointwise B h e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
     intros z. exact (H6 z).
   - apply UB_rule.
     + rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-      rewrite <- (instantiate_environment_pointwise B h e
+      rewrite <- (apply_bound_env_pointwise B h e
         (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
       intros z. exact (H7 z).
     + eapply H; eauto; simpl in *; tauto.
@@ -237,10 +237,10 @@ Proof.
          | GEq _ x => fun _ => x | _ => fun x => x end) b) H). }
     rewrite Ea, Eb in e0. apply U_eq.
     rewrite !RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term in e0.
-    rewrite <- (instantiate_environment_pointwise B0 t e1
+    rewrite <- (apply_bound_env_pointwise B0 t e1
       (RuleReductionSyntacticBridge.env_of_pmap pm w e)) in e0.
     2: { intros z. exact (H7 z). }
-    rewrite <- (instantiate_environment_pointwise B0 t0 e1
+    rewrite <- (apply_bound_env_pointwise B0 t0 e1
       (RuleReductionSyntacticBridge.env_of_pmap pm w e)) in e0.
     2: { intros z. exact (H7 z). }
     exact e0.
@@ -351,9 +351,9 @@ Proof.
                closure_env := ec |}) in Wc; [|exact i].
     destruct Wc as [Ew Cw].
     eapply U_atom with (c := c0); [exact Ic|].
-    assert (Inst : instantiate e t = instantiate e0 t0).
+    assert (Inst : apply_bound_env e t = apply_bound_env e0 t0).
     { rewrite Et, RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-      symmetry. apply instantiate_environment_pointwise.
+      symmetry. apply apply_bound_env_pointwise.
       intros z. exact (H8 z). }
     rewrite <- Inst.
     eapply H with (pm := pm0) (w := w); eauto.
@@ -368,7 +368,7 @@ Proof.
          | DAtom _ x => fun _ => x | _ => fun x => x end) h) H). }
     subst n0. rewrite Eh in e0. apply UB_fact.
     rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term in e0.
-    rewrite <- (instantiate_environment_pointwise B0 t0 e1
+    rewrite <- (apply_bound_env_pointwise B0 t0 e1
       (RuleReductionSyntacticBridge.env_of_pmap pm w e)) in e0.
     + exact e0.
     + intros z. exact (H7 z).
@@ -386,7 +386,7 @@ Proof.
          | DImplies x _ _ => fun _ => x | _ => fun x => x end) g) H0). }
     subst n0. rewrite Eh in e0. apply UB_rule.
     + rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term in e0.
-      rewrite <- (instantiate_environment_pointwise B0 t0 e1
+      rewrite <- (apply_bound_env_pointwise B0 t0 e1
         (RuleReductionSyntacticBridge.env_of_pmap pm w e)) in e0.
       * exact e0.
       * intros z. exact (H8 z).

@@ -73,16 +73,16 @@ Qed.
 Lemma hm_complete_literal_match_normal_forms :
     forall B (env : environment (hm_cover_let_binders B)) old level alpha slot,
     alpha (old, level) = LVar (old, level) ->
-    instantiate env v0 = LVar slot -> alpha slot = LVar slot ->
+    apply_bound_env env v0 = LVar slot -> alpha slot = LVar slot ->
     RD.sigma_subst_goal alpha
       (RP.close_goal env
         (RI.open_telescope_goal (Cst 0) [LVar (old, level)] 1
           (@hm_cover_let_premise B))) =
-      typeof (instance alpha (instantiate env v5))
-        (instance alpha (instantiate env v3)) (LVar (old, level)) /\
+      typeof (subst_logical alpha (apply_bound_env env v5))
+        (subst_logical alpha (apply_bound_env env v3)) (LVar (old, level)) /\
     RD.sigma_subst_goal alpha (RP.close_goal env (@hm_cover_let_query B)) =
-      typeof (instance alpha (instantiate env v5))
-        (instance alpha (instantiate env v3)) (LVar slot).
+      typeof (subst_logical alpha (apply_bound_env env v5))
+        (subst_logical alpha (apply_bound_env env v3)) (LVar slot).
 Proof.
   intros B env old level alpha slot Fresh Slot Fixed.
   assert (Open :
@@ -96,7 +96,7 @@ Proof.
   repeat rewrite RuleReductionSyntacticMatchTransport.solution_term_lift_runtime.
   repeat rewrite Terms.solution_term_runtime.
   change (env None = LVar slot) in Slot.
-  cbn [instantiate v0 instance]. rewrite Slot. cbn [instance].
+  cbn [apply_bound_env v0 subst_logical]. rewrite Slot. cbn [subst_logical].
   rewrite Fresh, Fixed.
   split; reflexivity.
 Qed.
@@ -109,7 +109,7 @@ Theorem hm_complete_literal_prepare_exact_matcher :
       vs a' d' matching,
     environment_wf old level env ->
     symbolic_canonical_shape old alpha ->
-    instantiate env v0 = LVar slot -> alpha slot = LVar slot ->
+    apply_bound_env env v0 = LVar slot -> alpha slot = LVar slot ->
     RulePreparationSymbolic.symbolic_prepare old level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
@@ -124,15 +124,15 @@ Proof.
   { apply Fresh. simpl. lia. }
   destruct (hm_complete_literal_match_normal_forms B env old level alpha slot
     FreshSlot Slot Fixed) as [Pattern Target].
-  assert (ExprBound : ids_below old (instance alpha (instantiate env v5))).
+  assert (ExprBound : ids_below old (subst_logical alpha (apply_bound_env env v5))).
   { eapply symbolic_instance_ids_below_transfer with (old := old); eauto.
-    cbn [instantiate v5]. exact (proj1 (Env _)). }
-  assert (NamesBound : ids_below old (instance alpha (instantiate env v3))).
+    cbn [apply_bound_env v5]. exact (proj1 (Env _)). }
+  assert (NamesBound : ids_below old (subst_logical alpha (apply_bound_env env v3))).
   { eapply symbolic_instance_ids_below_transfer with (old := old); eauto.
-    cbn [instantiate v3]. exact (proj1 (Env _)). }
+    cbn [apply_bound_env v3]. exact (proj1 (Env _)). }
   eapply hm_complete_prepare_matcher_from_normal_forms
-    with (expr := instance alpha (instantiate env v5))
-         (names := instance alpha (instantiate env v3)); eauto.
+    with (expr := subst_logical alpha (apply_bound_env env v5))
+         (names := subst_logical alpha (apply_bound_env env v3)); eauto.
   - eapply hm_matching_ids_fresh; [exact ExprBound|simpl; lia].
   - eapply hm_matching_ids_fresh; [exact NamesBound|simpl; lia].
 Qed.

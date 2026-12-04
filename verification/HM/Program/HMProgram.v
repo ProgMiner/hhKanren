@@ -84,7 +84,7 @@ Fixpoint hm_index (i : nat) : runtime_term :=
 
 (** Одновременное решение не меняет закрытый индекс де Брейна. *)
 Lemma hm_index_instance : forall rho i,
-    instance rho (hm_index i) = hm_index i.
+    subst_logical rho (hm_index i) = hm_index i.
 Proof. intros rho i. induction i; simpl; auto. now rewrite IHi. Qed.
 
 (** Конечные ground-коды выражений программы HM не содержат термовых
@@ -110,7 +110,7 @@ Inductive hm_ground_expression : runtime_term -> Prop :=
 (** Произвольное одновременное решение, без ограничения уровней и образов,
     не изменяет код фиксированного выражения HM. *)
 Lemma hm_ground_expression_instance : forall e,
-    hm_ground_expression e -> forall rho, instance rho e = e.
+    hm_ground_expression e -> forall rho, subst_logical rho e = e.
 Proof.
   intros e H. induction H; intros rho; simpl; try reflexivity.
   - unfold hvar. simpl. now rewrite hm_index_instance.

@@ -72,7 +72,7 @@ Proof.
         (hm_decl_scheme_frame names (snd p) (fst p))) (combine rest keys))
       key B d env env (IH keys UniqueTail ltac:(lia)) Fresh Fact
       ltac:(intros b _; unfold solution_environment; symmetry;
-        apply instance_identity))
+        apply subst_logical_identity))
       as Observed.
     rewrite (hm_cover_fact_solution_identity B d env key Fact) in Observed.
     exact Observed.
@@ -167,7 +167,7 @@ Proof.
   { intros [B clause env]. unfold marked_solution_closure. simpl.
     rewrite (proj2 hm_decl_marked_identity_formulas B clause).
     constructor. intros x. unfold solution_environment. symmetry.
-    apply instance_identity. }
+    apply subst_logical_identity. }
   split.
   - intros c C. exists (marked_solution_closure (fun x => LVar x) c).
     split; [now apply in_map|apply Same].
@@ -208,27 +208,27 @@ Theorem hm_decl_ranked_finite_type_certificate :
   (forall x, In x (env_fv g) ->
     fst (names x) < start /\ hm_type_code (fun _ => False) (rho (names x))) ->
   hm_type_code (fun _ => False)
-    (Terms.instance rho (encode_type names target)) ->
+    (Terms.subst_logical rho (encode_type names target)) ->
   ranked_uniform h r proof_bound level
     (local ++ marked_solution_context source
       (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
       (args3 e (hm_names stack_names)
-        (Terms.instance rho (encode_type names target)))) ->
+        (Terms.subst_logical rho (encode_type names target)))) ->
   hm_layout_expr frames e (encode_type names target) start level out ->
   exists pi extended output,
     scoped_instance pi /\ equations_model pi (hm_layout_work out) /\
     (forall x, hm_type_code (fun _ => False) (pi x)) /\
     (forall x, In x (env_fv g) -> pi (names x) = rho (names x)) /\
     SG.symbolic_context_support pi ctx = SG.symbolic_context_support rho ctx /\
-    Terms.instance pi (encode_type names target) =
-      Terms.instance rho (encode_type names target) /\
+    Terms.subst_logical pi (encode_type names target) =
+      Terms.subst_logical rho (encode_type names target) /\
     (forall x y, extended x = extended y -> x = y) /\
     hm_decl_context_representation extended g keys ctx /\
     encode_type extended target = encode_type names target /\
     encode_type extended output =
-      Terms.instance rho (encode_type names target) /\
+      Terms.subst_logical rho (encode_type names target) /\
     (forall x, In x (hm_layout_slots out) ->
       exists t, encode_type extended t = pi x).
 Proof.
@@ -247,7 +247,7 @@ Proof.
     apply Forall_forall. intros t Member.
     apply in_map_iff in Member as [x [<- _]]. constructor. }
   assert (ObsImages : Forall (fun t =>
-    hm_type_code (fun _ => False) (Terms.instance rho t)) observations).
+    hm_type_code (fun _ => False) (Terms.subst_logical rho t)) observations).
   { unfold observations. constructor; [exact OutputSorted|].
     apply Forall_forall. intros t Member.
     apply in_map_iff in Member as [x [<- X]]. simpl. exact (proj2 (Env x X)). }
@@ -264,10 +264,10 @@ Proof.
     assert (Member : In (LVar (names x)) observations).
     { unfold observations. right. apply in_map_iff. exists x. auto. }
     specialize (Preserve Member). exact Preserve. }
-  assert (OutputSame : Terms.instance pi (encode_type names target) =
-    Terms.instance rho (encode_type names target)).
+  assert (OutputSame : Terms.subst_logical pi (encode_type names target) =
+    Terms.subst_logical rho (encode_type names target)).
   { apply Preserve. unfold observations. now left. }
-  set (types := Terms.instance rho (encode_type names target) ::
+  set (types := Terms.subst_logical rho (encode_type names target) ::
     map pi (hm_layout_slots out)).
   assert (AllSorted : Forall (hm_type_code (fun _ => False)) types).
   { unfold types. constructor; [exact OutputSorted|].
@@ -276,7 +276,7 @@ Proof.
   destruct (hm_decl_reindex_finite_types names g keys ctx target types
     Inject Rep AllSorted)
     as [extended [ExtInject [ExtRep [Target [Decode _]]]]].
-  destruct (Decode (Terms.instance rho (encode_type names target)))
+  destruct (Decode (Terms.subst_logical rho (encode_type names target)))
     as [output Output].
   { unfold types. now left. }
   exists pi, extended, output.
@@ -304,8 +304,8 @@ Lemma hm_decl_cert_fact_ready_from_opening :
       Some (stop, slots, typ) ->
     exists opened,
       (forall x, In x (scheme_fv s) -> opened (names x) = LVar (names x)) /\
-      Terms.instance opened (encode_type names (scheme_body s)) =
-        Terms.instance pi typ) ->
+      Terms.subst_logical opened (encode_type names (scheme_body s)) =
+        Terms.subst_logical pi typ) ->
    hm_decl_cert_fact_ready (encode_type names) pi key c s.
 Proof.
   intros names pi key c s Inject Opening start level stop slots typ t Run Code.
@@ -329,9 +329,9 @@ Proof.
   intros start level stop slots typ Run.
   destruct (hm_decl_represented_fact_symbolic_open names key s start level
     stop slots typ Inject Run) as [opened [OpenFixed Equal]].
-  exists (fun x => Terms.instance pi (opened x)). split.
+  exists (fun x => Terms.subst_logical pi (opened x)). split.
   - intros x X. rewrite (OpenFixed x X). simpl. now apply Fixed.
-  - rewrite <- instance_compose, Equal. reflexivity.
+  - rewrite <- subst_logical_compose, Equal. reflexivity.
 Qed.
 
 (** Код монотипов с логическими листьями удовлетворяет контракту свёртки. *)

@@ -60,8 +60,8 @@ Lemma hm_open_valid_ranked_instance :
   exists bound height rank, next_id s <= bound /\
     ranked_uniform height rank bound level
       (marked_translate_context hm_context) Empty_set closed_environment
-      (MGAtom hm_typeof (args3 (Terms.instance rho e) (hm_names [])
-        (Terms.instance rho t))).
+      (MGAtom hm_typeof (args3 (Terms.subst_logical rho e) (hm_names [])
+        (Terms.subst_logical rho t))).
 Proof.
   intros e t level s rho Root Scoped Valid.
   destruct (ranked_wide_semantic_source _ hm_context closed_environment
@@ -85,8 +85,8 @@ Theorem hm_open_valid_declarative :
   (forall x y, names x = names y -> x = y) ->
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho t = encode_type names T ->
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho t = encode_type names T ->
   open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho ->
   hm_has_type [] E T.
@@ -108,8 +108,8 @@ Lemma hm_declarative_open_interpreted_valid :
   (forall x y, names x = names y -> x = y) ->
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho -> scoped_instance theta ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho t = Terms.instance theta (encode_type names T) ->
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho t = Terms.subst_logical theta (encode_type names T) ->
   hm_has_type [] E T ->
   open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho.
@@ -124,7 +124,7 @@ Proof.
   { unfold bound. apply (proj1 open_rectangle_solution_formulas_wf);
       assumption. }
   assert (TypeWF : proof_term bound level
-    (Terms.instance theta (encode_type names T))).
+    (Terms.subst_logical theta (encode_type names T))).
   { cbn [hm_query typeof RuleTranslation.translate_goal solution_goal args3
       solution_term goal_wf Terms.term_fold hnil] in SolvedGoal.
     rewrite !solution_term_runtime, TypeEq in SolvedGoal.
@@ -155,7 +155,7 @@ Proof.
     assert (Static : ranked_uniform height rank bound level
       (marked_translate_context hm_context) Empty_set closed_environment
       (MGAtom hm_typeof (args3 (encode_expr E) (hm_names [])
-        (Terms.instance theta (encode_type names T))))).
+        (Terms.subst_logical theta (encode_type names T))))).
     { eapply (proj1 ranked_uniform_pointwise_mutual)
         with (e := closed_environment); [exact D| |intros []].
       apply hm_kripke_static_context_pointwise. }
@@ -172,8 +172,8 @@ Theorem hm_declarative_open_valid :
   (forall x y, names x = names y -> x = y) ->
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho t = encode_type names T ->
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho t = encode_type names T ->
   hm_has_type [] E T ->
   open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho.
@@ -181,7 +181,7 @@ Proof.
   intros e t E T names level s rho Inject Root Scoped Expr TypeEq Typ.
   eapply (hm_declarative_open_interpreted_valid e t E T names level s rho
     (fun x => LVar x)); eauto using scoped_identity.
-  now rewrite instance_identity.
+  now rewrite subst_logical_identity.
 Qed.
 
 (** Форма экземпляра выражения не предпосылка общезначимости: она
@@ -192,7 +192,7 @@ Lemma hm_open_valid_expression :
   scoped_instance rho ->
   open_solution_valid (RuleTranslationContext.translate_context hm_context)
     closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho ->
-  exists E, Terms.instance rho e = encode_expr E.
+  exists E, Terms.subst_logical rho e = encode_expr E.
 Proof.
   intros e t level s rho Root Scoped Valid.
   destruct (ranked_wide_semantic_source _ hm_context closed_environment
@@ -203,9 +203,9 @@ Proof.
   rewrite !solution_term_runtime in D.
   pose proof (hm_ranked_typeof_ground_reflection height rank bound level
     rho [] Empty_set (solution_environment rho closed_environment)
-    (Terms.instance rho e) (hm_names []) (Terms.instance rho t)
+    (Terms.subst_logical rho e) (hm_names []) (Terms.subst_logical rho t)
     (fun _ H => match H with end) D) as Ground.
-  rewrite Terms.instantiate_runtime in Ground.
+  rewrite Terms.apply_bound_env_runtime in Ground.
   destruct (encode_expr_ground_complete _ Ground) as [E Expr].
   exists E. symmetry. exact Expr.
 Qed.
@@ -217,7 +217,7 @@ Corollary hm_open_expression_with_hole_not_valid :
   forall e t level s rho,
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
-  term_logical_support (Terms.instance rho e) <> [] ->
+  term_logical_support (Terms.subst_logical rho e) <> [] ->
   ~ open_solution_valid (RuleTranslationContext.translate_context hm_context)
       closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho.
 Proof.
@@ -238,8 +238,8 @@ Theorem hm_declarative_open_kripke_equivalence :
   (forall x y, names x = names y -> x = y) ->
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho t = encode_type names T ->
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho t = encode_type names T ->
   (hm_has_type [] E T <->
    open_solution_valid (RuleTranslationContext.translate_context hm_context)
      closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho).
@@ -257,8 +257,8 @@ Theorem hm_open_expression_kripke_equivalence :
   (forall x y, names x = names y -> x = y) ->
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
-  Terms.instance rho t = encode_type names T ->
-  ((exists E, Terms.instance rho e = encode_expr E /\ hm_has_type [] E T) <->
+  Terms.subst_logical rho t = encode_type names T ->
+  ((exists E, Terms.subst_logical rho e = encode_expr E /\ hm_has_type [] E T) <->
    open_solution_valid (RuleTranslationContext.translate_context hm_context)
      closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho).
 Proof.
@@ -302,8 +302,8 @@ Theorem hm_declarative_open_kripke_answer_equivalence :
   (forall x y, names x = names y -> x = y) ->
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho -> store_model rho (store s) ->
-  Terms.instance rho e = encode_expr E ->
-  Terms.instance rho t = encode_type names T ->
+  Terms.subst_logical rho e = encode_expr E ->
+  Terms.subst_logical rho t = encode_type names T ->
   (hm_has_type [] E T <->
    open_solution_valid (RuleTranslationContext.translate_context hm_context)
      closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho) /\
@@ -340,8 +340,8 @@ Qed.
     таким решением. *)
 Definition hm_open_declarative_instance (e t : runtime_term)
     (rho : variable -> runtime_term) : Prop :=
-  exists E T, Terms.instance rho e = encode_expr E /\
-    Terms.instance rho t = encode_type Cantor.of_nat T /\ hm_has_type [] E T.
+  exists E T, Terms.subst_logical rho e = encode_expr E /\
+    Terms.subst_logical rho t = encode_type Cantor.of_nat T /\ hm_has_type [] E T.
 
 (** Точная классификация декларативных решений среди всех FOHH-экземпляров:
     форма выражения выводится, а сорт результата выделяется явно.
@@ -351,7 +351,7 @@ Theorem hm_open_declarative_instance_iff_kripke :
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho ->
   (hm_open_declarative_instance e t rho <->
-   hm_type_code (fun _ => False) (Terms.instance rho t) /\
+   hm_type_code (fun _ => False) (Terms.subst_logical rho t) /\
    open_solution_valid (RuleTranslationContext.translate_context hm_context)
      closed_environment (RuleTranslation.translate_goal (hm_query e t)) rho).
 Proof.
@@ -375,7 +375,7 @@ Theorem hm_open_declarative_instance_iff_answer :
   RuleSearch.leaf_wf hm_context closed_environment level (hm_query e t) s ->
   scoped_instance rho -> store_model rho (store s) ->
   (hm_open_declarative_instance e t rho <->
-   hm_type_code (fun _ => False) (Terms.instance rho t) /\
+   hm_type_code (fun _ => False) (Terms.subst_logical rho t) /\
    forall tr,
      RuleSearch.executes
        (RuleSearch.RRunning
@@ -404,7 +404,7 @@ Theorem hm_open_represented_answer_declarative :
         (hm_query e t) s)) tr ->
   in_stream (RuleSearch.RAnswer out) tr ->
   represents_below (next_id s) rho out ->
-  hm_type_code (fun _ => False) (Terms.instance rho t) ->
+  hm_type_code (fun _ => False) (Terms.subst_logical rho t) ->
   hm_open_declarative_instance e t rho.
 Proof.
   intros e t level s rho out tr Root Scoped Run Occurs Represents Sort.
@@ -425,7 +425,7 @@ Corollary hm_open_normal_answer_declarative :
         (hm_query e t) s)) tr ->
   in_stream (RuleSearch.RAnswer out) tr ->
   hm_type_code (fun _ => False)
-    (Terms.instance (normal_substitution (store out) N) t) ->
+    (Terms.subst_logical (normal_substitution (store out) N) t) ->
   hm_open_declarative_instance e t (normal_substitution (store out) N).
 Proof.
   intros e t level s out tr N Root Run Occurs Sort.
@@ -449,7 +449,7 @@ Theorem hm_open_declarative_instance_iff_trace :
       (RuleSearch.RLeaf hm_context closed_environment level
         (hm_query e t) s)) tr ->
   (hm_open_declarative_instance e t rho <->
-   hm_type_code (fun _ => False) (Terms.instance rho t) /\
+   hm_type_code (fun _ => False) (Terms.subst_logical rho t) /\
    exists out, in_stream (RuleSearch.RAnswer out) tr /\
      represents_below (next_id s) rho out).
 Proof.
@@ -471,7 +471,7 @@ Corollary hm_open_completion_exists_iff_answer :
   ((exists rho, scoped_instance rho /\ store_model rho (store s) /\
       hm_open_declarative_instance e t rho) <->
    (exists rho, scoped_instance rho /\ store_model rho (store s) /\
-      hm_type_code (fun _ => False) (Terms.instance rho t) /\
+      hm_type_code (fun _ => False) (Terms.subst_logical rho t) /\
       forall tr,
         RuleSearch.executes
           (RuleSearch.RRunning
@@ -503,19 +503,19 @@ Corollary hm_open_residual_completion_iff_trace :
     (RuleSearch.RRunning
       (RuleSearch.RLeaf hm_context closed_environment level
         (hm_query e t) s)) tr ->
-  (hm_open_declarative_instance (Terms.instance rho e)
-      (Terms.instance rho t) sigma <->
+  (hm_open_declarative_instance (Terms.subst_logical rho e)
+      (Terms.subst_logical rho t) sigma <->
    hm_type_code (fun _ => False)
-     (Terms.instance sigma (Terms.instance rho t)) /\
+     (Terms.subst_logical sigma (Terms.subst_logical rho t)) /\
    exists out, in_stream (RuleSearch.RAnswer out) tr /\
-     represents_below (next_id s) (fun x => Terms.instance sigma (rho x)) out).
+     represents_below (next_id s) (fun x => Terms.subst_logical sigma (rho x)) out).
 Proof.
   intros e t level s N rho sigma tr Root Rho Model Sigma Run.
-  assert (Model' : store_model (fun x => Terms.instance sigma (rho x))
+  assert (Model' : store_model (fun x => Terms.subst_logical sigma (rho x))
     (store s)).
-  { intros x value H. rewrite <- instance_compose.
+  { intros x value H. rewrite <- subst_logical_compose.
     now rewrite (Model x value H). }
-  unfold hm_open_declarative_instance. rewrite !instance_compose.
+  unfold hm_open_declarative_instance. rewrite !subst_logical_compose.
   exact (hm_open_declarative_instance_iff_trace e t level s N _
     tr Root (scoped_instance_compose sigma rho Sigma Rho) Model' Run).
 Qed.

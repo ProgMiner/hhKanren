@@ -26,12 +26,12 @@ Definition search_rename_work n m (work : list equation) : list equation :=
     удовлетворение связей хранилища — отдельные требования. *)
 Definition equations_model (rho : variable -> runtime_term)
     (work : list equation) : Prop :=
-  Forall (fun ab => instance rho (fst ab) = instance rho (snd ab)) work.
+  Forall (fun ab => subst_logical rho (fst ab) = subst_logical rho (snd ab)) work.
 
 (** Одновременная подстановка в обе стороны каждого уравнения. *)
 Definition equations_instance (rho : variable -> runtime_term)
     (work : list equation) : list equation :=
-  map (fun ab => (instance rho (fst ab), instance rho (snd ab))) work.
+  map (fun ab => (subst_logical rho (fst ab), subst_logical rho (snd ab))) work.
 
 (** Решение преобразованной системы равносильно решению исходной
     при композиции подстановок: сначала [inner], затем [outer]. *)
@@ -44,8 +44,8 @@ Proof.
   rewrite Forall_map, !Forall_forall.
   split; intros H [a b] Member; specialize (H (a, b) Member);
     simpl in *.
-  - now rewrite !instance_compose in H.
-  - now rewrite !instance_compose.
+  - now rewrite !subst_logical_compose in H.
+  - now rewrite !subst_logical_compose.
 Qed.
 
 (** Общая граница для списка уравнений позволяет выбирать новые имена так,
@@ -92,6 +92,6 @@ Proof.
   - unfold equations_below in B; unfold equations_model in *.
     rewrite Forall_forall in *; intros [a b] I.
     destruct (B _ I) as [X Y]; specialize (M _ I); simpl in *.
-    now rewrite <- (instance_same_below n rho sigma a X A),
-      <- (instance_same_below n rho sigma b Y A).
+    now rewrite <- (subst_logical_same_below n rho sigma a X A),
+      <- (subst_logical_same_below n rho sigma b Y A).
 Qed.

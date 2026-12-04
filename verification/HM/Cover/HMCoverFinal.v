@@ -47,7 +47,7 @@ Module RB := RuleTranslationContext.
 Lemma hm_cover_double_context_scoped_agree :
     forall raw n level rho mu beta,
     context_wf n level (erase_context raw) ->
-    SU.scoped_agree n level rho (fun x => instance beta (mu x)) ->
+    SU.scoped_agree n level rho (fun x => subst_logical beta (mu x)) ->
     marked_context_pointwise (marked_solution_context rho raw)
       (marked_solution_context beta (marked_solution_context mu raw)).
 Proof.
@@ -65,9 +65,9 @@ Proof.
     unfold marked_solution_closure. cbn.
     rewrite (proj2 marked_solution_formulas_compose).
     rewrite <- (proj2 marked_solution_formulas_scoped_agree C body n level rho
-      (fun x => instance beta (mu x)) BW Agree).
+      (fun x => subst_logical beta (mu x)) BW Agree).
     constructor. intros x. unfold solution_environment.
-    rewrite instance_compose. eapply SU.instance_scoped_agree; eauto. }
+    rewrite subst_logical_compose. eapply SU.instance_scoped_agree; eauto. }
   unfold marked_solution_context. rewrite map_map.
   split; intros c Used; apply in_map_iff in Used;
     destruct Used as [original [<- Member]].
@@ -108,10 +108,10 @@ Theorem hm_cover_let_ranked_continuation_final :
     alpha slot = LVar slot ->
     (forall x, fst x < fst slot -> ~ occurs slot (alpha x)) ->
     (exists key, env (Some None) = EVar key /\ ~ In key names) ->
-    ids_below (fst slot) (instantiate env v5) ->
-    instance rho (instantiate env v5) = value ->
-    instance alpha (instantiate env v3) = hm_names names ->
-    raw_type = LVar slot -> instantiate env v0 = LVar slot ->
+    ids_below (fst slot) (apply_bound_env env v5) ->
+    subst_logical rho (apply_bound_env env v5) = value ->
+    subst_logical alpha (apply_bound_env env v3) = hm_names names ->
+    raw_type = LVar slot -> apply_bound_env env v0 = LVar slot ->
     hm_ground_expression value ->
     source_local =
       marked_solution_context rho (marked_translate_context locals) ->
@@ -131,13 +131,13 @@ Theorem hm_cover_let_ranked_continuation_final :
     old <= bound ->
     scoped_instance rho -> guided_absorbs rho alpha ->
     scoped_instance sigma -> scoped_instance delta ->
-    let pi := fun x => instance sigma (alpha x) in
+    let pi := fun x => subst_logical sigma (alpha x) in
     guided_absorbs pi alpha ->
     SI.symbolic_factor (old + 1) rho pi delta ->
-    equations_model pi ((instantiate env v5, value) :: hm_layout_work layout) ->
+    equations_model pi ((apply_bound_env env v5, value) :: hm_layout_work layout) ->
     (forall model, scoped_instance model -> store_model model (store s) ->
       guided_absorbs model alpha ->
-      equations_model model ((instantiate env v5, value) :: hm_layout_work layout) ->
+      equations_model model ((apply_bound_env env v5, value) :: hm_layout_work layout) ->
       exists residual, scoped_instance residual /\
         SI.symbolic_factor (old + 1) model pi residual) ->
     ranked_uniform hq rq bound level
@@ -170,7 +170,7 @@ Theorem hm_cover_let_ranked_continuation_final :
       (marked_solution_context mu (marked_translate_context ctx)) _
       (solution_environment mu env)
       (marked_solution_goal mu (marked_translate_goal (@hm_cover_let_query B))) ->
-    let beta := fun x => instance delta (gamma x) in
+    let beta := fun x => subst_logical delta (gamma x) in
     let derived := {| marked_binders := hm_cover_let_binders B;
       marked_body := marked_translate_clause
         (SG.symbolic_derived mu (fun x => StoreImpl.lookup x matching)
@@ -197,7 +197,7 @@ Proof.
     bpi hpi rpi Bpi RankPi QueryPi m mu p gamma bmu hmu rmu
     M MuCanon MuFactor P GammaScoped FactorGamma GammaAbs MuFresh QueryMu.
   cbn zeta.
-  set (beta := fun x => instance delta (gamma x)).
+  set (beta := fun x => subst_logical delta (gamma x)).
   assert (BetaScoped : scoped_instance beta).
   { unfold beta. now apply scoped_instance_compose. }
   pose proof (hm_cover_root_rho_names B env old level alpha rho names
@@ -224,16 +224,16 @@ Proof.
     (marked_solution_context rho (rawlaw :: marked_translate_context ctx))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 (instance rho (instantiate env v4)) (hm_names (key :: names))
-        (instance rho (instantiate env v2))))).
+      (args3 (subst_logical rho (apply_bound_env env v4)) (hm_names (key :: names))
+        (subst_logical rho (apply_bound_env env v2))))).
   { eapply hm_cover_root_closed_continuation; eauto. }
   assert (PairedSource : ranked_uniform hk rk b0 level
     (source_law :: source_local ++
       marked_solution_context rho (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 (instance rho (instantiate env v4)) (hm_names (key :: names))
-        (instance rho (instantiate env v2))))).
+      (args3 (subst_logical rho (apply_bound_env env v4)) (hm_names (key :: names))
+        (subst_logical rho (apply_bound_env env v2))))).
   { unfold source_law.
     unfold marked_solution_context, marked_translate_context in *.
     rewrite Context, !map_app in Closed.
@@ -243,7 +243,7 @@ Proof.
   assert (SourceLaw : HMConstraintsExtraction.hm_lexical_law_at names
     key value (marked_env source_law) (marked_body source_law)).
   { unfold source_law, rawlaw. exact LawAt. }
-  assert (BodyGround : hm_ground_expression (instance rho (instantiate env v4))).
+  assert (BodyGround : hm_ground_expression (subst_logical rho (apply_bound_env env v4))).
   { eapply hm_cover_root_continuation_ground; eauto. }
   assert (PairedWF : context_wf b0 level (erase_context
     (source_law :: source_local ++
@@ -260,7 +260,7 @@ Proof.
     (source_local ++ marked_solution_context rho (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 value (hm_names names) (instance rho (instantiate env v0))))).
+      (args3 value (hm_names names) (subst_logical rho (apply_bound_env env v0))))).
   { assert (OpenQuery : ranked_uniform hq rq bound level
       (source_local ++ marked_solution_context rho (marked_translate_context hm_context))
       _ (solution_environment rho env)
@@ -272,37 +272,37 @@ Proof.
       unfold marked_solution_context, marked_translate_context in SourceLocal.
       rewrite SourceLocal. exact QueryRho. }
     eapply hm_ranked_atom_instantiate_transport; [|exact OpenQuery].
-    rewrite instantiate_solution_term, instantiate_runtime.
-    cbn [args3 instantiate instance].
-    change (Con (instance rho (instantiate env v5))
-      (Con (instance rho (instantiate env v3)) (instance rho (instantiate env v0))) =
-      Con value (Con (hm_names names) (instance rho (instantiate env v0)))).
+    rewrite apply_bound_env_solution_term, apply_bound_env_runtime.
+    cbn [args3 apply_bound_env subst_logical].
+    change (Con (subst_logical rho (apply_bound_env env v5))
+      (Con (subst_logical rho (apply_bound_env env v3)) (subst_logical rho (apply_bound_env env v0))) =
+      Con value (Con (hm_names names) (subst_logical rho (apply_bound_env env v0)))).
     f_equal; [exact RhoExpr|]. now f_equal. }
   assert (Scope : hm_layout_wellscoped frames value).
   { eapply hm_observed_clean_layout_scope with (source := rho)
       (model := rho) (old := source_local); eauto. }
-  assert (NamesBound : ids_below old (instantiate env v3)).
-  { cbn [instantiate v3]. exact (proj1 (EnvWF _)). }
+  assert (NamesBound : ids_below old (apply_bound_env env v3)).
+  { cbn [apply_bound_env v3]. exact (proj1 (EnvWF _)). }
   assert (ObservedWF : exists b, context_wf b level (erase_context source_local)).
   { exists b0. unfold erase_context in PairedWF |- *.
     cbn [map] in PairedWF. inversion PairedWF; subst.
     rewrite map_app in H2. apply Forall_app in H2. tauto. }
   assert (FactorGammaOld :
-    SI.symbolic_factor (old + 1) (fun x => instance sigma (alpha x)) mu gamma).
+    SI.symbolic_factor (old + 1) (fun x => subst_logical sigma (alpha x)) mu gamma).
   { intros x X. apply FactorGamma. lia. }
   assert (PrincipalClean : forall model, scoped_instance model ->
     guided_absorbs model alpha ->
-    equations_model model ((instantiate env v5, value) :: hm_layout_work layout) ->
+    equations_model model ((apply_bound_env env v5, value) :: hm_layout_work layout) ->
     exists residual, scoped_instance residual /\
-      SI.symbolic_factor (old + 1) model (fun x => instance sigma (alpha x)) residual).
+      SI.symbolic_factor (old + 1) model (fun x => subst_logical sigma (alpha x)) residual).
   { intros model ScopedModel AbsModel Equations.
     eapply Principal; [exact ScopedModel| |exact AbsModel|exact Equations].
     unfold store_model. rewrite Empty. intros x t Lookup.
     rewrite StoreImpl.lookup_empty in Lookup. discriminate. }
-  assert (MuExpr : instance mu (instantiate env v5) = value).
+  assert (MuExpr : subst_logical mu (apply_bound_env env v5) = value).
   { destruct (hm_cover_family_query_ground_stability hmu rmu bmu level names locals
       (hm_cover_let_binders B) env v5 v3 v0 mu gamma
-      (fun x => instance sigma (alpha x)) (old + 1) value (hm_layout_work layout))
+      (fun x => subst_logical sigma (alpha x)) (old + 1) value (hm_layout_work layout))
       as [_ Stable].
     - exact Origin.
     - rewrite <- Context. exact QueryMu.
@@ -323,19 +323,19 @@ Proof.
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof
-        (args3 (instance rho (instantiate env v4)) (hm_names (key :: names))
-          (instance rho (instantiate env v2))))).
+        (args3 (subst_logical rho (apply_bound_env env v4)) (hm_names (key :: names))
+          (subst_logical rho (apply_bound_env env v2))))).
   { assert (LayoutSlot : hm_layout_expr frames value (LVar slot) start level layout).
     { now rewrite <- RawType. }
     eapply (@hm_cover_paired_typing_induction B env ctx names source_local frames
       source_law key value old level alpha rho
-      (fun x => instance sigma (alpha x)) delta mu gamma slot start layout
+      (fun x => subst_logical sigma (alpha x)) delta mu gamma slot start layout
       vs a' d' matching (old + 1) LexStack Fresh SourceLaw Scope LayoutSlot
       SlotLevel ltac:(lia) SlotFresh Frames RhoScoped PreCanon RhoAbs Observed
       ObservedWF Linear ExprBound RhoExpr Prepare Matcher MuFactor NamesBound Names
       MuExpr Key Slot PreWF ltac:(lia) FactorRho FactorGammaOld PrincipalClean
       hk rk b0 level [] [] (key :: names)
-      (instance rho (instantiate env v4)) (instance rho (instantiate env v2))).
+      (subst_logical rho (apply_bound_env env v4)) (subst_logical rho (apply_bound_env env v2))).
     - constructor.
     - unfold incl; auto.
     - lia.
@@ -345,8 +345,8 @@ Proof.
     - exact BodyGround.
     - exact PairedSource. }
   destruct PairedResult as (hp & rp & Rank & Paired).
-  assert (Agree : SU.scoped_agree old level rho (fun x => instance beta (mu x))).
-  { intros x X _. unfold beta. rewrite <- instance_compose.
+  assert (Agree : SU.scoped_agree old level rho (fun x => subst_logical beta (mu x))).
+  { intros x X _. unfold beta. rewrite <- subst_logical_compose.
     rewrite (FactorGammaOld x ltac:(lia)).
     symmetry. apply FactorRho. lia. }
   assert (RawMarkedWF :
@@ -384,8 +384,8 @@ Proof.
       (marked_solution_context mu (marked_translate_context ctx)))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 (instance rho (instantiate env v4)) (hm_names (key :: names))
-        (instance rho (instantiate env v2))))).
+      (args3 (subst_logical rho (apply_bound_env env v4)) (hm_names (key :: names))
+        (subst_logical rho (apply_bound_env env v2))))).
   { eapply (proj1 ranked_uniform_pointwise_mutual); [exact Paired|exact Both|].
     intros []. }
   exists b0, hp, rp. split; [exact BoundB|]. split; [exact MB|].
@@ -399,17 +399,17 @@ Proof.
         (solution_term mu (args3 v4 (hcons v1 v3) v2))))).
   eapply hm_ranked_atom_instantiate_transport; [|exact Transferred].
   assert (TermWF : proof_term old level
-    (instantiate env (args3 v4 (hcons v1 v3) v2))).
+    (apply_bound_env env (args3 v4 (hcons v1 v3) v2))).
   { eapply instantiate_wf; [|exact EnvWF|reflexivity].
     cbn [Terms.term_fold args3 hcons v1 v2 v3 v4]. auto. }
-  assert (Eq : instance rho (instantiate env (args3 v4 (hcons v1 v3) v2)) =
-    instance beta (instance mu (instantiate env (args3 v4 (hcons v1 v3) v2)))).
-  { rewrite instance_compose. eapply SU.instance_scoped_agree; eauto. }
-  rewrite !instantiate_solution_term.
-  rewrite instantiate_runtime.
-  cbn [args3 hcons instantiate instance v1] in Eq.
-  rewrite Key in Eq. cbn [instance] in Eq.
+  assert (Eq : subst_logical rho (apply_bound_env env (args3 v4 (hcons v1 v3) v2)) =
+    subst_logical beta (subst_logical mu (apply_bound_env env (args3 v4 (hcons v1 v3) v2)))).
+  { rewrite subst_logical_compose. eapply SU.instance_scoped_agree; eauto. }
+  rewrite !apply_bound_env_solution_term.
+  rewrite apply_bound_env_runtime.
+  cbn [args3 hcons apply_bound_env subst_logical v1] in Eq.
+  rewrite Key in Eq. cbn [subst_logical] in Eq.
   rewrite RhoNames in Eq.
-  cbn [args3 hcons instantiate instance v1 hm_names].
-  rewrite Key. cbn [instance]. exact Eq.
+  cbn [args3 hcons apply_bound_env subst_logical v1 hm_names].
+  rewrite Key. cbn [subst_logical]. exact Eq.
 Qed.

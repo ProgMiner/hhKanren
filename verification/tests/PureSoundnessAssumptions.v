@@ -88,7 +88,7 @@ Section RelationalSemantics.
       унификации нормализуем; используется денотация шага равенства. *)
   Lemma semantic_equality_transition :
     forall B d (env : environment B) level a b s out,
-      unify [(instantiate env a, instantiate env b)] s (Some out) ->
+      unify [(apply_bound_env env a, apply_bound_env env b)] s (Some out) ->
       store_normalizes (store out) ->
       semantic_step (Leaf d env level (GEq a b) s) (Answer out) Stop.
   Proof.
@@ -99,7 +99,7 @@ Section RelationalSemantics.
       унификации, непосредственно по денотации обратной цепочки. *)
   Lemma semantic_backchain_fact_transition :
     forall B d (env : environment B) level p head target s out,
-      unify [(instantiate env head, target)] s (Some out) ->
+      unify [(apply_bound_env env head, target)] s (Some out) ->
       store_normalizes (store out) ->
       semantic_step (Backchain d env level (DAtom p head) p target s)
         (Answer out) Stop.

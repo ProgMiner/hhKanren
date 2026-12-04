@@ -126,7 +126,7 @@ Section RelationalSemantics.
   (** Успешный шаг равенства денотационно корректен при нормализуемости выхода;
       применяются корректность унификации и согласованность окружения. *)
   Lemma equality_step_denotation : forall B d (env : environment B) a b s out,
-      unify [(instantiate env a, instantiate env b)] s (Some out) ->
+      unify [(apply_bound_env env a, apply_bound_env env b)] s (Some out) ->
       store_normalizes (store out) ->
       leaf_denotation d env (GEq a b) s out.
   Proof.
@@ -144,7 +144,7 @@ Section RelationalSemantics.
       равенство аргументов получается из корректности унификации. *)
   Lemma backchain_fact_step_denotation :
     forall B d (env : environment B) p head target s out,
-      unify [(instantiate env head, target)] s (Some out) ->
+      unify [(apply_bound_env env head, target)] s (Some out) ->
       store_normalizes (store out) ->
       backchain_denotation d env (DAtom p head) p target s out.
   Proof.
@@ -158,7 +158,7 @@ Section RelationalSemantics.
       (environment_valuation rho env) (environment_valuation_agrees B rho env))
       in Fact.
     rewrite (eval_runtime_logical_agrees M _ _ (environment_valuation rho env)
-      rho (instantiate env head) (fun _ => eq_refl) (fun _ => eq_refl)) in Fact.
+      rho (apply_bound_env env head) (fun _ => eq_refl) (fun _ => eq_refl)) in Fact.
     now rewrite <- Head.
   Qed.
 
@@ -166,7 +166,7 @@ Section RelationalSemantics.
       даёт целевой атом; импликация применяется в текущем мире. *)
   Lemma backchain_implies_step_denotation :
     forall B d (env : environment B) body p head target s mid out,
-      unify [(instantiate env head, target)] s (Some mid) ->
+      unify [(apply_bound_env env head, target)] s (Some mid) ->
       store_normalizes (store mid) ->
       leaf_denotation d env body mid out ->
       backchain_denotation d env (DImplies body p head) p target s out.
@@ -181,7 +181,7 @@ Section RelationalSemantics.
       (environment_valuation rho env) (environment_valuation_agrees B rho env))
       in Clause.
     rewrite (eval_runtime_logical_agrees M _ _ (environment_valuation rho env)
-      rho (instantiate env head) (fun _ => eq_refl) (fun _ => eq_refl)) in Clause.
+      rho (apply_bound_env env head) (fun _ => eq_refl) (fun _ => eq_refl)) in Clause.
     now rewrite <- Head.
   Qed.
 
@@ -455,7 +455,7 @@ Section RelationalSemantics.
   (** Корректный выбор формулы для инстанцированного аргумента даёт денотацию
       атомарной цели благодаря семантике инстанцирования окружения. *)
   Lemma atom_step_denotation : forall B d (env : environment B) p t s out,
-      select_denotation d d p (instantiate env t) s out ->
+      select_denotation d d p (apply_bound_env env t) s out ->
       leaf_denotation d env (GAtom p t) s out.
   Proof.
     intros B d env p t s out H w rho V R.
@@ -463,7 +463,7 @@ Section RelationalSemantics.
     intro C; simpl. rewrite (instantiate_semantics M B t env
       (environment_valuation rho env) (environment_valuation_agrees B rho env)).
     rewrite (eval_runtime_logical_agrees M _ _ (environment_valuation rho env)
-      rho (instantiate env t) (fun _ => eq_refl) (fun _ => eq_refl)).
+      rho (apply_bound_env env t) (fun _ => eq_refl) (fun _ => eq_refl)).
     auto.
   Qed.
 

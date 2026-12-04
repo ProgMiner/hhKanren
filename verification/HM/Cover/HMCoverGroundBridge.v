@@ -32,17 +32,17 @@ Theorem hm_cover_query_ground_stability :
       (MGAtom hm_typeof
         (args3 (solution_term mu expr) (solution_term mu names)
           (solution_term mu typ))) ->
-    ids_below bound (instantiate env expr) ->
+    ids_below bound (apply_bound_env env expr) ->
     SI.symbolic_factor bound pi mu gamma ->
     hm_ground_expression value ->
-    equations_model pi ((instantiate env expr, value) :: work) ->
-    hm_ground_expression (instance mu (instantiate env expr)) /\
-    instance mu (instantiate env expr) = value.
+    equations_model pi ((apply_bound_env env expr, value) :: work) ->
+    hm_ground_expression (subst_logical mu (apply_bound_env env expr)) /\
+    subst_logical mu (apply_bound_env env expr) = value.
 Proof.
   intros h r n level source local B env expr names typ mu gamma pi bound value
     work Local Derivation IDs Factor ValueGround Equations.
-  assert (Ground : hm_ground_expression (instance mu (instantiate env expr))).
-  { rewrite <- instantiate_solution_term.
+  assert (Ground : hm_ground_expression (subst_logical mu (apply_bound_env env expr))).
+  { rewrite <- apply_bound_env_solution_term.
     eapply hm_ranked_typeof_ground_reflection; eauto. }
   split; [exact Ground|].
   eapply hm_cover_frozen_expression_stable; eauto.
@@ -63,12 +63,12 @@ Theorem hm_cover_family_query_ground_stability :
       B (solution_environment mu env)
       (marked_solution_goal mu
         (marked_translate_goal (typeof expr ns typ))) ->
-    ids_below bound (instantiate env expr) ->
+    ids_below bound (apply_bound_env env expr) ->
     SI.symbolic_factor bound pi mu gamma ->
     hm_ground_expression value ->
-    equations_model pi ((instantiate env expr, value) :: work) ->
-    hm_ground_expression (instance mu (instantiate env expr)) /\
-    instance mu (instantiate env expr) = value.
+    equations_model pi ((apply_bound_env env expr, value) :: work) ->
+    hm_ground_expression (subst_logical mu (apply_bound_env env expr)) /\
+    subst_logical mu (apply_bound_env env expr) = value.
 Proof.
   intros h r n level names locals B env expr ns typ mu gamma pi bound value work
     Origin Derivation IDs Factor Ground Equations.

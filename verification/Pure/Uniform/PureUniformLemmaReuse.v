@@ -48,7 +48,7 @@ Lemma uniform_back_fact_observation : forall n l d B (e : environment B)
     (g : clause B) p t,
     uniform_back n l d B e g p t ->
     match g in clause C return environment C -> Prop with
-    | DAtom q h => fun e0 => instantiate e0 h = t
+    | DAtom q h => fun e0 => apply_bound_env e0 h = t
     | _ => fun _ => True
     end e.
 Proof. intros n l d B e g p t U. destruct U; simpl; auto. Qed.
@@ -57,7 +57,7 @@ Proof. intros n l d B e g p t U. destruct U; simpl; auto. Qed.
     его головы. *)
 Lemma uniform_back_fact_head : forall n l d B (e : environment B)
     q (h : term B) p t,
-    uniform_back n l d B e (DAtom q h) p t -> instantiate e h = t.
+    uniform_back n l d B e (DAtom q h) p t -> apply_bound_env e h = t.
 Proof.
   intros n l d B e q h p t U.
   exact (uniform_back_fact_observation n l d B e (DAtom q h) p t U).

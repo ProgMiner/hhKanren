@@ -37,7 +37,7 @@ Module Spec := RuleMatchingSyntaxFullSpec.
 Definition symbolic_factor (bound : nat)
     (target query residual : variable -> runtime_term) : Prop :=
   forall x, fst x < bound ->
-    instance residual (query x) = target x.
+    subst_logical residual (query x) = target x.
 
 (** Локальный контракт для конкретной символической производной [derived].
     [uniform] выражает выводимость чистой секвенции, а не непосредственно
@@ -77,7 +77,7 @@ Definition symbolic_continuation_sufficient {B}
     намеренно отсутствует. *)
 Lemma symbolic_factor_old_name : forall old target query residual x,
   symbolic_factor old target query residual -> fst x < old ->
-  instance residual (query x) = target x.
+  subst_logical residual (query x) = target x.
 Proof. intros; eauto. Qed.
 
 (** Декларативная разрешимость одностороннего сопоставления гарантирует

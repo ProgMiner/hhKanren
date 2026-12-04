@@ -47,7 +47,7 @@ Qed.
 Lemma uniform_atomic_target_wf : forall n l d B (e : environment B) g,
     uniform n l d B e g -> context_wf n l d ->
     (match g in goal B' return environment B' -> Prop with
-    | GAtom _ t => fun e' => proof_term n l (instantiate e' t)
+    | GAtom _ t => fun e' => proof_term n l (apply_bound_env e' t)
     | _ => fun _ => True
     end) e.
 Proof.

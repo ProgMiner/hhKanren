@@ -35,7 +35,7 @@ Inductive demand_uniform : nat -> nat -> demand_context -> forall B,
 | DU_true : forall n l ctx B (e : environment B),
     demand_uniform n l ctx B e GTrue 0
 | DU_eq : forall n l ctx B (e : environment B) a b,
-    instantiate e a = instantiate e b ->
+    apply_bound_env e a = apply_bound_env e b ->
     demand_uniform n l ctx B e (GEq a b) 0
 | DU_and : forall n l ctx B (e : environment B) a b da db,
     demand_uniform n l ctx B e a da ->
@@ -65,15 +65,15 @@ Inductive demand_uniform : nat -> nat -> demand_context -> forall B,
 | DU_atom : forall n l ctx B (e : environment B) p t mark c count,
     In (mark, c) ctx ->
     demand_back n l ctx (closure_binders c) (closure_env c)
-      (closure_clause c) p (instantiate e t) count ->
+      (closure_clause c) p (apply_bound_env e t) count ->
     demand_uniform n l ctx B e (GAtom p t) (demand_cost mark + count)
 with demand_back : nat -> nat -> demand_context -> forall B,
     environment B -> clause B -> nat -> runtime_term -> nat -> Prop :=
 | DB_fact : forall n l ctx B (e : environment B) p h t,
-    instantiate e h = t ->
+    apply_bound_env e h = t ->
     demand_back n l ctx B e (DAtom p h) p t 0
 | DB_rule : forall n l ctx B (e : environment B) g p h t count,
-    instantiate e h = t ->
+    apply_bound_env e h = t ->
     demand_uniform n l ctx B e g count ->
     demand_back n l ctx B e (DImplies g p h) p t count
 | DB_and_l : forall n l ctx B (e : environment B) a b p t count,

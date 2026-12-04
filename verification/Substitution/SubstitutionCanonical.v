@@ -18,7 +18,7 @@ Definition symbolic_canonical_shape (old : nat)
   scoped_instance alpha /\
   (forall x, fst x < old -> ids_below old (alpha x)) /\
   (forall x, old <= fst x -> alpha x = LVar x) /\
-  (forall x, instance alpha (alpha x) = alpha x).
+  (forall x, subst_logical alpha (alpha x) = alpha x).
 
 (** Поглощение канонической подстановки зависит только от совпадения модели
     на старых именах. Образы самой модели ограничивать не требуется. *)
@@ -30,7 +30,7 @@ Lemma symbolic_canonical_absorbs_same_below : forall bound alpha rho model,
 Proof.
   intros bound alpha rho model [_ [Images [Fresh _]]] Abs Same x.
   destruct (lt_dec (fst x) bound) as [Old|New].
-  - rewrite (instance_same_below bound model rho (alpha x)).
+  - rewrite (subst_logical_same_below bound model rho (alpha x)).
     + rewrite (Same x Old). apply Abs.
     + now apply Images.
     + exact Same.

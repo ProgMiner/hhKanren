@@ -42,7 +42,7 @@ Theorem hm_decl_relative_gen_package :
         model (extended x) = LVar (extended x)) ->
       exists delta, scoped_instance delta /\
         forall x, fst x < bound ->
-          model x = Terms.instance delta (pi x)) /\
+          model x = Terms.subst_logical delta (pi x)) /\
     (forall model use, scoped_instance model -> equations_model model work ->
       (forall x, In x (env_fv g) ->
         model (extended x) = LVar (extended x)) ->
@@ -77,7 +77,7 @@ Proof.
       model (extended x) = LVar (extended x)) ->
     exists delta, scoped_instance delta /\
       forall x, fst x < bound ->
-        model x = Terms.instance delta (pi x)).
+        model x = Terms.subst_logical delta (pi x)).
   { intros m S M A. apply Relative; auto.
     intros v V. unfold ports in V. apply in_map_iff in V as [x [<- X]].
     rewrite (Env x X). specialize (A x X). now rewrite (EnvNames x X) in A. }
@@ -155,7 +155,7 @@ Proof.
     (old ++ marked_solution_context source (marked_translate_context hm_context))
     Empty_set closed_environment
     (MGAtom hm_typeof
-      (args3 value (hm_names stack_names) (Terms.instance rho (LVar slot))))).
+      (args3 value (hm_names stack_names) (Terms.subst_logical rho (LVar slot))))).
   { exact Derivation. }
   destruct (hm_observed_canonical_layout_model source h r proof_bound old_level
     rho stack_names frames old value (LVar slot) old_start out Scoped Observed

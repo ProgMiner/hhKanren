@@ -154,3 +154,29 @@ Section SubstitutionForcing.
       + exact (proj2 (IH sigma) Hr).
   Qed.
 End SubstitutionForcing.
+
+(** Общезначимый экземпляр секвенции обосновывает исходную цель в любой
+    допустимой оценке, значения которой решение сохраняет. Это относится
+    и к термам в сохранённых окружениях цели и замыканий контекста. *)
+Lemma open_solution_valid_fixed : forall B d (env : environment B) g sigma,
+    open_solution_valid d env g sigma ->
+    forall M w (rho : valuation M Empty_set),
+    valuation_in M w rho ->
+    (forall x, logical_value M (substituted_valuation M rho sigma) x =
+               logical_value M rho x) ->
+    forces_context M w rho d ->
+    forces_goal M w (environment_valuation M rho env) g.
+Proof.
+  intros B d env g sigma Valid M w rho V Fixed C.
+  assert (Solved : forces_context M w rho (solution_context sigma d)).
+  { apply (proj2 (solution_context_forcing M w rho d sigma)).
+    apply (forces_context_components M w rho _ d); [|reflexivity|exact C].
+    intro x. symmetry. apply Fixed. }
+  pose proof (Valid M w rho V Solved) as Goal.
+  apply (proj1 (proj1 (solution_forcing M) B g w _ sigma)) in Goal.
+  apply (proj1 (forcing_goal_agrees M B g w _ _
+    (environment_solution_agrees M B rho env sigma))) in Goal.
+  refine (proj1 (forcing_goal_agrees M B g w _ _ _) Goal).
+  split; [exact Fixed|split; [reflexivity|]].
+  intro b. simpl. apply eval_runtime_logical_agrees; [exact Fixed|reflexivity].
+Qed.

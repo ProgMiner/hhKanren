@@ -158,9 +158,9 @@ Theorem hm_cover_prefix_push_let :
     hm_lexical_stack_incl base root ->
     context_wf n l (erase_context (prefix ++ root ++ suffix)) ->
     incl captured (keys ++ base) ->
-    instantiate (extend_environment (EVar (n, S l)) env) value = F ->
+    apply_bound_env (extend_environment (EVar (n, S l)) env) value = F ->
     hm_ground_expression F ->
-    instantiate (extend_environment (EVar (n, S l)) env) names =
+    apply_bound_env (extend_environment (EVar (n, S l)) env) names =
       hm_names captured ->
     let key := (n, S l) in
     let localenv := extend_environment (EVar key) env in

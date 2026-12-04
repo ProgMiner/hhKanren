@@ -27,7 +27,7 @@ Definition hm_complete_read_query {B} (env : environment B) (q : RF.goal B) :
       option (runtime_term * runtime_term * runtime_term) with
   | RF.GAtom p t => fun env' =>
       if Nat.eqb p hm_typeof then
-        match instantiate env' t with
+        match apply_bound_env env' t with
          | Con expr (Con ns typ) => Some (expr, ns, typ)
         | _ => None
         end
@@ -154,7 +154,7 @@ Lemma hm_complete_literal_read :
     forall B (env : environment
       (option (option (option (option (option (option B))))))),
     hm_complete_read_rule env (hm_complete_literal_rule B) =
-      Some (instantiate env v5, instantiate env v3, instantiate env v0).
+      Some (apply_bound_env env v5, apply_bound_env env v3, apply_bound_env env v0).
 Proof. reflexivity. Qed.
 
 (** Сырая граница записана для позиции независимо от типа её окружения. *)
@@ -234,9 +234,9 @@ Theorem hm_complete_reachable_literal_environment_boundary :
       symbolic_canonical_shape (fst slot) alpha /\
       alpha slot = LVar slot /\
       (forall x, fst x < fst slot -> ~ occurs slot (alpha x)) /\
-      instantiate env v0 = LVar slot /\
-      ids_below (fst slot) (instantiate env v5) /\
-      ids_below (fst slot) (instantiate env v3).
+      apply_bound_env env v0 = LVar slot /\
+      ids_below (fst slot) (apply_bound_env env v5) /\
+      ids_below (fst slot) (apply_bound_env env v3).
 Proof.
   intros root base ctx env old level alpha rho NotRule Path Reach.
   destruct (hm_complete_reachable_rule_read_boundary

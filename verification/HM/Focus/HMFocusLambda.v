@@ -20,7 +20,7 @@ Lemma hm_ranked_lambda_focus_observe :
       hm_typeof target ->
     exists B (env : environment B) (body ns result : B)
       w1 w2 h3 h4 h5 re rf,
-      instantiate env (args3 (hlam (BVar body)) (BVar ns) (BVar result)) =
+      apply_bound_env env (args3 (hlam (BVar body)) (BVar ns) (BVar result)) =
         target /\
       h3 < h /\ h3 = S h4 /\ h4 = S h5 /\
       r = conjunction_rank false re rf /\

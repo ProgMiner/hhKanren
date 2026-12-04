@@ -106,7 +106,7 @@ Proof.
     Empty_set closed_environment _ Binding) as Focus.
   simpl in Focus.
   destruct Focus as (hb & selected & Height & Member & Back).
-  rewrite instantiate_runtime in Back.
+  rewrite apply_bound_env_runtime in Back.
   apply in_app_or in Member. destruct Member as [Local|Static].
   - exists hb, selected. split; [exact Height|]. split; [|exact Back].
     eapply (hm_lexical_binding_selected_position names local
@@ -287,8 +287,8 @@ Proof.
         marked_solution_closure marked_translate_clause marked_solution_clause].
       eapply RUB_forall with (witness := EVar first); [exact First|].
       eapply RUB_forall with (witness := hm_names rest); [exact Rest|].
-      apply RUB_fact. rewrite instantiate_runtime.
-      cbn [instantiate extend_environment args3 hzero hm_index hm_names
+      apply RUB_fact. rewrite apply_bound_env_runtime.
+      cbn [apply_bound_env extend_environment args3 hzero hm_index hm_names
         hcons v0 v1]. reflexivity.
   - destruct (hm_synth_names_cons_witness first rest bound level Names)
       as [First Rest].
@@ -306,12 +306,12 @@ Proof.
       eapply RUB_forall with (witness := EVar key).
       * eapply hm_synth_nth_witness; eauto.
       * eapply RUB_rule.
-        -- rewrite instantiate_runtime.
-           cbn [instantiate extend_environment args3 hsucc hm_index hm_names
+        -- rewrite apply_bound_env_runtime.
+           cbn [apply_bound_env extend_environment args3 hsucc hm_index hm_names
              hcons v0 v1 v2 v3]. reflexivity.
         -- eapply hm_ranked_atom_instantiate_transport; [|exact Previous].
-           rewrite instantiate_runtime.
-           cbn [instantiate extend_environment args3 v0 v1 v2 v3]. reflexivity.
+           rewrite apply_bound_env_runtime.
+           cbn [apply_bound_env extend_environment args3 v0 v1 v2 v3]. reflexivity.
 Qed.
 
 (** Фиксированная фактная трасса строит обратную цепочку ранга ноль:
@@ -321,26 +321,26 @@ Lemma hm_synth_fact_trace_back :
     forall B (c : marked_clause B) (env : environment B) key typ witnesses,
     hm_fact_witness_trace c env key typ witnesses ->
     forall pi actual bound level ctx,
-    (forall b, actual b = instance pi (env b)) ->
-    Forall (fun w => proof_term bound level (instance pi w)) witnesses ->
+    (forall b, actual b = subst_logical pi (env b)) ->
+    Forall (fun w => proof_term bound level (subst_logical pi w)) witnesses ->
     exists h, ranked_uniform_back h 0 bound level ctx B actual
       (marked_solution_clause pi c) hm_binding
-      (Con (EVar key) (instance pi typ)).
+      (Con (EVar key) (subst_logical pi typ)).
 Proof.
   intros B c. induction c; intros env key typ witnesses Trace
     pi actual bound level ctx Agree Witnesses;
     cbn [hm_fact_witness_trace] in Trace; try contradiction.
   - destruct Trace as [_ [Pred Head]]. subst n.
     exists 0. cbn [marked_solution_clause]. apply RUB_fact.
-    assert (E : instantiate actual (solution_term pi t) =
-      instance pi (instantiate env t)).
-    { rewrite <- instantiate_solution_term.
+    assert (E : apply_bound_env actual (solution_term pi t) =
+      subst_logical pi (apply_bound_env env t)).
+    { rewrite <- apply_bound_env_solution_term.
       apply hm_fact_instantiate_environment. exact Agree. }
     rewrite E, Head. reflexivity.
   - destruct Trace as (w & tail & -> & Trace).
     inversion Witnesses as [|? ? Witness TailWitnesses]; subst.
     destruct (IHc (extend_environment w env) key typ tail Trace pi
-      (extend_environment (instance pi w) actual) bound level ctx)
+      (extend_environment (subst_logical pi w) actual) bound level ctx)
       as (h & Back).
     + intros [b|]; simpl; [apply Agree|reflexivity].
     + exact TailWitnesses.
@@ -391,22 +391,22 @@ Proof.
       * eapply RUB_forall with (witness := typ).
         -- exact TypeWF.
         -- eapply RUB_rule.
-           ++ rewrite instantiate_runtime.
-              cbn [instantiate extend_environment args3 hvar v0 v1 v2].
+           ++ rewrite apply_bound_env_runtime.
+              cbn [apply_bound_env extend_environment args3 hvar v0 v1 v2].
               reflexivity.
            ++ eapply RU_exists with (t := EVar key); [exact KeyWF|].
               replace rb with (conjunction_rank false 0 rb)
                 by (unfold conjunction_rank; simpl; lia).
               eapply (RU_and common 0 rb bound level _ _ _ false).
               ** eapply hm_ranked_atom_instantiate_transport; [|].
-                 --- rewrite instantiate_runtime.
-                     cbn [instantiate extend_environment args3 v0 v1 v2 v3].
+                 --- rewrite apply_bound_env_runtime.
+                     cbn [apply_bound_env extend_environment args3 v0 v1 v2 v3].
                      reflexivity.
                  --- eapply (proj1 hm_cover_ranked_height_monotone);
                        [exact Lookup|unfold common; apply Nat.le_max_l].
               ** eapply hm_ranked_atom_instantiate_transport; [|].
-                 --- rewrite instantiate_runtime.
-                     cbn [instantiate extend_environment v0 v1]. reflexivity.
+                 --- rewrite apply_bound_env_runtime.
+                     cbn [apply_bound_env extend_environment v0 v1]. reflexivity.
                  --- eapply (proj1 hm_cover_ranked_height_monotone);
                        [exact Binding|unfold common; apply Nat.le_max_r].
 Qed.
@@ -433,7 +433,7 @@ Proof.
   subst query.
   apply RUB_rule; [exact Head|].
   eapply hm_ranked_atom_instantiate_transport; [|exact RHS].
-  rewrite instantiate_runtime. symmetry. exact QueryHead.
+  rewrite apply_bound_env_runtime. symmetry. exact QueryHead.
 Qed.
 
 (** Синтез: один layout и его модель строят вывод ровно
@@ -454,13 +454,13 @@ Theorem hm_layout_cost_synth_pi :
         (local ++ marked_solution_context pi
           (marked_translate_context hm_context))) ->
     proof_term bound level (hm_names names) ->
-    proof_term bound level (instance pi typ) ->
+    proof_term bound level (subst_logical pi typ) ->
     (forall x, In x (hm_layout_slots out) ->
       proof_term bound (snd x) (pi x)) ->
     exists h, ranked_uniform h cost bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_typeof (args3 value (hm_names names) (instance pi typ))).
+      (MGAtom hm_typeof (args3 value (hm_names names) (subst_logical pi typ))).
 Proof.
   intros pi names frames local value typ start level out cost bound
     Scoped Stack Lexical Linear Ground Cost Model ContextWF NamesWF TypeWF Slots.
@@ -469,7 +469,7 @@ Proof.
   induction Cost; intros pi names local bound Scoped Stack Lexical Linear Ground
     Model ContextWF NamesWF TypeWF Slots.
   - (* Целая константа. *)
-    assert (Equal : instance pi typ = tint).
+    assert (Equal : subst_logical pi typ = tint).
     { inversion Model as [|? ? Equation]; subst.
       cbn in Equation. exact Equation. }
     rewrite Equal. exists 2.
@@ -480,10 +480,10 @@ Proof.
         marked_solution_closure marked_translate_clause marked_solution_clause].
       eapply RUB_forall with (witness := hm_names names).
       * exact NamesWF.
-      * apply RUB_fact. rewrite instantiate_runtime.
-        cbn [instantiate extend_environment args3 v0 hint tint]. reflexivity.
+      * apply RUB_fact. rewrite apply_bound_env_runtime.
+        cbn [apply_bound_env extend_environment args3 v0 hint tint]. reflexivity.
   - (* Булева константа. *)
-    assert (Equal : instance pi typ = tbool).
+    assert (Equal : subst_logical pi typ = tbool).
     { inversion Model as [|? ? Equation]; subst.
       cbn in Equation. exact Equation. }
     rewrite Equal. exists 2.
@@ -494,10 +494,10 @@ Proof.
         marked_solution_closure marked_translate_clause marked_solution_clause].
       eapply RUB_forall with (witness := hm_names names).
       * exact NamesWF.
-      * apply RUB_fact. rewrite instantiate_runtime.
-        cbn [instantiate extend_environment args3 v0 hbool tbool]. reflexivity.
+      * apply RUB_fact. rewrite apply_bound_env_runtime.
+        cbn [apply_bound_env extend_environment args3 v0 hbool tbool]. reflexivity.
   - (* Мономорфный кадр. *)
-    assert (Equal : instance pi typ = instance pi u).
+    assert (Equal : subst_logical pi typ = subst_logical pi u).
     { inversion Model as [|? ? Equation]; subst.
       cbn in Equation. exact Equation. }
     rewrite Equal.
@@ -519,27 +519,27 @@ Proof.
       * apply hm_synth_index_witness.
       * eapply RUB_forall with (witness := hm_names names).
         -- exact NamesWF.
-        -- eapply RUB_forall with (witness := instance pi u).
+        -- eapply RUB_forall with (witness := subst_logical pi u).
            ++ rewrite <- Equal. exact TypeWF.
            ++ eapply RUB_rule.
-              ** rewrite instantiate_runtime.
-                 cbn [instantiate extend_environment args3 hvar v0 v1 v2].
+              ** rewrite apply_bound_env_runtime.
+                 cbn [apply_bound_env extend_environment args3 hvar v0 v1 v2].
                  reflexivity.
               ** eapply RU_exists with (t := EVar key); [exact KeyWF|].
                  eapply (RU_and common 0 0 bound level _ _ _ false).
                  --- eapply hm_ranked_atom_instantiate_transport; [|].
-                     +++ rewrite instantiate_runtime.
-                         cbn [instantiate extend_environment args3 v0 v1 v2 v3].
+                     +++ rewrite apply_bound_env_runtime.
+                         cbn [apply_bound_env extend_environment args3 v0 v1 v2 v3].
                          reflexivity.
                      +++ eapply (proj1 hm_cover_ranked_height_monotone);
                            [exact Lookup|unfold common; apply Nat.le_max_l].
                  --- eapply hm_ranked_atom_instantiate_transport; [|].
-                     +++ rewrite instantiate_runtime.
-                         cbn [instantiate extend_environment v0 v1]. reflexivity.
+                     +++ rewrite apply_bound_env_runtime.
+                         cbn [apply_bound_env extend_environment v0 v1]. reflexivity.
                      +++ eapply (proj1 hm_cover_ranked_height_monotone);
                            [exact Binding|unfold common; apply Nat.le_max_r].
   - (* Линейный фактный телескоп. *)
-    assert (Equal : instance pi typ = instance pi u).
+    assert (Equal : subst_logical pi typ = subst_logical pi u).
     { inversion Model as [|? ? Equation]; subst.
       cbn in Equation. exact Equation. }
     destruct (hm_reconstruction_frame_name pi names stack local Stack i
@@ -557,7 +557,7 @@ Proof.
         (marked_env c) key start level stop slots u H1) as (_ & _ & L).
       exact L. }
     assert (Witnesses : Forall
-      (fun w => proof_term bound level (instance pi w)) (map LVar slots)).
+      (fun w => proof_term bound level (subst_logical pi w)) (map LVar slots)).
     { apply Forall_forall. intros w Member.
       apply in_map_iff in Member. destruct Member as [x [<- Member]].
       simpl. specialize (Slots x Member).
@@ -572,10 +572,10 @@ Proof.
     assert (Binding : ranked_uniform (S hb) 0 bound level
         (local ++ marked_solution_context pi (marked_translate_context hm_context))
         Empty_set closed_environment
-        (MGAtom hm_binding (Con (EVar key) (instance pi u)))).
+        (MGAtom hm_binding (Con (EVar key) (subst_logical pi u)))).
     { eapply RU_atom with (c := marked_solution_closure pi c).
       - apply in_or_app. left. eapply nth_error_In. exact ActualAt.
-      - rewrite instantiate_runtime. exact Back. }
+      - rewrite apply_bound_env_runtime. exact Back. }
     rewrite Equal.
     eapply hm_synth_variable_from_binding;
       [exact NamesWF| |exact NameAt|exact Binding].
@@ -642,25 +642,25 @@ Proof.
     assert (WideRHS : ranked_uniform h cost bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_typeof (args3 value (hm_names saved) (instance pi typ)))).
+      (MGAtom hm_typeof (args3 value (hm_names saved) (subst_logical pi typ)))).
     { rewrite ContextEq. eapply hm_ranked_replay_to_later; eauto. }
     assert (Binding : exists hb, ranked_uniform hb cost bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))
       Empty_set closed_environment
-      (MGAtom hm_binding (Con (EVar key) (instance pi typ)))).
+      (MGAtom hm_binding (Con (EVar key) (subst_logical pi typ)))).
     { destruct selected as [B d env]. simpl in *.
       destruct d as [p hd|g p hd|body2|d1 d2];
         cbn [HMConstraintsExtraction.hm_lexical_law_at] in Law;
         try contradiction.
       destruct Law as [GroundValue All].
-      specialize (All (instance pi typ)).
+      specialize (All (subst_logical pi typ)).
       exists (S (S (S h))).
       eapply RU_atom with
         (c := {| marked_binders := _; marked_body := MDForall d;
                  marked_env := env |}).
       - apply in_or_app. left. rewrite Local. apply in_or_app. right. simpl. auto.
-      - rewrite instantiate_runtime. simpl.
-        eapply RUB_forall with (witness := instance pi typ); [exact TypeWF|].
+      - rewrite apply_bound_env_runtime. simpl.
+        eapply RUB_forall with (witness := subst_logical pi typ); [exact TypeWF|].
         eapply hm_synth_law_instance_back; eauto. }
     destruct Binding as [hb Binding].
     eapply hm_synth_variable_from_binding; eauto.
@@ -705,13 +705,13 @@ Proof.
     { inversion Ground; subst; try discriminate; assumption. }
     assert (BodyWF : proof_term bound level body).
     { now apply hm_synth_ground_witness. }
-    assert (ArrowEq : instance pi typ =
+    assert (ArrowEq : subst_logical pi typ =
       tarrow (pi (start, level)) (pi (S start, level))).
-    { cbn [instance tarrow] in Equation. exact Equation. }
+    { cbn [subst_logical tarrow] in Equation. exact Equation. }
     set (e0 := solution_environment pi closed_environment).
     set (e1 := extend_environment body e0).
     set (e2 := extend_environment (hm_names names) e1).
-    set (e3 := extend_environment (instance pi typ) e2).
+    set (e3 := extend_environment (subst_logical pi typ) e2).
     set (e4 := extend_environment (pi (start, level)) e3).
     set (e5 := extend_environment (pi (S start, level)) e4).
     set (e6 := extend_environment (EVar (bound, S level)) e5).
@@ -768,16 +768,16 @@ Proof.
         marked_solution_closure marked_translate_clause marked_solution_clause].
       eapply RUB_forall with (witness := body); [exact BodyWF|].
       eapply RUB_forall with (witness := hm_names names); [exact NamesWF|].
-      eapply RUB_forall with (witness := instance pi typ); [exact TypeWF|].
+      eapply RUB_forall with (witness := subst_logical pi typ); [exact TypeWF|].
       eapply RUB_rule.
-      * rewrite instantiate_runtime.
-        cbn [instantiate extend_environment args3 hlam v0 v1 v2]. reflexivity.
+      * rewrite apply_bound_env_runtime.
+        cbn [apply_bound_env extend_environment args3 hlam v0 v1 v2]. reflexivity.
       * eapply RU_exists with (t := pi (start, level)); [exact ArgWF|].
         eapply RU_exists with (t := pi (S start, level)); [exact BodyTypeWF|].
         replace cost with (conjunction_rank false 0 cost)
           by (unfold conjunction_rank; simpl; lia).
         eapply (RU_and (S (S h)) 0 cost bound level _ _ _ false).
-        -- apply RU_eq. cbn [instantiate extend_environment tarrow v0 v1 v2].
+        -- apply RU_eq. cbn [apply_bound_env extend_environment tarrow v0 v1 v2].
            exact ArrowEq.
         -- apply RU_forall.
            ++ exact ContextWF.
@@ -788,8 +788,8 @@ Proof.
                 v0 v1 v2 v3 v4 v5 solution_term]. tauto.
            ++ apply RU_implies.
               eapply hm_ranked_atom_instantiate_transport; [|exact BodyProof].
-              ** rewrite instantiate_runtime.
-                 cbn [instantiate extend_environment args3 hcons v0 v1 v2 v3
+              ** rewrite apply_bound_env_runtime.
+                 cbn [apply_bound_env extend_environment args3 hcons v0 v1 v2 v3
                    v4 v5 e6 e5 e4 e3 e2 e1 e0].
                  reflexivity.
   - (* Применение и общий слот. *)
@@ -799,8 +799,8 @@ Proof.
     { specialize (Slots (start, level)).
       cbn [hm_layout_slots] in Slots. apply Slots. now left. }
     assert (ArrowWF :
-      proof_term bound level (instance pi (tarrow (LVar (start, level)) typ))).
-    { cbn [instance tarrow]. repeat apply hm_synth_con_witness; auto.
+      proof_term bound level (subst_logical pi (tarrow (LVar (start, level)) typ))).
+    { cbn [subst_logical tarrow]. repeat apply hm_synth_con_witness; auto.
       split; simpl; [unfold ids_below; simpl; tauto|exact I]. }
     assert (LeftSlots : forall z, In z (hm_layout_slots left) ->
       proof_term bound (snd z) (pi z)).
@@ -828,24 +828,24 @@ Proof.
         -- now apply hm_synth_ground_witness.
         -- eapply RUB_forall with (witness := hm_names names).
            ++ exact NamesWF.
-           ++ eapply RUB_forall with (witness := instance pi typ).
+           ++ eapply RUB_forall with (witness := subst_logical pi typ).
               ** exact TypeWF.
               ** eapply RUB_rule.
-                 --- rewrite instantiate_runtime.
-                     cbn [instantiate extend_environment args3 happ v0 v1 v2 v3].
+                 --- rewrite apply_bound_env_runtime.
+                     cbn [apply_bound_env extend_environment args3 happ v0 v1 v2 v3].
                      reflexivity.
                  --- eapply RU_exists with (t := pi (start, level));
                        [exact ArgWF|].
                      eapply (RU_and common a b bound level _ _ _ false).
                      +++ eapply hm_ranked_atom_instantiate_transport; [|].
-                         *** rewrite instantiate_runtime.
-                             cbn [instantiate extend_environment args3 tarrow
+                         *** rewrite apply_bound_env_runtime.
+                             cbn [apply_bound_env extend_environment args3 tarrow
                                v0 v1 v2 v3 v4]. reflexivity.
                          *** eapply (proj1 hm_cover_ranked_height_monotone);
                                [exact LeftProof|unfold common; apply Nat.le_max_l].
                      +++ eapply hm_ranked_atom_instantiate_transport; [|].
-                         *** rewrite instantiate_runtime.
-                             cbn [instantiate extend_environment args3
+                         *** rewrite apply_bound_env_runtime.
+                             cbn [apply_bound_env extend_environment args3
                                v0 v1 v2 v3]. reflexivity.
                          *** eapply (proj1 hm_cover_ranked_height_monotone);
                                [exact RightProof|unfold common; apply Nat.le_max_r].
@@ -853,9 +853,9 @@ Proof.
     cbn [hm_layout_work] in Model.
     inversion Model as [|? ? Equation RestModel]; subst.
     apply Forall_app in RestModel as [LeftModel RightModel].
-    assert (Equal : instance pi typ =
+    assert (Equal : subst_logical pi typ =
       tpair (pi (start, level)) (pi (S start, level))).
-    { cbn [instance tpair] in Equation. exact Equation. }
+    { cbn [subst_logical tpair] in Equation. exact Equation. }
     assert (FirstWF : proof_term bound level (pi (start, level))).
     { specialize (Slots (start, level)).
       cbn [hm_layout_slots] in Slots. apply Slots. now left. }
@@ -888,11 +888,11 @@ Proof.
         -- now apply hm_synth_ground_witness.
         -- eapply RUB_forall with (witness := hm_names names).
            ++ exact NamesWF.
-           ++ eapply RUB_forall with (witness := instance pi typ).
+           ++ eapply RUB_forall with (witness := subst_logical pi typ).
               ** exact TypeWF.
               ** eapply RUB_rule.
-                 --- rewrite instantiate_runtime.
-                     cbn [instantiate extend_environment args3 hpair v0 v1 v2 v3].
+                 --- rewrite apply_bound_env_runtime.
+                     cbn [apply_bound_env extend_environment args3 hpair v0 v1 v2 v3].
                      reflexivity.
                  --- eapply RU_exists with (t := pi (start, level));
                        [exact FirstWF|].
@@ -902,18 +902,18 @@ Proof.
                        (conjunction_rank false 0 (Nat.max a b)).
                      eapply (RU_and (S common) 0 (Nat.max a b)
                        bound level _ _ _ false).
-                     +++ apply RU_eq. cbn [instantiate extend_environment
+                     +++ apply RU_eq. cbn [apply_bound_env extend_environment
                            tpair v0 v1 v2]. exact Equal.
                      +++ eapply (RU_and common a b bound level _ _ _ false).
                          *** eapply hm_ranked_atom_instantiate_transport; [|].
-                             ---- rewrite instantiate_runtime.
-                                  cbn [instantiate extend_environment args3
+                             ---- rewrite apply_bound_env_runtime.
+                                  cbn [apply_bound_env extend_environment args3
                                     v0 v1 v2 v3 v4 v5]. reflexivity.
                              ---- eapply (proj1 hm_cover_ranked_height_monotone);
                                     [exact LeftProof|unfold common; apply Nat.le_max_l].
                          *** eapply hm_ranked_atom_instantiate_transport; [|].
-                             ---- rewrite instantiate_runtime.
-                                  cbn [instantiate extend_environment args3
+                             ---- rewrite apply_bound_env_runtime.
+                                  cbn [apply_bound_env extend_environment args3
                                     v0 v1 v2 v3 v4]. reflexivity.
                              ---- eapply (proj1 hm_cover_ranked_height_monotone);
                                     [exact RightProof|unfold common; apply Nat.le_max_r].
@@ -959,8 +959,8 @@ Proof.
     assert (NamesLift : proof_term (S bound) (S level) (hm_names names)).
     { eapply (runtime_wf_mono (hm_names names) bound (S bound)
         level (S level)); [lia|lia|exact NamesWF]. }
-    assert (TypeLift : proof_term (S bound) (S level) (instance pi typ)).
-    { eapply (runtime_wf_mono (instance pi typ) bound (S bound)
+    assert (TypeLift : proof_term (S bound) (S level) (subst_logical pi typ)).
+    { eapply (runtime_wf_mono (subst_logical pi typ) bound (S bound)
         level (S level)); [lia|lia|exact TypeWF]. }
     assert (ValueTypeLift :
       proof_term (S bound) (S level) (pi (start, S level))).
@@ -974,7 +974,7 @@ Proof.
     set (e1 := extend_environment value e0).
     set (e2 := extend_environment body e1).
     set (e3 := extend_environment (hm_names names) e2).
-    set (e4 := extend_environment (instance pi typ) e3).
+    set (e4 := extend_environment (subst_logical pi typ) e3).
     set (e5 := extend_environment (EVar (bound, S level)) e4).
     set (e6 := extend_environment (pi (start, S level)) e5).
     set (law := marked_law 1
@@ -1040,10 +1040,10 @@ Proof.
       eapply RUB_forall with (witness := value); [exact ValueWF|].
       eapply RUB_forall with (witness := body); [exact BodyWF|].
       eapply RUB_forall with (witness := hm_names names); [exact NamesWF|].
-      eapply RUB_forall with (witness := instance pi typ); [exact TypeWF|].
+      eapply RUB_forall with (witness := subst_logical pi typ); [exact TypeWF|].
       eapply RUB_rule.
-      * rewrite instantiate_runtime.
-        cbn [instantiate extend_environment args3 hlet v0 v1 v2 v3]. reflexivity.
+      * rewrite apply_bound_env_runtime.
+        cbn [apply_bound_env extend_environment args3 hlet v0 v1 v2 v3]. reflexivity.
       * apply RU_forall.
         -- exact ContextWF.
         -- exact Env4WF.
@@ -1055,14 +1055,14 @@ Proof.
         -- eapply RU_exists with (t := pi (start, S level)); [exact ValueTypeLift|].
            eapply ranked_rule_construct.
            ++ eapply hm_ranked_atom_instantiate_transport; [|].
-              ** rewrite instantiate_runtime.
-                 cbn [instantiate extend_environment args3 v0 v1 v2 v3 v4 v5].
+              ** rewrite apply_bound_env_runtime.
+                 cbn [apply_bound_env extend_environment args3 v0 v1 v2 v3 v4 v5].
                  reflexivity.
               ** eapply (proj1 hm_cover_ranked_height_monotone);
                    [exact QueryProof|unfold common; lia].
            ++ eapply hm_ranked_atom_instantiate_transport; [|].
-              ** rewrite instantiate_runtime.
-                 cbn [instantiate extend_environment args3 hcons v0 v1 v2 v3 v4
+              ** rewrite apply_bound_env_runtime.
+                 cbn [apply_bound_env extend_environment args3 hcons v0 v1 v2 v3 v4
                    e6 e5 e4 e3 e2 e1 e0]. reflexivity.
               ** eapply (proj1 hm_cover_ranked_height_monotone);
                    [exact BodyProof|unfold common; apply Nat.le_max_r].
@@ -1218,7 +1218,7 @@ Proof.
         as (B & env & bodyName & ns & result & w1 & w2 & h3 & h4 & h5 &
           re & rf & Head & Less & H4 & H5 & Rank & W1 & W2 & TypeEq &
           ContextWF & EnvWF & Forall & TypeProof).
-      cbn [instantiate] in Head. repeat rewrite instantiate_runtime in Head.
+      cbn [apply_bound_env] in Head. repeat rewrite apply_bound_env_runtime in Head.
       assert (BodyValue : env bodyName = body).
       { unfold args3, hlam in Head. simpl in Head. now inversion Head. }
       assert (NamesEnv : env ns = hm_names names).
@@ -1259,7 +1259,7 @@ Proof.
               (hcons (BVar None) (BVar (Some (Some (Some ns)))))
               (BVar (Some None))))) in TypeProof.
         eapply hm_ranked_atom_instantiate_transport; [|exact TypeProof].
-        rewrite instantiate_runtime. unfold localenv. simpl.
+        rewrite apply_bound_env_runtime. unfold localenv. simpl.
         now rewrite BodyValue, NamesEnv. }
       pose proof (IHCost source ((bound, S level) :: names) (newlocal :: local)
         w2 h5 rf (S bound) NextStack GroundBody BodyClosed) as BodyBound.
@@ -1301,7 +1301,7 @@ Proof.
           (marked_translate_context hm_context)) source _ Back)
         as (fn & arg & ns & result & w & hc & rl & rr & Head & Less & Rank &
           Witness & LeftClosed & RightClosed).
-      cbn [instantiate] in Head. repeat rewrite instantiate_runtime in Head.
+      cbn [apply_bound_env] in Head. repeat rewrite apply_bound_env_runtime in Head.
       assert (Fn : fn = f).
       { unfold args3, happ in Head. simpl in Head. now inversion Head. }
       assert (Arg : arg = x).
@@ -1355,7 +1355,7 @@ Proof.
         as (lhs & rhs & ns & result & w1 & w2 & h3 & h4 & re & rp & rl & rr &
           Head & Less & H4 & Rank3 & Rank4 & W1 & W2 & TypeEq &
           LeftClosed & RightClosed).
-      cbn [instantiate] in Head. repeat rewrite instantiate_runtime in Head.
+      cbn [apply_bound_env] in Head. repeat rewrite apply_bound_env_runtime in Head.
       assert (Lhs : lhs = x).
       { unfold args3, hpair in Head. simpl in Head. now inversion Head. }
       assert (Rhs : rhs = y).
@@ -1407,7 +1407,7 @@ Proof.
         as (B & env & v & bodyName & ns & result & k & h1 & h2 & hc & rq &
           rk & w & Head & Less & H1 & H2 & HeightRule & Rank & LessQ &
           LessK & ContextWF & EnvWF & Body & Witness & Query & Cont).
-      cbn [instantiate] in Head. repeat rewrite instantiate_runtime in Head.
+      cbn [apply_bound_env] in Head. repeat rewrite apply_bound_env_runtime in Head.
       assert (ValueEnv : env v = value).
       { unfold args3, hlet in Head. simpl in Head. now inversion Head. }
       assert (BodyEnv : env bodyName = body).
@@ -1447,7 +1447,7 @@ Proof.
         Empty_set closed_environment
         (MGAtom hm_typeof (args3 value (hm_names names) w))).
       { eapply hm_ranked_atom_instantiate_transport; [|exact Query].
-        rewrite instantiate_runtime. simpl. now rewrite ValueEnv, NamesEnv. }
+        rewrite apply_bound_env_runtime. simpl. now rewrite ValueEnv, NamesEnv. }
       assert (BodyClosed : ranked_uniform hc rk (S bound) (S level)
         ((newlocal :: local) ++ marked_solution_context source
           (marked_translate_context hm_context))
@@ -1463,7 +1463,7 @@ Proof.
               (hcons (BVar (Some None)) (BVar (Some (Some ns))))
               (BVar (Some (Some result)))))) in Cont.
         eapply hm_ranked_atom_instantiate_transport; [|exact Cont].
-        rewrite instantiate_runtime. unfold e2. simpl.
+        rewrite apply_bound_env_runtime. unfold e2. simpl.
         now rewrite BodyEnv, NamesEnv, Result. }
       assert (NextStack : hm_cost_source_stack ((bound, S level) :: names)
         (hm_claw value :: stack) (newlocal :: local)).

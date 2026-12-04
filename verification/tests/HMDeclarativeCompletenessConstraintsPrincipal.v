@@ -24,7 +24,7 @@ Require Import Terms Store Substitution.Substitution
     стиранием, он уже был типовым кодом. Стирание не может скрыть чужой
     жёсткий конструктор: подстановка меняет только логические переменные. *)
 Lemma hm_decl_repair_instance_reflect : forall t delta,
-  Terms.instance delta t = hm_repair_type t ->
+  Terms.subst_logical delta t = hm_repair_type t ->
   hm_type_code (fun _ => False) t.
 Proof.
   fix IH 1. intros t delta Equal.
@@ -74,7 +74,7 @@ Theorem hm_decl_principal_sorted_on_bound :
   (forall model, scoped_instance model -> equations_model model work ->
     exists residual, scoped_instance residual /\
       forall x, fst x < bound ->
-        model x = Terms.instance residual (sigma x)) ->
+        model x = Terms.subst_logical residual (sigma x)) ->
   forall x, fst x < bound -> hm_type_code (fun _ => False) (sigma x).
 Proof.
   intros work sigma bound Work Scoped Model Principal.
@@ -106,7 +106,7 @@ Theorem hm_decl_empty_store_sorted_principal :
       exists residual, scoped_instance residual /\
         store_model residual (store out) /\
         forall x, fst x < bound ->
-          rho x = Terms.instance residual (sigma x)).
+          rho x = Terms.subst_logical residual (sigma x)).
 Proof.
   intros work base Work [rho [Scoped Model]].
   destruct (equations_choose_bound work base) as [bound [Base Below]].
@@ -131,7 +131,7 @@ Proof.
     exists residual, scoped_instance residual /\
       store_model residual (store out) /\
       forall x, fst x < bound ->
-        model x = Terms.instance residual (sigma x)).
+        model x = Terms.subst_logical residual (sigma x)).
   { intros model MScoped MWork.
     exact (Principal model (EmptyModel model) MScoped MWork). }
   assert (Sorted : forall x, fst x < bound ->

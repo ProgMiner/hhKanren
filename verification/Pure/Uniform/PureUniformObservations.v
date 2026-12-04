@@ -66,7 +66,7 @@ Proof. intros n level d B env g H; destruct H; simpl; eauto. Qed.
 Lemma uniform_equality_observation : forall n level d B (env : environment B)
     (g : goal B), uniform n level d B env g ->
     match g in goal C return environment C -> Prop with
-    | GEq a b => fun e => instantiate e a = instantiate e b
+    | GEq a b => fun e => apply_bound_env e a = apply_bound_env e b
     | _ => fun _ => True
     end env.
 Proof. intros n level d B env g H; destruct H; simpl; auto. Qed.

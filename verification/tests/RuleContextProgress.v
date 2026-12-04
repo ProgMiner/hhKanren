@@ -180,7 +180,7 @@ Lemma progress_back_atom_observation :
   forall n l ctx B (e : environment B) d p t,
   uniform_back n l ctx B e d p t ->
   (match d in PureFormulas.clause B0 return environment B0 -> Prop with
-  | PureFormulas.DAtom p' h => fun e' => p' = p /\ instantiate e' h = t
+  | PureFormulas.DAtom p' h => fun e' => p' = p /\ apply_bound_env e' h = t
   | _ => fun _ => True
   end) e.
 Proof.

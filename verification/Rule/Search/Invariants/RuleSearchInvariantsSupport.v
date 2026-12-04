@@ -41,9 +41,8 @@ Qed.
 (** ** Листья дерева поддерживаемого фрагмента
 
     [leaves_wf] требует корректности всех термов-листьев дерева
-    [RulePreparation.goal_tree]: атомов и обеих сторон равенств. Это ровно
-    то условие на дерево запроса, при котором обход [match_tree]
-    сохраняет инвариант хранилища образов. *)
+    [RulePreparation.goal_tree]: атомов и обеих сторон равенств.
+    Корректность листьев наследуется при инстанциации и нормализации. *)
 
 Notation leaves_wf := RD.tree_wf_leaves (only parsing).
 
@@ -82,7 +81,7 @@ Proof.
 Qed.
 
 (** Нормализация листьев сохраняет их корректность: применяется
-    [RulePreparationDerive.norm_term_wf], а совпадение форм проверок обеспечено
+    [RulePreparation.norm_term_wf], а совпадение форм проверок обеспечено
     предыдущей леммой. *)
 Lemma leaves_norm_wf : forall (s : state)
     (S : store_normalizes (store s)) n level
@@ -94,10 +93,10 @@ Proof.
   intros s S n level y; induction y as
     [p t|a b| | |y1 IH1 y2 IH2|y1 IH1 y2 IH2];
     intros SB SS W; simpl in W |- *.
-  - apply formula_term_wf_unfolded. apply RD.norm_term_wf; auto.
+  - apply formula_term_wf_unfolded. apply RP.norm_term_wf; auto.
     apply formula_term_wf_unfolded. exact W.
   - destruct W as [W1 W2]. split; apply formula_term_wf_unfolded;
-      apply RD.norm_term_wf; auto; apply formula_term_wf_unfolded; auto.
+      apply RP.norm_term_wf; auto; apply formula_term_wf_unfolded; auto.
   - exact I.
   - exact I.
   - destruct W as [W1 W2]. split; auto.
@@ -125,13 +124,13 @@ Proof.
      B0 a IHa|B0 a IHa|B0 d Hd a|B0 q0 Hq0 n0 a d Hd k];
     intros tq W E I; simpl in W, I.
   - injection I as <-. simpl.
-    exact (PureFormulas.instantiate_wf u env n level (instantiate env u)
+    exact (PureFormulas.instantiate_wf u env n level (apply_bound_env env u)
       W E eq_refl).
   - injection I as <-. simpl. destruct W as [W1 W2]. split.
     + exact (PureFormulas.instantiate_wf u1 env n level
-        (instantiate env u1) W1 E eq_refl).
+        (apply_bound_env env u1) W1 E eq_refl).
     + exact (PureFormulas.instantiate_wf u2 env n level
-        (instantiate env u2) W2 E eq_refl).
+        (apply_bound_env env u2) W2 E eq_refl).
   - injection I as <-. simpl. exact I.
   - injection I as <-. simpl. exact I.
   - destruct (RP.inst_tree env a) as [ta|] eqn:Ia; [|discriminate].

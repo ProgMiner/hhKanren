@@ -91,7 +91,7 @@ Lemma solution_environment_same_below : forall B (e : environment B) n l rho q,
     environment_wf n l e -> same_below n rho q ->
     forall x, solution_environment rho e x = solution_environment q e x.
 Proof.
-  intros B e n l rho q W S x. apply instance_same_below with (n := n).
+  intros B e n l rho q W S x. apply subst_logical_same_below with (n := n).
   - exact (proj1 (W x)).
   - exact S.
 Qed.

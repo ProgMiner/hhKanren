@@ -45,7 +45,7 @@ Proof.
   intros B env old level alpha H. split.
   - apply (symbolic_canonical_shape_bound_mono old (S old) alpha); auto.
   - split.
-    + cbn [solution_environment extend_environment instance].
+    + cbn [solution_environment extend_environment subst_logical].
       exact (proj1 (hm_canonical_exists_fresh old level alpha H)).
     + intros b. reflexivity.
 Qed.

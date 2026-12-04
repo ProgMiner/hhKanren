@@ -29,7 +29,7 @@ Inductive uniform : nat -> nat -> context -> forall B,
 | U_true : forall n l d B (e : environment B),
     uniform n l d B e GTrue
 | U_eq : forall n l d B (e : environment B) a b,
-    instantiate e a = instantiate e b -> uniform n l d B e (GEq a b)
+    apply_bound_env e a = apply_bound_env e b -> uniform n l d B e (GEq a b)
 | U_and : forall n l d B (e : environment B) a b,
     uniform n l d B e a -> uniform n l d B e b ->
     uniform n l d B e (GAnd a b)
@@ -52,16 +52,16 @@ Inductive uniform : nat -> nat -> context -> forall B,
     uniform n l d B e (GImplies c g)
 | U_atom : forall n l d B (e : environment B) p t c,
     In c d -> uniform_back n l d (closure_binders c) (closure_env c)
-      (closure_clause c) p (instantiate e t) ->
+      (closure_clause c) p (apply_bound_env e t) ->
     uniform n l d B e (GAtom p t)
 (** Обратная цепочка выбирает конъюнкт, специализирует всеобщую программу
     допустимым термом или использует факт/правило с совпадающей головой. *)
 with uniform_back : nat -> nat -> context -> forall B,
     environment B -> clause B -> nat -> runtime_term -> Prop :=
 | UB_fact : forall n l d B (e : environment B) p h t,
-    instantiate e h = t -> uniform_back n l d B e (DAtom p h) p t
+    apply_bound_env e h = t -> uniform_back n l d B e (DAtom p h) p t
 | UB_rule : forall n l d B (e : environment B) g p h t,
-    instantiate e h = t -> uniform n l d B e g ->
+    apply_bound_env e h = t -> uniform n l d B e g ->
     uniform_back n l d B e (DImplies g p h) p t
 | UB_and_l : forall n l d B (e : environment B) a b p t,
     uniform_back n l d B e a p t ->
@@ -81,7 +81,7 @@ Lemma herbrand_uniform_atomic_back : forall n l d B (e : environment B) g,
     match g in goal C return environment C -> Prop with
     | GAtom p t => fun e0 => exists c, In c d /\
         uniform_back n l d (closure_binders c) (closure_env c)
-          (closure_clause c) p (instantiate e0 t)
+          (closure_clause c) p (apply_bound_env e0 t)
     | _ => fun _ => True
     end e.
 Proof.

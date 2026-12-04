@@ -45,20 +45,6 @@ Proof.
     now destruct (in_dec Nat.eq_dec x ys).
 Qed.
 
-(** Свободные имена схемы — свободные имена тела за вычетом кванторов. *)
-Lemma scheme_fv_spec : forall s x,
-  In x (scheme_fv s) <->
-  In x (type_fv (scheme_body s)) /\ ~ In x (scheme_bound s).
-Proof.
-  intros s x. unfold scheme_fv. rewrite filter_In, Bool.negb_true_iff.
-  destruct (existsb (Nat.eqb x) (scheme_bound s)) eqn:E.
-  - apply existsb_nat_eqb_spec in E.
-    split; intros [A B]; [discriminate|contradiction].
-  - assert (~ In x (scheme_bound s)) as N.
-    { intros H. apply existsb_nat_eqb_spec in H. congruence. }
-    split; intros [A B]; split; auto.
-Qed.
-
 (** Свободные переменные обобщённой схемы — пересечение свободных
     переменных типа и окружения. *)
 Lemma Gen_fv_spec : forall g t x,
@@ -148,36 +134,13 @@ Lemma type_subst_fv_spec : forall t theta x,
     In x (type_fv (type_subst theta (TVar y))).
 Proof.
   induction t; intros theta x; simpl.
+  all: try solve [rewrite in_app_iff, IHt1, IHt2;
+    setoid_rewrite in_app_iff; firstorder].
   - split.
     + intros H. exists n. split; [left; reflexivity|exact H].
     + intros [y [[E|F] H]]; [subst y; exact H|contradiction].
   - split; [contradiction|intros [y [H _]]; contradiction].
   - split; [contradiction|intros [y [H _]]; contradiction].
-  - rewrite in_app_iff, IHt1, IHt2. split.
-    + intros [[y [I F]]|[y [I F]]].
-      * exists y. split; [apply in_app_iff; auto|exact F].
-      * exists y. split; [apply in_app_iff; auto|exact F].
-    + intros [y [I F]]. apply in_app_iff in I.
-      destruct I; [left|right]; exists y; auto.
-  - rewrite in_app_iff, IHt1, IHt2. split.
-    + intros [[y [I F]]|[y [I F]]].
-      * exists y. split; [apply in_app_iff; auto|exact F].
-      * exists y. split; [apply in_app_iff; auto|exact F].
-    + intros [y [I F]]. apply in_app_iff in I.
-      destruct I; [left|right]; exists y; auto.
-Qed.
-
-(** Конечная поддержка всех образов переменных заданного типа. *)
-Definition subst_type_support (theta : hm_subst) (t : hm_type) : list nat :=
-  flat_map (fun x => type_fv (type_subst theta (TVar x))) (type_fv t).
-
-(** Поддержка точно покрывает свободные имена результата подстановки. *)
-Lemma subst_type_support_spec : forall theta t x,
-  In x (subst_type_support theta t) <->
-  In x (type_fv (type_subst theta t)).
-Proof.
-  intros theta t x. unfold subst_type_support.
-  rewrite in_flat_map, type_subst_fv_spec. tauto.
 Qed.
 
 (** Сохранение прежней подстановки вне конечного набора имён и назначение
@@ -800,7 +763,7 @@ Theorem transfer_let_fresh : transfer_let_property.
 Proof.
   intros g h theta a.
   set (xs := gen_vars g a).
-  set (avoid := env_fv h ++ subst_type_support theta a).
+  set (avoid := env_fv h ++ type_fv (type_subst theta a)).
   exists (subst_freshen xs avoid theta). split.
   - intros x I. unfold xs. apply subst_freshen_Gen_env. exact I.
   - intros local.
@@ -811,8 +774,7 @@ Proof.
       apply subst_unfreshen_avoids. unfold avoid.
       apply in_app_iff. auto.
     + intros x y X Y. unfold avoid. apply in_app_iff. right.
-      unfold subst_type_support. apply in_flat_map.
-      exists x. auto.
+       apply type_subst_fv_spec. exists x. auto.
 Qed.
 
 (** При алгебраическом шаге свежести выполняется перенос произвольного

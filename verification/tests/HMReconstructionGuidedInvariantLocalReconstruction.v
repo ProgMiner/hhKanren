@@ -55,8 +55,8 @@ Definition hm_single_layout_ranked_query_reconstruction : Prop :=
     hm_lexical_stack names local ->
     (forall key c, In (hm_cfact key c) frames ->
       hm_layout_linear_fact key (marked_env c) (marked_body c)) ->
-    instance pi (instantiate env (args3 expr ns typ)) =
-      args3 value (hm_names names) (instance pi target) ->
+    subst_logical pi (apply_bound_env env (args3 expr ns typ)) =
+      args3 value (hm_names names) (subst_logical pi target) ->
     ranked_uniform hq rq bound level
       (marked_solution_context rho (marked_translate_context ctx)) B
       (solution_environment rho env)

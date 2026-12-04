@@ -270,7 +270,7 @@ Lemma match_term_full_sound : forall B bindable (beq : S.eq_dec B) a b s out ra 
   S.term_to_runtime a = Some ra ->
   S.term_to_runtime b = Some rb ->
   S.match_term_full beq bindable a b s = Some out ->
-  instance (M.match_image bindable out) ra = rb.
+  subst_logical (M.match_image bindable out) ra = rb.
 Proof.
   intros B bindable beq a b s out ra rb Ha Hb H.
   apply (proj1 (match_term_full_eq_match_term B bindable beq a b s out ra rb Ha Hb)) in H.
@@ -288,7 +288,7 @@ Lemma match_term_full_complete : forall B bindable (beq : S.eq_dec B) a b s rho 
   S.term_to_runtime b = Some rb ->
   MC.rigid_fix rho bindable ->
   MC.store_agrees bindable rho s ->
-  rb = instance rho ra ->
+  rb = subst_logical rho ra ->
   exists out, S.match_term_full beq bindable a b s = Some out /\    MC.store_agrees bindable rho out.
 Proof.
   intros B bindable beq a b s rho ra rb Ha Hb FR AGR E.

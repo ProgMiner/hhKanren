@@ -29,11 +29,11 @@ Proof.
   intros work rho sigma Agree Model. unfold equations_model in *.
   apply Forall_forall. intros [a b] Member.
   apply Forall_forall with (x := (a, b)) in Model; auto. simpl in *.
-  assert (A : instance rho a = instance sigma a).
+  assert (A : subst_logical rho a = subst_logical sigma a).
   { apply hm_fact_instance_support. intros x I. apply Agree.
     unfold hm_equations_support. apply in_flat_map. exists (a, b).
     simpl. split; [exact Member|]. apply in_or_app. now left. }
-  assert (B : instance rho b = instance sigma b).
+  assert (B : subst_logical rho b = subst_logical sigma b).
   { apply hm_fact_instance_support. intros x I. apply Agree.
     unfold hm_equations_support. apply in_flat_map. exists (a, b).
     simpl. split; [exact Member|]. apply in_or_app. now right. }

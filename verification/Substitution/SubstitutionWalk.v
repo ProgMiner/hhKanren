@@ -135,10 +135,10 @@ Qed.
 (** Модель хранилища отождествляет терм с его разыменованной головой;
     при переходе по записи используется уравнение модели и индукция. *)
 Lemma walk_instance : forall s t u rho,
-    walk s t u -> store_model rho s -> instance rho t = instance rho u.
+    walk s t u -> store_model rho s -> subst_logical rho t = subst_logical rho u.
 Proof.
   intros s t u rho H; induction H; intros Hmodel; simpl; try reflexivity.
-  transitivity (instance rho t).
+  transitivity (subst_logical rho t).
   - now apply Hmodel.
   - now apply IHwalk.
 Qed.
@@ -148,7 +148,7 @@ Qed.
 Lemma walked_escape_no_model : forall s x t y rho,
     walk (store s) t (EVar y) -> snd x < snd y ->
     store_model rho (store s) -> scoped_instance rho ->
-    rho x <> instance rho t.
+    rho x <> subst_logical rho t.
 Proof.
   intros s x t y rho W L M S E.
   pose proof (walk_instance _ _ _ _ W M) as I.
@@ -160,10 +160,10 @@ Qed.
     переносим равенство через [walk] и применяем лемму о вхождении. *)
 Lemma walked_occurs_pair_no_model : forall s x t a b rho,
     walk (store s) t (Con a b) -> occurs x (Con a b) ->
-    store_model rho (store s) -> rho x <> instance rho t.
+    store_model rho (store s) -> rho x <> subst_logical rho t.
 Proof.
   intros s x t a b rho W O M E.
-  apply (instance_occurs_pair x a b rho O).
+  apply (subst_logical_occurs_pair x a b rho O).
   rewrite <- (walk_instance _ _ _ _ W M). exact E.
 Qed.
 

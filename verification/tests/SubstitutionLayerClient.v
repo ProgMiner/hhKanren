@@ -15,7 +15,7 @@ Check lower_failure_smaller.
 Check lower_failure_no_solution.
 Check Terms.lift_runtime.
 Check Terms.solution_term.
-Check Terms.instantiate_solution_term.
+Check Terms.apply_bound_env_solution_term.
 Check represents_below.
 Check represents_below_residual.
 

@@ -5,6 +5,7 @@ Require Import Terms Store Kripke Substitution.Substitution
   Pure.PureFormulas Rule.RuleFormulas Rule.RuleInstantiation
   Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive Rule.Search.RuleSearch.
 Require Import Rule.Search.Freshness.RuleSearchFreshness.
+Require tests.RuleSearchFreshnessHistorical.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions unify_preserves_absent.
@@ -22,4 +23,7 @@ Print Assumptions inst_tree_absent.
 Print Assumptions tree_map_norm_absent.
 Print Assumptions realizes_reassign_absent.
 Print Assumptions prepare_query_leaf_fresh.
-Print Assumptions answer_store_absent.
+
+(** Условные результаты исторического инварианта проверяются отдельно. *)
+Print Assumptions RuleSearchFreshnessHistorical.tree_fresh_reaches.
+Print Assumptions RuleSearchFreshnessHistorical.answer_store_absent.

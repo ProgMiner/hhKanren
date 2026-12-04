@@ -95,7 +95,7 @@ Qed.
 Lemma hm_decl_template_instantiate : forall B (t : term B),
   hm_decl_type_template B t -> forall env,
   (forall b, hm_type_code (fun _ => False) (env b)) ->
-  hm_type_code (fun _ => False) (Terms.instantiate env t).
+  hm_type_code (fun _ => False) (Terms.apply_bound_env env t).
 Proof.
   intros B t T. induction T; intros env Env; simpl; try constructor; auto;
     unfold tarrow, tpair in *; simpl; constructor; auto.
@@ -114,7 +114,7 @@ Proof.
     Env Run; simpl in Run.
   - destruct (Nat.eq_dec hm_binding hm_binding); [|contradiction].
     simpl in Run.
-    destruct (Terms.instantiate env key) as [x|x|x|c|a b]; try discriminate.
+    destruct (Terms.apply_bound_env env key) as [x|x|x|c|a b]; try discriminate.
     destruct (variable_eq_dec x k); try discriminate.
     inversion Run; subst. now apply hm_decl_template_instantiate.
   - destruct (hm_layout_fact (marked_translate_clause d)
@@ -245,8 +245,8 @@ Qed.
 Lemma hm_decl_ground_equation_preserved :
   forall e f rho sigma,
   hm_ground_expression e ->
-  Terms.instance rho e = f ->
-  Terms.instance sigma e = Terms.instance sigma f.
+  Terms.subst_logical rho e = f ->
+  Terms.subst_logical sigma e = Terms.subst_logical sigma f.
 Proof.
   intros e f rho sigma Ground Equal.
   rewrite (hm_ground_expression_instance e Ground rho) in Equal.
@@ -272,9 +272,9 @@ Qed.
     это позволяет совместить исправление с конечным фильтром имён. *)
 Lemma hm_decl_absorbs_postcompose : forall rho alpha delta,
   guided_absorbs rho alpha ->
-  guided_absorbs (fun x => Terms.instance delta (rho x)) alpha.
+  guided_absorbs (fun x => Terms.subst_logical delta (rho x)) alpha.
 Proof.
-  intros rho alpha delta Abs x. rewrite <- instance_compose.
+  intros rho alpha delta Abs x. rewrite <- subst_logical_compose.
   now rewrite Abs.
 Qed.
 
@@ -289,10 +289,10 @@ Theorem hm_decl_layout_repair_ground_model :
   Forall hm_decl_layout_frame_sorted stack ->
   hm_type_code (fun _ => False) typ ->
   hm_ground_expression e ->
-  Terms.instance rho e = f ->
+  Terms.subst_logical rho e = f ->
   Forall (hm_type_code (fun _ => False)) observations ->
   Forall (fun t =>
-    hm_type_code (fun _ => False) (Terms.instance rho t)) observations ->
+    hm_type_code (fun _ => False) (Terms.subst_logical rho t)) observations ->
   equations_model rho (hm_layout_work out) ->
   scoped_instance rho ->
   exists sigma,
@@ -300,10 +300,10 @@ Theorem hm_decl_layout_repair_ground_model :
     (forall x, hm_type_code (fun _ => False) (sigma x)) /\
     (forall x y, In y (term_logical_support (sigma x)) ->
       In y (flat_map
-        (fun t => term_logical_support (Terms.instance rho t)) observations)) /\
+        (fun t => term_logical_support (Terms.subst_logical rho t)) observations)) /\
     equations_model sigma ((e, f) :: hm_layout_work out) /\
     (forall t, In t observations ->
-      Terms.instance sigma t = Terms.instance rho t).
+      Terms.subst_logical sigma t = Terms.subst_logical rho t).
 Proof.
   intros stack expr typ start level out e f rho observations Layout Stack
     TypeSorted Ground Equal Obs Results Model Scoped.
@@ -327,10 +327,10 @@ Corollary hm_decl_represented_layout_repair :
       (hm_decl_scheme_frame names (snd p) (fst p)))) (combine g keys))
     expr (encode_type names result) start level out ->
   hm_ground_expression e ->
-  Terms.instance rho e = f ->
+  Terms.subst_logical rho e = f ->
   Forall (hm_type_code (fun _ => False)) observations ->
   Forall (fun t =>
-    hm_type_code (fun _ => False) (Terms.instance rho t)) observations ->
+    hm_type_code (fun _ => False) (Terms.subst_logical rho t)) observations ->
   equations_model rho (hm_layout_work out) ->
   scoped_instance rho ->
   exists sigma,
@@ -338,7 +338,7 @@ Corollary hm_decl_represented_layout_repair :
     (forall x, hm_type_code (fun _ => False) (sigma x)) /\
     equations_model sigma ((e, f) :: hm_layout_work out) /\
     (forall t, In t observations ->
-      Terms.instance sigma t = Terms.instance rho t).
+      Terms.subst_logical sigma t = Terms.subst_logical rho t).
 Proof.
   intros names g keys expr result start level out e f rho observations
     Layout Ground Equal Obs Results Model Scoped.

@@ -39,7 +39,7 @@ Qed.
     типу при поточечном совпадении лишь на его свободных именах. *)
 Lemma hm_sem_type_encode : forall t names nu rho,
   (forall x, In x (type_fv t) -> nu x = rho (names x)) ->
-  hm_sem_type nu t = Terms.instance rho (encode_type names t).
+  hm_sem_type nu t = Terms.subst_logical rho (encode_type names t).
 Proof.
   induction t; intros names nu rho Agree; simpl in *; try reflexivity.
   - apply Agree. now left.

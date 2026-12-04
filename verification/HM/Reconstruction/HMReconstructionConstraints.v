@@ -76,7 +76,7 @@ Lemma hm_reconstruction_mono_back :
     hm_constraint_mono_closure pi key typ c ->
     ranked_uniform_back 0 0 bound level ctx
       (marked_binders c) (marked_env c) (marked_body c)
-      hm_binding (Con (EVar key) (instance pi typ)).
+      hm_binding (Con (EVar key) (subst_logical pi typ)).
 Proof.
   intros pi key typ c ctx bound level [head [Body Head]].
   rewrite Body. apply RUB_fact. exact Head.
@@ -105,7 +105,7 @@ Lemma hm_reconstruction_mono_binding :
       nth_error names i = Some key /\
       ranked_uniform 1 0 bound level (local ++ extra)
         Empty_set closed_environment
-        (MGAtom hm_binding (Con (EVar key) (instance pi typ))).
+        (MGAtom hm_binding (Con (EVar key) (subst_logical pi typ))).
 Proof.
   intros pi names frames local i typ bound level extra Stack Frame.
   destruct (hm_reconstruction_frame_name pi names frames local Stack i
@@ -115,7 +115,7 @@ Proof.
   exists key. split; [exact Name|].
   eapply RU_atom with (c := c).
   - apply in_or_app. now left.
-  - rewrite Terms.instantiate_runtime.
+  - rewrite Terms.apply_bound_env_runtime.
     now apply hm_reconstruction_mono_back.
 Qed.
 
@@ -126,7 +126,7 @@ Lemma hm_reconstruction_int_fact :
     forall B (env : environment B) (arg : term B) pi local
       names bound level,
     proof_term bound level (hm_names names) ->
-    instantiate env arg = args3 hint (hm_names names) tint ->
+    apply_bound_env env arg = args3 hint (hm_names names) tint ->
     ranked_uniform 2 0 bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))
       B env (MGAtom hm_typeof arg).
@@ -140,7 +140,7 @@ Proof.
     eapply RUB_forall with (witness := hm_names names).
     + exact Witness.
     + apply RUB_fact. rewrite Head.
-      cbn [instantiate extend_environment args3 v0 hint tint].
+      cbn [apply_bound_env extend_environment args3 v0 hint tint].
       reflexivity.
 Qed.
 
@@ -149,7 +149,7 @@ Lemma hm_reconstruction_bool_fact :
     forall B (env : environment B) (arg : term B) pi local
       names bound level,
     proof_term bound level (hm_names names) ->
-    instantiate env arg = args3 hbool (hm_names names) tbool ->
+    apply_bound_env env arg = args3 hbool (hm_names names) tbool ->
     ranked_uniform 2 0 bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))
       B env (MGAtom hm_typeof arg).
@@ -163,6 +163,6 @@ Proof.
     eapply RUB_forall with (witness := hm_names names).
     + exact Witness.
     + apply RUB_fact. rewrite Head.
-      cbn [instantiate extend_environment args3 v0 hbool tbool].
+      cbn [apply_bound_env extend_environment args3 v0 hbool tbool].
       reflexivity.
 Qed.

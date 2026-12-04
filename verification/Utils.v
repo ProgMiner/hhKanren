@@ -327,10 +327,11 @@ Proof.
   - destruct prefix; simpl in *; [contradiction|discriminate].
   - destruct prefix as [|d prefix]; simpl in Length; [discriminate|].
     simpl in Member. simpl in Aligned.
-    inversion Aligned; subst.
+    apply Forall2_cons_iff in Aligned as [Head Tail].
+    injection Length as SameLength.
     destruct Member as [<-|Member].
-    + exists k. split; [now left|assumption].
-    + destruct (IH rest prefix suffix ltac:(lia) H4 c Member) as [x [I K]].
+    + exists k. split; [now left|exact Head].
+    + destruct (IH rest prefix suffix SameLength Tail c Member) as [x [I K]].
       exists x. split; [now right|exact K].
 Qed.
 

@@ -184,7 +184,7 @@ Definition guided_indexed_local_rule_for (selected : guided_indexed_position -> 
       (marked_solution_context mu (marked_translate_context ctx)) B
       (solution_environment mu env)
       (marked_solution_goal mu (marked_translate_goal q)) ->
-    let beta := fun x => instance delta (gamma x) in
+    let beta := fun x => subst_logical delta (gamma x) in
     let derived := {| marked_binders := B;
       marked_body := marked_translate_clause
         (SG.symbolic_derived mu (fun x => StoreImpl.lookup x matching)
@@ -211,6 +211,52 @@ Definition guided_indexed_refinement old new alpha rho mu sigma : Prop :=
   old <= new /\ symbolic_canonical_shape new mu /\
   SI.symbolic_factor old mu alpha mu /\ scoped_instance sigma /\
   SI.symbolic_factor old rho mu sigma /\ guided_absorbs sigma mu.
+
+(** Фактический шаг ответа реализует символическое уточнение для заранее
+    выбранной [pi]. Расширение хранилища сохраняет канонический вход,
+    а представление ответа даёт один остаток [gamma] на всех уровнях
+    для ключей ниже счётчика запроса. Для подготовленного запроса это
+    граница уже после выделения имён. Вывод запроса при [mu] получается
+    из самого шага ответа, независимо от вывода при [pi]. *)
+Lemma guided_actual_query_refinement :
+  forall {B ctx} {env : environment B} {level} {q : RF.goal B} {s}
+    {N : store_normalizes (store s)} {alpha pi u mid next},
+  (forall x, alpha x = normal_substitution (store s) N x) ->
+  RS.leaf_wf ctx env level q s ->
+  RS.tree_reaches (RS.RLeaf ctx env level q s) u ->
+  RS.step u (RS.RAnswer mid) next ->
+  represents_below (next_id s) pi mid ->
+  exists (W : search_state_wf mid) gamma bound,
+    let mu := normal_substitution (store mid) (proj1 (proj2 W)) in
+    guided_indexed_refinement (next_id s) (next_id mid) alpha pi mu gamma /\
+    uniform bound level
+      (solution_context mu (RuleTranslationContext.translate_context ctx)) B
+      (solution_environment mu env)
+      (solution_goal mu (RuleTranslation.translate_goal q)).
+Proof.
+  intros B ctx env level q s N alpha pi u mid next Alpha W Path Step Rep.
+  pose proof (RuleSearchScheduling.tree_structural_reaches _ _ _
+    (RuleSearchInvariants.leaf_structural_initial _ _ _ _ _ _ W) Path)
+    as Structural.
+  destruct (RuleSearchInvariants.structural_step _ _ _ _ Structural Step)
+    as [_ [MW Counter]].
+  pose proof (RuleSearchInvariantsStore.leaf_answer_lookup_extends
+    _ ctx env level q s u mid next Path Step) as Ext.
+  set (M := proj1 (proj2 MW)).
+  destruct (rule_query_answer_single_factor _ s mid pi M (le_n _) Rep)
+    as [gamma [Scoped [Model Factor]]].
+  destruct (RuleReductionSyntacticUniformReduction.rule_answer_reaches_uniform
+    RuleDerivedUniform.concrete_forward_uniform_complete
+    _ ctx env level q s u mid next W Path Step M) as [bound [_ U]].
+  exists MW, gamma, bound. split; [|exact U].
+  split; [exact Counter|]. split.
+  - apply symbolic_canonical_shape_from_store;
+      [exact (proj1 MW)|exact (proj2 (proj2 MW))].
+  - split.
+    + intros x X. rewrite Alpha. eapply canonical_query_compatible; eauto.
+    + split; [exact Scoped|]. split; [exact Factor|].
+      intro x. now apply model_absorbs_normal_substitution.
+Qed.
 
 (** Переходы семейства используют только синтаксис и чистые выводы.
     Обновление входа разрешено только после левой части конъюнкции,
@@ -265,11 +311,11 @@ Inductive guided_indexed_step :
           RF.closure_env := ce |} ctx ->
     guided_indexed_step
       (Guided_indexed_goal B ctx env old l alpha rho (RF.GAtom p t))
-      (Guided_indexed_back C ctx ce old l alpha rho d p (instantiate env t))
+      (Guided_indexed_back C ctx ce old l alpha rho d p (apply_bound_env env t))
 | GI_back_body : forall B ctx (env : environment B) old m l alpha rho mu sigma
     g p head target,
-    instance rho (instantiate env head) = instance rho target ->
-    symbolic_pair_mgu old m alpha (instantiate env head) target mu ->
+    subst_logical rho (apply_bound_env env head) = subst_logical rho target ->
+    symbolic_pair_mgu old m alpha (apply_bound_env env head) target mu ->
     scoped_instance sigma -> SI.symbolic_factor old rho mu sigma ->
     guided_absorbs sigma mu ->
     guided_indexed_step
@@ -325,7 +371,7 @@ Inductive guided_indexed_step :
       (solution_goal pi (RuleTranslation.translate_goal q)) ->
     old + n <= m ->
     guided_indexed_refinement old m alpha rho mu
-      (fun x => instance delta (gamma x)) ->
+      (fun x => subst_logical delta (gamma x)) ->
     guided_fresh_frame old n l mu ->
     uniform bound l
       (solution_context mu (RuleTranslationContext.translate_context ctx)) B
@@ -338,7 +384,7 @@ Inductive guided_indexed_step :
             RF.closure_clause := SG.symbolic_derived mu
               (fun x => StoreImpl.lookup x matching) env q a' d' vs ctx;
             RF.closure_env := env |} :: ctx) env m l mu
-        (fun x => instance delta (gamma x)) k).
+        (fun x => subst_logical delta (gamma x)) k).
 
 (** Ни один переход не уменьшает границу идентификаторов или eigen-уровень;
     это относится и к произвольным результатам MGU и уточнения. *)

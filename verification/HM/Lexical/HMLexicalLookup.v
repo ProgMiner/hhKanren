@@ -26,7 +26,7 @@ Definition hm_lookup_goal_spec {B} (env : environment B) (g : marked_goal B)
     : Prop :=
   (match g in marked_goal C return environment C -> Prop with
   | MGAtom p t => fun e => p = hm_lookup ->
-      forall i ns name, instantiate e t = args3 i ns name ->
+      forall i ns name, apply_bound_env e t = args3 i ns name ->
         hm_lookup_syntax i ns name
   | _ => fun _ => True
   end) env.
@@ -37,10 +37,10 @@ Fixpoint hm_lookup_clause_spec {B} (env : environment B)
     (c : marked_clause B) : Prop :=
   (match c in marked_clause C return environment C -> Prop with
   | MDAtom p head => fun e => p = hm_lookup ->
-      forall i ns name, instantiate e head = args3 i ns name ->
+      forall i ns name, apply_bound_env e head = args3 i ns name ->
         hm_lookup_syntax i ns name
   | MDImplies g p head => fun e => p = hm_lookup ->
-      forall i ns name, instantiate e head = args3 i ns name ->
+      forall i ns name, apply_bound_env e head = args3 i ns name ->
         hm_lookup_goal_spec e g -> hm_lookup_syntax i ns name
   | MDForall c' => fun e =>
       forall w, hm_lookup_clause_spec (extend_environment w e) c'
@@ -81,7 +81,7 @@ Lemma hm_lookup_zero_spec : forall rho (env : environment Empty_set),
       (marked_solution_clause rho (marked_translate_clause lookup_zero)).
 Proof.
   intros rho env. cbn [marked_translate_clause marked_solution_clause lookup_zero
-    hm_lookup_clause_spec args3 hzero hcons v0 v1 instantiate
+    hm_lookup_clause_spec args3 hzero hcons v0 v1 apply_bound_env
     extend_environment].
   intros a b _ i ns name E. inversion E; subst.
   constructor.
@@ -95,7 +95,7 @@ Lemma hm_lookup_succ_spec : forall rho (env : environment Empty_set),
 Proof.
   intros rho env. cbn [marked_translate_clause marked_solution_clause lookup_succ
     hm_lookup_clause_spec hm_lookup_goal_spec lookup args3 hsucc hcons
-    v0 v1 v2 v3 instantiate extend_environment].
+    v0 v1 v2 v3 apply_bound_env extend_environment].
   intros a b c d _ i ns name E Body. inversion E; subst.
   constructor. eapply Body; [reflexivity|reflexivity].
 Qed.
@@ -153,8 +153,8 @@ Lemma hm_ranked_lookup_syntax :
     hm_lookup_context_spec ctx ->
     ranked_uniform h r n l ctx B env
       (MGAtom hm_lookup (args3 i ns name)) ->
-    hm_lookup_syntax (instantiate env i) (instantiate env ns)
-      (instantiate env name).
+    hm_lookup_syntax (apply_bound_env env i) (apply_bound_env env ns)
+      (apply_bound_env env name).
 Proof.
   intros h r n l ctx B env i ns name C D.
   pose proof (proj1 hm_ranked_lookup_mutual _ _ _ _ _ _ _ _ D C) as H.
@@ -176,7 +176,7 @@ Proof.
   intros h r n l ctx xs i name C D.
   pose proof (hm_ranked_lookup_syntax h r n l ctx Empty_set
     closed_environment (hm_index i) (hm_names xs) name C D) as S.
-  repeat rewrite instantiate_runtime in S.
+  repeat rewrite apply_bound_env_runtime in S.
   now apply hm_lookup_encoded_iff in S.
 Qed.
 
@@ -192,7 +192,7 @@ Fixpoint hm_environment_keyed_tree (key : variable) {B}
     (env : environment B) (c : marked_clause B) : Prop :=
   (match c in marked_clause C return environment C -> Prop with
   | MDAtom p h | MDImplies _ p h =>
-      fun e => p = hm_binding /\ exists t, instantiate e h = Con (EVar key) t
+      fun e => p = hm_binding /\ exists t, apply_bound_env e h = Con (EVar key) t
   | MDForall c' =>
       fun e => forall w, hm_environment_keyed_tree key (extend_environment w e) c'
   | MDAnd a b =>
@@ -262,7 +262,7 @@ Theorem hm_lexical_lookup_nth_solution :
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_goal rho
         (MGAtom hm_lookup (args3 (hm_index i) (hm_names xs) name))) ->
-    exists x, nth_error xs i = Some x /\ instance rho name = EVar x.
+    exists x, nth_error xs i = Some x /\ subst_logical rho name = EVar x.
 Proof.
   intros rho local h r n l xs i name H D.
   change (ranked_uniform h r n l
@@ -275,8 +275,8 @@ Proof.
     Empty_set (solution_environment rho closed_environment)
     (solution_term rho (hm_index i)) (solution_term rho (hm_names xs))
     (solution_term rho name) (hm_lexical_lookup_context rho local H) D) as S.
-  repeat rewrite instantiate_solution_term in S.
-  repeat rewrite instantiate_runtime in S.
+  repeat rewrite apply_bound_env_solution_term in S.
+  repeat rewrite apply_bound_env_runtime in S.
   rewrite hm_index_instance, hm_names_instance in S.
   now apply hm_lookup_encoded_iff in S.
 Qed.

@@ -76,7 +76,7 @@ Qed.
     при поточечном согласии их композиций. *)
 Local Lemma hm_open_env_double_context :
     forall raw mu nu beta,
-    (forall x, instance beta (mu x) = instance beta (nu x)) ->
+    (forall x, subst_logical beta (mu x) = subst_logical beta (nu x)) ->
     marked_context_pointwise
       (marked_solution_context beta (marked_solution_context mu raw))
       (marked_solution_context beta (marked_solution_context nu raw)).
@@ -90,7 +90,7 @@ Proof.
     rewrite !(proj2 marked_solution_formulas_compose).
     rewrite (proj2 marked_solution_formulas_pointwise B body _ _ Same).
     constructor. intros x. unfold solution_environment.
-    rewrite !instance_compose. now apply symbolic_runtime_instance_pointwise. }
+    rewrite !subst_logical_compose. now apply symbolic_runtime_instance_pointwise. }
   unfold marked_solution_context. rewrite !map_map.
   split; intros c Member; apply in_map_iff in Member as [d [<- InD]].
   - eexists. split; [apply in_map; exact InD|apply Rel].
@@ -103,7 +103,7 @@ Qed.
     равенство подставленной производной. *)
 Local Lemma hm_open_env_continuation_transport :
     forall h r b l ctx B (env : environment B) k d d' mu nu beta,
-    (forall x, instance beta (mu x) = instance beta (nu x)) ->
+    (forall x, subst_logical beta (mu x) = subst_logical beta (nu x)) ->
     marked_solution_clause beta (marked_translate_clause d) =
       marked_solution_clause beta (marked_translate_clause d') ->
     let frame (d : RF.clause B) :=
@@ -147,7 +147,7 @@ Proof.
     + destruct (RL _ Member) as [c' [InC Rel]].
       exists c'. split; [now right|exact Rel].
   - intros x. unfold solution_environment.
-    rewrite !instance_compose. now apply symbolic_runtime_instance_pointwise.
+    rewrite !subst_logical_compose. now apply symbolic_runtime_instance_pointwise.
 Qed.
 
 (** У буквального правила направляющий запрос сохраняет целевое чтение
@@ -182,8 +182,8 @@ Proof.
     (key' & b & typ & Pending & Fact & Key' & RhoQuery & Body).
   cbn [typeof hm_saved_goal hm_saved_target] in RhoQuery.
   destruct (proj1 RhoQuery eq_refl) as (E & T & Args).
-  assert (SavedNames : instance rho (instantiate env v3) = hm_names saved).
-  { unfold args3 in Args. cbn [instantiate instance] in Args.
+  assert (SavedNames : subst_logical rho (apply_bound_env env v3) = hm_names saved).
+  { unfold args3 in Args. cbn [apply_bound_env subst_logical] in Args.
     now inversion Args. }
   unfold hm_open_env_literal_guidance.
   intros ContextWF EnvWF GoalWF Canon vs a' d' matching Prepare
@@ -207,16 +207,16 @@ Proof.
     - apply hm_application_raw_solution_fact_stack with (theta := rho).
       now apply hm_family_origin_is_raw. }
   subst saved.
-  set (ns := instantiate env v3) in *.
+  set (ns := apply_bound_env env v3) in *.
   assert (IDs : ids_below (fst slot) (hm_names names)).
   { eapply hm_open_env_names_bounded; eauto. }
   pose proof (hm_cover_names_logical_empty names) as Rigid.
   destruct (open_context_ground_canonical _ alpha rho ns (hm_names names)
     PreCanon Abs Scoped NamesBound IDs Rigid SavedNames)
     as (PreStrong & StrongWeak & RhoStrong & StrongNames).
-  set (ga := open_context_ground_on (term_logical_support (instance alpha ns))
+  set (ga := open_context_ground_on (term_logical_support (subst_logical alpha ns))
     rho) in *.
-  set (strong := fun x => instance ga (alpha x)) in *.
+  set (strong := fun x => subst_logical ga (alpha x)) in *.
   assert (Strong : symbolic_canonical_shape old strong).
   { eapply symbolic_canonical_shape_bound_mono; [|exact PreStrong]. lia. }
   assert (StrongFixed : strong slot = LVar slot).
@@ -234,7 +234,7 @@ Proof.
   destruct (hm_complete_literal_prepare_exact_matcher B env old level alpha slot
     vs a' d' matching EnvWF Canon Slot Fixed Prepare)
     as (_ & _ & Matcher).
-  assert (Ground : hm_ground_expression (instance rho (instantiate env v5))).
+  assert (Ground : hm_ground_expression (subst_logical rho (apply_bound_env env v5))).
   { eapply hm_application_source_expression_ground; eauto.
     exact (proj2 (proj2 (Stacks rho))). }
   assert (QueryWF : RF.goal_wf old level (@hm_cover_let_query B)).
@@ -257,11 +257,11 @@ Proof.
     exact (proj1 (proj2 (Stacks (fun x => LVar x)))). }
   destruct (hm_complete_absorbing_principal_composition
     strong pi delta rho (hm_layout_work layout) (old + 1)
-    (instantiate env v5) (instance rho (instantiate env v5))
+    (apply_bound_env env v5) (subst_logical rho (apply_bound_env env v5))
     PiScoped DeltaScoped PiAbs Factor PiExpr Model Principal)
     as (TauScoped & TauAbs & TauFactor & TauExpr & TauModel & TauPrincipal).
-  set (tau := fun x => instance pi (strong x)) in *.
-  assert (TauNames : instance tau ns = hm_names names).
+  set (tau := fun x => subst_logical pi (strong x)) in *.
+  assert (TauNames : subst_logical tau ns = hm_names names).
   { rewrite <- (Terms.instance_absorbs_term tau strong TauAbs ns).
     now rewrite StrongNames, hm_names_instance. }
   assert (TauWeak : guided_absorbs tau alpha).
@@ -275,11 +275,11 @@ Proof.
   { eapply hm_complete_absorbing_ranked_composition;
       [exact PiAbs|exact QueryPi]. }
   assert (TauPlus : equations_model tau
-    ((instantiate env v5, instance rho (instantiate env v5)) ::
+    ((apply_bound_env env v5, subst_logical rho (apply_bound_env env v5)) ::
       hm_layout_work layout)).
   { constructor; [|exact TauModel].
-    change (instance tau (instantiate env v5) =
-      instance tau (instance rho (instantiate env v5))).
+    change (subst_logical tau (apply_bound_env env v5) =
+      subst_logical tau (subst_logical rho (apply_bound_env env v5))).
     rewrite TauExpr, (hm_ground_expression_instance _ Ground tau).
     reflexivity. }
   exists tau, delta, bpi, hpi, rpi.
@@ -292,26 +292,26 @@ Proof.
     split; [exact SavedStack|]. exists None. intros theta Same.
     cbn [hm_cover_let_query typeof hm_saved_goal hm_saved_target].
     split; [|discriminate]. intros _.
-    exists (instance theta (instantiate env v5)),
-      (instance theta (instantiate env v0)).
-    change (args3 (instance theta (instantiate env v5)) (instance theta ns)
-        (instance theta (instantiate env v0)) =
-      args3 (instance theta (instantiate env v5)) (hm_names names)
-        (instance theta (instantiate env v0))).
+    exists (subst_logical theta (apply_bound_env env v5)),
+      (subst_logical theta (apply_bound_env env v0)).
+    change (args3 (subst_logical theta (apply_bound_env env v5)) (subst_logical theta ns)
+        (subst_logical theta (apply_bound_env env v0)) =
+      args3 (subst_logical theta (apply_bound_env env v5)) (hm_names names)
+        (subst_logical theta (apply_bound_env env v0))).
     assert (ID : ids_below (old + 1) ns).
     { eapply ids_below_mono; [|exact NamesBound]. lia. }
-    pose proof (instance_same_below _ _ _ _ ID Same) as Eq.
+    pose proof (subst_logical_same_below _ _ _ _ ID Same) as Eq.
     now rewrite <- Eq, TauNames. }
   intros m mu p gamma bmu hmu rmu M MuCanon MuFactor P GammaScoped
     GammaFactor GammaAbs MuFresh MuQuery.
   cbn zeta.
-  assert (GammaNames : instance gamma ns = hm_names names).
+  assert (GammaNames : subst_logical gamma ns = hm_names names).
   { assert (Same : same_below p tau gamma).
     { intros x X. rewrite <- (GammaFactor x X). apply GammaAbs. }
     assert (ID : ids_below p ns).
     { eapply ids_below_mono; [|exact NamesBound]. lia. }
-    rewrite <- (instance_same_below _ _ _ _ ID Same). exact TauNames. }
-  assert (MuImage : instance gamma (instance mu ns) = hm_names names).
+    rewrite <- (subst_logical_same_below _ _ _ _ ID Same). exact TauNames. }
+  assert (MuImage : subst_logical gamma (subst_logical mu ns) = hm_names names).
   { rewrite (Terms.instance_absorbs_term gamma mu GammaAbs). exact GammaNames. }
   assert (IDsM : ids_below m (hm_names names)).
   { eapply ids_below_mono; [|exact IDs]. lia. }
@@ -322,19 +322,19 @@ Proof.
   destruct (open_context_ground_canonical _ mu gamma ns (hm_names names)
     MuCanon GammaAbs GammaScoped NsM IDsM Rigid GammaNames)
     as (StrongMuCanon & StrongMuAbs & GammaStrongMu & StrongMuNames).
-  assert (AlphaImage : instance rho (instance alpha ns) = hm_names names).
+  assert (AlphaImage : subst_logical rho (subst_logical alpha ns) = hm_names names).
   { rewrite (Terms.instance_absorbs_term rho alpha Abs). exact SavedNames. }
   destruct (open_context_ground_refinement old ns _ alpha mu rho gamma NsOld
     MuFactor AlphaImage MuImage Rigid) as [MuRefine FactorTransport].
   pose proof (open_context_ground_fresh_frame old 1 level mu gamma ns
     (hm_names names) MuFresh NsOld MuImage Rigid) as StrongMuFrame.
-  set (gm := open_context_ground_on (term_logical_support (instance mu ns))
+  set (gm := open_context_ground_on (term_logical_support (subst_logical mu ns))
     gamma) in *.
-  set (mu' := fun x => instance gm (mu x)) in *.
+  set (mu' := fun x => subst_logical gm (mu x)) in *.
   assert (StrongGammaFactor : SI.symbolic_factor p tau mu' gamma).
   { now apply FactorTransport. }
   assert (FreshMuNames : ~ In (old, level)
-    (term_logical_support (instance mu ns))).
+    (term_logical_support (subst_logical mu ns))).
   { eapply open_context_frame_avoids_term; [exact MuFresh|exact NsOld|].
     unfold Terms.symbolic_fresh. simpl. rewrite Nat.add_0_r. now left. }
   pose proof (open_context_prepared_let_ground_names_solved_derived B env
@@ -374,7 +374,7 @@ Proof.
     - eapply ids_below_mono; [|exact IDsM]. unfold bnew. lia. }
   set (s := {| store := StoreImpl.empty; next_id := 0 |}).
   assert (StrongContinuation :
-    let beta := fun x => instance delta (gamma x) in
+    let beta := fun x => subst_logical delta (gamma x) in
     let derived := {| marked_binders := hm_cover_let_binders B;
       marked_body := marked_translate_clause
         (SG.symbolic_derived mu' (fun x => StoreImpl.lookup x matching)
@@ -392,7 +392,7 @@ Proof.
   { eapply (hm_cover_let_ranked_continuation_final B env ctx locals
       old level strong rho pi delta names frames
       (marked_solution_context rho (marked_translate_context locals))
-      (instance rho (instantiate env v5)) slot (LVar slot) start layout
+      (subst_logical rho (apply_bound_env env v5)) slot (LVar slot) start layout
       bound hq hk rq rk vs a' d' matching s)
       with (bpi := bpi) (hpi := hpi) (rpi := rpi) (p := p); eauto.
     all: try solve [now apply hm_application_linear_origin_origin |
@@ -402,7 +402,7 @@ Proof.
   exists bfinal, hh, rr. split; [exact OldB|]. split; [exact MidB|].
   split; [exact Rank|].
   eapply hm_open_env_continuation_transport; [|exact SameDerived|exact U].
-  intros x. unfold mu'. rewrite instance_compose.
+  intros x. unfold mu'. rewrite subst_logical_compose.
   apply symbolic_runtime_instance_pointwise.
   apply open_context_ground_absorbs_compose.
   unfold gm. apply open_context_ground_on_absorbed.

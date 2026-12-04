@@ -81,17 +81,6 @@ Proof.
     CW EW GW).
 Qed.
 
-(** Оба интерфейса используют одну подстановку на полном синтаксисе,
-    включая программные формулы и вложенные правила. *)
-Lemma full_match_substitution_agrees :
-  (forall B (g : RF.goal B) rho,
-    RuleMatchingSyntaxFormulas.sigma_subst_goal rho g =
-    RD.sigma_subst_goal rho g) /\
-  (forall B (d : RF.clause B) rho,
-    RuleMatchingSyntaxFormulas.sigma_subst_clause rho d =
-    RD.sigma_subst_clause rho d).
-Proof. split; reflexivity. Qed.
-
 (** Равенство фактической посылки и запроса после ответа сохраняется
     переводом в чистый синтаксис для всех форм исходной FOHH-цели. *)
 Lemma prepare_answer_match_translated :
@@ -107,11 +96,11 @@ Lemma prepare_answer_match_translated :
   RuleSearch.tree_reaches (RuleSearch.RLeaf ctx env level q prepared) u ->
   RuleSearch.step u (RuleSearch.RAnswer out) next ->
   solution_goal
-    (fun x => instance tau (normal_substitution (store out) Sout x))
+    (fun x => subst_logical tau (normal_substitution (store out) Sout x))
     (solution_goal (Matching.Matching.match_image vs sigma)
       (RT.translate_goal (RP.close_goal env a'))) =
   solution_goal
-    (fun x => instance tau (normal_substitution (store out) Sout x))
+    (fun x => subst_logical tau (normal_substitution (store out) Sout x))
     (RT.translate_goal (RP.close_goal env q)).
 Proof.
   intros B ctx level s S env q n a d vs a' d' sigma prepared u out next
@@ -138,11 +127,11 @@ Lemma prepare_mid_final_match_translated :
   RuleReductionSyntacticTrace.emits (RuleSearch.RLeaf ctx env level q prepared) mid ->
   lookup_extends (store mid) (store out) ->
   solution_goal
-    (fun x => instance tau (normal_substitution (store out) Sout x))
+    (fun x => subst_logical tau (normal_substitution (store out) Sout x))
     (solution_goal (Matching.Matching.match_image vs sigma)
       (RT.translate_goal (RP.close_goal env a'))) =
   solution_goal
-    (fun x => instance tau (normal_substitution (store out) Sout x))
+    (fun x => subst_logical tau (normal_substitution (store out) Sout x))
     (RT.translate_goal (RP.close_goal env q)).
 Proof.
   intros B ctx level s S env q n a d vs a' d' sigma prepared mid out Sout tau

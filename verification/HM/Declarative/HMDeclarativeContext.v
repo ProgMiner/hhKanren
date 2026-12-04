@@ -26,7 +26,7 @@ Module SG := RulePreparationSymbolicGeneralization.
 Lemma hm_decl_type_solution_support :
   forall names renamed mu t,
   (forall x, In x (type_fv t) -> mu (names x) = LVar (renamed x)) ->
-  term_logical_support (Terms.instance mu (encode_type names t)) =
+  term_logical_support (Terms.subst_logical mu (encode_type names t)) =
     map renamed (type_fv t).
 Proof.
   intros names renamed mu t. induction t; intros Agree; simpl in *.
@@ -54,7 +54,7 @@ Proof.
       RuleSupport.clause_support_by Terms.term_fold].
   change (SG.symbolic_term_support mu closed_environment
     (lift_runtime (encode_type names t)) = map renamed (type_fv t)).
-  rewrite symbolic_term_support_instantiated, instantiate_lift_runtime.
+  rewrite symbolic_term_support_instantiated, apply_bound_env_lift_runtime.
   now apply hm_decl_type_solution_support.
 Qed.
 

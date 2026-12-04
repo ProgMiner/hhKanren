@@ -40,9 +40,9 @@ Theorem hm_cover_principal_decoded_output :
     hm_cover_decode base xs (model slot) = witness ->
     exists epsilon,
       scoped_instance epsilon /\
-      hm_cover_decode base xs (instance epsilon (pi slot)) = witness /\
+      hm_cover_decode base xs (subst_logical epsilon (pi slot)) = witness /\
       hm_cover_decode base xs
-        (instance epsilon (instance gamma (mu slot))) = witness.
+        (subst_logical epsilon (subst_logical gamma (mu slot))) = witness.
 Proof.
   intros work s alpha pi mu gamma model slot base xs witness p q Empty
     Scoped Abs Equations Principal Factor BelowP BelowQ Decode.
@@ -65,10 +65,10 @@ Qed.
 Lemma hm_cover_decoded_occurrence_scoped :
     forall t gamma epsilon base xs level x,
     scoped_term level
-      (hm_cover_decode base xs (instance epsilon (instance gamma t))) ->
+      (hm_cover_decode base xs (subst_logical epsilon (subst_logical gamma t))) ->
     In x (term_logical_support t) ->
     scoped_term level
-      (hm_cover_decode base xs (instance epsilon (gamma x))).
+      (hm_cover_decode base xs (subst_logical epsilon (gamma x))).
 Proof.
   induction t as [y|y|y|c|a IHa b IHb];
     intros gamma epsilon base xs level x Scoped Used; simpl in Used.
@@ -76,7 +76,7 @@ Proof.
   - contradiction.
   - destruct y.
   - contradiction.
-  - cbn [instance Terms.term_fold] in Scoped.
+  - cbn [subst_logical Terms.term_fold] in Scoped.
     destruct Scoped as [Left Right]. apply in_app_or in Used.
     destruct Used as [InLeft|InRight]; [eapply IHa|eapply IHb]; eauto.
 Qed.
@@ -87,10 +87,10 @@ Qed.
 Corollary hm_cover_decoded_occurrence_witness :
     forall t gamma epsilon base xs level witness x,
     scoped_term level witness ->
-    hm_cover_decode base xs (instance epsilon (instance gamma t)) = witness ->
+    hm_cover_decode base xs (subst_logical epsilon (subst_logical gamma t)) = witness ->
     In x (term_logical_support t) ->
     scoped_term level
-      (hm_cover_decode base xs (instance epsilon (gamma x))).
+      (hm_cover_decode base xs (subst_logical epsilon (gamma x))).
 Proof.
   intros t gamma epsilon base xs level witness x Scoped Equal Used.
   eapply hm_cover_decoded_occurrence_scoped; [now rewrite Equal|exact Used].
@@ -103,7 +103,7 @@ Definition hm_cover_local_vector_witness
     (t : runtime_term) (gamma epsilon : variable -> runtime_term)
     (base : nat) (xs : list hm_cover_leaf) (x : variable) : runtime_term :=
   if in_dec variable_eq_dec x (term_logical_support t)
-  then hm_cover_decode base xs (instance epsilon (gamma x))
+  then hm_cover_decode base xs (subst_logical epsilon (gamma x))
   else Cst 0.
 
 (** Все значения предложенного вектора допустимы на текущем уровне; на
@@ -112,12 +112,12 @@ Definition hm_cover_local_vector_witness
 Theorem hm_cover_local_vector_scoped :
     forall t gamma epsilon base xs level witness,
     scoped_term level witness ->
-    hm_cover_decode base xs (instance epsilon (instance gamma t)) = witness ->
+    hm_cover_decode base xs (subst_logical epsilon (subst_logical gamma t)) = witness ->
     (forall x, scoped_term level
       (hm_cover_local_vector_witness t gamma epsilon base xs x)) /\
     (forall x, In x (term_logical_support t) ->
       hm_cover_local_vector_witness t gamma epsilon base xs x =
-        hm_cover_decode base xs (instance epsilon (gamma x))).
+        hm_cover_decode base xs (subst_logical epsilon (gamma x))).
 Proof.
   intros t gamma epsilon base xs level witness Scoped Equal. split.
   - intros x. unfold hm_cover_local_vector_witness.
@@ -135,14 +135,14 @@ Qed.
 Theorem hm_cover_local_vector_proof_terms :
     forall t gamma epsilon base xs level witness quantified initial,
     scoped_term level witness ->
-    hm_cover_decode base xs (instance epsilon (instance gamma t)) = witness ->
+    hm_cover_decode base xs (subst_logical epsilon (subst_logical gamma t)) = witness ->
     exists bound,
       initial <= bound /\
       Forall (proof_term bound level)
         (map (hm_cover_local_vector_witness t gamma epsilon base xs) quantified) /\
       (forall x, In x (term_logical_support t) ->
         hm_cover_local_vector_witness t gamma epsilon base xs x =
-          hm_cover_decode base xs (instance epsilon (gamma x))).
+          hm_cover_decode base xs (subst_logical epsilon (gamma x))).
 Proof.
   intros t gamma epsilon base xs level witness quantified initial Scoped Equal.
   destruct (hm_cover_local_vector_scoped t gamma epsilon base xs level witness
@@ -174,13 +174,13 @@ Theorem hm_cover_principal_local_vector :
     hm_cover_decode base xs (model slot) = witness ->
     exists epsilon bound,
       scoped_instance epsilon /\ initial <= bound /\
-      hm_cover_decode base xs (instance epsilon (pi slot)) = witness /\
+      hm_cover_decode base xs (subst_logical epsilon (pi slot)) = witness /\
       Forall (proof_term bound level)
         (map (hm_cover_local_vector_witness (mu slot) gamma epsilon base xs)
           quantified) /\
       (forall x, In x (term_logical_support (mu slot)) ->
         hm_cover_local_vector_witness (mu slot) gamma epsilon base xs x =
-          hm_cover_decode base xs (instance epsilon (gamma x))).
+          hm_cover_decode base xs (subst_logical epsilon (gamma x))).
 Proof.
   intros work s alpha pi mu gamma model slot base xs witness p q level
     quantified initial Empty Scoped Abs Equations Principal Factor BelowP BelowQ
@@ -200,10 +200,10 @@ Qed.
     ни свежести констант, ни глобальной scoped-допустимости декодирования. *)
 Lemma hm_cover_decoded_occurrence_agree :
     forall t gamma epsilon beta base xs x,
-    hm_cover_decode base xs (instance epsilon (instance gamma t)) =
-      instance beta t ->
+    hm_cover_decode base xs (subst_logical epsilon (subst_logical gamma t)) =
+      subst_logical beta t ->
     In x (term_logical_support t) ->
-    hm_cover_decode base xs (instance epsilon (gamma x)) = beta x.
+    hm_cover_decode base xs (subst_logical epsilon (gamma x)) = beta x.
 Proof.
   induction t as [y|y|y|c|a IHa b IHb];
     intros gamma epsilon beta base xs x Equal Used; simpl in Used.
@@ -211,7 +211,7 @@ Proof.
   - contradiction.
   - destruct y.
   - contradiction.
-  - cbn [instance Terms.term_fold] in Equal.
+  - cbn [subst_logical Terms.term_fold] in Equal.
     injection Equal as Left Right. apply in_app_or in Used.
     destruct Used as [InLeft|InRight]; [eapply IHa|eapply IHb]; eauto.
 Qed.
@@ -247,14 +247,14 @@ Lemma hm_cover_ground_factor_rigidity :
     forall expr value mu gamma pi bound,
     ids_below bound expr ->
     SI.symbolic_factor bound pi mu gamma ->
-    instance pi expr = value ->
-    hm_ground_expression (instance mu expr) ->
-    instance mu expr = value.
+    subst_logical pi expr = value ->
+    hm_ground_expression (subst_logical mu expr) ->
+    subst_logical mu expr = value.
 Proof.
   intros expr value mu gamma pi bound IDs Factor Pi Ground.
-  assert (Composition : instance gamma (instance mu expr) = instance pi expr).
-  { rewrite instance_compose.
-    apply instance_same_below with (n := bound); [exact IDs|].
+  assert (Composition : subst_logical gamma (subst_logical mu expr) = subst_logical pi expr).
+  { rewrite subst_logical_compose.
+    apply subst_logical_same_below with (n := bound); [exact IDs|].
     intros x Used. now apply Factor. }
   rewrite (hm_ground_expression_instance _ Ground gamma) in Composition.
   now rewrite Pi in Composition.
@@ -267,7 +267,7 @@ Lemma hm_cover_frozen_equation_model :
     forall expr value work pi,
     hm_ground_expression value ->
     equations_model pi ((expr, value) :: work) ->
-    instance pi expr = value.
+    subst_logical pi expr = value.
 Proof.
   intros expr value work pi Ground Model.
   unfold equations_model in Model. inversion Model as [|? ? Head Tail]; subst.
@@ -281,7 +281,7 @@ Qed.
 Lemma hm_cover_frozen_equation_intro :
     forall expr value work pi,
     hm_ground_expression value ->
-    instance pi expr = value ->
+    subst_logical pi expr = value ->
     equations_model pi work ->
     equations_model pi ((expr, value) :: work).
 Proof.
@@ -300,8 +300,8 @@ Theorem hm_cover_frozen_expression_stable :
     SI.symbolic_factor bound pi mu gamma ->
     hm_ground_expression value ->
     equations_model pi ((expr, value) :: work) ->
-    hm_ground_expression (instance mu expr) ->
-    instance mu expr = value.
+    hm_ground_expression (subst_logical mu expr) ->
+    subst_logical mu expr = value.
 Proof.
   intros expr value work pi mu gamma bound IDs Factor Ground Equations MuGround.
   eapply hm_cover_ground_factor_rigidity; [exact IDs|exact Factor| |exact MuGround].
@@ -344,23 +344,23 @@ Lemma hm_cover_factored_old_term_agree :
     same_below bound model rho ->
     SI.symbolic_factor factor_bound model pi epsilon ->
     SI.symbolic_factor factor_bound rho pi delta ->
-    (forall c, In c (term_constants (instance rho t)) ->
+    (forall c, In c (term_constants (subst_logical rho t)) ->
       c < base \/ base + length xs <= c) ->
-    hm_cover_decode base xs (instance epsilon (instance pi t)) =
-      instance delta (instance pi t).
+    hm_cover_decode base xs (subst_logical epsilon (subst_logical pi t)) =
+      subst_logical delta (subst_logical pi t).
 Proof.
   intros t bound factor_bound model rho pi epsilon delta base xs Below IDs
     Same FactorModel FactorRho Fresh.
-  assert (ModelTerm : instance epsilon (instance pi t) = instance model t).
-  { rewrite instance_compose.
-    apply instance_same_below with (n := bound); [exact IDs|].
+  assert (ModelTerm : subst_logical epsilon (subst_logical pi t) = subst_logical model t).
+  { rewrite subst_logical_compose.
+    apply subst_logical_same_below with (n := bound); [exact IDs|].
     intros x X. apply FactorModel. lia. }
-  assert (RhoTerm : instance delta (instance pi t) = instance rho t).
-  { rewrite instance_compose.
-    apply instance_same_below with (n := bound); [exact IDs|].
+  assert (RhoTerm : subst_logical delta (subst_logical pi t) = subst_logical rho t).
+  { rewrite subst_logical_compose.
+    apply subst_logical_same_below with (n := bound); [exact IDs|].
     intros x X. apply FactorRho. lia. }
   rewrite ModelTerm, RhoTerm.
-  rewrite (instance_same_below bound model rho t IDs Same).
+  rewrite (subst_logical_same_below bound model rho t IDs Same).
   now apply hm_cover_decode_avoids_constants.
 Qed.
 
@@ -375,25 +375,25 @@ Theorem hm_cover_old_term_free_alias :
     SI.symbolic_factor factor_bound model pi epsilon ->
     SI.symbolic_factor factor_bound rho pi delta ->
     SI.symbolic_factor factor_bound pi mu gamma ->
-    (forall c, In c (term_constants (instance rho t)) ->
+    (forall c, In c (term_constants (subst_logical rho t)) ->
       c < base \/ base + length xs <= c) ->
-    In y (term_logical_support (instance mu t)) ->
-    hm_cover_decode base xs (instance epsilon (gamma y)) =
-      instance delta (gamma y).
+    In y (term_logical_support (subst_logical mu t)) ->
+    hm_cover_decode base xs (subst_logical epsilon (gamma y)) =
+      subst_logical delta (gamma y).
 Proof.
   intros t bound factor_bound model rho pi epsilon delta mu gamma base xs y
     Bound IDs Same FactorModel FactorRho FactorGamma Fresh Used.
-  assert (GammaTerm : instance gamma (instance mu t) = instance pi t).
-  { rewrite instance_compose.
-    apply instance_same_below with (n := bound); [exact IDs|].
+  assert (GammaTerm : subst_logical gamma (subst_logical mu t) = subst_logical pi t).
+  { rewrite subst_logical_compose.
+    apply subst_logical_same_below with (n := bound); [exact IDs|].
     intros x X. apply FactorGamma. lia. }
   assert (BetaTerm :
-    instance (fun x => instance delta (gamma x)) (instance mu t) =
-      instance delta (instance pi t)).
-  { rewrite <- instance_compose. now rewrite GammaTerm. }
+    subst_logical (fun x => subst_logical delta (gamma x)) (subst_logical mu t) =
+      subst_logical delta (subst_logical pi t)).
+  { rewrite <- subst_logical_compose. now rewrite GammaTerm. }
   eapply hm_cover_decoded_occurrence_agree
-    with (t := instance mu t) (gamma := gamma)
-      (beta := fun x => instance delta (gamma x)); [|exact Used].
+    with (t := subst_logical mu t) (gamma := gamma)
+      (beta := fun x => subst_logical delta (gamma x)); [|exact Used].
   rewrite GammaTerm, BetaTerm.
   eapply hm_cover_factored_old_term_agree; eauto.
 Qed.

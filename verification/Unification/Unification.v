@@ -40,7 +40,7 @@ Qed.
     различие конструкторов или их меток. Это свойство пригодится при разборе
     конечного отказа унификации. *)
 Lemma clash_instance_neq : forall a b rho,
-    clash a b -> instance rho a <> instance rho b.
+    clash a b -> subst_logical rho a <> subst_logical rho b.
 Proof.
   intros a b rho H; inversion H; subst; simpl; congruence.
 Qed.
@@ -50,7 +50,7 @@ Qed.
     а конфликт подстановкой не устраняется. *)
 Lemma walked_clash_no_model : forall s a b a' b' rho,
     walk (store s) a a' -> walk (store s) b b' -> clash a' b' ->
-    store_model rho (store s) -> instance rho a <> instance rho b.
+    store_model rho (store s) -> subst_logical rho a <> subst_logical rho b.
 Proof.
   intros s a b a' b' rho A B C M E.
   apply (clash_instance_neq _ _ rho C).

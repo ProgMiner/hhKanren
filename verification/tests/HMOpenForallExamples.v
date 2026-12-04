@@ -72,7 +72,7 @@ Local Lemma example_rigid_code : forall i l,
   hm_open_eigen_encode_type (example_rigid i l) = Terms.EVar (i, l).
 Proof.
   intros i l. unfold example_rigid, hm_open_eigen_encode_type.
-  cbn [encode_type Terms.instance]. rewrite Cantor.cancel_of_to.
+  cbn [encode_type Terms.subst_logical]. rewrite Cantor.cancel_of_to.
   apply hm_open_eigen_leaf_rigid.
 Qed.
 
@@ -121,8 +121,8 @@ Example hm_open_forall_const_with_old_type_hole :
    let g := hm_open_forall_query 1 e hnil t in
   let c := RuleSearch.RRunning (RuleSearch.RLeaf hm_context
     closed_environment 0 g example_state) in
-  Terms.instance example_fill e = encode_expr example_const /\
-  Terms.instance example_fill (hm_open_forall_type 1 0 example_state t) =
+  Terms.subst_logical example_fill e = encode_expr example_const /\
+  Terms.subst_logical example_fill (hm_open_forall_type 1 0 example_state t) =
     tarrow (Terms.EVar (2, 1))
       (tarrow (Terms.EVar (2, 0)) (Terms.EVar (2, 1))) /\
   open_solution_valid (RuleTranslationContext.translate_context hm_context)
@@ -180,13 +180,13 @@ Proof.
   assert (W : RuleSearch.leaf_wf hm_context closed_environment 0
      (hm_open_forall_query 1 (encode_expr E) hnil t) example_state)
     by (apply example_root; simpl; tauto).
-  assert (Code : Terms.instance (fun x => LVar x)
+  assert (Code : Terms.subst_logical (fun x => LVar x)
     (hm_open_forall_type 1 0 example_state t) =
     hm_open_eigen_encode_type
       (TArrow (example_rigid 2 1) (example_rigid 2 1))).
   { rewrite example_arrow_code, !example_rigid_code. reflexivity. }
   apply (proj2 (hm_open_forall_kripke_iff_all_type_values _ _ _ E _ _ _ _
-    W scoped_identity (instance_identity (encode_expr E)) Code)).
+    W scoped_identity (subst_logical_identity (encode_expr E)) Code)).
   intros logical eigen. apply HT_Lam. eapply HT_Var; [reflexivity|].
   apply instance_mono. reflexivity.
 Qed.
@@ -344,7 +344,7 @@ Proof.
     eexists. exact example_supplied_names_normal. }
   exists N.
   set (rho := normal_substitution (store example_supplied_state) N).
-  assert (Names : Terms.instance rho (LVar (0, 0)) = hm_names [(1, 0)]).
+  assert (Names : Terms.subst_logical rho (LVar (0, 0)) = hm_names [(1, 0)]).
   { apply (proj1 (normal_iff_normal_form _ N _ _)).
     exact example_supplied_names_normal. }
   assert (S : scoped_store (store example_supplied_state)).
@@ -382,14 +382,14 @@ Proof.
     pose proof (normal_substitution_is_model _ N) as Model.
     pose proof (normal_substitution_scoped _ N S) as Scoped.
     set (T := TPair (example_rigid 2 1) (example_rigid 1 0)).
-    assert (TypeEq : Terms.instance rho
+    assert (TypeEq : Terms.subst_logical rho
       (hm_open_forall_type 1 0 example_supplied_state example_supplied_type) =
       hm_open_eigen_encode_type T).
     { unfold T. rewrite example_pair_code, !example_rigid_code. reflexivity. }
     pose proof (hm_open_forall_declarative_iff_answer 1 _ _ _ _ _ _ _
        0 example_supplied_state N rho Stack Rep TypeEq W Model Scoped)
       as Fixed.
-    assert (D : exists E, Terms.instance rho
+    assert (D : exists E, Terms.subst_logical rho
       (encode_expr (HMDeclarativeSyntax.EVar 0)) = encode_expr E /\
       hm_has_type [example_supplied_scheme] E T).
     { exists (HMDeclarativeSyntax.EVar 0). split; [reflexivity|].
@@ -448,7 +448,7 @@ Proof.
       [exact Unique|reflexivity|reflexivity|].
     intros x [<-|[]]. reflexivity. }
   set (T := TPair (example_rigid 2 1) (example_rigid 1 0)).
-  assert (TypeEq : Terms.instance example_supplied_env_target
+  assert (TypeEq : Terms.subst_logical example_supplied_env_target
       (hm_open_forall_type 1 0 example_state example_supplied_type) =
     hm_open_eigen_encode_type T).
   { unfold T. rewrite example_pair_code, !example_rigid_code. reflexivity. }
@@ -482,7 +482,7 @@ Theorem hm_open_forall_declarative_instance_iff_trace :
     (hm_open_forall_query k e env t) s)) tr ->
   (hm_open_forall_declarative_instance k e t gamma level s rho <->
    hm_type_code (fun _ => True)
-     (Terms.instance rho (hm_open_forall_type k level s t)) /\
+     (Terms.subst_logical rho (hm_open_forall_type k level s t)) /\
    exists out, in_stream (RuleSearch.RAnswer out) tr /\
      represents_below (next_id s) rho out).
 Proof.

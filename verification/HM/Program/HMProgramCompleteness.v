@@ -55,7 +55,7 @@ Module RS := RuleSearch.
 Theorem hm_kripke_valid_iff_represented_answer :
     forall local e ns t keys level s (N : store_normalizes (store s)) rho,
     hm_supplied_frames keys local ->
-    instance rho ns = hm_names keys ->
+    subst_logical rho ns = hm_names keys ->
     RS.leaf_wf (local ++ hm_context) closed_environment level
       (typeof e ns t) s ->
     store_model rho (store s) -> scoped_instance rho ->

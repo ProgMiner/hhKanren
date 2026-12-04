@@ -57,14 +57,14 @@ Proof.
   intros B c. induction c; intros env key start level stop slots typ Run x Used;
     cbn [hm_layout_fact] in Run; try discriminate.
   - destruct (Nat.eq_dec n hm_binding); [|discriminate].
-    destruct (instantiate env t) as [v|v|v|v|a b] eqn:Head;
+    destruct (apply_bound_env env t) as [v|v|v|v|a b] eqn:Head;
       try discriminate.
     destruct a as [v|v|v|v|a1 a2]; try discriminate.
     destruct (variable_eq_dec v key); [|discriminate].
     inversion Run; subst stop slots typ.
-    assert (InHead : In x (term_eigen_support (instantiate env t))).
+    assert (InHead : In x (term_eigen_support (apply_bound_env env t))).
     { rewrite Head. simpl. now right. }
-    destruct (instantiate_eigen_origin _ t env x InHead)
+    destruct (apply_bound_env_eigen_origin _ t env x InHead)
       as [Free|[name [Binder Image]]].
     + unfold hm_cover_fact_closure_eigen_support. simpl.
       apply in_or_app. now left.
@@ -112,14 +112,14 @@ Proof.
   intros B c. induction c; intros env key start level stop slots typ Run x Used;
     cbn [hm_layout_fact] in Run; try discriminate.
   - destruct (Nat.eq_dec n hm_binding); [|discriminate].
-    destruct (instantiate env t) as [v|v|v|v|a b] eqn:Head;
+    destruct (apply_bound_env env t) as [v|v|v|v|a b] eqn:Head;
       try discriminate.
     destruct a as [v|v|v|v|a1 a2]; try discriminate.
     destruct (variable_eq_dec v key); [|discriminate].
     inversion Run; subst stop slots typ. right.
-    assert (InHead : In x (term_logical_support (instantiate env t))).
+    assert (InHead : In x (term_logical_support (apply_bound_env env t))).
     { rewrite Head. simpl. exact Used. }
-    destruct (instantiate_logical_origin _ t env x InHead)
+    destruct (apply_bound_env_logical_origin _ t env x InHead)
       as [Free|[name [Binder Image]]].
     + unfold hm_fact_closure_support. simpl. apply in_or_app. now left.
     + unfold hm_fact_closure_support. simpl. apply in_or_app. right.

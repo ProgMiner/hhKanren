@@ -229,7 +229,7 @@ Print Assumptions pkg_open_public_rank_zero.
     или сверху на идентификаторы её образов. *)
 Corollary pkg_open_test_rank_zero :
   forall c h beta ctx bound m level,
-  In (pkg_marked_package c (instance beta h)) ctx ->
+  In (pkg_marked_package c (subst_logical beta h)) ctx ->
   In (pkg_marked_ok 2) ctx ->
   In (pkg_marked_ok 3) ctx ->
   exists height, ranked_uniform height 0 (Nat.max bound m) level ctx Empty_set
@@ -238,7 +238,7 @@ Corollary pkg_open_test_rank_zero :
       (RF.GOr (pkg_fast (Cst c)) (pkg_public (Cst c)))).
 Proof.
   intros c h beta ctx bound m level Pack Ok2 Ok3.
-  destruct (pkg_open_public_rank_zero c (instance beta h) ctx
+  destruct (pkg_open_public_rank_zero c (subst_logical beta h) ctx
     (Nat.max bound m) level Pack Ok2 Ok3) as [height Der].
   exists (S height). simpl. apply RU_or_r. exact Der.
 Qed.
@@ -260,7 +260,7 @@ Lemma pkg_solution_package : forall rho c h,
     (RuleTranslation.translate_clause
       (pkg_package (Cst c) (lift_runtime h) : RF.clause Empty_set)) =
   RuleTranslation.translate_clause
-    (pkg_package (Cst c) (lift_runtime (instance rho h))).
+    (pkg_package (Cst c) (lift_runtime (subst_logical rho h))).
 Proof.
   intros rho c h. unfold pkg_package.
   rewrite !pkg_lift_runtime.
@@ -283,7 +283,7 @@ Lemma pkg_parallel_open :
           (pkg_package (Cst c) (lift_runtime h) : RF.clause Empty_set)))) =
   Some (RuleTranslation.translate_clause
     (pkg_package (Cst c)
-      (lift_runtime (instance
+      (lift_runtime (subst_logical
         (fun x => if in_dec variable_eq_dec x xs
           then quantified_witness_assignment xs
             (repeat (Cst 4) (length xs)) x
@@ -318,7 +318,7 @@ Lemma pkg_marked_solution_package : forall rho c h,
     (marked_translate_clause
       (pkg_package (Cst c) (lift_runtime h) : RF.clause Empty_set)) =
   marked_translate_clause
-    (pkg_package (Cst c) (lift_runtime (instance rho h))).
+    (pkg_package (Cst c) (lift_runtime (subst_logical rho h))).
 Proof.
   intros rho c h. unfold pkg_package.
   rewrite !pkg_lift_runtime.
@@ -340,7 +340,7 @@ Definition pkg_solved_package (rho : variable -> runtime_term)
 (** Для пустого телескопа закрытый пакет совпадает с открытым после
     применения подстановки; функциональная экстенсиональность не нужна. *)
 Lemma pkg_solved_package_open : forall rho c h,
-  pkg_solved_package rho c h = pkg_marked_package c (instance rho h).
+  pkg_solved_package rho c h = pkg_marked_package c (subst_logical rho h).
 Proof.
   intros rho c h. unfold pkg_solved_package, pkg_marked_package.
   now rewrite pkg_marked_solution_package.
@@ -576,13 +576,13 @@ Print Assumptions pkg_closed_has_marked_spine.
     терма, окружения и свидетеля для этого равенства не нужны. *)
 Lemma pkg_open_head_environment :
   forall B (head : term (option B)) (env : environment B) w,
-  instantiate env
+  apply_bound_env env
     (RuleInstantiation.rename_open_term (fun x : option B => x) w head) =
-  instantiate (extend_environment w env) head.
+  apply_bound_env (extend_environment w env) head.
 Proof.
   intros B head env w.
   rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-  apply instantiate_environment_pointwise. intros [x|]; reflexivity.
+  apply apply_bound_env_pointwise. intros [x|]; reflexivity.
 Qed.
 
 (** Обратный перенос открытой головы факта через один квантор не требует
@@ -590,7 +590,7 @@ Qed.
 Lemma pkg_open_fact_back :
   forall B (head : term (option B)) (env : environment B) w
     h bound level ctx p target,
-  instantiate env
+  apply_bound_env env
     (RuleInstantiation.rename_open_term (fun x : option B => x) w head) =
     target ->
   ranked_uniform_back h 0 bound level ctx (option B)
@@ -607,8 +607,8 @@ Print Assumptions pkg_open_fact_back.
     от значения нового связанного имени. *)
 Lemma pkg_instantiate_lift :
   forall B (t : term B) (env : environment B) w,
-  instantiate (extend_environment w env) (hm_matching_weaken t) =
-  instantiate env t.
+  apply_bound_env (extend_environment w env) (hm_matching_weaken t) =
+  apply_bound_env env t.
 Proof.
   intros B t. induction t; intros env w; simpl; try reflexivity.
   now rewrite IHt1, IHt2.
@@ -631,7 +631,7 @@ Theorem pkg_env_public_rank_zero :
   exists height, ranked_uniform height 0 bound level ctx Empty_set
     closed_environment
     (marked_translate_goal
-      (pkg_public (lift_runtime (instantiate env c)))).
+      (pkg_public (lift_runtime (apply_bound_env env c)))).
 Proof.
   intros B env c h ctx bound level Pack Ok2 Ok3.
   exists 9. simpl.
@@ -642,7 +642,7 @@ Proof.
   all: eapply RUB_forall with (witness := Cst _).
   1,3: split; [intros i I; contradiction|exact I].
   all: eapply RUB_rule.
-  1,3: simpl; rewrite pkg_instantiate_lift, instantiate_lift_runtime;
+  1,3: simpl; rewrite pkg_instantiate_lift, apply_bound_env_lift_runtime;
     reflexivity.
   all: eapply (RU_and 3 0 0 bound level ctx _ _ false).
   all: try (eapply RU_atom with (c := pkg_env_package B env c h);
@@ -791,7 +791,7 @@ Inductive pkg_shape_value (c : nat) :
     forall B, environment B -> marked_clause B -> runtime_term -> Prop :=
 | pkg_value_base : forall B (env : environment B) (h : term B),
     pkg_shape_value c B env (marked_translate_clause (pkg_package (Cst c) h))
-      (instantiate env h)
+      (apply_bound_env env h)
 | pkg_value_forall : forall B (env : environment B) d value,
     pkg_shape_value c (option B) (extend_environment (Cst 4) env) d value ->
     pkg_shape_value c B env (MDForall d) value.
@@ -1006,7 +1006,7 @@ Lemma pkg_prepared_derived_exact :
     (pkg_offer (LVar (0, 0)) (LVar (1, 0))) a d vs ctx =
   RulePreparationDerive.close_many xs
     (pkg_package (Cst c)
-      (lift_runtime (instance theta
+      (lift_runtime (subst_logical theta
         (match StoreImpl.lookup (old, level) matching with
          | Some t => t | None => LVar (old, level) end)))).
 Proof.
@@ -1039,10 +1039,10 @@ Lemma pkg_prepared_derived_any :
     (pkg_offer (LVar (0, 0)) (LVar (1, 0))) a d vs ctx =
   RulePreparationDerive.close_many xs
     (pkg_package
-      (lift_runtime (instance theta
+      (lift_runtime (subst_logical theta
         (match StoreImpl.lookup (0, 0) matching with
          | Some t => t | None => LVar (0, 0) end)))
-      (lift_runtime (instance theta
+      (lift_runtime (subst_logical theta
         (match StoreImpl.lookup (old, level) matching with
          | Some t => t | None => LVar (old, level) end)))).
 Proof.
@@ -1800,7 +1800,7 @@ Proof.
   subst selected translated.
   unfold solution_closure, RuleTranslationContext.translate_closure in Back.
   simpl in Back.
-  rewrite !instantiate_lift_runtime in Back.
+  rewrite !apply_bound_env_lift_runtime in Back.
   pose proof (test_uniform_back_head _ _ _ _ _ _ _ _ Back) as Head.
   rewrite pkg_pure_heads_translation in Head.
   destruct (pkg_reachable_offer_ok_source _ _ (Reach source Member)
@@ -1889,7 +1889,7 @@ Lemma pkg_pure_fact_observation :
   uniform_back bound level ctx B env d p target ->
   match d in PureFormulas.clause C return environment C -> Prop with
   | PureFormulas.DAtom q head =>
-      fun e => q = p /\ instantiate e head = target
+      fun e => q = p /\ apply_bound_env e head = target
   | _ => fun _ => True
   end env.
 Proof.
@@ -3128,7 +3128,7 @@ Proof.
   eapply U_atom with (c := pkg_pure_producer rho c); [exact Prod|].
   unfold pkg_pure_producer, solution_closure,
     RuleTranslationContext.translate_closure, pkg_producer.
-  simpl. rewrite instantiate_lift_runtime.
+  simpl. rewrite apply_bound_env_lift_runtime.
   eapply UB_forall with (witness := w); [exact W|].
   eapply UB_rule; [reflexivity|]. apply U_and.
   - eapply U_atom with (c := pkg_pure_ok rho 2); [exact Ok2|].
@@ -3147,7 +3147,7 @@ Print Assumptions pkg_uniform_offer_from_program.
     в текущем окружении равно допустимому runtime-свидетелю. *)
 Lemma pkg_uniform_offer_term :
   forall rho c w bound level ctx B (env : environment B) (t : term B),
-  proof_term bound level w -> instantiate env t = w ->
+  proof_term bound level w -> apply_bound_env env t = w ->
   In (pkg_pure_producer rho c) ctx ->
   In (pkg_pure_ok rho 2) ctx -> In (pkg_pure_ok rho 3) ctx ->
   uniform bound level ctx B env (PureFormulas.GAtom 0 (Con (Cst c) t)).
@@ -3158,7 +3158,7 @@ Proof.
   apply herbrand_uniform_atomic_back in Offer.
   simpl in Offer. destruct Offer as [cl [Member Back]].
   eapply U_atom with (c := cl); [exact Member|].
-  simpl in *. rewrite instantiate_lift_runtime in Back.
+  simpl in *. rewrite apply_bound_env_lift_runtime in Back.
   now rewrite Value.
 Qed.
 

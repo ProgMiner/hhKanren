@@ -457,13 +457,13 @@ Qed.
 Lemma answer_normal_model_postcompose :
   forall (out : state) (S : store_normalizes (store out))
     (tau : variable -> runtime_term),
-  store_model (fun x => instance tau (normal_substitution (store out) S x))
+  store_model (fun x => subst_logical tau (normal_substitution (store out) S x))
     (store out).
 Proof.
   intros out S tau x t L.
-  change (instance tau (normal_substitution (store out) S x) =
-    instance (fun y => instance tau (normal_substitution (store out) S y)) t).
-  rewrite <- instance_compose.
+  change (subst_logical tau (normal_substitution (store out) S x) =
+    subst_logical (fun y => subst_logical tau (normal_substitution (store out) S y)) t).
+  rewrite <- subst_logical_compose.
   rewrite (normal_substitution_is_model (store out) S x t L).
   reflexivity.
 Qed.
@@ -481,12 +481,12 @@ Theorem prepare_answer_match_postcompose :
   RuleSearch.tree_reaches (RuleSearch.RLeaf ctx env level q s') u ->
   RuleSearch.step u (RuleSearch.RAnswer out) next ->
    RuleMatchingSyntaxFormulas.sigma_subst_goal
-       (fun x => instance tau (normal_substitution (store out) Sout x))
+       (fun x => subst_logical tau (normal_substitution (store out) Sout x))
        (RuleMatchingSyntaxFormulas.sigma_subst_goal
          (Matching.Matching.match_image vs sigma)
          (RP.norm_goal (store s) S (RP.close_goal env a'))) =
    RuleMatchingSyntaxFormulas.sigma_subst_goal
-     (fun x => instance tau (normal_substitution (store out) Sout x))
+     (fun x => subst_logical tau (normal_substitution (store out) Sout x))
      (RP.norm_goal (store s) S (RP.close_goal env q)).
 Proof.
   intros B ctx level s S env q arity a d vs a' d' sigma s' u out next
@@ -505,10 +505,10 @@ Lemma match_after_normal_variable :
   forall s (S : store_normalizes s) vs sigma mu,
     store_absent vs s -> store_model mu s ->
     forall x,
-      instance mu
-        (instance (Matching.Matching.match_image vs sigma)
+      subst_logical mu
+        (subst_logical (Matching.Matching.match_image vs sigma)
           (normal_form s S (LVar x))) =
-      instance mu (Matching.Matching.match_image vs sigma x).
+      subst_logical mu (Matching.Matching.match_image vs sigma x).
 Proof.
   intros s S vs sigma mu Absent Model x.
   destruct (in_dec variable_eq_dec x vs) as [X|X].
@@ -522,14 +522,14 @@ Proof.
       - intros z Z O. inversion O; subst. contradiction.
       - exact Absent. }
     assert (E :
-      instance (Matching.Matching.match_image vs sigma)
+      subst_logical (Matching.Matching.match_image vs sigma)
         (normal_form s S (LVar x)) = normal_form s S (LVar x)).
-    { transitivity (instance (fun y => LVar y) (normal_form s S (LVar x))).
+    { transitivity (subst_logical (fun y => LVar y) (normal_form s S (LVar x))).
       - apply RuleReductionSyntacticMatchTransport.instance_fresh_insensitive
           with (vs := vs).
         + intros y Y. apply RuleReductionSyntacticMatching.match_image_outside. exact Y.
         + exact F.
-      - apply instance_identity. }
+      - apply subst_logical_identity. }
     rewrite E, (RuleReductionSyntacticMatching.match_image_outside vs sigma x X).
     simpl. symmetry. exact (normal_instance s (LVar x)
       (normal_form s S (LVar x)) mu (normal_form_correct s S (LVar x)) Model).
@@ -663,11 +663,11 @@ Theorem prepare_answer_match_witnesses :
   RuleSearch.tree_reaches (RuleSearch.RLeaf ctx env level q s') u ->
   RuleSearch.step u (RuleSearch.RAnswer out) next ->
    RuleMatchingSyntaxFormulas.sigma_subst_goal
-       (fun x => instance tau (normal_substitution (store out) Sout x))
+       (fun x => subst_logical tau (normal_substitution (store out) Sout x))
        (RuleMatchingSyntaxFormulas.sigma_subst_goal
          (Matching.Matching.match_image vs sigma) (RP.close_goal env a')) =
    RuleMatchingSyntaxFormulas.sigma_subst_goal
-     (fun x => instance tau (normal_substitution (store out) Sout x))
+     (fun x => subst_logical tau (normal_substitution (store out) Sout x))
      (RP.close_goal env q).
 Proof.
   intros B ctx level s S env q arity a d vs a' d' sigma s' u out next
@@ -709,11 +709,11 @@ Theorem prepare_mid_final_match_witnesses :
   RuleReductionSyntacticTrace.emits (RuleSearch.RLeaf ctx env level q prepared) mid ->
   lookup_extends (store mid) (store out) ->
    RuleMatchingSyntaxFormulas.sigma_subst_goal
-       (fun x => instance tau (normal_substitution (store out) Sout x))
+       (fun x => subst_logical tau (normal_substitution (store out) Sout x))
        (RuleMatchingSyntaxFormulas.sigma_subst_goal
          (Matching.Matching.match_image vs sigma) (RP.close_goal env a')) =
    RuleMatchingSyntaxFormulas.sigma_subst_goal
-     (fun x => instance tau (normal_substitution (store out) Sout x))
+     (fun x => subst_logical tau (normal_substitution (store out) Sout x))
      (RP.close_goal env q).
 Proof.
   intros B ctx level s S env q arity a d vs a' d' sigma prepared mid out
@@ -784,13 +784,13 @@ Theorem derive_mid_witnesses_matching :
       generalization_substitution bound lev quantified
         (quantified_witness_assignment quantified ws) x = w) /\
      RuleMatchingSyntaxFormulas.sigma_subst_goal
-       (fun x => instance
+       (fun x => subst_logical
          (generalization_substitution bound lev quantified
            (quantified_witness_assignment quantified ws)) (theta x))
        (RuleMatchingSyntaxFormulas.sigma_subst_goal
          (Matching.Matching.match_image vs sigma) (RP.close_goal env a')) =
      RuleMatchingSyntaxFormulas.sigma_subst_goal
-       (fun x => instance
+       (fun x => subst_logical
          (generalization_substitution bound lev quantified
            (quantified_witness_assignment quantified ws)) (theta x))
        (RP.close_goal env q).

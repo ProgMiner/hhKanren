@@ -79,7 +79,7 @@ Proof.
     + destruct count as [|count].
       * assert (c = derived).
         { eapply innermost_marked_member. now rewrite <- H0. }
-        subst c. exists prefix, n, l, p, (instantiate e t).
+        subst c. exists prefix, n, l, p, (apply_bound_env e t).
         now rewrite <- H0.
       * eapply H; eauto; lia.
     + eapply H; eauto; lia.
@@ -223,7 +223,7 @@ Proof.
     + destruct count as [|count].
       * assert (c = derived).
         { eapply innermost_marked_member. now rewrite <- H5. }
-        subst c. exists prefix, n, l, p, (instantiate e t).
+        subst c. exists prefix, n, l, p, (apply_bound_env e t).
         split; [assumption|]. split; [assumption|].
         split.
         -- unfold demand_erase in H2. rewrite H5 in H2.

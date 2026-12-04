@@ -48,7 +48,7 @@ Fixpoint step_graph (t : search_tree) (out : label * configuration) : Prop :=
       match g in goal B return environment B -> Prop with
       | GTrue => fun env => out = (Answer s, Stop)
       | GFalse => fun env => out = (Tick, Stop)
-      | GEq a b => fun env => exists r, unify [(instantiate env a, instantiate env b)] s r /\
+      | GEq a b => fun env => exists r, unify [(apply_bound_env env a, apply_bound_env env b)] s r /\
           out = unify_answer r
       | GOr a b => fun env => out = (Tick, Running
           (Sum (Leaf d env level a s) (Leaf d env level b s)))
@@ -66,7 +66,7 @@ Fixpoint step_graph (t : search_tree) (out : label * configuration) : Prop :=
           (Leaf ({| closure_binders := _; closure_clause := clause;
                     closure_env := env |} :: d) env level g s))
       | GAtom p t => fun env => out = (Tick, Running
-          (Select d d level p (instantiate env t) s))
+          (Select d d level p (apply_bound_env env t) s))
       end env
   | Select d rem level p t s =>
       match rem with
@@ -84,12 +84,12 @@ Fixpoint step_graph (t : search_tree) (out : label * configuration) : Prop :=
              clause p t (snd (fresh level s))))
       | DAtom q head => fun env =>
           if Nat.eq_dec q p then
-            exists r, unify [(instantiate env head, t)] s r /\
+            exists r, unify [(apply_bound_env env head, t)] s r /\
               out = unify_answer r
           else out = (Tick, Stop)
       | DImplies body q head => fun env =>
           if Nat.eq_dec q p then
-            exists r, unify [(instantiate env head, t)] s r /\
+            exists r, unify [(apply_bound_env env head, t)] s r /\
               out = unify_body d env level body r
           else out = (Tick, Stop)
       end env

@@ -18,3 +18,19 @@ Directory layout:
 - Keep corollaries that specialize a general induction principle to expose
   a concrete statement as an interface; do not treat them as redundant aliases.
 - Partial statements are forbidden - to go incrementally, just place "admit" in unfinished parts
+
+## Rocq readability and size
+
+- Remove an alias or helper only after checking its callers, documentation,
+  extraction, and proof interface. A low reference count alone is not a reason
+  to remove a named contract. Share an argument only when it has the same
+  hypotheses and conclusion in each use.
+- Use Russian coqdoc to explain the purpose of a statement, the role of its
+  assumptions, or the proof idea. Do not narrate individual tactics or repeat
+  a theorem's statement in several places.
+- Prefer short, named proof steps for distinct mathematical facts. Use compact
+  tactics for routine branches, not to hide a choice of witness, invariant,
+  or dependency between cases.
+- Keep new or edited lines near 80 columns. Break a long statement at binders,
+  premises, and conclusions; do not reflow unrelated proofs or trade useful
+  whitespace for a lower line count.

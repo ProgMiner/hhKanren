@@ -58,7 +58,7 @@ Proof.
   split; [exact H4|]. split; [exact Rank3|]. split; [exact Rank4|].
   split; [exact W1|]. split; [exact W2|]. split; [exact EqView|]. split.
   - eapply hm_ranked_atom_instantiate_transport; [|exact Left].
-    rewrite instantiate_runtime. reflexivity.
+    rewrite apply_bound_env_runtime. reflexivity.
   - eapply hm_ranked_atom_instantiate_transport; [|exact Right].
-    rewrite instantiate_runtime. reflexivity.
+    rewrite apply_bound_env_runtime. reflexivity.
 Qed.

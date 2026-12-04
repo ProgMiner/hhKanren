@@ -28,7 +28,7 @@ Fixpoint hm_saved_back {B} (names : list variable) old level
   | RF.DAtom _ _ => fun _ => True
   | RF.DImplies g head_p head => fun e =>
       p = head_p -> forall new mu,
-      symbolic_pair_mgu old new alpha (instantiate e head) target mu ->
+      symbolic_pair_mgu old new alpha (apply_bound_env e head) target mu ->
       hm_saved_goal names None e mu g
   | RF.DForall body => fun e =>
       hm_saved_back names (S old) level
@@ -68,14 +68,14 @@ Lemma hm_saved_target_absorption :
 Proof.
   intros names alpha mu p target Abs [TypeCase Lookup]. split.
   - intros P. destruct (TypeCase P) as [value [typ Equal]].
-    exists (instance mu value), (instance mu typ).
+    exists (subst_logical mu value), (subst_logical mu typ).
     rewrite <- (Terms.instance_absorbs_term mu alpha Abs target), Equal.
-    cbn [instance args3]. now rewrite hm_names_instance.
+    cbn [subst_logical args3]. now rewrite hm_names_instance.
   - intros P. destruct (Lookup P) as [prefix [suffix [index [name [E Equal]]]]].
-    exists prefix, suffix, (instance mu index), (instance mu name).
+    exists prefix, suffix, (subst_logical mu index), (subst_logical mu name).
     split; [exact E|].
     rewrite <- (Terms.instance_absorbs_term mu alpha Abs target), Equal.
-    cbn [instance args3]. now rewrite hm_names_instance.
+    cbn [subst_logical args3]. now rewrite hm_names_instance.
 Qed.
 
 (** Все синтаксические фазы сохранённой среды устойчивы относительно
@@ -133,8 +133,8 @@ Lemma hm_saved_mgu_type_names :
       old new alpha mu target names,
     hm_saved_target names alpha hm_typeof target ->
     symbolic_pair_mgu old new alpha
-      (instantiate env (args3 value ns typ)) target mu ->
-    instance mu (instantiate env ns) = hm_names names.
+      (apply_bound_env env (args3 value ns typ)) target mu ->
+    subst_logical mu (apply_bound_env env ns) = hm_names names.
 Proof.
   intros B env value ns typ old new alpha mu target names [TypeCase _] MGU.
   destruct (TypeCase eq_refl) as [F [T Input]].
@@ -152,12 +152,12 @@ Proof.
   cbn [type_app hm_saved_back].
   intros P new mu MGU. subst pred.
   pose proof (hm_saved_mgu_type_names _ _ _ _ _ _ _ _ _ _ _ Target MGU) as Ns.
-  cbn [v1 instantiate extend_environment instance] in Ns.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Ns.
   cbn [hm_saved_goal]. intros w. split;
-    cbn [typeof hm_saved_goal hm_saved_target instantiate args3 instance];
+    cbn [typeof hm_saved_goal hm_saved_target apply_bound_env args3 subst_logical];
     split; intros Eq; try (unfold hm_lookup, hm_typeof in Eq; discriminate);
     eexists; eexists;
-    cbn [v0 v1 v2 v3 v4 instantiate extend_environment instance];
+    cbn [v0 v1 v2 v3 v4 apply_bound_env extend_environment subst_logical];
     rewrite Ns; reflexivity.
 Qed.
 
@@ -171,12 +171,12 @@ Proof.
   cbn [type_pair hm_saved_back].
   intros P new mu MGU. subst pred.
   pose proof (hm_saved_mgu_type_names _ _ _ _ _ _ _ _ _ _ _ Target MGU) as Ns.
-  cbn [v1 instantiate extend_environment instance] in Ns.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Ns.
   cbn [hm_saved_goal]. intros w1 w2. split; [exact I|]. split;
-    cbn [typeof hm_saved_goal hm_saved_target instantiate args3 instance];
+    cbn [typeof hm_saved_goal hm_saved_target apply_bound_env args3 subst_logical];
     split; intros Eq; try (unfold hm_lookup, hm_typeof in Eq; discriminate);
     eexists; eexists;
-    cbn [v0 v1 v2 v3 v4 v5 instantiate extend_environment instance];
+    cbn [v0 v1 v2 v3 v4 v5 apply_bound_env extend_environment subst_logical];
     rewrite Ns; reflexivity.
 Qed.
 
@@ -191,12 +191,12 @@ Proof.
   cbn [type_lam hm_saved_back].
   intros P new mu MGU. subst pred.
   pose proof (hm_saved_mgu_type_names _ _ _ _ _ _ _ _ _ _ _ Target MGU) as Ns.
-  cbn [v1 instantiate extend_environment instance] in Ns.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Ns.
   cbn [hm_saved_goal]. intros w1 w2. split; [exact I|].
   intros key. exists key, None, v2. repeat split; try reflexivity.
   cbn [typeof hm_saved_goal hm_saved_target].
   - intros _. eexists. eexists.
-    cbn [args3 hcons v0 v1 v2 v3 v4 v5 instantiate extend_environment instance].
+    cbn [args3 hcons v0 v1 v2 v3 v4 v5 apply_bound_env extend_environment subst_logical].
     rewrite Ns. reflexivity.
   - intros Eq. unfold hm_lookup, hm_typeof in Eq. discriminate.
 Qed.
@@ -212,14 +212,14 @@ Proof.
   cbn [type_let hm_saved_back].
   intros P new mu MGU. subst pred.
   pose proof (hm_saved_mgu_type_names _ _ _ _ _ _ _ _ _ _ _ Target MGU) as Ns.
-  cbn [v1 instantiate extend_environment instance] in Ns.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Ns.
   cbn [hm_saved_goal]. intros key w.
   exists key, (Some None), v0. repeat split; try reflexivity;
     cbn [typeof hm_saved_goal hm_saved_target];
     try (intros Eq; unfold hm_lookup, hm_typeof in Eq; discriminate);
     intros _; eexists; eexists;
     cbn [args3 hcons v0 v1 v2 v3 v4 v5 v6
-      instantiate extend_environment instance];
+      apply_bound_env extend_environment subst_logical];
     rewrite Ns; reflexivity.
 Qed.
 
@@ -234,12 +234,12 @@ Proof.
   cbn [type_var hm_saved_back].
   intros P new mu MGU. subst pred.
   pose proof (hm_saved_mgu_type_names _ _ _ _ _ _ _ _ _ _ _ Target MGU) as Ns.
-  cbn [v1 instantiate extend_environment instance] in Ns.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Ns.
   cbn [hm_saved_goal]. intros w. split.
   - cbn [lookup hm_saved_goal hm_saved_target]. split.
     + intros Eq. unfold hm_lookup, hm_typeof in Eq. discriminate.
     + intros _. exists [], names. eexists. eexists. split; [reflexivity|].
-      cbn [args3 v0 v1 v2 v3 instantiate extend_environment instance].
+      cbn [args3 v0 v1 v2 v3 apply_bound_env extend_environment subst_logical].
       rewrite Ns. reflexivity.
   - cbn [binding hm_saved_goal hm_saved_target]. split;
       intros Eq; unfold hm_binding, hm_lookup, hm_typeof in Eq; discriminate.
@@ -262,7 +262,7 @@ Proof.
   unfold symbolic_pair_mgu in MGU.
   destruct MGU as [_ [_ [_ [Head _]]]].
   rewrite Result in Head.
-  cbn [args3 hsucc hcons v0 v1 v2 v3 instantiate extend_environment instance]
+  cbn [args3 hsucc hcons v0 v1 v2 v3 apply_bound_env extend_environment subst_logical]
     in Head.
   destruct suffix as [|key tail].
   - cbn [hm_names hnil] in Head. discriminate.
@@ -274,7 +274,7 @@ Proof.
     + intros Eq. unfold hm_lookup, hm_typeof in Eq. discriminate.
     + intros _. exists (prefix ++ [key]), tail. eexists. eexists. split.
       * rewrite Names. now rewrite <- app_assoc.
-      * cbn [args3 v0 v1 v2 v3 instantiate extend_environment instance].
+      * cbn [args3 v0 v1 v2 v3 apply_bound_env extend_environment subst_logical].
         rewrite Rest. reflexivity.
 Qed.
 
@@ -311,7 +311,7 @@ Proof.
   exists [], []. split; [reflexivity|].
   split; [constructor|].
   exists None. cbn [hm_query typeof hm_saved_goal hm_saved_target
-    instantiate args3 hm_names hnil instance].
+    apply_bound_env args3 hm_names hnil subst_logical].
   split.
   - intros _. eexists. eexists. reflexivity.
   - intros E. unfold hm_lookup, hm_typeof in E. discriminate.
@@ -400,7 +400,7 @@ Proof.
             RF.closure_clause := d; RF.closure_env := ce |}) alpha
           (RF.closure_clause {| RF.closure_binders := C;
             RF.closure_clause := d; RF.closure_env := ce |})
-          p (instantiate env t)).
+          p (apply_bound_env env t)).
         rewrite <- Equal. simpl.
         apply hm_saved_program_back; assumption.
     + destruct IHReach as [names [locals [Context [Origin [Target Back]]]]].
@@ -486,7 +486,7 @@ Corollary hm_saved_reachable_typeof_layout :
     exists names locals value typ,
       ctx = locals ++ hm_context /\
       hm_family_origin_stack names locals /\
-      instance alpha (instantiate env arg) = args3 value (hm_names names) typ /\
+      subst_logical alpha (apply_bound_env env arg) = args3 value (hm_names names) typ /\
       hm_lexical_stack_incl names
         (marked_solution_context beta (marked_translate_context locals)) /\
       NoDup names.
@@ -547,7 +547,7 @@ Corollary hm_saved_reachable_rule_typeof_capture :
       ctx = locals ++ hm_context /\ hm_family_origin_stack names locals /\
       d = binding_fact (BVar (RuleFormulas.binders_outer n b)) typ /\
       env b = EVar key /\
-      instance alpha (instantiate env arg) =
+      subst_logical alpha (apply_bound_env env arg) =
         args3 value (hm_names names) result /\
       hm_saved_goal (key :: names) None env alpha k.
 Proof.

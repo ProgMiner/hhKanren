@@ -285,7 +285,7 @@ Section Properties.
       Индукция использует согласованность в случае связанной переменной. *)
   Lemma instantiate_semantics : forall B (t : term B) env rho,
       environment_agrees rho env ->
-      eval M rho t = eval_runtime M rho (instantiate env t).
+      eval M rho t = eval_runtime M rho (apply_bound_env env t).
   Proof.
     intros B t; induction t; intros env rho A; simpl; auto.
     now rewrite (IHt1 env rho A), (IHt2 env rho A).
@@ -314,14 +314,14 @@ Section Properties.
       предположения к обеим компонентам. Это связывает синтаксическую
       подстановку из [Terms] с семантикой модели. *)
   Lemma eval_runtime_instance : forall B (rho : valuation M B) sigma t,
-      eval_runtime M rho (instance sigma t) =
+      eval_runtime M rho (subst_logical sigma t) =
       eval_runtime M (substituted_valuation rho sigma) t.
   Proof.
     intros B rho sigma t; induction t as [x|x|x|c|a IH b IH'];
       simpl; try reflexivity.
     - destruct x.
-    - change (pair M (eval_runtime M rho (instance sigma a))
-        (eval_runtime M rho (instance sigma b)) =
+    - change (pair M (eval_runtime M rho (subst_logical sigma a))
+        (eval_runtime M rho (subst_logical sigma b)) =
         pair M (eval_runtime M (substituted_valuation rho sigma) a)
           (eval_runtime M (substituted_valuation rho sigma) b)).
       now rewrite IH, IH'.

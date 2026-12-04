@@ -42,7 +42,7 @@ Proof.
     eapply (proj1 lifting_uniform_pointwise_mutual); [exact Body| |].
     - eapply solution_context_same_below; eauto.
     - intros [x|]; simpl.
-      + eapply instance_same_below; [exact (proj1 (EW x))|exact Same].
+      + eapply subst_logical_same_below; [exact (proj1 (EW x))|exact Same].
       + symmetry. exact QW. }
   assert (WExists : leaf_wf d env level (GExists a) s).
   { unfold leaf_wf; simpl; auto. }

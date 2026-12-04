@@ -68,8 +68,8 @@ Qed.
     с подстановкой сжатых образов: старые eigen-переменные не изменяются. *)
 Lemma small_world_instance_old : forall old rho t,
   ids_below old t ->
-  small_world_term old (instance rho t) =
-  instance (small_world_solution old rho) t.
+  small_world_term old (subst_logical rho t) =
+  subst_logical (small_world_solution old rho) t.
 Proof.
   intros old rho t. induction t as [x|x|x|c|a IHa b IHb]; intro Bound; simpl.
   - reflexivity.
@@ -85,12 +85,12 @@ Qed.
     сохраняет и старую границу, и исходный уровень. *)
 Lemma small_world_instance_wf : forall old level rho t,
   scoped_instance rho -> proof_term old level t ->
-  proof_term old level (instance (small_world_solution old rho) t).
+  proof_term old level (subst_logical (small_world_solution old rho) t).
 Proof.
   intros old level rho t Scoped [Ids Levels].
   rewrite <- (small_world_instance_old old rho t Ids).
   split; [apply small_world_ids|].
-  apply small_world_scoped. now apply instance_scoped.
+  apply small_world_scoped. now apply subst_logical_scoped.
 Qed.
 
 (** Сжатое решение сохраняет корректность старого терма, включая
@@ -268,13 +268,13 @@ Definition small_world_depth_environment {B} old source depth
 (** Раскрытие связанных имён коммутирует со сжатием терма и окружения. *)
 Lemma small_world_depth_instantiate : forall B (t : term B)
     (env : environment B) old source depth,
-  instantiate (small_world_depth_environment old source depth env)
+  apply_bound_env (small_world_depth_environment old source depth env)
     (small_world_depth_formula_term old source depth t) =
-  small_world_depth_term old source depth (instantiate env t).
+  small_world_depth_term old source depth (apply_bound_env env t).
 Proof.
   intros B t. induction t as [x|x|x|c|a IHa b IHb];
     intros env old source depth; simpl; try reflexivity.
-  - apply instantiate_lift_runtime.
+  - apply apply_bound_env_lift_runtime.
   - now rewrite IHa, IHb.
 Qed.
 
@@ -387,9 +387,9 @@ Qed.
     допустимых прочитанных значениях. *)
 Lemma instantiate_valid_agree :
     forall B (head : term B) n l (env env' : environment B),
-    proof_term n l (instantiate env head) ->
+    proof_term n l (apply_bound_env env head) ->
     (forall x, proof_term n l (env x) -> env' x = env x) ->
-    instantiate env' head = instantiate env head.
+    apply_bound_env env' head = apply_bound_env env head.
 Proof.
   intros B head; induction head as [x|x|x|c|a IHa b IHb];
     intros n l env env' Valid Agree; simpl in *; try reflexivity.

@@ -46,7 +46,7 @@ Proof. intros rigid H; inversion H. Qed.
 Lemma hm_type_code_instance : forall rigid t,
     hm_type_code rigid t -> forall rho,
     (forall x, occurs x t -> hm_type_code rigid (rho x)) ->
-    hm_type_code rigid (instance rho t).
+    hm_type_code rigid (subst_logical rho t).
 Proof.
   intros rigid t H; induction H; intros rho S; simpl.
   - apply S; constructor.
@@ -68,7 +68,7 @@ Qed.
     леммы. Это отражение не требует допустимости уровней. *)
 Lemma hm_type_code_instance_reflect : forall rigid t,
     hm_type_code rigid t -> forall rho,
-    hm_type_code rigid (instance rho t) ->
+    hm_type_code rigid (subst_logical rho t) ->
     forall x, occurs x t -> hm_type_code rigid (rho x).
 Proof.
   intros rigid t H; induction H; intros rho R z O; simpl in R.
@@ -91,7 +91,7 @@ Qed.
 (** Точный критерий сохранения сорта при одновременной подстановке. *)
 Lemma hm_type_code_instance_iff : forall rigid t rho,
     hm_type_code rigid t ->
-    (hm_type_code rigid (instance rho t) <->
+    (hm_type_code rigid (subst_logical rho t) <->
      forall x, occurs x t -> hm_type_code rigid (rho x)).
 Proof.
   intros; split; [eapply hm_type_code_instance_reflect |

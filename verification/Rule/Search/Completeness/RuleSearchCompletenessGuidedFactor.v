@@ -19,7 +19,7 @@ Lemma guided_factor_compose : forall p rho pi mu delta gamma,
 Proof.
   intros p rho pi mu delta gamma A B x X.
   unfold compose_instance.
-  rewrite <- instance_compose, (B x X). apply A; exact X.
+  rewrite <- subst_logical_compose, (B x X). apply A; exact X.
 Qed.
 
 (** Поглощение сохраняется после произвольной внешней подстановки. *)
@@ -28,7 +28,7 @@ Lemma guided_compose_absorbs : forall delta gamma mu,
   instance_absorbs (compose_instance delta gamma) mu.
 Proof.
   intros delta gamma mu A x. unfold compose_instance.
-  rewrite <- instance_compose, A. reflexivity.
+  rewrite <- subst_logical_compose, A. reflexivity.
 Qed.
 
 (** Факторизация через поглощённую подстановку даёт буквальное совпадение
@@ -66,7 +66,7 @@ Lemma guided_compose_store_model : forall delta gamma st,
   store_model gamma st -> store_model (compose_instance delta gamma) st.
 Proof.
   intros delta gamma st M x t L. unfold compose_instance.
-  rewrite (M x t L), instance_compose. reflexivity.
+  rewrite (M x t L), subst_logical_compose. reflexivity.
 Qed.
 
 (** Поглощение канонической подстановки эквивалентно модели исходного
@@ -82,32 +82,10 @@ Proof.
     now apply SubstitutionNormal.model_absorbs_normal_substitution.
 Qed.
 
-(** Выбор модели нормализуемого входного хранилища автоматически даёт
-    глобальное поглощение её канонической подстановки; существование выбора
-    с дополнительными свойствами факторизации здесь не утверждается. *)
-Lemma guided_choice_absorbs_input : forall st (N : store_normalizes st) pi,
-  store_model pi st -> instance_absorbs pi (normal_substitution st N).
-Proof. intros; apply guided_normal_absorbs_iff; assumption. Qed.
-
 (** Обратно, глобальное поглощение уже обеспечивает модель входа. *)
 Lemma guided_choice_models_input : forall st (N : store_normalizes st) pi,
   instance_absorbs pi (normal_substitution st N) -> store_model pi st.
 Proof. intros; apply (proj1 (guided_normal_absorbs_iff st N pi)); assumption. Qed.
-
-(** Если фактический ответ сохраняет каноническую входную подстановку на
-    старых ключах, результирующая факторизация сохраняет и её экземпляры.
-    В образах старых ключей допустимы как новые идентификаторы, в том числе
-    выделенные имена, так и любые уровни, разрешённые scoped-условиями. *)
-Lemma guided_retarget_initial : forall old p rho alpha mu beta,
-  old <= p ->
-  symbolic_factor old mu alpha mu ->
-  symbolic_factor p rho mu beta ->
-  forall x, fst x < old ->
-    instance beta (instance mu (alpha x)) = rho x.
-Proof.
-  intros old p rho alpha mu beta Bound Stable Factor x X.
-  rewrite (Stable x X). apply Factor. lia.
-Qed.
 
 (** Полный условный стык для ответа: остаток допустим, факторизует исходную
     подстановку, совпадает с ней на всех старых уровнях и моделирует ответ.

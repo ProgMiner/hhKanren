@@ -20,7 +20,7 @@ Lemma hm_ranked_let_focus_observe :
       hm_typeof target ->
     exists B (env : environment B) (value body ns result : B)
       k h1 h2 hc rq rk w,
-      instantiate env
+      apply_bound_env env
         (args3 (hlet (BVar value) (BVar body)) (BVar ns) (BVar result)) =
         target /\
       k < h /\ k = S h1 /\ h1 = S h2 /\ h2 = S (S hc) /\

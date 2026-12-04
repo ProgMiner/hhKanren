@@ -39,7 +39,7 @@ Definition heads_failure (a b : runtime_term) (todo : list equation)
   | None => forall rho, fresh_state s -> ids_below (next_id s) a ->
       ids_below (next_id s) b -> equations_below (next_id s) todo ->
       store_model rho (store s) -> scoped_instance rho ->
-      instance rho a = instance rho b -> equations_model rho todo ->
+      subst_logical rho a = subst_logical rho b -> equations_model rho todo ->
       walk (store s) a a -> walk (store s) b b -> False
   end.
 

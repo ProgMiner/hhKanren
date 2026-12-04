@@ -85,7 +85,7 @@ Definition guided_local_rule {B} (q : RF.goal B) n
       (marked_solution_context mu (marked_translate_context ctx)) B
       (solution_environment mu env)
       (marked_solution_goal mu (marked_translate_goal q)) ->
-    let beta := fun x => instance delta (gamma x) in
+    let beta := fun x => subst_logical delta (gamma x) in
     let derived := {| marked_binders := B;
       marked_body := marked_translate_clause
         (SG.symbolic_derived mu (fun x => StoreImpl.lookup x matching)
@@ -158,9 +158,9 @@ Inductive guided_lexical_step : guided_position -> guided_position -> Prop :=
     In {| RF.closure_binders := C; RF.closure_clause := d;
           RF.closure_env := ce |} ctx ->
     guided_lexical_step (Guided_goal B ctx env old level rho (RF.GAtom p t))
-      (Guided_back C ctx ce old level rho d p (instantiate env t))
+      (Guided_back C ctx ce old level rho d p (apply_bound_env env t))
 | Guided_back_body : forall B ctx (env : environment B) old level rho g p t target,
-    instance rho (instantiate env t) = instance rho target ->
+    subst_logical rho (apply_bound_env env t) = subst_logical rho target ->
     guided_lexical_step
       (Guided_back B ctx env old level rho (RF.DImplies g p t) p target)
       (Guided_goal B ctx env old level rho g)

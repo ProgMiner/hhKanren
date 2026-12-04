@@ -43,7 +43,7 @@ Module RS := RuleSearch.
     [match_image], применённый к нормализованной в исходном хранилище
     посылке. Перенос сохраняет этот порядок: сначала [match_image vs sigma],
     затем финальная подстановка. Этому соответствует композиция
-    [fun v => instance rho (match_image vs sigma v)],
+    [fun v => subst_logical rho (match_image vs sigma v)],
     что и выражает лемма о композиции [solution_goal_compose]. Это
     композиция в указанном порядке, а не перестановка подстановок.
 
@@ -78,12 +78,12 @@ Module RS := RuleSearch.
     соответствующая операция нормализации. *)
 
 (** Для вложенного runtime-терма действие [solution_term] совпадает с
-    вложением результата [instance]: логические переменные заменяются,
+    вложением результата [subst_logical]: логические переменные заменяются,
     а eigen-переменные и конструкторы терма сохраняются. *)
 Lemma solution_term_lift_runtime : forall B (rho : variable -> runtime_term)
     (u : runtime_term),
   solution_term rho (lift_runtime (B := B) u) =
-  lift_runtime (instance rho u).
+  lift_runtime (subst_logical rho u).
 Proof.
   intros B rho u; induction u as [x|x|z|c|a IHa b IHb]; simpl.
   - reflexivity.
@@ -94,12 +94,12 @@ Proof.
 Qed.
 
 (** Композиция листовых подстановок: применение [rho] после [sigma] равно
-    применению композиции [fun v => instance rho (sigma v)]. Порядок
+    применению композиции [fun v => subst_logical rho (sigma v)]. Порядок
     существенен и сохранён буквально. *)
 Lemma solution_term_compose : forall B (rho sigma : variable -> runtime_term)
     (t : term B),
   solution_term rho (solution_term sigma t) =
-  solution_term (fun v => instance rho (sigma v)) t.
+  solution_term (fun v => subst_logical rho (sigma v)) t.
 Proof.
   intros B rho sigma t; induction t as [x|x|z|c|a IHa b IHb]; simpl.
   - (* переменная: обе стороны — вложение образа композиции *)
@@ -211,20 +211,20 @@ Qed.
 Theorem solution_goal_compose_both :
   (forall B (g : PureFormulas.goal B) (rho sigma : variable -> runtime_term),
      solution_goal rho (solution_goal sigma g) =
-     solution_goal (fun v => instance rho (sigma v)) g) /\
+     solution_goal (fun v => subst_logical rho (sigma v)) g) /\
   (forall B (c : PureFormulas.clause B) (rho sigma : variable -> runtime_term),
      solution_clause rho (solution_clause sigma c) =
-     solution_clause (fun v => instance rho (sigma v)) c).
+     solution_clause (fun v => subst_logical rho (sigma v)) c).
 Proof.
   apply (PureFormulas.formula_mutual_ind
     (fun B (g : PureFormulas.goal B) =>
        forall (rho sigma : variable -> runtime_term),
          solution_goal rho (solution_goal sigma g) =
-         solution_goal (fun v => instance rho (sigma v)) g)
+         solution_goal (fun v => subst_logical rho (sigma v)) g)
     (fun B (c : PureFormulas.clause B) =>
        forall (rho sigma : variable -> runtime_term),
          solution_clause rho (solution_clause sigma c) =
-         solution_clause (fun v => instance rho (sigma v)) c)).
+         solution_clause (fun v => subst_logical rho (sigma v)) c)).
   - intros B0 p t rho sigma. simpl. rewrite (solution_term_compose B0 rho sigma t).
     reflexivity.
   - intros B0 a b rho sigma. simpl.
@@ -254,7 +254,7 @@ Qed.
 Corollary solution_goal_compose : forall B
     (rho sigma : variable -> runtime_term) (g : PureFormulas.goal B),
   solution_goal rho (solution_goal sigma g) =
-  solution_goal (fun v => instance rho (sigma v)) g.
+  solution_goal (fun v => subst_logical rho (sigma v)) g.
 Proof.
   intros B rho sigma g. exact (proj1 solution_goal_compose_both B g rho sigma).
 Qed.
@@ -274,7 +274,7 @@ Lemma instance_fresh_insensitive : forall (rho rho' : variable -> runtime_term)
     (vs : list variable) (t : runtime_term),
   (forall x, ~ In x vs -> rho' x = rho x) ->
   (forall v, In v vs -> ~ occurs v t) ->
-  instance rho' t = instance rho t.
+  subst_logical rho' t = subst_logical rho t.
 Proof.
   intros rho rho' vs t Agree Free.
   apply MS.instance_occurs_agree. intros v O.

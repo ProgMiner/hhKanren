@@ -12,7 +12,7 @@ Require Import Terms Store Substitution.Substitution
 Corollary match_term_model_complete_empty : forall bindable a b rho,
     rigid_fix rho bindable ->
     instance_absorbs rho rho ->
-    b = instance rho a ->
+    b = subst_logical rho a ->
     exists out, match_term bindable a b StoreImpl.empty = Some out /\
       store_model rho out.
 Proof.
@@ -30,7 +30,7 @@ Qed.
 Lemma match_term_none_not_refutation :
   exists bindable a b s,
     match_term bindable a b s = None /\
-    exists rho, store_model rho s /\ instance rho a = instance rho b.
+    exists rho, store_model rho s /\ subst_logical rho a = subst_logical rho b.
 Proof.
   exists ([] : list variable), (LVar (0, 0)), (Cst 1), StoreImpl.empty.
   split.

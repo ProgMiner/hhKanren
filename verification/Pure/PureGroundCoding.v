@@ -115,8 +115,8 @@ Qed.
 (** Раскрытие при поточечно связанных окружениях коммутирует с подстановкой. *)
 Lemma herbrand_ground_instantiate_rel : forall B (t : term B) e e',
     herbrand_ground_env_rel e e' ->
-    instantiate e' (herbrand_ground_term t) =
-      herbrand_ground_term (instantiate e t).
+    apply_bound_env e' (herbrand_ground_term t) =
+      herbrand_ground_term (apply_bound_env e t).
 Proof.
   intros B t; induction t; intros e e' E; simpl; try reflexivity.
   - apply E.
@@ -399,14 +399,14 @@ Definition open_decode_context_rel n level (d d' : context) : Prop :=
 (** Поточечное соответствие окружений сохраняет раскрытие любого терма. *)
 Lemma open_decode_instantiate_rel : forall B (t : term B) e e' n level,
     open_decode_env_rel n level e e' ->
-    instantiate e' (open_decode_term n level t) =
-    open_decode_term n level (instantiate e t).
+    apply_bound_env e' (open_decode_term n level t) =
+    open_decode_term n level (apply_bound_env e t).
 Proof.
   intros B t e e' n level R.
   transitivity
-    (instantiate (fun b => open_decode_term n level (e b))
+    (apply_bound_env (fun b => open_decode_term n level (e b))
       (open_decode_term n level t)).
-  - now apply instantiate_environment_pointwise.
+  - now apply apply_bound_env_pointwise.
   - apply TermGroundCoding.open_decode_term_instantiate.
 Qed.
 

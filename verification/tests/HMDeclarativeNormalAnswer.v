@@ -19,13 +19,13 @@ Corollary hm_open_context_normal_answer_declarative :
     (N : store_normalizes (store out)),
   let rho := normal_substitution (store out) N in
   hm_open_context_representation rho env local gamma keys ->
-  Terms.instance rho t = hm_open_eigen_encode_type T ->
+  Terms.subst_logical rho t = hm_open_eigen_encode_type T ->
   RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
     (typeof e env t) s ->
   RuleSearch.executes (RuleSearch.RRunning (RuleSearch.RLeaf
     (local ++ hm_context) closed_environment level (typeof e env t) s)) tr ->
   in_stream (RuleSearch.RAnswer out) tr ->
-  exists E, Terms.instance rho e = encode_expr E /\ hm_has_type gamma E T.
+  exists E, Terms.subst_logical rho e = encode_expr E /\ hm_has_type gamma E T.
 Proof.
   intros local env e t gamma T keys level s out tr N rho
     Rep TypeEq Root Run Occurs.

@@ -15,7 +15,7 @@ Inductive herbrand_ground_uniform : nat -> nat -> context -> forall B,
 | HGU_true : forall n l d B (e : environment B),
     herbrand_ground_uniform n l d B e GTrue
 | HGU_eq : forall n l d B (e : environment B) a b,
-    instantiate e a = instantiate e b ->
+    apply_bound_env e a = apply_bound_env e b ->
     herbrand_ground_uniform n l d B e (GEq a b)
 | HGU_and : forall n l d B (e : environment B) a b,
     herbrand_ground_uniform n l d B e a ->
@@ -43,15 +43,15 @@ Inductive herbrand_ground_uniform : nat -> nat -> context -> forall B,
     herbrand_ground_uniform n l d B e (GImplies c g)
 | HGU_atom : forall n l d B (e : environment B) p t c,
     In c d -> herbrand_ground_back n l d (closure_binders c) (closure_env c)
-      (closure_clause c) p (instantiate e t) ->
+      (closure_clause c) p (apply_bound_env e t) ->
     herbrand_ground_uniform n l d B e (GAtom p t)
 (** Обратная фаза накладывает то же ограничение на свидетелей специализации. *)
 with herbrand_ground_back : nat -> nat -> context -> forall B,
     environment B -> clause B -> nat -> runtime_term -> Prop :=
 | HGB_fact : forall n l d B (e : environment B) p h t,
-    instantiate e h = t -> herbrand_ground_back n l d B e (DAtom p h) p t
+    apply_bound_env e h = t -> herbrand_ground_back n l d B e (DAtom p h) p t
 | HGB_rule : forall n l d B (e : environment B) g p h t,
-    instantiate e h = t -> herbrand_ground_uniform n l d B e g ->
+    apply_bound_env e h = t -> herbrand_ground_uniform n l d B e g ->
     herbrand_ground_back n l d B e (DImplies g p h) p t
 | HGB_and_l : forall n l d B (e : environment B) a b p t,
     herbrand_ground_back n l d B e a p t ->

@@ -214,14 +214,14 @@ Qed.
 
 (** Кодирование коммутирует с одновременной логической подстановкой,
     если жёсткие eigen-листья самого сырого терма не кодируются. Это
-    условие существенно: [instance] не заменяет eigen-имена. На образы
+    условие существенно: [subst_logical] не заменяет eigen-имена. На образы
     подстановки никаких ограничений не накладывается. *)
 Lemma hm_cover_encode_instance :
     forall t base xs model,
     (forall x, In (hm_cover_eigen x) (hm_cover_term_leaves t) ->
       ~ In (hm_cover_eigen x) xs) ->
-    hm_cover_encode base xs (instance model t) =
-      instance (fun x => hm_cover_encode base xs (model x)) t.
+    hm_cover_encode base xs (subst_logical model t) =
+      subst_logical (fun x => hm_cover_encode base xs (model x)) t.
 Proof.
   induction t as [x|x|x|c|a IHa b IHb];
     intros base xs model Protected; simpl.
@@ -326,8 +326,8 @@ Lemma hm_cover_decode_principal_output :
     forall base xs value (pi residual : variable -> runtime_term) slot,
     (forall c, In c (term_constants value) ->
       c < base \/ base + length xs <= c) ->
-    hm_cover_encode base xs value = instance residual (pi slot) ->
-    hm_cover_decode base xs (instance residual (pi slot)) = value.
+    hm_cover_encode base xs value = subst_logical residual (pi slot) ->
+    hm_cover_decode base xs (subst_logical residual (pi slot)) = value.
 Proof.
   intros base xs value pi residual slot Fresh Factor.
   rewrite <- Factor. now apply hm_cover_decode_encode.

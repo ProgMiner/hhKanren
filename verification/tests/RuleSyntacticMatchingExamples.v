@@ -223,8 +223,8 @@ Qed.
 Theorem norm_instance_do_not_commute :
   exists (s : StoreImpl.t) (S : store_normalizes s)
     (rho : variable -> runtime_term),
-     instance rho (RP.norm_term s S (LVar cy)) = LVar cx /\
-     RP.norm_term s S (instance rho (LVar cy)) = Cst 1.
+     subst_logical rho (RP.norm_term s S (LVar cy)) = LVar cx /\
+     RP.norm_term s S (subst_logical rho (LVar cy)) = Cst 1.
 Proof.
   exists cstore, cstore_normalizes,
     (fun v => if variable_eq_dec v cy then LVar cx else LVar v).
@@ -237,12 +237,12 @@ Proof.
           (LVar cy) (LVar cy))). exact cstore_normal_cy. }
        cbn [Terms.solution_term]. unfold normal_substitution.
       rewrite E. reflexivity. }
-    rewrite N1. unfold instance. simpl.
+    rewrite N1. unfold subst_logical. simpl.
     destruct (variable_eq_dec cy cy) as [E|NE]; [|congruence].
     destruct (variable_eq_dec cy cy) as [E2|NE2]; [|congruence].
     reflexivity.
   - (* подстановка даёт [cx], нормализация — константу *)
-    unfold instance. simpl.
+    unfold subst_logical. simpl.
     destruct (variable_eq_dec cy cy) as [E|NE]; [|congruence].
     destruct (variable_eq_dec cy cy) as [E2|NE2]; [|congruence].
     exact norm_not_identity.

@@ -75,10 +75,10 @@ Qed.
 Lemma hm_local_compose_absorbs_input :
     forall old alpha sigma,
     symbolic_canonical_shape old alpha ->
-    guided_absorbs (fun x => instance sigma (alpha x)) alpha.
+    guided_absorbs (fun x => subst_logical sigma (alpha x)) alpha.
 Proof.
   intros old alpha sigma [_ [_ [_ Idem]]] x.
-  rewrite <- instance_compose. now rewrite Idem.
+  rewrite <- subst_logical_compose. now rewrite Idem.
 Qed.
 
 (** Если одна остаточная оценка факторизует модель на границе поддержки
@@ -89,14 +89,14 @@ Lemma hm_local_compose_factor :
     old <= limit ->
     symbolic_canonical_shape old alpha ->
     guided_absorbs rho alpha ->
-    (forall x, fst x < limit -> rho x = instance delta (sigma x)) ->
+    (forall x, fst x < limit -> rho x = subst_logical delta (sigma x)) ->
     SI.symbolic_factor limit rho
-      (fun x => instance sigma (alpha x)) delta.
+      (fun x => subst_logical sigma (alpha x)) delta.
 Proof.
   intros old limit alpha sigma rho delta Old Canon Abs Factor x X.
-  rewrite instance_compose.
-  rewrite <- (instance_same_below limit rho
-    (fun y => instance delta (sigma y)) (alpha x)).
+  rewrite subst_logical_compose.
+  rewrite <- (subst_logical_same_below limit rho
+    (fun y => subst_logical delta (sigma y)) (alpha x)).
   - apply Abs.
   - exact (hm_local_canonical_images_below old limit alpha Old Canon x X).
   - exact Factor.
@@ -125,12 +125,12 @@ Theorem hm_local_finite_principal_input :
       scoped_instance delta /\ store_model delta (store out) /\
       scoped_instance pi /\ guided_absorbs pi alpha /\
       SI.symbolic_factor (old + n) rho pi delta /\
-      (forall x, pi x = instance sigma (alpha x)) /\
+      (forall x, pi x = subst_logical sigma (alpha x)) /\
       (forall model, store_model model (store s) -> scoped_instance model ->
         equations_model model work ->
         exists residual, scoped_instance residual /\ store_model residual (store out) /\
           forall x, fst x < next_id s ->
-            model x = instance residual (sigma x)) /\
+            model x = subst_logical residual (sigma x)) /\
       (forall model, store_model model (store s) -> scoped_instance model ->
         equations_model model work -> guided_absorbs model alpha ->
         exists residual, scoped_instance residual /\ store_model residual (store out) /\
@@ -143,7 +143,7 @@ Proof.
     as (out & sigma & Run & SigmaScoped & SigmaOut & SigmaIn & SigmaEq & Principal).
   destruct (Principal rho Model Scoped Equations)
     as (delta & DeltaScoped & DeltaOut & Factor).
-  exists out, sigma, delta, (fun x => instance sigma (alpha x)).
+  exists out, sigma, delta, (fun x => subst_logical sigma (alpha x)).
   split; [exact Run|].
   split; [exact SigmaScoped|].
   split; [exact SigmaOut|].
@@ -185,7 +185,7 @@ Theorem hm_local_normalized_principal_input :
       unify (equations_instance alpha work) s (Some out) /\
       scoped_instance sigma /\ scoped_instance delta /\ scoped_instance pi /\
       guided_absorbs pi alpha /\ SI.symbolic_factor (old + n) rho pi delta /\
-      (forall x, pi x = instance sigma (alpha x)) /\
+      (forall x, pi x = subst_logical sigma (alpha x)) /\
       equations_model pi work /\
       (forall model, store_model model (store s) -> scoped_instance model ->
         guided_absorbs model alpha -> equations_model model work ->
@@ -211,14 +211,14 @@ Proof.
   split; [exact Factor|].
   split; [exact PiDef|].
   split.
-  - assert (ModelPi : equations_model (fun x => instance sigma (alpha x)) work).
+  - assert (ModelPi : equations_model (fun x => subst_logical sigma (alpha x)) work).
     { apply (proj1 (equations_model_instance work alpha sigma)).
       exact SigmaEq. }
     unfold equations_model in *.
     eapply Forall_impl; [|exact ModelPi].
     intros [a b] Equal. simpl in *.
     rewrite !(symbolic_runtime_instance_pointwise pi
-      (fun x => instance sigma (alpha x)) PiDef).
+      (fun x => subst_logical sigma (alpha x)) PiDef).
     exact Equal.
   - intros model Model' Scoped' Abs' Equations'.
     apply PrincipalInput; auto.

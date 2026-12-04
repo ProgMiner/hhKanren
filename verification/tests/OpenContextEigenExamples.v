@@ -51,9 +51,9 @@ Proof.
   { apply hm_open_context_provided_representation.
     - unfold keys. repeat constructor; simpl; intuition discriminate.
     - reflexivity.
-    - unfold rho. apply instance_identity.
-    - intros x _. unfold rho. apply instance_identity. }
-  assert (Eq : Terms.instance rho typ =
+    - unfold rho. apply subst_logical_identity.
+    - intros x _. unfold rho. apply subst_logical_identity. }
+  assert (Eq : Terms.subst_logical rho typ =
     hm_open_eigen_encode_type (TPair collision_rigid collision_logical)).
   { reflexivity. }
   pose proof (hm_open_context_kripke_equivalence local (hm_names keys)
@@ -61,7 +61,7 @@ Proof.
     (TPair collision_rigid collision_logical) keys Rep Eq) as [Left Right].
   split.
   - apply Right. exists collision_expr. split;
-      [unfold rho; apply instance_identity|].
+      [unfold rho; apply subst_logical_identity|].
     unfold collision_expr. apply HT_Pair.
     + eapply HT_App with (a := TInt); [|constructor].
       eapply HT_Var; [reflexivity|].
@@ -69,7 +69,7 @@ Proof.
     + eapply HT_Var; [reflexivity|].
       apply instance_mono. reflexivity.
   - intros Valid. destruct (Left Valid) as [E [Expr Typed]].
-    unfold rho in Expr. rewrite instance_identity in Expr.
+    unfold rho in Expr. rewrite subst_logical_identity in Expr.
     apply encode_expr_injective in Expr. now subst E.
 Qed.
 
@@ -103,12 +103,12 @@ Proof.
   { apply hm_open_context_provided_representation.
     - constructor; [intros []|constructor].
     - reflexivity.
-    - unfold rho. apply instance_identity.
-    - intros x _. unfold rho. apply instance_identity. }
+    - unfold rho. apply subst_logical_identity.
+    - intros x _. unfold rho. apply subst_logical_identity. }
   apply (proj1 (hm_open_context_kripke_equivalence local (hm_names keys)
     (encode_expr e) tint rho gamma TInt keys Rep eq_refl)) in Valid.
   destruct Valid as [E [Expr Typing]].
-  unfold rho in Expr. rewrite instance_identity in Expr.
+  unfold rho in Expr. rewrite subst_logical_identity in Expr.
   apply encode_expr_injective in Expr. subst E.
   unfold e, gamma in Typing.
   inversion Typing as [| | | | | |g rhs body a b Rhs Body]; subst.

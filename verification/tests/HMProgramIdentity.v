@@ -107,7 +107,7 @@ Definition hm_identity_head_state : state :=
 (** Унификация действительно использует три выделенных имени клаузы,
     не связывая переменную типа запроса. *)
 Lemma hm_identity_head_unify :
-  unify [(instantiate hm_lam_env hm_lam_head, hm_identity_target)]
+  unify [(apply_bound_env hm_lam_env hm_lam_head, hm_identity_target)]
     hm_lam_fresh (Some hm_identity_head_state).
 Proof.
   split.
@@ -116,7 +116,7 @@ Proof.
     rewrite StoreImpl.lookup_empty in H. discriminate.
   - unfold hm_lam_env, hm_lam_head, hm_identity_target, hm_identity,
       hm_lam_fresh, args3, hlam, hvar, hzero, hnil, v0, v1, v2.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk; [constructor|constructor|].
@@ -246,7 +246,7 @@ Proof.
     apply Build.certificate_back_forall.
     apply Build.certificate_back_forall.
     eapply Build.certificate_back_rule with (mid := hm_identity_head_state).
-    + change (unify [(instantiate hm_lam_env hm_lam_head, hm_identity_target)]
+    + change (unify [(apply_bound_env hm_lam_env hm_lam_head, hm_identity_target)]
         hm_lam_fresh (Some hm_identity_head_state)).
       exact hm_identity_head_unify.
     + exact Body.
@@ -572,13 +572,13 @@ Definition hm_identity_var_head_state : state :=
     Отдельное условие нормализации входа в это утверждение не включено:
     [unify_work] — внутренняя часть отношения [unify]. *)
 Lemma hm_identity_var_head_unify_work :
-  unify_work [(instantiate hm_identity_var_env hm_identity_var_head,
+  unify_work [(apply_bound_env hm_identity_var_env hm_identity_var_head,
                hm_identity_var_target)]
     hm_identity_var_fresh (Some hm_identity_var_head_state).
 Proof.
   unfold hm_identity_var_env, hm_identity_var_head, hm_identity_var_target,
     args3, hvar, v0, v1, v2.
-  cbn [instantiate extend_environment].
+  cbn [apply_bound_env extend_environment].
   eapply Unify_walk; [constructor|constructor|].
   apply Unify_pair; [discriminate|].
   eapply Unify_walk.
@@ -676,14 +676,14 @@ Qed.
     фактическом хранилище до применения клаузы. *)
 Lemma hm_identity_var_head_normal_work :
   normal_work (store hm_identity_var_fresh)
-    [(instantiate hm_identity_var_env hm_identity_var_head,
+    [(apply_bound_env hm_identity_var_env hm_identity_var_head,
       hm_identity_var_target)].
 Proof.
   constructor; [split|constructor].
-  - exists (instantiate hm_identity_var_env hm_identity_var_head).
+  - exists (apply_bound_env hm_identity_var_env hm_identity_var_head).
     apply unbound_normal_self.
     unfold hm_identity_var_env, hm_identity_var_head, args3, hvar, v0, v1, v2.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     intros x H.
     repeat match goal with
       | H : occurs _ (Con _ _) |- _ => inversion H; subst; clear H
@@ -726,7 +726,7 @@ Qed.
 (** Полное отношение унификации соединяет проверенную нормализацию входа
     с конечным выводом обработки уравнений. *)
 Lemma hm_identity_var_head_unify :
-  unify [(instantiate hm_identity_var_env hm_identity_var_head,
+  unify [(apply_bound_env hm_identity_var_env hm_identity_var_head,
           hm_identity_var_target)]
     hm_identity_var_fresh (Some hm_identity_var_head_state).
 Proof.
@@ -887,13 +887,13 @@ Definition hm_identity_zero_answer : state :=
 
 (** Конкретный вывод обработки уравнения головы нулевого поиска. *)
 Lemma hm_identity_zero_unify_work :
-  unify_work [(instantiate hm_identity_zero_env hm_identity_zero_head,
+  unify_work [(apply_bound_env hm_identity_zero_env hm_identity_zero_head,
                hm_identity_lookup_target)]
     hm_identity_zero_fresh (Some hm_identity_zero_answer).
 Proof.
   unfold hm_identity_zero_env, hm_identity_zero_head, hm_identity_lookup_target,
     args3, hzero, hcons, v0, v1.
-  cbn [instantiate extend_environment].
+  cbn [apply_bound_env extend_environment].
   eapply Unify_walk; [constructor|constructor|].
   apply Unify_pair; [discriminate|].
   eapply Unify_walk.
@@ -975,15 +975,15 @@ Qed.
 (** Входы нулевого поиска имеют нормальные формы в фактическом хранилище. *)
 Lemma hm_identity_zero_normal_work :
   normal_work (store hm_identity_zero_fresh)
-    [(instantiate hm_identity_zero_env hm_identity_zero_head,
+    [(apply_bound_env hm_identity_zero_env hm_identity_zero_head,
       hm_identity_lookup_target)].
 Proof.
   constructor; [split|constructor].
-  - exists (instantiate hm_identity_zero_env hm_identity_zero_head).
+  - exists (apply_bound_env hm_identity_zero_env hm_identity_zero_head).
     apply unbound_normal_self.
     unfold hm_identity_zero_env, hm_identity_zero_head, args3, hcons, hzero,
       v0, v1.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     intros x H.
     repeat match goal with
       | H : occurs _ (Con _ _) |- _ => inversion H; subst; clear H
@@ -1034,7 +1034,7 @@ Qed.
 (** Полная унификация нулевого поиска использует доказанные нормальные
     формы входов и фактический вывод обработки уравнений. *)
 Lemma hm_identity_zero_unify :
-  unify [(instantiate hm_identity_zero_env hm_identity_zero_head,
+  unify [(apply_bound_env hm_identity_zero_env hm_identity_zero_head,
           hm_identity_lookup_target)]
     hm_identity_zero_fresh (Some hm_identity_zero_answer).
 Proof. split; [apply hm_identity_zero_normal_work|
@@ -1096,13 +1096,13 @@ Definition hm_identity_binding_target : runtime_term :=
 
 (** Сохранённая локальная гипотеза раскрывается в указанный runtime-терм. *)
 Lemma hm_identity_binding_head_instantiated :
-  instantiate hm_identity_eigen_env
+  apply_bound_env hm_identity_eigen_env
     (Con v0 v2) = hm_identity_binding_head.
 Proof. reflexivity. Qed.
 
 (** Продолжение после [lookup] раскрывается в указанный runtime-терм. *)
 Lemma hm_identity_binding_target_instantiated :
-  instantiate hm_identity_lookup_env
+  apply_bound_env hm_identity_lookup_env
     (Con v0 v1) = hm_identity_binding_target.
 Proof. reflexivity. Qed.
 

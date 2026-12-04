@@ -30,7 +30,7 @@ Section UnificationSemantics.
     assert (SM : store_model sigma (store out)).
     { apply normal_substitution_is_model. }
     destruct (unify_model_sound work s out sigma U SM) as [Old Eq].
-    assert (A : forall t, eval_runtime M rho (instance sigma t) =
+    assert (A : forall t, eval_runtime M rho (subst_logical sigma t) =
                           eval_runtime M rho t).
     { intro t; rewrite eval_runtime_instance.
       apply eval_runtime_logical_agrees; [|reflexivity].
@@ -54,7 +54,7 @@ Section UnificationSemantics.
   Lemma equality_answer_sound : forall B w (rho : valuation M B)
       (env : environment B) a b s out,
       environment_agrees M rho env ->
-      unify [(instantiate env a, instantiate env b)] s (Some out) ->
+      unify [(apply_bound_env env a, apply_bound_env env b)] s (Some out) ->
       store_normalizes (store out) -> realizes rho (store out) ->
       realizes rho (store s) /\ forces_goal M w rho (GEq a b).
   Proof.
@@ -70,7 +70,7 @@ Section UnificationSemantics.
   Lemma backchain_fact_answer_sound : forall B w (rho : valuation M B)
       (env : environment B) p head target s out,
       environment_agrees M rho env ->
-      unify [(instantiate env head, target)] s (Some out) ->
+      unify [(apply_bound_env env head, target)] s (Some out) ->
       store_normalizes (store out) -> realizes rho (store out) ->
       forces_clause M w rho (DAtom p head) ->
       realizes rho (store s) /\ predicate M p (eval_runtime M rho target) w.

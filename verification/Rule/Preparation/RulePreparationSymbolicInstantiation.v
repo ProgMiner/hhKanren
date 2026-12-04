@@ -174,13 +174,13 @@ Qed.
     исчерпании используется неизменная константа по умолчанию. *)
 Lemma symbolic_open_telescope_solution :
   (forall n B (g : RF.goal (RF.binders n B)) ts rho,
-    (forall t, In t ts -> instance rho t = t) ->
+    (forall t, In t ts -> subst_logical rho t = t) ->
     RI.open_telescope_goal (Cst 0) ts n
       (RD.sigma_subst_goal rho g) =
     RD.sigma_subst_goal rho
       (RI.open_telescope_goal (Cst 0) ts n g)) /\
   (forall n B (d : RF.clause (RF.binders n B)) ts rho,
-    (forall t, In t ts -> instance rho t = t) ->
+    (forall t, In t ts -> subst_logical rho t = t) ->
     RI.open_telescope_clause (Cst 0) ts n
       (RD.sigma_subst_clause rho d) =
     RD.sigma_subst_clause rho
@@ -213,7 +213,7 @@ Theorem symbolic_prepare_after_solution :
       (RD.sigma_subst_goal alpha q) n (RD.sigma_subst_goal alpha a)
       (RD.sigma_subst_clause alpha d) =
     match RulePreparationSymbolic.symbolic_prepare old level
-      (fun x => instance initial (alpha x)) env q n a d with
+      (fun x => subst_logical initial (alpha x)) env q n a d with
     | Some (vs, a', d', matching) =>
         Some (vs, RD.sigma_subst_goal alpha a',
           RD.sigma_subst_clause alpha d', matching)
@@ -223,7 +223,7 @@ Proof.
   intros B old level initial alpha env q n a d Fix.
   set (vs := Terms.symbolic_fresh old level n) in *.
   set (ts := map (fun x => @LVar Empty_set x) vs).
-  assert (Fixed : forall t, In t ts -> instance alpha t = t).
+  assert (Fixed : forall t, In t ts -> subst_logical alpha t = t).
   { intros t InT. unfold ts in InT.
     apply in_map_iff in InT as [x [<- InX]]. simpl. now rewrite Fix. }
   pose proof (proj1 symbolic_open_telescope_solution n B a ts alpha Fixed) as A.
@@ -233,9 +233,9 @@ Proof.
   rewrite !(proj1 Bridge.bridge_sigma_subst_comp).
   destruct (RuleMatchingSyntax.match_goal_full closed_environment
     RP.empty_binder_eq vs
-    (RD.sigma_subst_goal (fun x => instance initial (alpha x))
+    (RD.sigma_subst_goal (fun x => subst_logical initial (alpha x))
       (RP.close_goal env (RI.open_telescope_goal (Cst 0) ts n a)))
-    (RD.sigma_subst_goal (fun x => instance initial (alpha x))
+    (RD.sigma_subst_goal (fun x => subst_logical initial (alpha x))
       (RP.close_goal env q)) StoreImpl.empty); reflexivity.
 Qed.
 
@@ -252,7 +252,7 @@ Proof.
   pose proof (normal_instance _ _ _ symbolic_identity
     (normal_substitution_correct StoreImpl.empty S x) M) as E.
   unfold symbolic_identity in E.
-  simpl in E. rewrite instance_identity in E. symmetry. exact E.
+  simpl in E. rewrite subst_logical_identity in E. symmetry. exact E.
 Qed.
 
 (** ** Инстанцирование продолжения после выбора
@@ -281,9 +281,9 @@ Theorem symbolic_prepare_instantiated_identity :
 Proof.
   intros. rewrite symbolic_prepare_after_solution by exact H.
   rewrite (symbolic_prepare_initial_pointwise B old level
-    (fun x => instance symbolic_identity (alpha x)) alpha env q n a d).
+    (fun x => subst_logical symbolic_identity (alpha x)) alpha env q n a d).
   - reflexivity.
-  - intro x. apply instance_identity.
+  - intro x. apply subst_logical_identity.
 Qed.
 
 (** * Два представления продолжения
@@ -436,7 +436,7 @@ Proof. reflexivity. Qed.
 Lemma symbolic_evaluated_extend_old :
   forall B initial (env : environment B) witness b,
     symbolic_evaluated_extend initial env witness (Some b) =
-      instance initial (env b).
+      subst_logical initial (env b).
 Proof. reflexivity. Qed.
 
 (** Последующее остаточное решение применяется к свидетелю только тогда,
@@ -446,7 +446,7 @@ Lemma symbolic_evaluated_extend_residual :
   forall B initial residual (env : environment B) witness x,
     solution_environment residual (symbolic_evaluated_extend initial env witness)
       x =
-    extend_environment (instance residual witness)
+    extend_environment (subst_logical residual witness)
       (solution_environment residual (solution_environment initial env)) x.
 Proof. intros B initial residual env witness [b|]; reflexivity. Qed.
 

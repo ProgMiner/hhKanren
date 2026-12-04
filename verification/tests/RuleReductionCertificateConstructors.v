@@ -112,7 +112,7 @@ Qed.
     промежуточное состояние сертификату тела. *)
 Lemma certificate_back_rule :
   forall B ctx (env : environment B) level body p head t s mid out,
-  unify [(instantiate env head, t)] s (Some mid) ->
+  unify [(apply_bound_env env head, t)] s (Some mid) ->
   Cert.finite_certificate (RS.RLeaf ctx env level body mid) out ->
   Cert.finite_certificate
     (RS.RBackchain ctx env level (RF.DImplies body p head) p t s) out.
@@ -189,7 +189,7 @@ Lemma certificate_atom_member : forall B ctx (env : environment B) level p t s c
   In c ctx ->
   Cert.finite_certificate
     (RS.RBackchain ctx (RF.closure_env c) level (RF.closure_clause c)
-      p (instantiate env t) s) out ->
+      p (apply_bound_env env t) s) out ->
   Cert.finite_certificate (RS.RLeaf ctx env level (RF.GAtom p t) s) out.
 Proof.
   intros B ctx env level p t s c out W Member Back.

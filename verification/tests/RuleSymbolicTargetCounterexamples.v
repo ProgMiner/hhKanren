@@ -54,7 +54,7 @@ Lemma symbolic_interference_factor_and_unbounded :
   ~ ids_below 1 (symbolic_interference (0, 0)).
 Proof.
   split.
-  - intros x _. apply instance_identity.
+  - intros x _. apply subst_logical_identity.
   - split; [reflexivity|].
     unfold symbolic_interference, ids_below. simpl. intros H.
     specialize (H 100 (or_introl eq_refl)). lia.
@@ -67,7 +67,7 @@ Lemma symbolic_extended_target_not_idempotent :
   let t := symbolic_extended_target 1 symbolic_interference
     symbolic_interference (fun x => LVar x) in
   t (0, 0) = LVar (100, 0) /\
-  instance t (t (0, 0)) = Cst 7.
+  subst_logical t (t (0, 0)) = Cst 7.
 Proof. vm_compute. auto. Qed.
 
 (** Цель, непосредственно использующая имя за старой границей, может

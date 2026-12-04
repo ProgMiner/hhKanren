@@ -161,7 +161,7 @@ Proof.
       pose proof (bounded_uniform_implies_observation _ _ _ _ _ _ _ Imp) as I.
       simpl in I. specialize (I h eq_refl).
       assert (Factor : SI.symbolic_factor old target target (fun x => LVar x)).
-      { intros x _. apply instance_identity. }
+      { intros x _. apply subst_logical_identity. }
       pose proof (Local initial vs a' d' matching Initial Prepared bound target
         target (fun x => LVar x) Scoped Scoped scoped_identity Compatible Factor
         ((proj1 bounded_uniform_forget) _ _ _ _ _ _ _ Query)

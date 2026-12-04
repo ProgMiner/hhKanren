@@ -41,7 +41,7 @@ Definition store_agrees (bindable : list variable)
 Lemma match_term_complete : forall bindable a b s rho,
     rigid_fix rho bindable ->
     store_agrees bindable rho s ->
-    b = instance rho a ->
+    b = subst_logical rho a ->
     exists out, match_term bindable a b s = Some out /\
       store_agrees bindable rho out.
 Proof.
@@ -106,7 +106,7 @@ Lemma match_term_model_complete : forall bindable a b s rho,
     rigid_fix rho bindable ->
     instance_absorbs rho rho ->
     store_agrees bindable rho s ->
-    b = instance rho a ->
+    b = subst_logical rho a ->
     exists out, match_term bindable a b s = Some out /\ store_model rho out.
 Proof.
   intros bindable a b s rho M FR ID AGR E.

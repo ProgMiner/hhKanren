@@ -38,10 +38,10 @@ Section UsePredicate.
     | [] =>
         (match c in (RF.clause B1) return (environment B1 -> Prop) with
          | RF.DAtom p' h =>
-             fun e' => p' = p /\ instantiate e' h = t
+             fun e' => p' = p /\ apply_bound_env e' h = t
          | RF.DImplies g p' h =>
              fun e' =>
-               p' = p /\ instantiate e' h = t /\
+               p' = p /\ apply_bound_env e' h = t /\
                uniform n l D _ e' (RT.translate_goal g)
          | _ => fun _ => False
          end) e
@@ -113,7 +113,7 @@ Qed.
 
 (** ** Развёртка головы производной программной формулы: образ [θ̂σX]
 
-    Базовое условие [mirror] говорит: [instantiate env_full head = t], где
+    Базовое условие [mirror] говорит: [apply_bound_env env_full head = t], где
     [head] — сдвинутая голова производной формулы, а [env_full] — окружение,
     расширенное образами [θ̂] квантифицируемых переменных. Ниже фиксируется
     читаемая [θ̂σX]-форма этой головы. Сначала — носители закрытия на
@@ -157,15 +157,15 @@ Fixpoint tele_head (qs : list variable) {B : Type}
 Lemma bridge_derived_head_unwind_nil : forall B (env : environment B)
     (out : state) (S_out : store_normalizes (store out))
     (g : RF.goal B) (p : nat) (h : Terms.term B) (sigma : StoreImpl.t),
-  instantiate env
+  apply_bound_env env
     (tele_head []
       (RP.norm_term (store out) S_out
         (Terms.solution_term
           (fun x => match StoreImpl.lookup x sigma with
                     | Some u => u | None => LVar x end) h))) =
-  instantiate env
+  apply_bound_env env
     (Terms.solution_term
-      (fun y => instance (normal_substitution (store out) S_out)
+      (fun y => subst_logical (normal_substitution (store out) S_out)
         (match StoreImpl.lookup y sigma with
          | Some u => u | None => LVar y end)) h).
 Proof.
@@ -309,9 +309,9 @@ Lemma bridge_close_term_shift : forall (m : nat) (x : variable) B
     e1 (binders_opt_back m (ms_iter m O)) = LVar x) ->
   (forall b, In b (term_binder_support u) ->
     e1 (binders_opt_back m (sh_iter m b)) = e0 b) ->
-  instantiate (fun b : RF.binders (S m) B => e1 (binders_opt_back m b))
+  apply_bound_env (fun b : RF.binders (S m) B => e1 (binders_opt_back m b))
     (RD.closeTerm x (sh_iter m) (ms_iter m) u) =
-  instantiate e0 u.
+  apply_bound_env e0 u.
 Proof.
   intros m x B e1 e0 u Mark Track.
   induction u as [z|z|b|c|a IHa b0 IHb]; simpl.
@@ -949,17 +949,17 @@ Lemma bridge_unwind_step : forall theta (x : variable) (qs' : list variable)
     env_tele theta qs' (extend_environment (theta x) env)
       (binders_opt_back (length qs') (sh_iter (length qs') b)) =
     env_tele theta qs' env b) ->
-  instantiate (env_tele theta (x :: qs') env)
+  apply_bound_env (env_tele theta (x :: qs') env)
     (RD.closeTerm x (sh_iter (length qs')) (ms_iter (length qs')) u) =
-  instantiate (env_tele theta qs' env) u.
+  apply_bound_env (env_tele theta qs' env) u.
 Proof.
   intros theta x qs' B env u Mark Track.
-  change (instantiate
+  change (apply_bound_env
       (fun b : RF.binders (S (length qs')) B =>
         env_tele theta qs' (extend_environment (theta x) env)
           (binders_opt_back (length qs') b))
       (RD.closeTerm x (sh_iter (length qs')) (ms_iter (length qs')) u) =
-    instantiate (env_tele theta qs' env) u).
+    apply_bound_env (env_tele theta qs' env) u).
   exact (bridge_close_term_shift (length qs') x B
     (env_tele theta qs' (extend_environment (theta x) env))
     (env_tele theta qs' env) u
@@ -984,16 +984,16 @@ Lemma bridge_derived_head_unwind : forall (quantified : list variable)
       StoreImpl.lookup z (store out) = None)) ->
   (forall x, In x quantified ->
     StoreImpl.lookup x sigma = None) ->
-  instantiate
+  apply_bound_env
     (env_tele (normal_substitution (store out) S_out) quantified env)
     (tele_head quantified
       (RP.norm_term (store out) S_out
         (Terms.solution_term
           (fun x => match StoreImpl.lookup x sigma with
                     | Some u => u | None => LVar x end) h))) =
-  instantiate env
+  apply_bound_env env
     (Terms.solution_term
-      (fun y => instance (normal_substitution (store out) S_out)
+      (fun y => subst_logical (normal_substitution (store out) S_out)
         (match StoreImpl.lookup y sigma with
          | Some u => u | None => LVar y end)) h).
 Proof.

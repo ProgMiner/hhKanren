@@ -16,10 +16,10 @@ Fixpoint hm_linear_environment_keyed (allow_body : bool) (key : variable)
     {B} (env : environment B) (c : marked_clause B) : Prop :=
   (match c in marked_clause T return environment T -> Prop with
   | MDAtom p h =>
-      fun e => p = hm_binding /\ exists t, instantiate e h = Con (EVar key) t
+      fun e => p = hm_binding /\ exists t, apply_bound_env e h = Con (EVar key) t
   | MDImplies _ p h => fun e =>
       if allow_body then
-        p = hm_binding /\ exists t, instantiate e h = Con (EVar key) t
+        p = hm_binding /\ exists t, apply_bound_env e h = Con (EVar key) t
       else False
   | MDForall c' =>
       fun e => forall w,

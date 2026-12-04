@@ -262,7 +262,7 @@ Definition equality_terms (tree : search_tree)
   match tree with
   | @Leaf B _ env _ g s =>
       match g in goal T return environment T -> _ with
-      | GEq a b => fun e => Some (instantiate e a, instantiate e b, s)
+      | GEq a b => fun e => Some (apply_bound_env e a, apply_bound_env e b, s)
       | _ => fun _ => None
       end env
   | _ => None

@@ -32,14 +32,14 @@ Lemma hm_cap_binding : forall keys local B (env : environment B)
     level name typ key s,
   hm_linear_stack keys local ->
   RS.leaf_wf (local ++ hm_context) env level (binding name typ) s ->
-  state_observes s (instantiate env name) (EVar key) ->
+  state_observes s (apply_bound_env env name) (EVar key) ->
   tree_cap (RS.RLeaf (local ++ hm_context) env level (binding name typ) s) 1.
 Proof.
   intros keys local B env level name typ key s Stack W Obs.
   pose proof (hm_select_locals_binding keys local (local ++ hm_context) level
-    _ (instantiate env typ) s key Stack Obs) as Loc.
+    _ (apply_bound_env env typ) s key Stack Obs) as Loc.
   pose proof (hm_select_program_binding (local ++ hm_context) level
-    (Con (instantiate env name) (instantiate env typ)) s) as Prog.
+    (Con (apply_bound_env env name) (apply_bound_env env typ)) s) as Prog.
   pose proof (select_specs_app _ _ _ _ _ _ _ _ _ _ Loc Prog) as Both.
   pose proof (proj1 (spec_atom _ _ _ _ _ _ _ _ _ W Both)) as Cap.
   eapply cap_weaken; [exact Cap|].
@@ -51,8 +51,8 @@ Qed.
 Lemma hm_cap_var_goals : forall i keys local B (env : environment B) level
     idx names key ty s,
   hm_linear_stack keys local ->
-  state_observes s (instantiate env idx) (hm_index i) ->
-  state_observes s (instantiate env names) (hm_names keys) ->
+  state_observes s (apply_bound_env env idx) (hm_index i) ->
+  state_observes s (apply_bound_env env names) (hm_names keys) ->
   RS.leaf_wf (local ++ hm_context) env level
     (RF.GAnd (lookup idx names key) (binding key ty)) s ->
   tree_cap (RS.RLeaf (local ++ hm_context) env level
@@ -75,7 +75,7 @@ Lemma hm_observes_push_names : forall s key raw keys,
   state_observes s raw (hm_names keys) ->
   state_observes s (hcons (EVar key) raw) (hm_names (key :: keys)).
 Proof.
-  intros s key raw keys H rho M. cbn [hcons instance hm_names].
+  intros s key raw keys H rho M. cbn [hcons subst_logical hm_names].
   now rewrite (H rho M).
 Qed.
 
@@ -88,7 +88,7 @@ Proof.
   intros s raw keys level [Fresh [N Scoped]] Raw Obs InK.
   pose proof (normal_ids_below _ _ _ _
     (normal_form_correct (store s) N raw) Fresh Raw) as Bnd.
-  assert (Eq : instance (normal_substitution (store s) N) raw =
+  assert (Eq : subst_logical (normal_substitution (store s) N) raw =
     normal_form (store s) N raw).
   { eapply instance_normal_substitution.
     - intro x. apply normal_substitution_correct.
@@ -129,8 +129,8 @@ Theorem hm_typeof_answer_cap : forall expression,
   forall keys local B (env : environment B) level e names typ s,
   hm_linear_stack keys local ->
   RS.leaf_wf (local ++ hm_context) env level (typeof e names typ) s ->
-  state_observes s (instantiate env e) expression ->
-  state_observes s (instantiate env names) (hm_names keys) ->
+  state_observes s (apply_bound_env env e) expression ->
+  state_observes s (apply_bound_env env names) (hm_names keys) ->
   tree_cap (RS.RLeaf (local ++ hm_context) env level
     (typeof e names typ) s) 1.
 Proof.
@@ -141,7 +141,7 @@ Proof.
   all: enough (H : answer_spec (RS.RLeaf (local ++ hm_context) env level
       (typeof e names typ) s) 1 (fun _ => True)) by exact (proj1 H).
   all: eapply spec_atom; [exact W|].
-  all: cbn [instantiate args3].
+  all: cbn [apply_bound_env args3].
   all: change 1 with (0 + 1); apply select_specs_app;
     [eapply hm_select_locals_other; [exact Stack|discriminate]|].
   - apply (hm_static_select _ _ _ _ _ _ 0 0 1 0 0 0 0 0 0).
@@ -160,7 +160,7 @@ Proof.
     eapply hm_cap_var_goals with (i := i) (keys := keys);
       [exact Stack| |exact N|exact A].
     intros rho M. specialize (E rho M).
-    cbn [instantiate hvar instance] in E. unfold hvar in E.
+    cbn [apply_bound_env hvar subst_logical] in E. unfold hvar in E.
     now injection E.
   - apply (hm_static_select _ _ _ _ _ _ 0 0 0 0 0 1 0 0 0).
     all: try hm_type_head_mismatch Expr Names.
@@ -195,7 +195,7 @@ Proof.
       * exact I.
       * reflexivity.
     + intros rho Mo. specialize (E' rho Mo).
-      cbn [instantiate hlam instance] in E'. unfold hlam in E'.
+      cbn [apply_bound_env hlam subst_logical] in E'. unfold hlam in E'.
       now injection E'.
     + apply hm_observes_push_names. exact N'.
   - apply (hm_static_select _ _ _ _ _ _ 0 0 0 0 0 0 1 0 0).
@@ -208,12 +208,12 @@ Proof.
     eapply cap_and; [exact A| |].
     + intro L. eapply IHF; [exact Stack|exact L| |exact N].
       intros rho Mo. specialize (E rho Mo).
-      cbn [instantiate happ instance] in E. unfold happ in E.
+      cbn [apply_bound_env happ subst_logical] in E. unfold happ in E.
       now injection E.
     + intros got Answer R. eapply IHX; [exact Stack|exact R| |].
       * pose proof (leaf_emits_observes _ _ _ _ _ _ _ _ _ Answer E) as E'.
         intros rho Mo. specialize (E' rho Mo).
-        cbn [instantiate happ instance] in E'. unfold happ in E'.
+        cbn [apply_bound_env happ subst_logical] in E'. unfold happ in E'.
         now injection E'.
       * exact (leaf_emits_observes _ _ _ _ _ _ _ _ _ Answer N).
   - apply (hm_static_select _ _ _ _ _ _ 0 0 0 0 0 0 0 1 0).
@@ -232,12 +232,12 @@ Proof.
     eapply cap_and; [exact A''| |].
     + intro L. eapply IHX; [exact Stack|exact L| |exact N'].
       intros rho Mo. specialize (E' rho Mo).
-      cbn [instantiate hpair instance] in E'. unfold hpair in E'.
+      cbn [apply_bound_env hpair subst_logical] in E'. unfold hpair in E'.
       now injection E'.
     + intros got' Answer' R. eapply IHY; [exact Stack|exact R| |].
       * pose proof (leaf_emits_observes _ _ _ _ _ _ _ _ _ Answer' E') as E''.
         intros rho Mo. specialize (E'' rho Mo).
-        cbn [instantiate hpair instance] in E''. unfold hpair in E''.
+        cbn [apply_bound_env hpair subst_logical] in E''. unfold hpair in E''.
         now injection E''.
       * exact (leaf_emits_observes _ _ _ _ _ _ _ _ _ Answer' N').
   - apply (hm_static_select _ _ _ _ _ _ 0 0 0 0 0 0 0 0 1).
@@ -258,7 +258,7 @@ Proof.
     eapply cap_rule; [exact A'| |].
     + intros prepared Same Q. eapply IHV; [exact Stack|exact Q| |].
       * intros rho Mo. rewrite Same in Mo. specialize (E rho Mo).
-        cbn [instantiate hlet instance] in E. unfold hlet in E.
+        cbn [apply_bound_env hlet subst_logical] in E. unfold hlet in E.
         now injection E.
       * intros rho Mo. apply N. now rewrite Same in Mo.
     + intros S0 vs a' d' sigma prepared Prep got M Answer.
@@ -284,7 +284,7 @@ Proof.
          -- rewrite Open. exact I.
         -- reflexivity.
       * intros rho Mo. specialize (E' rho Mo).
-        cbn [instantiate hlet instance] in E'. unfold hlet in E'.
+        cbn [apply_bound_env hlet subst_logical] in E'. unfold hlet in E'.
         now injection E'.
       * apply hm_observes_push_names. exact N'.
 Qed.
@@ -310,9 +310,9 @@ Proof.
     - exact (encode_expr_ground E).
     - exact (hm_linear_stack_supplied keys local Stack).
     - exact W.
-    - rewrite instantiate_runtime. intros rho Mo.
+    - rewrite apply_bound_env_runtime. intros rho Mo.
       apply hm_ground_expression_instance, encode_expr_ground.
-    - rewrite instantiate_runtime. intros rho Mo. apply hm_names_instance. }
+    - rewrite apply_bound_env_runtime. intros rho Mo. apply hm_names_instance. }
   eapply emits_single_state; [exact Cap| |];
     now apply (proj1 (leaf_search_answer_iff_emits _ _ _ _ _ _ _ W)).
 Qed.

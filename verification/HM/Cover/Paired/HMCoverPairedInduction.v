@@ -59,28 +59,28 @@ Section PairedTyping.
     (Observed : hm_observed_stack rho names frames actual)
     (ObservedWF : exists b, context_wf b old_level (erase_context actual))
     (Linear : hm_layout_stack_linear frames)
-    (ExprBound : ids_below (fst slot) (instantiate env v5))
-    (RhoExpr : instance rho (instantiate env v5) = value)
+    (ExprBound : ids_below (fst slot) (apply_bound_env env v5))
+    (RhoExpr : subst_logical rho (apply_bound_env env v5) = value)
     (Prepare : RulePreparationSymbolic.symbolic_prepare old old_level alpha env
       (@hm_cover_let_query B) 1 (@hm_cover_let_premise B)
       (@hm_cover_let_binding B) = Some (vs, a', d', matching))
     (Matcher : forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot))
     (AlphaFactor : SI.symbolic_factor old mu alpha mu)
-    (NamesBound : ids_below old (instantiate env v3))
-    (Names : instance alpha (instantiate env v3) = hm_names names)
-    (MuExpr : instance mu (instantiate env v5) = value)
+    (NamesBound : ids_below old (apply_bound_env env v3))
+    (Names : subst_logical alpha (apply_bound_env env v3) = hm_names names)
+    (MuExpr : subst_logical mu (apply_bound_env env v5) = value)
     (Key : env (Some None) = EVar key)
-    (Slot : instantiate env v0 = LVar slot)
+    (Slot : apply_bound_env env v0 = LVar slot)
     (ContextWF : RF.context_wf (fst slot) old_level ctx)
     (FactorBound : fst slot < factor_bound)
     (FactorRho : SI.symbolic_factor factor_bound rho pi delta)
     (FactorGamma : SI.symbolic_factor factor_bound pi mu gamma)
     (Principal : forall model, scoped_instance model -> guided_absorbs model alpha ->
-      equations_model model ((instantiate env v5, value) :: hm_layout_work layout) ->
+      equations_model model ((apply_bound_env env v5, value) :: hm_layout_work layout) ->
       exists epsilon, scoped_instance epsilon /\
         SI.symbolic_factor factor_bound model pi epsilon).
 
-  Let beta := fun x => instance delta (gamma x).
+  Let beta := fun x => subst_logical delta (gamma x).
   Let derived : marked_closure :=
     {| marked_binders := hm_cover_let_binders B;
        marked_body := marked_solution_clause beta
@@ -125,7 +125,7 @@ Section PairedTyping.
           marked_solution_context rho (marked_translate_context hm_context))
         Empty_set (solution_environment rho closed_environment)
         (marked_solution_clause rho (marked_translate_clause d))
-        hm_typeof (instantiate closed_environment
+        hm_typeof (apply_bound_env closed_environment
           (args3 F (hm_names active) typ))).
     { pose proof (hm_lexical_incl_typeof_program_focus h r n l rho []
         (keys ++ key :: names) (prefix ++ law :: actual)
@@ -170,7 +170,7 @@ Section PairedTyping.
         2: {
           intros C e g p head k Less Shape Predicate Head Body.
           destruct Shape as [idx [ns [ty [P [Goal HeadShape]]]]].
-          subst p g head. rewrite instantiate_runtime in Head.
+          subst p g head. rewrite apply_bound_env_runtime in Head.
           destruct (hm_variable_head_decode C e idx ns ty F active typ
             Ground Head) as [index [Index Names']].
           unfold hm_open_variable_body in Body |- *.
@@ -200,10 +200,10 @@ Section PairedTyping.
             + reflexivity.
           - intros branch rank LessBranch Binding.
             assert (ArgEq :
-              instantiate (extend_environment w e)
+              apply_bound_env (extend_environment w e)
                 (Con (BVar None) (BVar (Some ty))) =
-              instantiate closed_environment (Con w (e ty))).
-            { simpl. now rewrite !instantiate_runtime. }
+              apply_bound_env closed_environment (Con w (e ty))).
+            { simpl. now rewrite !apply_bound_env_runtime. }
             assert (Closed : ranked_uniform branch rank n l
               (prefix ++ law :: actual ++
                 marked_solution_context rho (marked_translate_context hm_context))
@@ -251,7 +251,7 @@ Section PairedTyping.
         2: {
           intros C e g p head k Less Shape Predicate Head Body.
           destruct Shape as [body [ns [result [P [Goal HeadShape]]]]].
-          subst p g head. rewrite instantiate_runtime in Head.
+          subst p g head. rewrite apply_bound_env_runtime in Head.
           destruct (hm_lambda_head_decode C e body ns result F active typ
             Ground Head) as [GF Names'].
           unfold hm_open_lambda_body in Body |- *.
@@ -373,7 +373,7 @@ Section PairedTyping.
         2: {
           intros C e g p head k Less Shape Predicate Head Body.
           destruct Shape as [v [body [ns [result [P [Goal HeadShape]]]]]].
-          subst p g head. rewrite instantiate_runtime in Head.
+          subst p g head. rewrite apply_bound_env_runtime in Head.
           destruct (hm_let_head_decode C e v body ns result F active typ
             Ground Head) as [GF [GX Names']].
           unfold hm_open_let_body in Body |- *.

@@ -105,8 +105,8 @@ Proof.
     Empty_set closed_environment
     (MGAtom hm_typeof
       (args3 (encode_expr e) (hm_names keys)
-        (Terms.instance (fun x => LVar x) (encode_type names t))))).
-  { rewrite instance_identity. exact Focused. }
+        (Terms.subst_logical (fun x => LVar x) (encode_type names t))))).
+  { rewrite subst_logical_identity. exact Focused. }
   destruct (hm_decl_ranked_finite_type_certificate
     names g keys local t (fun x => LVar x) height rank bound level
     (fun x => LVar x) keys frames (marked_translate_context local)
@@ -114,14 +114,14 @@ Proof.
     Inject Rep scoped_identity Observed Lexical Linear FramesSorted
     (encode_expr_ground e) TargetBound FrameBound
     ltac:(intros x X; split; [now apply EnvBound|constructor])
-    ltac:(rewrite instance_identity; apply encode_type_sorted)
+    ltac:(rewrite subst_logical_identity; apply encode_type_sorted)
     FocusedIdentity Layout)
     as (pi & extended & output & PiScoped & PiModel & PiSorted & EnvSame &
       Support & TargetSame & ExtInject & ExtRep & TargetCode & OutputCode &
       SlotDecode).
   assert (OutputEqual : output = t).
   { apply (encode_type_injective extended ExtInject).
-    rewrite OutputCode, TargetCode, instance_identity. reflexivity. }
+    rewrite OutputCode, TargetCode, subst_logical_identity. reflexivity. }
   subst output.
   assert (FreeFixed : forall x, In x (env_fv g) ->
     pi (extended x) = LVar (extended x)).
@@ -144,8 +144,8 @@ Proof.
     - destruct Rep as [_ [Length _]]. exact Length.
     - exact FactReady. }
   assert (TargetModel :
-    encode_type extended t = Terms.instance pi (encode_type names t)).
-  { rewrite TargetCode, TargetSame, instance_identity. reflexivity. }
+    encode_type extended t = Terms.subst_logical pi (encode_type names t)).
+  { rewrite TargetCode, TargetSame, subst_logical_identity. reflexivity. }
   destruct Layout as [cost Cost].
    exact (hm_decl_cost_initial_fold frames e t (encode_type extended) pi g
      (encode_type names t) start level out cost

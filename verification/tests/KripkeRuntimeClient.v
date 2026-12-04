@@ -18,7 +18,7 @@ Section RuntimeClient.
   (** Подстановка выражается через изменённую оценку. *)
   Example runtime_instance (sigma : variable -> runtime_term)
       (t : runtime_term) :
-      eval_runtime M rho (instance sigma t) =
+      eval_runtime M rho (subst_logical sigma t) =
       eval_runtime M (substituted_valuation M rho sigma) t.
   Proof. apply eval_runtime_instance. Qed.
 
@@ -26,7 +26,7 @@ Section RuntimeClient.
       обращения к синтаксису и семантике формул. *)
   Example runtime_instantiation (env : environment B) (t : term B) :
       environment_agrees M rho env ->
-      eval M rho t = eval_runtime M rho (instantiate env t).
+      eval M rho t = eval_runtime M rho (apply_bound_env env t).
   Proof. apply instantiate_semantics. Qed.
 
   (** Добавление терма и его значения сохраняет согласованность окружения. *)

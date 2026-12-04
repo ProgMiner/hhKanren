@@ -53,7 +53,7 @@ Proof.
     simpl in View. destruct View as (k & w & _ & _ & Fact).
     pose proof (hm_induction_back_atom_view_valid _ _ _ _ _ _ _ _ _ _ Fact)
       as [_ Head].
-    simpl in Head. rewrite instantiate_runtime in Head.
+    simpl in Head. rewrite apply_bound_env_runtime in Head.
     inversion Head; subst. apply hm_ws_int.
   - (* Булева константа. *)
     cbn [type_bool marked_translate_clause marked_solution_clause] in Back.
@@ -62,7 +62,7 @@ Proof.
     simpl in View. destruct View as (k & w & _ & _ & Fact).
     pose proof (hm_induction_back_atom_view_valid _ _ _ _ _ _ _ _ _ _ Fact)
       as [_ Head].
-    simpl in Head. rewrite instantiate_runtime in Head.
+    simpl in Head. rewrite apply_bound_env_runtime in Head.
     inversion Head; subst. apply hm_ws_bool.
   - eapply hm_observed_type_var_focused_wellscoped;
       [exact Stack|exact Lexical|exact Linear|exact Ground| |exact Back].
@@ -79,14 +79,14 @@ Proof.
         (marked_translate_context hm_context))
       Empty_set (solution_environment source closed_environment)
       (marked_solution_clause source (marked_translate_clause type_app))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 e (hm_names names) actual)) Back
       (fun B env g p head => hm_application_rule_shape g p head)
       (hm_type_app_guarded_spine source
         (solution_environment source closed_environment)))
       as (k & B & env & g & head & Less & Shape & Head & Body).
     destruct Shape as (fn & arg & ns & result & Predicate & Goal & HeadShape).
-    subst g head. rewrite instantiate_runtime in Head.
+    subst g head. rewrite apply_bound_env_runtime in Head.
     destruct (hm_application_head_decode B env fn arg ns result e names
       actual Ground Head) as (GF & GX & Names).
     assert (Value : e = happ (env fn) (env arg)).
@@ -102,14 +102,14 @@ Proof.
         (marked_translate_context hm_context))
       Empty_set (solution_environment source closed_environment)
       (marked_solution_clause source (marked_translate_clause type_pair))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 e (hm_names names) actual)) Back
       (fun B env g p head => hm_pair_rule_shape g p head)
       (hm_type_pair_guarded_spine source
         (solution_environment source closed_environment)))
       as (k & B & env & g & head & Less & Shape & Head & Body).
     destruct Shape as (left & right & ns & result & Predicate & Goal & HeadShape).
-    subst g head. rewrite instantiate_runtime in Head.
+    subst g head. rewrite apply_bound_env_runtime in Head.
     destruct (hm_pair_head_decode B env left right ns result e names
       actual Ground Head) as (GF & GX & Names).
     assert (Value : e = hpair (env left) (env right)).

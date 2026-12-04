@@ -26,7 +26,7 @@ Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
 (** Код типа допустим в мире в точности тогда, когда допустимы образы
     всех его свободных переменных. *)
 Lemma hm_decl_type_proof_term : forall names rho t bound level,
-  proof_term bound level (Terms.instance rho (encode_type names t)) <->
+  proof_term bound level (Terms.subst_logical rho (encode_type names t)) <->
   (forall x, In x (type_fv t) ->
     proof_term bound level (rho (names x))).
 Proof.
@@ -230,11 +230,11 @@ Lemma hm_decl_mono_binding_back : forall names key typ rho h bound level ctx,
         (RuleFormulas.closure_clause
           (hm_decl_scheme_frame names key (mono typ)))))
     hm_binding
-    (Con (Terms.EVar key) (Terms.instance rho (encode_type names typ))).
+    (Con (Terms.EVar key) (Terms.subst_logical rho (encode_type names typ))).
 Proof.
   intros. cbn [hm_decl_scheme_frame mono RulePreparationDerive.close_many
     binding_fact marked_translate_clause marked_solution_clause].
-  apply RUB_fact. rewrite instantiate_runtime.
+  apply RUB_fact. rewrite apply_bound_env_runtime.
   cbn [instantiate solution_term].
   now rewrite solution_term_lift_runtime, lift_runtime_runtime.
 Qed.
@@ -263,7 +263,7 @@ Lemma hm_decl_uniform_from_semantic :
       Empty_set closed_environment
       (MGAtom hm_typeof
         (args3 (encode_expr e) (hm_names keys)
-          (Terms.instance rho (encode_type names t)))).
+          (Terms.subst_logical rho (encode_type names t)))).
 Proof.
   intros g e t names keys local rho bound level Typ Inject Rep WF Names TypeWF.
   set (rho' := hm_decl_bounded_solution bound level rho).
@@ -289,7 +289,7 @@ Proof.
   assert (Valid : forall x, proof_term bound level (nu x)).
   { intros x. unfold nu, rho'. apply hm_decl_bounded_solution_wf. }
   assert (ResultEqual : hm_sem_type nu t =
-    Terms.instance rho (encode_type names t)).
+    Terms.subst_logical rho (encode_type names t)).
   { rewrite (hm_sem_type_encode t names nu rho').
     - apply hm_decl_encode_type_instance_ext. intros x X.
       unfold rho'. apply hm_decl_bounded_solution_fixed. now apply TypeWF.

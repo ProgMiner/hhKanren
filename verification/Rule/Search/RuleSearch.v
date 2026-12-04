@@ -117,11 +117,11 @@ Inductive step : search_tree -> label -> configuration -> Prop :=
 | Step_false : forall B ctx (env : environment B) level s,
     step (RLeaf ctx env level RF.GFalse s) RDeadEnd RStop
 | Step_eq_success : forall B ctx (env : environment B) level a b a' b' s s',
-    instantiate env a = a' -> instantiate env b = b' ->
+    apply_bound_env env a = a' -> apply_bound_env env b = b' ->
     unify [(a', b')] s (Some s') ->
     step (RLeaf ctx env level (RF.GEq a b) s) (RAnswer s') RStop
 | Step_eq_failure : forall B ctx (env : environment B) level a b a' b' s,
-    instantiate env a = a' -> instantiate env b = b' ->
+    apply_bound_env env a = a' -> apply_bound_env env b = b' ->
     unify [(a', b')] s None ->
     step (RLeaf ctx env level (RF.GEq a b) s) RDeadEnd RStop
 | Step_or : forall B ctx (env : environment B) level a b s,
@@ -148,7 +148,7 @@ Inductive step : search_tree -> label -> configuration -> Prop :=
         ({| RF.closure_binders := B; RF.closure_clause := d;
             RF.closure_env := env |} :: ctx) env level g s))
 | Step_atom : forall B ctx (env : environment B) level p t t' s,
-    instantiate env t = t' ->
+    apply_bound_env env t = t' ->
     step (RLeaf ctx env level (RF.GAtom p t) s) RTick
       (RRunning (RSelect ctx ctx level p t' s))
 | Step_rule_enter : forall B ctx (env : environment B) level q n a d k s,
@@ -191,12 +191,12 @@ Inductive step : search_tree -> label -> configuration -> Prop :=
     step (RBackchain ctx env level (RF.DAtom q head) p t s) RDeadEnd RStop
 | Step_back_atom_success : forall B ctx (env : environment B) level p head
     h t s s',
-    instantiate env head = h -> unify [(h, t)] s (Some s') ->
+    apply_bound_env env head = h -> unify [(h, t)] s (Some s') ->
     step (RBackchain ctx env level (RF.DAtom p head) p t s)
       (RAnswer s') RStop
 | Step_back_atom_failure : forall B ctx (env : environment B) level p head
     h t s,
-    instantiate env head = h -> unify [(h, t)] s None ->
+    apply_bound_env env head = h -> unify [(h, t)] s None ->
     step (RBackchain ctx env level (RF.DAtom p head) p t s) RDeadEnd RStop
 | Step_back_implies_other : forall B ctx (env : environment B) level body q
     head p t s,
@@ -205,12 +205,12 @@ Inductive step : search_tree -> label -> configuration -> Prop :=
       RDeadEnd RStop
 | Step_back_implies_success : forall B ctx (env : environment B) level body
     p head h t s s',
-    instantiate env head = h -> unify [(h, t)] s (Some s') ->
+    apply_bound_env env head = h -> unify [(h, t)] s (Some s') ->
     step (RBackchain ctx env level (RF.DImplies body p head) p t s) RTick
       (RRunning (RLeaf ctx env level body s'))
 | Step_back_implies_failure : forall B ctx (env : environment B) level body
     p head h t s,
-    instantiate env head = h -> unify [(h, t)] s None ->
+    apply_bound_env env head = h -> unify [(h, t)] s None ->
     step (RBackchain ctx env level (RF.DImplies body p head) p t s)
       RDeadEnd RStop
 | Step_sum_stop : forall left right l,
@@ -420,11 +420,11 @@ Definition leaf_progress {B} ctx (env : environment B) level
 Proof.
   destruct W as [[FS [SN SC]] [CW [EW GW]]].
   destruct g; simpl in GW.
-  - exists RTick, (RRunning (RSelect ctx ctx level n (instantiate env t) s)).
+  - exists RTick, (RRunning (RSelect ctx ctx level n (apply_bound_env env t) s)).
     split; [now apply Step_atom|exact I].
   - destruct GW as [Wa Wb].
-    set (a' := instantiate env t).
-    set (b' := instantiate env t0).
+    set (a' := apply_bound_env env t).
+    set (b' := apply_bound_env env t0).
     assert (Bnd : equations_below (next_id s) [(a', b')]).
     { constructor; [simpl; split|constructor].
       - exact (proj1 (instantiate_wf t env (next_id s) level a' Wa EW
@@ -476,7 +476,7 @@ Proof.
   destruct W as [[FS [SN SC]] [CW [EW [DW TW]]]].
   destruct d; simpl in DW.
   - destruct (Nat.eq_dec n p) as [Eq|Ne].
-    + subst n. set (h := instantiate env t).
+    + subst n. set (h := apply_bound_env env t).
       assert (Bnd : equations_below (next_id s) [(h, target)]).
       { constructor; [simpl; split|constructor].
         - exact (proj1 (instantiate_wf t env (next_id s) level h DW EW
@@ -496,7 +496,7 @@ Proof.
       * exact I.
   - destruct DW as [BodyW HeadW].
     destruct (Nat.eq_dec n p) as [Eq|Ne].
-    + subst n. set (h := instantiate env t).
+    + subst n. set (h := apply_bound_env env t).
       assert (Bnd : equations_below (next_id s) [(h, target)]).
       { constructor; [simpl; split|constructor].
         - exact (proj1 (instantiate_wf t env (next_id s) level h HeadW EW
@@ -684,11 +684,6 @@ Proof.
     + eapply Executes_step; [exact S|apply CIH].
     + eapply Executes_step; [exact S|apply CIH].
 Qed.
-
-(** Поток конечных ответов извлекается как конечное вхождение метки
-    [RAnswer]; завершение всего потока не требуется. *)
-Definition answer_stream (tr : @stream label) (s : state) : Prop :=
-  in_stream (RAnswer s) tr.
 
 (** Семантическое наблюдение ответа на исходной границе сравнивает множества
     допустимых моделей только по старым переменным. Счётчики и конкретные имена

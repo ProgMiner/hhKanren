@@ -45,7 +45,7 @@ Theorem hm_decl_world_replacement_mutual :
     base <= n -> level0 <= level ->
     ranked_uniform_back h r n level source
       (marked_binders law) (marked_env law) (marked_body law)
-      p (Terms.instantiate env arg) ->
+      p (Terms.apply_bound_env env arg) ->
     ranked_uniform (S h) r n level target B env (MGAtom p arg)) ->
   (forall h r n level source B (env : environment B) g,
     ranked_uniform h r n level source B env g ->
@@ -89,7 +89,7 @@ Lemma hm_decl_atomic_back_observe :
   ranked_uniform_back h r n level ctx B env c p t ->
   (match c in marked_clause X return environment X -> Prop with
    | MDAtom q head => fun e =>
-       r = 0 /\ p = q /\ Terms.instantiate e head = t
+       r = 0 /\ p = q /\ Terms.apply_bound_env e head = t
    | _ => fun _ => True
    end) env.
 Proof. intros h r n level ctx B env c p t Back; induction Back; simpl; auto. Qed.
@@ -101,11 +101,11 @@ Lemma hm_decl_atomic_focus_replace :
   forall B C (old_env : environment B) (new_env : environment C)
     p (old_head : term B) (new_head : term C) source target h r n level
     D (env : environment D) q arg,
-  Terms.instantiate old_env old_head = Terms.instantiate new_env new_head ->
+  Terms.apply_bound_env old_env old_head = Terms.apply_bound_env new_env new_head ->
   In {| marked_binders := C; marked_body := MDAtom p new_head;
         marked_env := new_env |} target ->
   ranked_uniform_back h r n level source B old_env (MDAtom p old_head)
-    q (Terms.instantiate env arg) ->
+    q (Terms.apply_bound_env env arg) ->
   ranked_uniform (S h) r n level target D env (MGAtom q arg).
 Proof.
   intros B C old_env new_env p old_head new_head source target h r n level
@@ -130,7 +130,7 @@ Theorem hm_decl_world_policy_mutual :
     base <= n -> level0 <= level ->
     ranked_uniform_back h r n level source
       (marked_binders law) (marked_env law) (marked_body law)
-      p (Terms.instantiate env arg) ->
+      p (Terms.apply_bound_env env arg) ->
     ranked_uniform (S h) r n level target B env (MGAtom p arg)) ->
   (forall h r n level source B (env : environment B) g,
     ranked_uniform h r n level source B env g ->
@@ -172,7 +172,7 @@ Theorem hm_decl_atomic_frame_replace :
   forall B C (old_env : environment B) (new_env : environment C)
     p (old_head : term B) (new_head : term C) base level0
     h r n level ctx D (env : environment D) goal,
-  Terms.instantiate old_env old_head = Terms.instantiate new_env new_head ->
+  Terms.apply_bound_env old_env old_head = Terms.apply_bound_env new_env new_head ->
   closure_wf base level0 (erase_closure
     {| marked_binders := C; marked_body := MDAtom p new_head;
        marked_env := new_env |}) ->
@@ -205,7 +205,7 @@ Proof.
     base <= n' -> level0 <= level' ->
     ranked_uniform_back h' r' n' level' source
       (marked_binders old) (marked_env old) (marked_body old)
-      q (Terms.instantiate e arg) ->
+      q (Terms.apply_bound_env e arg) ->
     ranked_uniform (S h') r' n' level' target E e (MGAtom q arg)).
   { intros source target [_ InNew] h' r' n' level' E e q arg _ _ Back.
     unfold old in Back. unfold new in InNew.
@@ -263,7 +263,7 @@ Lemma hm_decl_mono_solved_pointwise : forall names key typ rho,
       (marked_translate_closure (hm_decl_scheme_frame names key (mono typ))))
     {| marked_binders := Empty_set;
        marked_body := MDAtom hm_binding
-         (Con (Terms.EVar key) (Terms.instance rho (encode_type names typ)));
+         (Con (Terms.EVar key) (Terms.subst_logical rho (encode_type names typ)));
        marked_env := closed_environment |}.
 Proof.
   intros names key typ rho.
@@ -275,7 +275,7 @@ Proof.
        marked_env := solution_environment rho closed_environment |}
     {| marked_binders := Empty_set;
        marked_body := MDAtom hm_binding
-         (Con (Terms.EVar key) (Terms.instance rho (encode_type names typ)));
+         (Con (Terms.EVar key) (Terms.subst_logical rho (encode_type names typ)));
        marked_env := closed_environment |}).
   rewrite solution_term_lift_runtime, lift_runtime_runtime.
   constructor. intros [].
@@ -298,7 +298,7 @@ Proof.
       marked_solution_closure marked_translate_clause marked_solution_clause].
     eapply RUB_forall with (witness := hm_names keys).
     + exact Names.
-    + apply RUB_fact. rewrite instantiate_runtime.
+    + apply RUB_fact. rewrite apply_bound_env_runtime.
       cbn [instantiate extend_environment args3 v0 hint tint]. reflexivity.
 Qed.
 
@@ -318,7 +318,7 @@ Proof.
       marked_solution_closure marked_translate_clause marked_solution_clause].
     eapply RUB_forall with (witness := hm_names keys).
     + exact Names.
-    + apply RUB_fact. rewrite instantiate_runtime.
+    + apply RUB_fact. rewrite apply_bound_env_runtime.
       cbn [instantiate extend_environment args3 v0 hbool tbool]. reflexivity.
 Qed.
 
@@ -331,7 +331,7 @@ Lemma hm_decl_uniform_variable : forall g x s t names keys local rho bound level
   (forall x y, names x = names y -> x = y) ->
   hm_decl_context_representation names g keys local ->
   proof_term bound level (hm_names keys) ->
-  proof_term bound level (Terms.instance rho (encode_type names t)) ->
+  proof_term bound level (Terms.subst_logical rho (encode_type names t)) ->
   exists height,
     ranked_uniform height 0 bound level
       (marked_solution_context rho
@@ -339,7 +339,7 @@ Lemma hm_decl_uniform_variable : forall g x s t names keys local rho bound level
       Empty_set closed_environment
       (MGAtom hm_typeof
         (args3 (hvar (hm_index x)) (hm_names keys)
-          (Terms.instance rho (encode_type names t)))).
+          (Terms.subst_logical rho (encode_type names t)))).
 Proof.
   intros g x s t names keys local rho bound level Lookup Inst Inject Rep
     Names TypeValid.
@@ -353,18 +353,18 @@ Proof.
   assert (Binding : ranked_uniform (S (length ws)) 0 bound level ctx
     Empty_set closed_environment
     (MGAtom hm_binding
-      (Con (Terms.EVar key) (Terms.instance rho (encode_type names t))))).
+      (Con (Terms.EVar key) (Terms.subst_logical rho (encode_type names t))))).
   { eapply RU_atom with (c := marked_solution_closure rho
       (marked_translate_closure (hm_decl_scheme_frame names key s))).
     - unfold ctx, front, marked_solution_context, marked_translate_context.
       apply in_or_app. left. apply in_map. now apply in_map.
     - cbn [marked_solution_closure marked_translate_closure
-        hm_decl_scheme_frame]. rewrite instantiate_runtime.
+        hm_decl_scheme_frame]. rewrite apply_bound_env_runtime.
       eapply (proj2 ranked_uniform_pointwise_mutual); [exact Back| |].
       + apply marked_context_pointwise_refl.
       + intros []. }
   destruct (hm_synth_variable_from_binding rho keys front x key
-    (Terms.instance rho (encode_type names t)) bound level
+    (Terms.subst_logical rho (encode_type names t)) bound level
     (S (length ws)) 0 Names TypeValid KeyAt Binding) as [height Result].
   exists height. unfold ctx, front in Result.
   unfold marked_solution_context, marked_translate_context in *.
@@ -399,14 +399,14 @@ Theorem hm_declarative_uniform_sound :
       Empty_set closed_environment
       (MGAtom hm_typeof
         (args3 (encode_expr e) (hm_names keys)
-          (Terms.instance rho (encode_type names t)))).
+          (Terms.subst_logical rho (encode_type names t)))).
 Proof.
   intros g e t names keys local rho bound level Typ.
   revert names keys local rho bound level.
   induction Typ; intros names keys local rho bound level Inject Rep Scoped WF
     Names TypeWF; simpl in *.
   - assert (TypeValid : proof_term bound level
-        (Terms.instance rho (encode_type names t))).
+        (Terms.subst_logical rho (encode_type names t))).
     { apply hm_decl_type_proof_term. exact TypeWF. }
     destruct (hm_decl_uniform_variable g x s t names keys local rho bound level
       H H0 Inject Rep Names TypeValid) as [height Result].
@@ -420,11 +420,11 @@ Proof.
     rewrite !map_app.
     apply hm_decl_uniform_bool. exact Names.
   - assert (A : proof_term bound level
-        (Terms.instance rho (encode_type names a))).
+        (Terms.subst_logical rho (encode_type names a))).
     { apply hm_decl_type_proof_term. intros x X. apply TypeWF.
       apply in_or_app. now left. }
     assert (B : proof_term bound level
-        (Terms.instance rho (encode_type names b))).
+        (Terms.subst_logical rho (encode_type names b))).
     { apply hm_decl_type_proof_term. intros x X. apply TypeWF.
       apply in_or_app. now right. }
     set (key := (bound, S level)).
@@ -441,11 +441,11 @@ Proof.
     { cbn [hm_names hcons]. repeat apply hm_synth_con_witness; auto.
       unfold proof_term, ids_below. simpl. firstorder. }
     assert (ALift : proof_term (S bound) (S level)
-      (Terms.instance rho (encode_type names a))).
+      (Terms.subst_logical rho (encode_type names a))).
     { eapply (runtime_wf_mono _ bound (S bound) level (S level));
         [lia|lia|exact A]. }
     assert (BLift : proof_term (S bound) (S level)
-      (Terms.instance rho (encode_type names b))).
+      (Terms.subst_logical rho (encode_type names b))).
     { eapply (runtime_wf_mono _ bound (S bound) level (S level));
         [lia|lia|exact B]. }
     assert (NextRep : hm_decl_context_representation names (mono a :: g)
@@ -489,8 +489,8 @@ Proof.
       apply TypeWF. apply in_or_app. now right. }
     set (tail := marked_solution_context rho
       (marked_translate_context (local ++ hm_context))).
-    set (aval := Terms.instance rho (encode_type names a)).
-    set (bval := Terms.instance rho (encode_type names b)).
+    set (aval := Terms.subst_logical rho (encode_type names a)).
+    set (bval := Terms.subst_logical rho (encode_type names b)).
     set (canonical := {| marked_binders := Empty_set;
       marked_body := MDAtom hm_binding (Con (Terms.EVar key) aval);
       marked_env := closed_environment |}).
@@ -543,7 +543,7 @@ Proof.
     { unfold canonical, dynamic in *.
       eapply hm_decl_atomic_frame_replace with
         (base := S bound) (level0 := S level).
-      - rewrite instantiate_runtime. unfold e6, e5, e4.
+      - rewrite apply_bound_env_runtime. unfold e6, e5, e4.
         cbn [instantiate extend_environment]. reflexivity.
       - exact DynamicWF.
       - lia.
@@ -560,7 +560,7 @@ Proof.
       eapply RUB_forall with (witness := hm_names keys); [exact Names|].
       eapply RUB_forall with (witness := tarrow aval bval); [exact ArrowWF|].
       eapply RUB_rule.
-      * rewrite instantiate_runtime.
+      * rewrite apply_bound_env_runtime.
         cbn [instantiate extend_environment args3 hlam tarrow v0 v1 v2].
         reflexivity.
       * eapply RU_exists with (t := aval); [exact A|].
@@ -579,7 +579,7 @@ Proof.
                 v0 v1 v2 v3 v4 v5 solution_term]. tauto.
            ++ apply RU_implies.
               eapply hm_ranked_atom_instantiate_transport; [|exact BodyDynamic].
-              rewrite instantiate_runtime.
+              rewrite apply_bound_env_runtime.
               cbn [instantiate extend_environment args3 hcons v0 v1 v2 v3
                 v4 v5 e6 e5 e4 e3 e2 e1 e0 key].
               reflexivity.
@@ -602,13 +602,13 @@ Proof.
     assert (All : forall x, proof_term bound level (rho' (names x))).
     { intros x. unfold rho'. apply hm_decl_bounded_solution_wf. }
     assert (A : proof_term bound level
-      (Terms.instance rho' (encode_type names a))).
+      (Terms.subst_logical rho' (encode_type names a))).
     { apply hm_decl_type_proof_term. auto. }
     assert (B : proof_term bound level
-      (Terms.instance rho' (encode_type names b))).
+      (Terms.subst_logical rho' (encode_type names b))).
     { apply hm_decl_type_proof_term. auto. }
-    assert (EqualB : Terms.instance rho' (encode_type names b) =
-      Terms.instance rho (encode_type names b)).
+    assert (EqualB : Terms.subst_logical rho' (encode_type names b) =
+      Terms.subst_logical rho (encode_type names b)).
     { apply hm_decl_encode_type_instance_ext. intros x X.
       unfold rho'. apply hm_decl_bounded_solution_fixed. now apply TypeWF. }
     destruct (IHTyp1 names keys local rho' bound level Inject Rep Scoped' WF'
@@ -620,8 +620,8 @@ Proof.
     destruct (hm_sem_uniform_app_rule rho'
       (marked_solution_context rho' (marked_translate_context local))
       keys bound level f e
-      (Terms.instance rho' (encode_type names a))
-      (Terms.instance rho' (encode_type names b))
+      (Terms.subst_logical rho' (encode_type names a))
+      (Terms.subst_logical rho' (encode_type names b))
       hf rf he re Names A B Left Right) as [height Result].
     exists height, (Nat.max rf re).
     rewrite <- EqualB.
@@ -630,11 +630,11 @@ Proof.
     unfold marked_solution_context, marked_translate_context in Result |- *.
     now rewrite !map_app.
   - assert (WA : proof_term bound level
-        (Terms.instance rho (encode_type names a))).
+        (Terms.subst_logical rho (encode_type names a))).
     { apply hm_decl_type_proof_term. intros x X. apply TypeWF.
       apply in_or_app. now left. }
     assert (WB : proof_term bound level
-        (Terms.instance rho (encode_type names b))).
+        (Terms.subst_logical rho (encode_type names b))).
     { apply hm_decl_type_proof_term. intros x X. apply TypeWF.
       apply in_or_app. now right. }
     destruct (IHTyp1 names keys local rho bound level Inject Rep Scoped WF
@@ -648,8 +648,8 @@ Proof.
     destruct (hm_sem_uniform_pair_rule rho
       (marked_solution_context rho (marked_translate_context local))
       keys bound level e1 e2
-      (Terms.instance rho (encode_type names a))
-      (Terms.instance rho (encode_type names b))
+      (Terms.subst_logical rho (encode_type names a))
+      (Terms.subst_logical rho (encode_type names b))
       ha ra hb rb Names WA WB PA PB) as [height Result].
     exists height, (Nat.max ra rb).
     unfold marked_solution_context, marked_translate_context in Result |- *.

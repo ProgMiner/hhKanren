@@ -191,7 +191,7 @@ Proof.
     unfold derived, solution_closure in Back. simpl in Back.
     destruct (derive_ctx_back_witness_substitution B mid Smid env q a' d'
       vs sigma ctx nb ll (prefix ++ solution_closure rho law :: base)
-      (solution_environment rho env) rho p (instantiate e0 target) Back)
+      (solution_environment rho env) rho p (apply_bound_env e0 target) Back)
       as [ws [Len [WitnessW [Opened [TauW Pairs]]]]].
     set (captured := RD.list_minus
       (RD.goal_free_norm (store mid) Smid env a' ++
@@ -215,11 +215,11 @@ Proof.
         prepared Prep) as [E _]. exact E. }
     assert (ParallelWitnessW : forall i, i < n ->
       proof_term nb ll
-        (instance
+        (subst_logical
           (fun x => if in_dec variable_eq_dec x quantified
                     then quantified_witness_assignment quantified ws x
                     else rho x)
-          (instance (normal_substitution (store mid) Smid)
+          (subst_logical (normal_substitution (store mid) Smid)
             (match StoreImpl.lookup (nth i vs (0, 0)) sigma with
              | Some u => u | None => LVar (nth i vs (0, 0)) end)))).
     { intros i I. unfold rho.
@@ -243,10 +243,10 @@ Proof.
       vs a' d' sigma prepared u mid next Smid parallel Prep (proj1 SW)
       Reach Step) as MatchMid.
     change (solution_goal
-      (fun x => instance parallel (normal_substitution (store mid) Smid x))
+      (fun x => subst_logical parallel (normal_substitution (store mid) Smid x))
       (solution_goal (Matching.Matching.match_image vs sigma) GaMid) =
       solution_goal
-      (fun x => instance parallel (normal_substitution (store mid) Smid x))
+      (fun x => subst_logical parallel (normal_substitution (store mid) Smid x))
       GqMid) in MatchMid.
     destruct (prepare_opened_telescope_exact B level s Sin env q n a d
       vs a' d' sigma prepared Prep) as [OpenedPremise OpenedConclusion].
@@ -284,18 +284,18 @@ Proof.
     assert (ResidualEnv : forall c, In c ctx ->
       forall b, In b (clause_binder_support
         (RT.translate_clause (RF.closure_clause c))) ->
-      instance parallel
-        (instance (normal_substitution (store mid) Smid)
+      subst_logical parallel
+        (subst_logical (normal_substitution (store mid) Smid)
           (RF.closure_env c b)) =
-      instance rho (RF.closure_env c b)).
+      subst_logical rho (RF.closure_env c b)).
     { intros c Ic b Bc.
-      transitivity (instance rho
-        (instance (normal_substitution (store mid) Smid) (RF.closure_env c b))).
+      transitivity (subst_logical rho
+        (subst_logical (normal_substitution (store mid) Smid) (RF.closure_env c b))).
       - apply instance_logical_support_agree. intros x X.
         unfold parallel. destruct (in_dec variable_eq_dec x quantified) as [Q|Q];
           [|reflexivity].
         exfalso. exact (proj2 (MidFresh c Ic x Q) b Bc X).
-      - rewrite instance_compose.
+      - rewrite subst_logical_compose.
         apply instance_logical_support_agree. intros x _.
         symmetry. unfold rho.
         exact (normal_instance (store mid) (LVar x)
@@ -394,8 +394,8 @@ Proof.
       intros b Ib.
       rewrite (proj2 solution_formulas_binder_support) in Ib.
       unfold solution_environment.
-      transitivity (instance parallel
-        (instance (normal_substitution (store mid) Smid) (ec b))).
+      transitivity (subst_logical parallel
+        (subst_logical (normal_substitution (store mid) Smid) (ec b))).
       - unfold residual, parallel, rho.
         apply bounded_parallel_residual_instance. apply ME.
       - apply EE. exact Ib. }
@@ -501,7 +501,7 @@ Proof.
       solution_goal residual
         (solution_goal (normal_substitution (store mid) Smid) GqMid) =
       solution_goal
-        (fun x => instance parallel (normal_substitution (store mid) Smid x))
+        (fun x => subst_logical parallel (normal_substitution (store mid) Smid x))
         GqMid).
     { transitivity (solution_goal parallel
         (solution_goal (normal_substitution (store mid) Smid) GqMid)).
@@ -526,7 +526,7 @@ Proof.
       rewrite Nat.max_l in E by exact Bo.
       intros b. eapply (runtime_wf_mono _ bound nb level ll); eauto. }
     change (backchain_open_many nb ll
-      (prefix ++ solution_closure rho law :: base) p (instantiate e0 target) ws
+      (prefix ++ solution_closure rho law :: base) p (apply_bound_env e0 target) ws
       (solution_environment rho env)
       (solution_clause rho (RT.translate_clause
         (RD.close_many quantified
@@ -542,20 +542,20 @@ Proof.
           (RD.sigma_subst_clause
             (fun x => match StoreImpl.lookup x sigma with
                       | Some u => u | None => LVar x end) d'))))
-      p (instantiate e0 target)).
+      p (apply_bound_env e0 target)).
     { unfold parallel.
       eapply close_many_back_parallel; eauto.
       unfold quantified. apply NoDup_nodup. }
     set (law_values := fun i =>
-      instance parallel
-        (instance (normal_substitution (store mid) Smid)
+      subst_logical parallel
+        (subst_logical (normal_substitution (store mid) Smid)
           (match StoreImpl.lookup (nth i vs (0, 0)) sigma with
            | Some u => u | None => LVar (nth i vs (0, 0)) end))).
     assert (LawValueEq : forall i, i < n ->
       law_values i =
-      instance parallel
-        (instance (normal_substitution (store mid) Smid)
-          (instance (Matching.Matching.match_image vs sigma)
+      subst_logical parallel
+        (subst_logical (normal_substitution (store mid) Smid)
+          (subst_logical (Matching.Matching.match_image vs sigma)
             (nth i (map (fun v => LVar v) vs) (Cst 0))))).
     { intros i I. unfold law_values.
       assert (N : nth i (map (fun v => @LVar Empty_set v) vs) (Cst 0) =
@@ -580,9 +580,9 @@ Proof.
               (fun i => nth i (map (fun v => LVar v) vs) (Cst 0)) env))) b).
     { intro b.
       transitivity (law_binders_environment n
-        (fun i => instance parallel
-          (instance (normal_substitution (store mid) Smid)
-            (instance (Matching.Matching.match_image vs sigma)
+        (fun i => subst_logical parallel
+          (subst_logical (normal_substitution (store mid) Smid)
+            (subst_logical (Matching.Matching.match_image vs sigma)
               (nth i (map (fun v => LVar v) vs) (Cst 0)))))
         (solution_environment parallel
           (solution_environment (normal_substitution (store mid) Smid)
@@ -623,11 +623,11 @@ Proof.
     assert (OriginalEnvironmentMatch : forall b,
       solution_environment (Matching.Matching.match_image vs sigma) env b = env b).
     { intro b. unfold solution_environment.
-      transitivity (instance (fun x => LVar x) (env b)).
-      - apply instance_same_below with (n := next_id s).
+      transitivity (subst_logical (fun x => LVar x) (env b)).
+      - apply subst_logical_same_below with (n := next_id s).
         + exact (proj1 (EW b)).
         + exact MatchBelow.
-      - apply instance_identity. }
+      - apply subst_logical_identity. }
     assert (MidStoreAbsent : store_absent vs (store mid)).
     { eapply RuleSearchFreshnessConnection.query_answer_store_absent; eauto.
       exact (proj1 SW). }
@@ -635,7 +635,7 @@ Proof.
     { eapply RuleSearchFreshness.prepare_vs_above; eauto. }
     assert (MidEnvVsFresh : forall b x, In x vs ->
       ~ In x (term_logical_support
-        (instance (normal_substitution (store mid) Smid) (env b)))).
+        (subst_logical (normal_substitution (store mid) Smid) (env b)))).
     { intros b x V X.
       assert (EF : RuleSearchFreshness.env_fresh vs env).
       { eapply RuleSearchFreshness.env_fresh_of_wf; eauto. }
@@ -648,12 +648,12 @@ Proof.
     assert (OpenedEnvAgreement : forall b,
       In b (goal_binder_support (RT.translate_goal a')) \/
       In b (clause_binder_support (RT.translate_clause d')) ->
-      instance parallel
-        (instance (normal_substitution (store mid) Smid) (env b)) =
-      instance rho (env b)).
+      subst_logical parallel
+        (subst_logical (normal_substitution (store mid) Smid) (env b)) =
+      subst_logical rho (env b)).
     { intros b Support.
-      transitivity (instance rho
-        (instance (normal_substitution (store mid) Smid) (env b))).
+      transitivity (subst_logical rho
+        (subst_logical (normal_substitution (store mid) Smid) (env b))).
       - apply instance_logical_support_agree. intros x X.
         unfold parallel.
         destruct (in_dec variable_eq_dec x quantified) as [Q|Q];
@@ -679,7 +679,7 @@ Proof.
             apply RD.list_minus_spec. auto.
           * pose proof (proj1 (RD.derive_remain_spec vs sigma x R)) as XV.
             contradiction.
-      - rewrite instance_compose.
+      - rewrite subst_logical_compose.
         apply instance_logical_support_agree. intros x _.
         symmetry. unfold rho.
         exact (normal_instance (store mid) (LVar x)
@@ -862,11 +862,11 @@ Proof.
           pose proof (OriginalEnvironmentMatch b) as E.
           unfold solution_environment in E. rewrite E.
           change (proof_term nb ll
-            (instance parallel
-              (instance (normal_substitution (store mid) Smid) (env b)))).
+            (subst_logical parallel
+              (subst_logical (normal_substitution (store mid) Smid) (env b)))).
           unfold parallel, rho.
           rewrite <- (bounded_parallel_residual_instance out Sout nb ll
-            quantified ws (instance (normal_substitution (store mid) Smid)
+            quantified ws (subst_logical (normal_substitution (store mid) Smid)
               (env b)) (MidEnvRaised b)).
           exact (solution_environment_wf nb ll residual B
             (solution_environment (normal_substitution (store mid) Smid) env)
@@ -970,7 +970,7 @@ Proof.
     { intros b. unfold solution_environment.
       unfold parallel, rho.
       rewrite <- (bounded_parallel_residual_instance out Sout nb ll quantified
-        ws (instance (normal_substitution (store mid) Smid) (env b))).
+        ws (subst_logical (normal_substitution (store mid) Smid) (env b))).
       - assert (E : environment_wf nb ll
           (solution_environment residual
             (solution_environment (normal_substitution (store mid) Smid) env))).
@@ -989,7 +989,7 @@ Proof.
       (solution_environment rho env)
       (pure_telescope_open_clause n law_values
         (solution_clause rho (RT.translate_clause d)))
-      p (instantiate e0 target)).
+      p (apply_bound_env e0 target)).
     { pose proof ParallelBack as PB.
       rewrite RuleReductionSyntacticBridge.bridge_translate_norm_clause in PB.
       rewrite (proj2 RuleReductionSyntacticBridge.bridge_translate_sigma_subst) in PB.
@@ -1011,9 +1011,9 @@ Proof.
         pure_telescope_open_clause n law_values
           (solution_clause rho (RT.translate_clause d)) =
         pure_telescope_open_clause n
-          (fun i => instance parallel
-            (instance (normal_substitution (store mid) Smid)
-              (instance (Matching.Matching.match_image vs sigma)
+          (fun i => subst_logical parallel
+            (subst_logical (normal_substitution (store mid) Smid)
+              (subst_logical (Matching.Matching.match_image vs sigma)
                 (nth i (map (fun v => LVar v) vs) (Cst 0)))))
           (solution_clause rho (RT.translate_clause d))).
       { apply pure_telescope_open_pointwise. exact LawValueEq. }
@@ -1027,7 +1027,7 @@ Proof.
         (RF.binders n B)
         (law_binders_environment n law_values (solution_environment rho env))
         (solution_clause rho (RT.translate_clause d))
-        p (instantiate e0 target)).
+        p (apply_bound_env e0 target)).
     { split.
       - destruct (proj1 uniform_has_bounded_height nb ll _ _ _ _ MidPremise)
           as [h H].
@@ -1044,7 +1044,7 @@ Proof.
       (solution_environment rho env)
       (solution_clause rho
         (RT.law n (RT.translate_goal a) (RT.translate_clause d)))
-      p (instantiate e0 target)).
+      p (apply_bound_env e0 target)).
     rewrite RuleReductionSyntacticBridge.bridge_solution_law.
     eapply uniform_back_law with (f := law_values); eauto.
   - constructor; [|exact BaseW].

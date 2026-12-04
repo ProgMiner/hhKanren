@@ -42,8 +42,8 @@ Qed.
     Составное отображение на листьях не объявляется scoped-подстановкой. *)
 Lemma hm_decl_decode_instance_type : forall names t delta base xs,
   14 < base ->
-  hm_cover_decode base xs (Terms.instance delta (encode_type names t)) =
-    Terms.instance (fun x => hm_cover_decode base xs (delta x))
+  hm_cover_decode base xs (Terms.subst_logical delta (encode_type names t)) =
+    Terms.subst_logical (fun x => hm_cover_decode base xs (delta x))
       (encode_type names t).
 Proof.
   intros names t. induction t; intros delta base xs Fresh; simpl.

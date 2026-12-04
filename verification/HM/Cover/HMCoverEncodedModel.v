@@ -76,11 +76,11 @@ Lemma hm_cover_young_preserves_scoped_instance :
     forall t rho level base values,
     scoped_instance rho -> scoped_term level t ->
     hm_cover_encode base (hm_cover_young_values level values)
-      (instance rho t) = instance rho t.
+      (subst_logical rho t) = subst_logical rho t.
 Proof.
   intros t rho level base values Scoped Term.
   apply hm_cover_encode_scoped_identity with (level := level).
-  - now apply instance_scoped.
+  - now apply subst_logical_scoped.
   - apply hm_cover_young_values_levels.
 Qed.
 
@@ -108,12 +108,12 @@ Qed.
 Lemma hm_cover_wf_instance_leaves :
     forall bound level t rho x,
     proof_term bound level t -> scoped_instance rho ->
-    In x (hm_cover_term_leaves (instance rho t)) ->
+    In x (hm_cover_term_leaves (subst_logical rho t)) ->
     hm_cover_leaf_level x <= level.
 Proof.
   intros bound level t rho x [_ Term] Scoped Used.
   eapply hm_cover_scoped_leaf_level; [|exact Used].
-  now apply instance_scoped.
+  now apply subst_logical_scoped.
 Qed.
 
 (** Корректный сырой терм, прочитанный из контекста или окружения, имеет
@@ -122,7 +122,7 @@ Corollary hm_cover_wf_instance_encoded_identity :
     forall bound level t rho base values,
     proof_term bound level t -> scoped_instance rho ->
     hm_cover_encode base (hm_cover_young_values level values)
-      (instance rho t) = instance rho t.
+      (subst_logical rho t) = subst_logical rho t.
 Proof.
   intros bound level t rho base values [_ Term] Scoped.
   now apply hm_cover_young_preserves_scoped_instance.
@@ -135,14 +135,14 @@ Qed.
 Lemma hm_cover_encoded_lift_eval :
     forall t rename late old base xs,
     (forall x, In x (term_logical_support t) ->
-      old x = hm_cover_encode base xs (instance late (rename x))) ->
+      old x = hm_cover_encode base xs (subst_logical late (rename x))) ->
     (forall x, In (hm_cover_eigen x) (hm_cover_term_leaves t) ->
       ~ In (hm_cover_eigen x) xs) ->
-    instance old t =
-      hm_cover_encode base xs (instance late (instance rename t)).
+    subst_logical old t =
+      hm_cover_encode base xs (subst_logical late (subst_logical rename t)).
 Proof.
   intros t rename late old base xs Agree Eigen.
-  rewrite instance_compose.
+  rewrite subst_logical_compose.
   rewrite hm_cover_encode_instance by exact Eigen.
   apply hm_fact_instance_support. exact Agree.
 Qed.
@@ -156,7 +156,7 @@ Theorem hm_cover_encoded_lift_equations :
     equations_model late (equations_instance rename work) ->
     (forall a b, In (a, b) work ->
       forall x, In x (term_logical_support a ++ term_logical_support b) ->
-        old x = hm_cover_encode base xs (instance late (rename x))) ->
+        old x = hm_cover_encode base xs (subst_logical late (rename x))) ->
     (forall a b, In (a, b) work ->
       forall x, In (hm_cover_eigen x)
         (hm_cover_term_leaves a ++ hm_cover_term_leaves b) ->
@@ -167,19 +167,19 @@ Proof.
   apply equations_model_instance in Model.
   unfold equations_model in *.
   apply Forall_forall. intros [a b] Member.
-  assert (Late : instance late (instance rename a) =
-    instance late (instance rename b)).
+  assert (Late : subst_logical late (subst_logical rename a) =
+    subst_logical late (subst_logical rename b)).
   { apply Forall_forall with (x := (a, b)) in Model; [|exact Member].
-    simpl in Model. now rewrite !instance_compose. }
-  assert (A : instance old a =
-    hm_cover_encode base xs (instance late (instance rename a))).
+    simpl in Model. now rewrite !subst_logical_compose. }
+  assert (A : subst_logical old a =
+    hm_cover_encode base xs (subst_logical late (subst_logical rename a))).
   { apply hm_cover_encoded_lift_eval.
     - intros x Used. apply (Agree a b Member x).
       apply in_or_app. now left.
     - intros x Used. apply (Eigen a b Member x).
       apply in_or_app. now left. }
-  assert (B : instance old b =
-    hm_cover_encode base xs (instance late (instance rename b))).
+  assert (B : subst_logical old b =
+    hm_cover_encode base xs (subst_logical late (subst_logical rename b))).
   { apply hm_cover_encoded_lift_eval.
     - intros x Used. apply (Agree a b Member x).
       apply in_or_app. now right.
@@ -194,7 +194,7 @@ Qed.
 Definition hm_cover_late_value_table
     (keys : list variable) (rename late : variable -> runtime_term)
     : list (variable * runtime_term) :=
-  map (fun x => (x, instance late (rename x))) keys.
+  map (fun x => (x, subst_logical late (rename x))) keys.
 
 (** Таблица не изменяет порядок и не создаёт новых ключей. *)
 Lemma hm_cover_late_value_table_keys :
@@ -221,7 +221,7 @@ Theorem hm_cover_late_values_extension :
     guided_absorbs model alpha /\
     (forall x, ~ In x keys -> model x = rho x) /\
     (forall x, In x keys ->
-      model x = hm_cover_encode base xs (instance late (rename x))).
+      model x = hm_cover_encode base xs (subst_logical late (rename x))).
 Proof.
   intros bound level alpha rho base keys rename late Canon Abs Scoped Unique Range.
   cbn zeta.
@@ -268,7 +268,7 @@ Theorem hm_cover_encoded_model_from_late :
     (forall a b, In (a, b) work ->
       forall x, In x (term_logical_support a ++ term_logical_support b) ->
         In x keys \/
-        rho x = hm_cover_encode base xs (instance late (rename x))) ->
+        rho x = hm_cover_encode base xs (subst_logical late (rename x))) ->
     (forall a b, In (a, b) work ->
       forall x, In (hm_cover_eigen x)
         (hm_cover_term_leaves a ++ hm_cover_term_leaves b) ->
@@ -278,7 +278,7 @@ Theorem hm_cover_encoded_model_from_late :
       guided_absorbs model alpha /\ equations_model model work /\
       (forall x, ~ In x keys -> model x = rho x) /\
       (forall x, In x keys ->
-        model x = hm_cover_encode base xs (instance late (rename x))).
+        model x = hm_cover_encode base xs (subst_logical late (rename x))).
 Proof.
   intros bound level alpha rho base keys rename late work Canon Abs Scoped
     Unique Range LateModel. cbn zeta. intros Ports Eigen.
@@ -292,7 +292,7 @@ Proof.
     guided_absorbs model alpha /\
     (forall x, ~ In x keys -> model x = rho x) /\
     (forall x, In x keys ->
-      model x = hm_cover_encode base xs (instance late (rename x))))
+      model x = hm_cover_encode base xs (subst_logical late (rename x))))
     in Extension.
   destruct Extension as (ModelScoped & Same & ModelAbs & Outside & At).
   assert (Equations : equations_model model work).
@@ -315,10 +315,10 @@ Lemma hm_cover_captured_port_agreement :
     scoped_instance rho -> snd x <= level ->
     rename x = LVar x -> late x = rho x ->
     rho x = hm_cover_encode base (hm_cover_young_values level values)
-      (instance late (rename x)).
+      (subst_logical late (rename x)).
 Proof.
   intros level values base rho late rename x Scoped Level Fixed Same.
-  rewrite Fixed. cbn [instance]. rewrite Same. symmetry.
+  rewrite Fixed. cbn [subst_logical]. rewrite Same. symmetry.
   now apply hm_cover_young_preserves_port.
 Qed.
 
@@ -340,7 +340,7 @@ Qed.
 Lemma hm_cover_raw_eigen_in_instance :
     forall t rho key,
     In (hm_cover_eigen key) (hm_cover_term_leaves t) ->
-    In (hm_cover_eigen key) (hm_cover_term_leaves (instance rho t)).
+    In (hm_cover_eigen key) (hm_cover_term_leaves (subst_logical rho t)).
 Proof.
   induction t as [x|x|x|c|a IHa b IHb]; intros rho key Used; simpl in *.
   - destruct Used as [Equal|[]]. discriminate.
@@ -356,13 +356,13 @@ Qed.
     подстановка может их полностью заменить. *)
 Lemma hm_cover_raw_eigen_scope_from_instance :
     forall t rho level key,
-    scoped_term level (instance rho t) ->
+    scoped_term level (subst_logical rho t) ->
     In (hm_cover_eigen key) (hm_cover_term_leaves t) ->
     snd key <= level.
 Proof.
   intros t rho level key Scoped Used.
   pose proof (hm_cover_raw_eigen_in_instance t rho key Used) as InImage.
-  pose proof (hm_cover_scoped_leaf_level (instance rho t) level
+  pose proof (hm_cover_scoped_leaf_level (subst_logical rho t) level
     (hm_cover_eigen key) Scoped InImage) as Bound.
   exact Bound.
 Qed.
@@ -373,7 +373,7 @@ Qed.
     без предположения о глобальной допустимости подстановки. *)
 Lemma hm_cover_logical_image_runtime_wf :
     forall t theta bound level x,
-    proof_term bound level (instance theta t) ->
+    proof_term bound level (subst_logical theta t) ->
     In x (term_logical_support t) ->
     proof_term bound level (theta x).
 Proof.
@@ -384,7 +384,7 @@ Proof.
   - destruct y.
   - contradiction.
   - apply in_app_or in Used. unfold proof_term in WF.
-    cbn [instance] in WF. destruct WF as [IDs Scope].
+    cbn [subst_logical] in WF. destruct WF as [IDs Scope].
     apply ids_below_pair in IDs. simpl in Scope.
     destruct IDs as [IDsA IDsB]. destruct Scope as [ScopeA ScopeB].
     destruct Used as [Left|Right].
@@ -397,7 +397,7 @@ Qed.
     идентификаторы других образов здесь не ограничиваются. *)
 Corollary hm_cover_read_port_encoded_identity :
     forall t theta bound level x base values,
-    proof_term bound level (instance theta t) ->
+    proof_term bound level (subst_logical theta t) ->
     In x (term_logical_support t) ->
     hm_cover_encode base (hm_cover_young_values level values) (theta x) =
       theta x.

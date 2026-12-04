@@ -25,7 +25,7 @@ Require Import Terms Streams Substitution.Substitution
 
     Тогда существует один чистый ответ [pure_out], покрывающий все
     scoped-модели хранилища [R] на исходной границе [next_id s]: для каждой
-    такой модели [rho] построение [fun x => instance rho (P x)] по
+    такой модели [rho] построение [fun x => subst_logical rho (P x)] по
     существующему остатку [P] канонического решения даёт представление
     [represents_below]. *)
 Theorem open_answer_coverage : forall B d (e : environment B)

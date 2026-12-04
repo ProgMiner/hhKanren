@@ -11,7 +11,7 @@ Require Import Pure.Uniform.PureUniformLemmaReuse.
 Definition clause_realizable_below (c : closure) (d0 : context) : Prop :=
   forall n l (d1 : context) B (e : environment B) p (t : term B),
     uniform_back n l (d1 ++ d0) (closure_binders c) (closure_env c)
-      (closure_clause c) p (instantiate e t) ->
+      (closure_clause c) p (apply_bound_env e t) ->
     uniform n l (d1 ++ d0) B e (GAtom p t).
 
 (** Эквивалентная «покрывающая» форма: тот же backchain-вывод можно
@@ -33,7 +33,7 @@ Lemma realizable_of_covered : forall (c : closure) (d0 : context),
     clause_covered_below c d0 -> clause_realizable_below c d0.
 Proof.
   intros c d0 Cov n l d1 B e p t Bk.
-  destruct (Cov n l d1 p (instantiate e t) Bk) as [c' [I Bk']].
+  destruct (Cov n l d1 p (apply_bound_env e t) Bk) as [c' [I Bk']].
   eapply U_atom with (c := c').
   - exact I.
   - exact Bk'.
@@ -52,11 +52,11 @@ Proof.
                    (GAtom p (@lift_runtime (closure_binders c) u))).
   { apply (Real n l d1 (closure_binders c) (closure_env c) p
              (@lift_runtime (closure_binders c) u)).
-    rewrite instantiate_lift_runtime. exact Bk. }
+    rewrite apply_bound_env_lift_runtime. exact Bk. }
   apply uniform_atom_inv in Atom.
   destruct Atom as [c' [I Bk']].
   exists c'; split; [exact I|].
-  rewrite instantiate_lift_runtime in Bk'. exact Bk'.
+  rewrite apply_bound_env_lift_runtime in Bk'. exact Bk'.
 Qed.
 
 (** Эквивалентность двух форм предпосылки. *)
@@ -263,23 +263,23 @@ Lemma realizable_below_of_fact_subsumption :
     (env : environment C) (env' : environment C') (d0 : context),
     In {| closure_binders := C'; closure_clause := DAtom q h';
          closure_env := env' |} d0 ->
-    instantiate env' h' = instantiate env h ->
+    apply_bound_env env' h' = apply_bound_env env h ->
     clause_realizable_below
       {| closure_binders := C; closure_clause := DAtom q h;
          closure_env := env |} d0.
 Proof.
   intros C C' q h h' env env' d0 InC' HeadEq n l d1 B e p t Bk.
   pose proof (uniform_back_fact_pred n l (d1 ++ d0) C env q h p
-                (instantiate e t) Bk) as Peq.
+                (apply_bound_env e t) Bk) as Peq.
   subst p.
   pose proof (uniform_back_fact_head n l (d1 ++ d0) C env q h q
-                (instantiate e t) Bk) as Eq.
+                (apply_bound_env e t) Bk) as Eq.
   eapply U_atom with
     (c := {| closure_binders := C'; closure_clause := DAtom q h';
              closure_env := env' |}).
   - apply in_or_app; right; exact InC'.
   - apply UB_fact.
-    change (instantiate env' h' = instantiate e t).
+    change (apply_bound_env env' h' = apply_bound_env e t).
     rewrite HeadEq. exact Eq.
 Qed.
 
@@ -291,7 +291,7 @@ Corollary uniform_context_cut_fact :
     n l (d1 : context) B (e : environment B) g,
     In {| closure_binders := C'; closure_clause := DAtom q h';
          closure_env := env' |} d0 ->
-    instantiate env' h' = instantiate env h ->
+    apply_bound_env env' h' = apply_bound_env env h ->
     uniform n l
       (d1 ++ {| closure_binders := C; closure_clause := DAtom q h;
                closure_env := env |} :: d0) B e g ->

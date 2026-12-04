@@ -38,11 +38,11 @@ Lemma hm_ground_reflection_ranked_lookup_index :
     hm_lookup_context_spec ctx ->
     ranked_uniform h r n l ctx B env
       (MGAtom hm_lookup (args3 i names key)) ->
-    exists j, instantiate env i = hm_index j.
+    exists j, apply_bound_env env i = hm_index j.
 Proof.
   intros h r n l ctx B env i names key Context Derivation.
   apply hm_ground_reflection_lookup_index with
-    (names := instantiate env names) (key := instantiate env key).
+    (names := apply_bound_env env names) (key := apply_bound_env env key).
   eapply hm_ranked_lookup_syntax; eauto.
 Qed.
 
@@ -58,7 +58,7 @@ Theorem hm_ranked_typeof_ground_reflection :
     ranked_uniform h r n l
       (local ++ marked_solution_context rho (marked_translate_context hm_context))
       B env (MGAtom hm_typeof (args3 expr names ty)) ->
-    hm_ground_expression (instantiate env expr).
+    hm_ground_expression (apply_bound_env env expr).
 Proof.
   intro h. induction h using lt_wf_ind.
   intros r n l rho local B env expr names ty Local Derivation.
@@ -68,7 +68,7 @@ Proof.
           (marked_translate_context hm_context))
         Empty_set (solution_environment rho closed_environment)
         (marked_solution_clause rho (marked_translate_clause d))
-        hm_typeof (instantiate env (args3 expr names ty))).
+        hm_typeof (apply_bound_env env (args3 expr names ty))).
   { pose proof (hm_lexical_typeof_program_focus h r n l rho local [] []
       B env (args3 expr names ty) hm_lexical_empty Local) as F.
     simpl in F. now apply F. }
@@ -94,7 +94,7 @@ Proof.
       (local ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_var))
-      hm_typeof (instantiate env (args3 expr names ty)) Back
+      hm_typeof (apply_bound_env env (args3 expr names ty)) Back
       (fun B e g p head => hm_variable_rule_shape g p head)
       (hm_type_var_guarded_spine rho
         (solution_environment rho closed_environment)))
@@ -164,7 +164,7 @@ Proof.
       fn ns (tarrow w result) Local Fn) as GFn.
     pose proof (H ha ltac:(lia) rb n l rho local Empty_set closed_environment
       arg ns w Local Arg) as GArg.
-    rewrite !Terms.instantiate_runtime in GFn, GArg.
+    rewrite !Terms.apply_bound_env_runtime in GFn, GArg.
     unfold args3 in Head. simpl in Head.
     injection Head as ExprEq NamesEq TypeEq.
     rewrite ExprEq. now apply hm_ground_app.
@@ -178,7 +178,7 @@ Proof.
       left ns w1 Local Left) as GLeft.
     pose proof (H h4 ltac:(lia) rb n l rho local Empty_set closed_environment
       right ns w2 Local Right) as GRight.
-    rewrite !Terms.instantiate_runtime in GLeft, GRight.
+    rewrite !Terms.apply_bound_env_runtime in GLeft, GRight.
     unfold args3 in Head. simpl in Head.
     injection Head as ExprEq NamesEq TypeEq.
     rewrite ExprEq. now apply hm_ground_pair.
@@ -239,14 +239,14 @@ Lemma hm_ground_reflection_guided_factor :
     forall p pi mu gamma expr F,
     RulePreparationSymbolicInterface.symbolic_factor p pi mu gamma ->
     ids_below p expr ->
-    hm_ground_expression (instance mu expr) ->
-    instance pi expr = F ->
-    instance mu expr = F.
+    hm_ground_expression (subst_logical mu expr) ->
+    subst_logical pi expr = F ->
+    subst_logical mu expr = F.
 Proof.
   intros p pi mu gamma expr F Factor Below Ground Image.
-  assert (Same : instance gamma (instance mu expr) = instance pi expr).
-  { rewrite instance_compose.
-    apply instance_same_below with (n := p); [exact Below|exact Factor]. }
+  assert (Same : subst_logical gamma (subst_logical mu expr) = subst_logical pi expr).
+  { rewrite subst_logical_compose.
+    apply subst_logical_same_below with (n := p); [exact Below|exact Factor]. }
   rewrite (hm_ground_expression_instance _ Ground gamma) in Same.
   congruence.
 Qed.

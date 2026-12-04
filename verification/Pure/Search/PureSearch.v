@@ -84,11 +84,11 @@ Inductive step : search_tree -> label -> configuration -> Prop :=
 | Step_false : forall B d (env : environment B) level s,
     step (Leaf d env level GFalse s) Tick Stop
 | Step_eq_success : forall B d (env : environment B) level a b a' b' s s',
-    instantiate env a = a' -> instantiate env b = b' ->
+    apply_bound_env env a = a' -> apply_bound_env env b = b' ->
     unify [(a', b')] s (Some s') ->
     step (Leaf d env level (GEq a b) s) (Answer s') Stop
 | Step_eq_failure : forall B d (env : environment B) level a b a' b' s,
-    instantiate env a = a' -> instantiate env b = b' ->
+    apply_bound_env env a = a' -> apply_bound_env env b = b' ->
     unify [(a', b')] s None ->
     step (Leaf d env level (GEq a b) s) Tick Stop
 | Step_or : forall B d (env : environment B) level a b s,
@@ -112,7 +112,7 @@ Inductive step : search_tree -> label -> configuration -> Prop :=
       (Running (Leaf ({| closure_binders := _; closure_clause := clause;
                         closure_env := env |} :: d) env level g s))
 | Step_atom : forall B d (env : environment B) level p t t' s,
-    instantiate env t = t' ->
+    apply_bound_env env t = t' ->
     step (Leaf d env level (GAtom p t) s) Tick
       (Running (Select d d level p t' s))
 (** Выбор перебирает список; обратный вывод раскрывает конъюнкцию или
@@ -137,20 +137,20 @@ Inductive step : search_tree -> label -> configuration -> Prop :=
 | Step_back_atom_other : forall B d (env : environment B) level q head p t s,
     q <> p -> step (Backchain d env level (DAtom q head) p t s) Tick Stop
 | Step_back_atom_success : forall B d (env : environment B) level p head h t s s',
-    instantiate env head = h -> unify [(h, t)] s (Some s') ->
+    apply_bound_env env head = h -> unify [(h, t)] s (Some s') ->
     step (Backchain d env level (DAtom p head) p t s) (Answer s') Stop
 | Step_back_atom_failure : forall B d (env : environment B) level p head h t s,
-    instantiate env head = h -> unify [(h, t)] s None ->
+    apply_bound_env env head = h -> unify [(h, t)] s None ->
     step (Backchain d env level (DAtom p head) p t s) Tick Stop
 | Step_back_implies_other : forall B d (env : environment B) level body q head p t s,
     q <> p ->
     step (Backchain d env level (DImplies body q head) p t s) Tick Stop
 | Step_back_implies_success : forall B d (env : environment B) level body p head h t s s',
-    instantiate env head = h -> unify [(h, t)] s (Some s') ->
+    apply_bound_env env head = h -> unify [(h, t)] s (Some s') ->
     step (Backchain d env level (DImplies body p head) p t s) Tick
       (Running (Leaf d env level body s'))
 | Step_back_implies_failure : forall B d (env : environment B) level body p head h t s,
-    instantiate env head = h -> unify [(h, t)] s None ->
+    apply_bound_env env head = h -> unify [(h, t)] s None ->
     step (Backchain d env level (DImplies body p head) p t s) Tick Stop
 (** Сумма передаёт метку левой ветви и при продолжении меняет порядок ветвей.
     Произведение скрывает её ответы как [Tick], запуская продолжение и,

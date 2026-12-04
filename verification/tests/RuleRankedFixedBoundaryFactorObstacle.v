@@ -53,7 +53,7 @@ Qed.
 (** Если подстановка даёт логическую переменную, исходный runtime-терм
     обязательно сам является логической переменной. *)
 Lemma obstacle_instance_variable : forall t delta x,
-  instance delta t = LVar x -> exists y, t = LVar y.
+  subst_logical delta t = LVar x -> exists y, t = LVar y.
 Proof.
   intros t delta x E. destruct t; simpl in E; try discriminate.
   - eauto.
@@ -74,7 +74,7 @@ Qed.
     одинаковые компоненты. *)
 Lemma obstacle_factor_shape : forall t delta K,
   ids_below 1 t -> scoped_term 0 t ->
-  instance delta t = Con (LVar (K, 0)) (LVar (S K, 0)) ->
+  subst_logical delta t = Con (LVar (K, 0)) (LVar (S K, 0)) ->
   t = LVar (0, 0).
 Proof.
   intros t delta K Id Sc Eq.
@@ -136,7 +136,7 @@ Qed.
 Theorem obstacle_no_small_semantic_factor : forall K base delta,
   goal_wf 1 0 (solution_goal base obstacle_goal) ->
   open_solution_valid [] closed_environment obstacle_goal base ->
-  obstacle_solution K (0, 0) = instance delta (base (0, 0)) ->
+  obstacle_solution K (0, 0) = subst_logical delta (base (0, 0)) ->
   False.
 Proof.
   intros K base delta W Valid Factor.
@@ -190,7 +190,7 @@ Theorem obstacle_refutes_factor_premise : forall K,
     scoped_instance base /\ scoped_instance delta /\
     store_model base (store obstacle_state) /\
     (forall x, fst x < next_id obstacle_state ->
-      obstacle_solution K x = instance delta (base x)) /\
+      obstacle_solution K x = subst_logical delta (base x)) /\
     context_wf (next_id obstacle_state) 0 (solution_context base []) /\
     environment_wf (next_id obstacle_state) 0
       (solution_environment base closed_environment) /\
@@ -223,7 +223,7 @@ Theorem obstacle_refutes_rule_factor_premise : forall K,
     scoped_instance base /\ scoped_instance delta /\
     store_model base (store obstacle_state) /\
     (forall x, fst x < next_id obstacle_state ->
-      obstacle_solution K x = instance delta (base x)) /\
+      obstacle_solution K x = subst_logical delta (base x)) /\
     context_wf (next_id obstacle_state) 0
       (solution_context base (RuleTranslationContext.translate_context [])) /\
     environment_wf (next_id obstacle_state) 0
@@ -268,7 +268,7 @@ Theorem obstacle_rule_semantic_representative_gap : forall K,
     scoped_instance base /\ scoped_instance delta /\
     store_model base (store obstacle_state) /\
     (forall x, fst x < next_id obstacle_state ->
-      obstacle_solution K x = instance delta (base x)) /\
+      obstacle_solution K x = subst_logical delta (base x)) /\
     context_wf (next_id obstacle_state) 0
       (solution_context base (RuleTranslationContext.translate_context [])) /\
     environment_wf (next_id obstacle_state) 0

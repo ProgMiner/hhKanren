@@ -119,22 +119,22 @@ Theorem hm_complete_reachable_principal_bounds :
           (marked_solution_context theta (marked_translate_context locals)) /\
         hm_lexical_stack names
           (marked_solution_context theta (marked_translate_context locals))) /\
-      instance alpha (instantiate env ns) = hm_names names /\
-      hm_ground_expression (instance rho (instantiate env expr)) /\
+      subst_logical alpha (apply_bound_env env ns) = hm_names names /\
+      hm_ground_expression (subst_logical rho (apply_bound_env env expr)) /\
       old + n <= start /\
-      ids_below start (instantiate env expr) /\
-      ids_below start (instantiate env typ) /\
+      ids_below start (apply_bound_env env expr) /\
+      ids_below start (apply_bound_env env typ) /\
       (forall x, In x (hm_observed_frames_support frames) -> fst x < start) /\
       scoped_instance pi /\ scoped_instance delta /\
       guided_absorbs pi alpha /\
       SI.symbolic_factor (old + n) rho pi delta /\
-      hm_layout_expr frames (instance rho (instantiate env expr))
-        (instantiate env typ) start level out /\
-      instance pi (instantiate env expr) = instance rho (instantiate env expr) /\
+      hm_layout_expr frames (subst_logical rho (apply_bound_env env expr))
+        (apply_bound_env env typ) start level out /\
+      subst_logical pi (apply_bound_env env expr) = subst_logical rho (apply_bound_env env expr) /\
       equations_model pi (hm_layout_work out) /\
       (forall model, scoped_instance model -> guided_absorbs model alpha ->
         equations_model model
-          ((instantiate env expr, instance rho (instantiate env expr)) ::
+          ((apply_bound_env env expr, subst_logical rho (apply_bound_env env expr)) ::
             hm_layout_work out) ->
         exists residual, scoped_instance residual /\
           SI.symbolic_factor (old + n) model pi residual) /\
@@ -167,11 +167,11 @@ Proof.
     - apply hm_application_raw_solution_fact_stack with (theta := rho).
       now apply hm_family_origin_is_raw. }
   subst savedNames.
-  assert (Names : instance alpha (instantiate env ns) = hm_names names).
-  { cbn [args3 instantiate instance] in SavedHead. now inversion SavedHead. }
+  assert (Names : subst_logical alpha (apply_bound_env env ns) = hm_names names).
+  { cbn [args3 apply_bound_env subst_logical] in SavedHead. now inversion SavedHead. }
   cbn [hm_raw_position_wf RF.goal_wf] in Raw.
   destruct Raw as (RawContext & RawEnv & RawGoal & _).
-  assert (Ground : hm_ground_expression (instance rho (instantiate env expr))).
+  assert (Ground : hm_ground_expression (subst_logical rho (apply_bound_env env expr))).
   { eapply hm_application_source_expression_ground; eauto.
     exact (proj2 (proj2 (Stacks rho))). }
   destruct (hm_complete_common_stack_principal_bounds B env ctx
@@ -191,7 +191,7 @@ Qed.
 Lemma hm_complete_open_saved_root :
     forall local e ns t keys old level alpha rho,
     hm_supplied_stack keys local ->
-    instance alpha ns = hm_names keys ->
+    subst_logical alpha ns = hm_names keys ->
     hm_saved_origin
       (Guided_indexed_goal Empty_set (local ++ hm_context) closed_environment
         old level alpha rho (typeof e ns t)).
@@ -202,8 +202,8 @@ Proof.
   - apply hm_application_linear_origin_origin.
     now apply hm_application_linear_origin_of_supplied.
   - exists None. simpl. split.
-    + intros _. exists (instance alpha e), (instance alpha t).
-      repeat rewrite instantiate_runtime. cbn [args3 instance].
+    + intros _. exists (subst_logical alpha e), (subst_logical alpha t).
+      repeat rewrite apply_bound_env_runtime. cbn [args3 subst_logical].
       now rewrite Names.
     + intros Eq. discriminate Eq.
 Qed.
@@ -222,8 +222,8 @@ Proof.
     (keys & locals & Context & Origin & pending & Focus).
   cbn [hm_saved_goal hm_saved_target typeof] in Focus.
   destruct (proj1 Focus eq_refl) as (value & result & At).
-  repeat rewrite instantiate_runtime in At.
-  cbn [args3 instance] in At. rewrite X in At.
+  repeat rewrite apply_bound_env_runtime in At.
+  cbn [args3 subst_logical] in At. rewrite X in At.
   destruct keys; discriminate At.
 Qed.
 
@@ -292,21 +292,21 @@ Proof.
     exact (proj1 (proj2 (Stacks (fun x => LVar x)))). }
   destruct (hm_complete_absorbing_principal_composition
     alpha pi delta rho (hm_layout_work layout) (old + 1)
-    (instantiate env v5) (instance rho (instantiate env v5))
+    (apply_bound_env env v5) (subst_logical rho (apply_bound_env env v5))
     PiScoped DeltaScoped PiAbs Factor PiExpr Model Principal)
     as (TauScoped & TauAbs & TauFactor & TauExpr & TauModel & TauPrincipal).
-  set (tau := fun x => instance pi (alpha x)) in *.
+  set (tau := fun x => subst_logical pi (alpha x)) in *.
   assert (TauQuery : ranked_uniform hpi rpi bpi level
     (marked_solution_context tau (marked_translate_context ctx)) _
     (solution_environment tau env)
     (marked_solution_goal tau (marked_translate_goal (@hm_cover_let_query B)))).
   { eapply hm_complete_absorbing_ranked_composition; [exact PiAbs|exact QueryPi]. }
   assert (TauPlus : equations_model tau
-    ((instantiate env v5, instance rho (instantiate env v5)) ::
+    ((apply_bound_env env v5, subst_logical rho (apply_bound_env env v5)) ::
       hm_layout_work layout)).
   { constructor; [|exact TauModel].
-    change (instance tau (instantiate env v5) =
-      instance tau (instance rho (instantiate env v5))).
+    change (subst_logical tau (apply_bound_env env v5) =
+      subst_logical tau (subst_logical rho (apply_bound_env env v5))).
     rewrite TauExpr, (hm_ground_expression_instance _ Ground tau). reflexivity. }
   exists tau, delta, bpi, hpi, rpi.
   split; [exact TauScoped|]. split; [exact DeltaScoped|].
@@ -320,7 +320,7 @@ Proof.
   eapply (hm_cover_let_ranked_continuation_final B env ctx locals
     old level alpha rho pi delta names frames
     (marked_solution_context rho (marked_translate_context locals))
-    (instance rho (instantiate env v5)) slot (LVar slot) start layout
+    (subst_logical rho (apply_bound_env env v5)) slot (LVar slot) start layout
     bound hq hk rq rk vs a' d' matching s)
     with (bpi := bpi) (hpi := hpi) (rpi := rpi) (p := p); eauto.
   - now apply hm_application_linear_origin_origin.
@@ -338,7 +338,7 @@ Qed.
 Theorem hm_complete_minimal_family_guided_indexed_invariant :
     forall local e ns t keys old level alpha rho,
     hm_supplied_stack keys local ->
-    instance alpha ns = hm_names keys ->
+    subst_logical alpha ns = hm_names keys ->
     RF.context_wf old level (local ++ hm_context) ->
     RF.goal_wf old level (typeof e ns t) ->
     symbolic_canonical_shape old alpha ->

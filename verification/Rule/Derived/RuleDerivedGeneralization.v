@@ -139,22 +139,22 @@ Qed.
 
 (** Корректный runtime-терм, список логических имён которого не пересекается
     с выбранным списком, также остаётся неизменным. Утверждение для
-    [instance] получается из соответствующего равенства для [solution_term]. *)
+    [subst_logical] получается из соответствующего равенства для [solution_term]. *)
 Lemma generalization_substitution_runtime_fixed :
   forall n l xs f (t : runtime_term),
     Terms.proof_term n l t ->
     (forall x, In x (term_logical_support t) -> ~ In x xs) ->
-    instance (generalization_substitution n l xs f) t = t.
+    subst_logical (generalization_substitution n l xs f) t = t.
 Proof.
   intros n l xs f t W Free.
   assert (E : solution_term (generalization_substitution n l xs f) t = t).
   { apply generalization_substitution_term_fixed.
     - apply herbrand_runtime_formula_wf. exact W.
     - exact Free. }
-  pose proof (instantiate_solution_term Empty_set closed_environment
+  pose proof (apply_bound_env_solution_term Empty_set closed_environment
     (generalization_substitution n l xs f) t) as A.
-  rewrite instantiate_runtime in A.
-  rewrite E, instantiate_runtime in A. symmetry. exact A.
+  rewrite apply_bound_env_runtime in A.
+  rewrite E, apply_bound_env_runtime in A. symmetry. exact A.
 Qed.
 
 (** Замыкания совпадают по формуле и по значениям только тех связанных
@@ -179,7 +179,7 @@ Definition supported_context_rel (d d' : context) : Prop :=
 Lemma instantiate_binder_support_agree :
   forall B (t : term B) (e e' : environment B),
     (forall b, In b (term_binder_support t) -> e b = e' b) ->
-    instantiate e t = instantiate e' t.
+    apply_bound_env e t = apply_bound_env e' t.
 Proof.
   intros B t; induction t; simpl; intros e e' A; try reflexivity.
   - apply A. left; reflexivity.
@@ -660,7 +660,7 @@ Lemma term_norm_support_bridge :
       (solution_term (normal_substitution s S) t)) \/
     exists b, In b (term_binder_support t) /\
       In x (term_logical_support
-        (instance (normal_substitution s S) (e b))).
+        (subst_logical (normal_substitution s S) (e b))).
 Proof.
   intros s S B e t; induction t as [y|y|b|c|a IHa b IHb]; intros x; simpl.
   - rewrite RuleSearchFreshness.lift_runtime_logical_support.
@@ -801,10 +801,10 @@ Qed.
 Lemma guard_close_binder_support :
   forall n B (c : clause (RF.binders n B)) (e : environment B) s S x,
     (exists b, In b (clause_binder_support (RT.guard_close n c)) /\
-      In x (term_logical_support (instance (normal_substitution s S) (e b)))) <->
+      In x (term_logical_support (subst_logical (normal_substitution s S) (e b)))) <->
     (exists b, In b (clause_binder_support c) /\
       In x (term_logical_support
-        (instance (normal_substitution s S) (RD.env_binders n e b)))).
+        (subst_logical (normal_substitution s S) (RD.env_binders n e b)))).
 Proof.
   induction n as [|n IH]; intros B c e s S x; simpl.
   - tauto.
@@ -848,14 +848,14 @@ Lemma formula_norm_support_bridge :
       (solution_goal (normal_substitution s S) (RT.translate_goal g))) \/
     exists b, In b (goal_binder_support (RT.translate_goal g)) /\
       In x (term_logical_support
-        (instance (normal_substitution s S) (e b)))) /\
+        (subst_logical (normal_substitution s S) (e b)))) /\
   (forall B (c : RF.clause B), forall s S (e : environment B) x,
     In x (RD.clause_free_norm s S e c) <->
     In x (clause_logical_support
       (solution_clause (normal_substitution s S) (RT.translate_clause c))) \/
     exists b, In b (clause_binder_support (RT.translate_clause c)) /\
       In x (term_logical_support
-        (instance (normal_substitution s S) (e b)))).
+        (subst_logical (normal_substitution s S) (e b)))).
 Proof.
   apply RF.formula_mutual_ind; intros; simpl in *.
   - apply term_norm_support_bridge.
@@ -893,14 +893,14 @@ Proof.
     assert (BG :
       (exists b, In b (clause_binder_support
           (RT.law n (RT.translate_goal g) (RT.translate_clause c))) /\
-        In x (term_logical_support (instance (normal_substitution s S) (e b))))
+        In x (term_logical_support (subst_logical (normal_substitution s S) (e b))))
       <->
       (exists b, In b (goal_binder_support (RT.translate_goal g)) /\
         In x (term_logical_support
-          (instance (normal_substitution s S) (RD.env_binders n e b)))) \/
+          (subst_logical (normal_substitution s S) (RD.env_binders n e b)))) \/
       (exists b, In b (clause_binder_support (RT.translate_clause c)) /\
         In x (term_logical_support
-          (instance (normal_substitution s S) (RD.env_binders n e b))))).
+          (subst_logical (normal_substitution s S) (RD.env_binders n e b))))).
     { unfold RT.law. rewrite guard_close_binder_support.
       setoid_rewrite pure_guard_binder_support. firstorder. }
     repeat rewrite in_app_iff.

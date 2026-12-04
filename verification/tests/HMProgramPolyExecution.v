@@ -73,7 +73,7 @@ Definition hm_poly_head_state : state :=
 
 (** Фактическая унификация головы с новым корневым выражением. *)
 Lemma hm_poly_head_unify :
-  unify [(instantiate hm_let_clause_env hm_let_clause_head, hm_poly_target)]
+  unify [(apply_bound_env hm_let_clause_env hm_let_clause_head, hm_poly_target)]
     hm_let_clause_fresh (Some hm_poly_head_state).
 Proof.
   split.
@@ -83,7 +83,7 @@ Proof.
   - unfold hm_let_clause_env, hm_let_clause_head, hm_poly_target,
       hm_poly_expr, hm_poly_body, hm_identity, args3, hlet, hpair, happ,
       hlam, hvar, hzero, hint, hbool, hnil, v0, v1, v2, v3.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk; [constructor|constructor|].
@@ -440,14 +440,14 @@ Ltac hm_poly_lookup :=
 (** Унификация лямбда-головы действительно работает в новом хранилище,
     включая нормализуемость, сохранение тела пары и свежие имена. *)
 Lemma hm_poly_rhs_head_unify :
-  unify [(instantiate hm_let_rhs_lam_env hm_lam_head, hm_let_rhs_target)]
+  unify [(apply_bound_env hm_let_rhs_lam_env hm_lam_head, hm_let_rhs_target)]
     hm_poly_rhs_lam_fresh (Some hm_poly_rhs_head_state).
 Proof.
   split.
   - apply store_normalizes_normal_work. exact hm_poly_rule_normalizes.
   - unfold hm_let_rhs_lam_env, hm_lam_head, hm_let_rhs_target, args3, hlam,
       v0, v1, v2.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -649,7 +649,7 @@ Qed.
 
 (** Голова [type_var] унифицируется в новом непустом хранилище. *)
 Lemma hm_poly_rhs_var_head_unify :
-  unify [(instantiate hm_let_rhs_var_env hm_identity_var_head,
+  unify [(apply_bound_env hm_let_rhs_var_env hm_identity_var_head,
           hm_let_rhs_var_target)]
     hm_poly_rhs_var_fresh (Some hm_poly_rhs_var_head_state).
 Proof.
@@ -657,7 +657,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_poly_rhs_var_fresh_normalizes.
   - unfold hm_let_rhs_var_env, hm_identity_var_head, hm_let_rhs_var_target,
       args3, hvar, v0, v1, v2.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -789,7 +789,7 @@ Ltac hm_poly_rhs_zero_lookup :=
 
 (** Полная унификация головы нулевого поиска в новом фрейме. *)
 Lemma hm_poly_rhs_zero_unify :
-  unify [(instantiate hm_let_rhs_zero_env hm_identity_zero_head,
+  unify [(apply_bound_env hm_let_rhs_zero_env hm_identity_zero_head,
           hm_let_rhs_lookup_target)]
     hm_poly_rhs_zero_fresh (Some hm_poly_rhs_zero_answer).
 Proof.
@@ -797,7 +797,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_poly_rhs_lookup_normalizes.
   - unfold hm_let_rhs_zero_env, hm_identity_zero_head,
       hm_let_rhs_lookup_target, args3, hzero, hcons, v0, v1.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -1261,14 +1261,14 @@ Ltac hm_poly_pair_lookup :=
 
 (** Унификация головы пары учитывает исходное хранилище и оба её компонента. *)
 Lemma hm_poly_pair_head_unify :
-  unify [(instantiate hm_poly_pair_env hm_poly_pair_head, hm_poly_body_target)]
+  unify [(apply_bound_env hm_poly_pair_env hm_poly_pair_head, hm_poly_body_target)]
     hm_poly_pair_fresh (Some hm_poly_pair_head_state).
 Proof.
   split.
   - apply store_normalizes_normal_work. exact hm_poly_rhs_answer_normalizes.
   - unfold hm_poly_pair_env, hm_poly_pair_head, hm_poly_body_target,
       args3, hpair, v0, v1, v2, v3.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -1541,7 +1541,7 @@ Qed.
 
 (** Лексическая инстанциация первой компоненты сохраняет свежий тип пары. *)
 Lemma hm_poly_pair_first_instantiated :
-  instantiate hm_poly_pair_component_env (args3 v5 v3 v1) =
+  apply_bound_env hm_poly_pair_component_env (args3 v5 v3 v1) =
   args3 (LVar (20, 1)) (LVar (22, 1)) (LVar (24, 1)).
 Proof. reflexivity. Qed.
 
@@ -1636,14 +1636,14 @@ Ltac hm_poly_first_app_lookup :=
 
 (** Унификация выбранной головы первого применения в общем хранилище пары. *)
 Lemma hm_poly_first_app_head_unify :
-  unify [(instantiate hm_poly_app_env hm_poly_app_head, hm_poly_first_target)]
+  unify [(apply_bound_env hm_poly_app_env hm_poly_app_head, hm_poly_first_target)]
     hm_poly_app_fresh (Some hm_poly_first_app_head_state).
 Proof.
   split.
   - apply store_normalizes_normal_work. exact hm_poly_pair_eq_normalizes.
   - unfold hm_poly_app_env, hm_poly_app_head, hm_poly_first_target,
       args3, happ, v0, v1, v2, v3.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -1753,7 +1753,7 @@ Qed.
 (** Лексический атом функции первого применения запрашивает стрелку от
     аргументного типа к первому типу компоненты пары. *)
 Lemma hm_poly_first_function_instantiated :
-  instantiate hm_poly_first_app_inner_env
+  apply_bound_env hm_poly_first_app_inner_env
     (args3 v4 v2 (tarrow v0 v1)) =
   args3 (LVar (28, 1)) (LVar (30, 1))
     (tarrow (LVar (32, 1)) (LVar (31, 1))).
@@ -1858,7 +1858,7 @@ Qed.
 (** Унификация головы [type_var] с фактической целью функции первого
     применения. *)
 Lemma hm_poly_first_var_head_unify :
-  unify [(instantiate hm_poly_first_var_env hm_identity_var_head,
+  unify [(apply_bound_env hm_poly_first_var_env hm_identity_var_head,
           hm_poly_first_function_target)]
     hm_poly_first_var_fresh (Some hm_poly_first_var_head_state).
 Proof.
@@ -1866,7 +1866,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_poly_first_function_normalizes.
   - unfold hm_poly_first_var_env, hm_identity_var_head,
       hm_poly_first_function_target, args3, hvar, v0, v1, v2.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -2038,7 +2038,7 @@ Ltac hm_poly_first_zero_lookup :=
 
 (** Нулевой поиск унифицирует имя первого применения с eigen-именем [let]. *)
 Lemma hm_poly_first_zero_unify :
-  unify [(instantiate hm_poly_first_zero_env hm_identity_zero_head,
+  unify [(apply_bound_env hm_poly_first_zero_env hm_identity_zero_head,
           hm_poly_first_lookup_target)]
     hm_poly_first_zero_fresh (Some hm_poly_first_zero_answer).
 Proof.
@@ -2046,7 +2046,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_poly_first_lookup_normalizes.
   - unfold hm_poly_first_zero_env, hm_identity_zero_head,
       hm_poly_first_lookup_target, args3, hzero, hcons, v0, v1.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -2596,7 +2596,7 @@ Ltac hm_poly_second_app_lookup :=
 (** Унификация головы второго применения учитывает вычисленный [int] и
     свободный тип второй компоненты [(27,0)]. *)
 Lemma hm_poly_second_app_head_unify :
-  unify [(instantiate hm_poly_second_app_env hm_poly_app_head,
+  unify [(apply_bound_env hm_poly_second_app_env hm_poly_app_head,
           hm_poly_second_target)]
     hm_poly_second_app_fresh (Some hm_poly_second_app_head_state).
 Proof.
@@ -2604,7 +2604,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_poly_first_int_normalizes.
   - unfold hm_poly_second_app_env, hm_poly_app_head, hm_poly_second_target,
       args3, happ, v0, v1, v2, v3.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -2770,7 +2770,7 @@ Qed.
 (** Унификация [type_var] второй функции выполняется после ответа первой
     компоненты и сохраняет её целочисленное ограничение. *)
 Lemma hm_poly_second_var_head_unify :
-  unify [(instantiate hm_poly_second_var_env hm_identity_var_head,
+  unify [(apply_bound_env hm_poly_second_var_env hm_identity_var_head,
           hm_poly_second_function_target)]
     hm_poly_second_var_fresh (Some hm_poly_second_var_head_state).
 Proof.
@@ -2778,7 +2778,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_poly_second_function_normalizes.
   - unfold hm_poly_second_var_env, hm_identity_var_head,
       hm_poly_second_function_target, args3, hvar, v0, v1, v2.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -2944,7 +2944,7 @@ Ltac hm_poly_second_zero_lookup :=
 
 (** Полная унификация нулевого поиска во второй ветви. *)
 Lemma hm_poly_second_zero_unify :
-  unify [(instantiate hm_poly_second_zero_env hm_identity_zero_head,
+  unify [(apply_bound_env hm_poly_second_zero_env hm_identity_zero_head,
           hm_poly_second_lookup_target)]
     hm_poly_second_zero_fresh (Some hm_poly_second_zero_answer).
 Proof.
@@ -2952,7 +2952,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_poly_second_lookup_normalizes.
   - unfold hm_poly_second_zero_env, hm_identity_zero_head,
       hm_poly_second_lookup_target, args3, hzero, hcons, v0, v1.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.

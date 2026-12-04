@@ -58,11 +58,11 @@ Lemma symbolic_factor_bounded_term :
   forall old target representative residual t,
     SI.symbolic_factor old target representative residual ->
     ids_below old t ->
-    instance target t = instance residual (instance representative t).
+    subst_logical target t = subst_logical residual (subst_logical representative t).
 Proof.
   intros old target representative residual t Factor Bounded.
-  rewrite instance_compose.
-  apply instance_same_below with (n := old); [exact Bounded|].
+  rewrite subst_logical_compose.
+  apply subst_logical_same_below with (n := old); [exact Bounded|].
   intros x X. symmetry. now apply Factor.
 Qed.
 
@@ -76,8 +76,8 @@ Lemma symbolic_bifactor_bounded_equations :
     SI.symbolic_factor old second first beta12 ->
     SI.symbolic_factor old first second beta21 ->
     ids_below old a -> ids_below old b ->
-    (instance first a = instance first b <->
-     instance second a = instance second b).
+    (subst_logical first a = subst_logical first b <->
+     subst_logical second a = subst_logical second b).
 Proof.
   intros old first second beta12 beta21 a b F12 F21 A B.
   split; intro Eq.
@@ -103,9 +103,9 @@ Theorem symbolic_actual_mgu_same_old_equations :
     symbolic_pair_mgu (next_id s) new initial a b symbolic_out ->
     unify [(a, b)] s (Some actual) ->
     forall t u, ids_below (next_id s) t -> ids_below (next_id s) u ->
-      (instance symbolic_out t = instance symbolic_out u <->
-       instance (normal_substitution (store actual) Sout) t =
-       instance (normal_substitution (store actual) Sout) u).
+      (subst_logical symbolic_out t = subst_logical symbolic_out u <->
+       subst_logical (normal_substitution (store actual) Sout) t =
+       subst_logical (normal_substitution (store actual) Sout) u).
 Proof.
   intros a b s actual Sin Sout initial new symbolic_out SW AW A B Canon Same
     Mgu Unify t u T U.
@@ -120,7 +120,7 @@ Qed.
     возвращает исходное имя. Никакая идемпотентность подстановок не нужна. *)
 Lemma symbolic_roundtrip_live_variable :
   forall t forward backward,
-    instance backward (instance forward t) = t ->
+    subst_logical backward (subst_logical forward t) = t ->
     forall x, In x (term_logical_support t) ->
       exists y, forward x = LVar y /\ backward y = LVar x.
 Proof.
@@ -143,7 +143,7 @@ Qed.
 Lemma symbolic_instance_live_variable :
   forall t rho x y,
     In x (term_logical_support t) -> rho x = LVar y ->
-    In y (term_logical_support (instance rho t)).
+    In y (term_logical_support (subst_logical rho t)).
 Proof.
   induction t as [v|v|v|c|a IHa b IHb]; intros rho x y Inx Eq;
     simpl in Inx; try contradiction.
@@ -174,10 +174,10 @@ Theorem symbolic_bifactor_live_renaming :
 Proof.
   intros old first second forward backward FS BS F B.
   assert (Round1 : forall x, fst x < old ->
-    instance backward (instance forward (first x)) = first x).
+    subst_logical backward (subst_logical forward (first x)) = first x).
   { intros x X. rewrite (F x X). apply B; exact X. }
   assert (Round2 : forall x, fst x < old ->
-    instance forward (instance backward (second x)) = second x).
+    subst_logical forward (subst_logical backward (second x)) = second x).
   { intros x X. rewrite (B x X). apply F; exact X. }
   split.
   - intros x v X Live.
@@ -207,14 +207,14 @@ Theorem symbolic_bifactor_term_live_renaming :
     SI.symbolic_factor old second first forward ->
     SI.symbolic_factor old first second backward ->
     forall t, ids_below old t ->
-    (forall v, In v (term_logical_support (instance first t)) ->
+    (forall v, In v (term_logical_support (subst_logical first t)) ->
       exists w, forward v = LVar w /\ backward w = LVar v /\
         snd w = snd v /\
-        In w (term_logical_support (instance second t))) /\
-    (forall w, In w (term_logical_support (instance second t)) ->
+        In w (term_logical_support (subst_logical second t))) /\
+    (forall w, In w (term_logical_support (subst_logical second t)) ->
       exists v, backward w = LVar v /\ forward v = LVar w /\
         snd v = snd w /\
-        In v (term_logical_support (instance first t))).
+        In v (term_logical_support (subst_logical first t))).
 Proof.
   intros old first second forward backward FS BS F B t T.
   pose proof (symbolic_factor_bounded_term old second first forward t F T)
@@ -222,21 +222,21 @@ Proof.
   pose proof (symbolic_factor_bounded_term old first second backward t B T)
     as Bterm.
   assert (Round1 :
-    instance backward (instance forward (instance first t)) = instance first t).
+    subst_logical backward (subst_logical forward (subst_logical first t)) = subst_logical first t).
   { rewrite <- Fterm. symmetry. exact Bterm. }
   assert (Round2 :
-    instance forward (instance backward (instance second t)) = instance second t).
+    subst_logical forward (subst_logical backward (subst_logical second t)) = subst_logical second t).
   { rewrite <- Bterm. symmetry. exact Fterm. }
   split.
   - intros v Live.
-    destruct (symbolic_roundtrip_live_variable (instance first t)
+    destruct (symbolic_roundtrip_live_variable (subst_logical first t)
       forward backward Round1 v Live) as [w [Fw Bw]].
     exists w. split; [exact Fw|]. split; [exact Bw|]. split.
     + specialize (FS v). specialize (BS w). rewrite Fw in FS.
       rewrite Bw in BS. simpl in FS, BS. lia.
     + rewrite Fterm. eapply symbolic_instance_live_variable; eauto.
   - intros w Live.
-    destruct (symbolic_roundtrip_live_variable (instance second t)
+    destruct (symbolic_roundtrip_live_variable (subst_logical second t)
       backward forward Round2 w Live) as [v [Bw Fw]].
     exists v. split; [exact Bw|]. split; [exact Fw|]. split.
     + specialize (FS v). specialize (BS w). rewrite Fw in FS.
@@ -265,16 +265,16 @@ Theorem symbolic_actual_mgu_live_renaming :
       SI.symbolic_factor (next_id s)
         symbolic_out (normal_substitution (store actual) Sout) backward /\
       forall t, ids_below (next_id s) t ->
-      (forall v, In v (term_logical_support (instance symbolic_out t)) ->
+      (forall v, In v (term_logical_support (subst_logical symbolic_out t)) ->
         exists w, forward v = LVar w /\ backward w = LVar v /\
           snd w = snd v /\
           In w (term_logical_support
-            (instance (normal_substitution (store actual) Sout) t))) /\
+            (subst_logical (normal_substitution (store actual) Sout) t))) /\
       (forall w, In w (term_logical_support
-        (instance (normal_substitution (store actual) Sout) t)) ->
+        (subst_logical (normal_substitution (store actual) Sout) t)) ->
         exists v, backward w = LVar v /\ forward v = LVar w /\
           snd v = snd w /\
-          In v (term_logical_support (instance symbolic_out t))).
+          In v (term_logical_support (subst_logical symbolic_out t))).
 Proof.
   intros a b s actual Sin Sout initial new symbolic_out SW AW A B Canon Same
     Mgu Unify.
@@ -379,7 +379,7 @@ Theorem symbolic_rule_actual_answer_preserves_allocated :
       normal_substitution (store actual) Sactual v = LVar v) /\
     (forall t, Terms.rt_absent vs t ->
       Terms.rt_absent vs
-        (instance (normal_substitution (store actual) Sactual) t)).
+        (subst_logical (normal_substitution (store actual) Sactual) t)).
 Proof.
   intros B ctx env level q n a d k s Sin initial vs a' d' matching
     actual Sactual qt W Canon Same Prep Exec In.
@@ -414,7 +414,7 @@ Qed.
     имя его поддержки. Ограничения на остальные имена не требуются. *)
 Lemma symbolic_fixed_term_live :
   forall t alpha,
-    instance alpha t = t ->
+    subst_logical alpha t = t ->
     forall v, In v (term_logical_support t) -> alpha v = LVar v.
 Proof.
   induction t as [x|x|x|c|a IHa b IHb]; intros alpha Eq v In;
@@ -473,7 +473,7 @@ Qed.
 Corollary symbolic_generalized_term_image_origin :
   forall sigma t context captured y,
     In y (RD.list_minus
-      (RD.list_minus (term_logical_support (instance sigma t))
+      (RD.list_minus (term_logical_support (subst_logical sigma t))
         (flat_map (fun x => term_logical_support (sigma x)) context))
       (flat_map (fun x => term_logical_support (sigma x)) captured)) ->
     exists x,
@@ -527,7 +527,7 @@ Lemma symbolic_instance_ids_below_transfer :
   forall old new sigma t,
     old <= new -> ids_below old t ->
     (forall x, fst x < old -> ids_below new (sigma x)) ->
-    ids_below new (instance sigma t).
+    ids_below new (subst_logical sigma t).
 Proof.
   intros old new sigma t. induction t as [x|x|x|c|a IHa b IHb];
     intros Bound T Images; simpl in *.
@@ -558,5 +558,5 @@ Qed.
 (** Правая единица композиции задаётся поточечно, не равенством функций. *)
 Lemma symbolic_initial_identity_composition :
   forall (alpha : variable -> runtime_term) x,
-    instance (fun y => LVar y) (alpha x) = alpha x.
-Proof. intros; apply instance_identity. Qed.
+    subst_logical (fun y => LVar y) (alpha x) = alpha x.
+Proof. intros; apply subst_logical_identity. Qed.

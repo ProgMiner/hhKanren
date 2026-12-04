@@ -29,9 +29,9 @@ Proof.
     Shape IH Derivation; cbn [hm_lexical_law_query] in Shape;
     try contradiction.
   destruct Shape as [Pred Head]. subst.
-  assert (Eq : instantiate env t =
-      instantiate closed_environment (args3 value (hm_names older) w)).
-  { rewrite instantiate_runtime. exact Head. }
+  assert (Eq : apply_bound_env env t =
+      apply_bound_env closed_environment (args3 value (hm_names older) w)).
+  { rewrite apply_bound_env_runtime. exact Head. }
   assert (Source : ranked_uniform h r bound level source Empty_set closed_environment
     (MGAtom hm_typeof (args3 value (hm_names older) w))).
   { eapply hm_ranked_atom_instantiate_transport; eauto. }

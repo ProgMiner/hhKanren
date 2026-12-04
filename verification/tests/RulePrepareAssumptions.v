@@ -3,6 +3,7 @@ Require Import Terms Store Substitution.Substitution Substitution.SubstitutionNo
   Matching.Matching Matching.MatchingSoundness
   Rule.RuleFormulas Rule.RuleInstantiation.
 Require Import Rule.Preparation.RulePreparation.
+Require Import tests.RulePrepareTreeHistorical.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions allocate_fresh_length.

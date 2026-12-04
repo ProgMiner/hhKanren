@@ -49,24 +49,24 @@ Qed.
 Lemma hm_cover_paired_open_typeof :
     forall h r n l source target B (env : environment B)
       (value ns typ : term B) F names,
-    instantiate env value = F -> instantiate env ns = hm_names names ->
+    apply_bound_env env value = F -> apply_bound_env env ns = hm_names names ->
     (ranked_uniform h r n l source Empty_set closed_environment
-      (MGAtom hm_typeof (args3 F (hm_names names) (instantiate env typ))) ->
+      (MGAtom hm_typeof (args3 F (hm_names names) (apply_bound_env env typ))) ->
       exists h' r', r' <= r /\
         ranked_uniform h' r' n l target Empty_set closed_environment
-          (MGAtom hm_typeof (args3 F (hm_names names) (instantiate env typ)))) ->
+          (MGAtom hm_typeof (args3 F (hm_names names) (apply_bound_env env typ)))) ->
     ranked_uniform h r n l source B env (MGAtom hm_typeof (args3 value ns typ)) ->
     exists h' r', r' <= r /\
       ranked_uniform h' r' n l target B env
         (MGAtom hm_typeof (args3 value ns typ)).
 Proof.
   intros h r n l source target B env value ns typ F names V N IH D.
-  assert (Eq : instantiate env (args3 value ns typ) =
-      instantiate closed_environment
-        (args3 F (hm_names names) (instantiate env typ))).
-  { unfold args3. simpl. rewrite V, N. now repeat rewrite instantiate_runtime. }
+  assert (Eq : apply_bound_env env (args3 value ns typ) =
+      apply_bound_env closed_environment
+        (args3 F (hm_names names) (apply_bound_env env typ))).
+  { unfold args3. simpl. rewrite V, N. now repeat rewrite apply_bound_env_runtime. }
   assert (Closed : ranked_uniform h r n l source Empty_set closed_environment
-    (MGAtom hm_typeof (args3 F (hm_names names) (instantiate env typ)))).
+    (MGAtom hm_typeof (args3 F (hm_names names) (apply_bound_env env typ)))).
   { eapply hm_ranked_atom_instantiate_transport; eauto. }
   destruct (IH Closed) as (height & rank & Bound & Result).
   exists height, rank. split; [exact Bound|].
@@ -196,7 +196,7 @@ Lemma hm_cover_paired_guarded_spine :
       target,
     hm_ranked_guarded_spine P env c ->
     (forall C (e : environment C) g q head k, k < h ->
-      P C e g q head -> q = p -> instantiate e head = t ->
+      P C e g q head -> q = p -> apply_bound_env e head = t ->
       ranked_uniform k r n l source C e g ->
       exists k' r', r' <= r /\ ranked_uniform k' r' n l target C e g) ->
     exists h' r', r' <= r /\
@@ -231,13 +231,13 @@ Theorem hm_cover_paired_type_app_back :
     ranked_uniform_back h r n l source Empty_set
       (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_app))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)) ->
     exists h' r', r' <= r /\
       ranked_uniform_back h' r' n l target Empty_set
         (solution_environment rho closed_environment)
         (marked_solution_clause rho (marked_translate_clause type_app))
-        hm_typeof (instantiate closed_environment
+        hm_typeof (apply_bound_env closed_environment
           (args3 value (hm_names saved) typ)).
 Proof.
   intros h r n l rho source target saved value typ Ground IH Back.
@@ -245,7 +245,7 @@ Proof.
   - apply hm_type_app_guarded_spine.
   - intros B env g p head k Less Shape Predicate Head Body.
     destruct Shape as [fn [arg [ns [result [P [Goal HeadShape]]]]]].
-    subst p g head. rewrite instantiate_runtime in Head.
+    subst p g head. rewrite apply_bound_env_runtime in Head.
     destruct (hm_application_head_decode B env fn arg ns result value saved typ
       Ground Head) as [GF [GX Names]].
     eapply hm_cover_paired_application_body with (F := env fn) (X := env arg);
@@ -316,13 +316,13 @@ Theorem hm_cover_paired_type_pair_back :
     ranked_uniform_back h r n l source Empty_set
       (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_pair))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names saved) typ)) ->
     exists h' r', r' <= r /\
       ranked_uniform_back h' r' n l target Empty_set
         (solution_environment rho closed_environment)
         (marked_solution_clause rho (marked_translate_clause type_pair))
-        hm_typeof (instantiate closed_environment
+        hm_typeof (apply_bound_env closed_environment
           (args3 value (hm_names saved) typ)).
 Proof.
   intros h r n l rho source target saved value typ Ground IH Back.
@@ -330,7 +330,7 @@ Proof.
   - apply hm_type_pair_guarded_spine.
   - intros B env g p head k Less Shape Predicate Head Body.
     destruct Shape as [left [right [ns [result [P [Goal HeadShape]]]]]].
-    subst p g head. rewrite instantiate_runtime in Head.
+    subst p g head. rewrite apply_bound_env_runtime in Head.
     destruct (hm_pair_head_decode B env left right ns result value saved typ
       Ground Head) as [GF [GX Names]].
     eapply hm_cover_paired_pair_body with (F := env left) (X := env right);
@@ -350,7 +350,7 @@ Theorem hm_cover_paired_static_fact :
     ranked_uniform_back hb r n l source Empty_set
       (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause d))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names names) typ)) ->
     ranked_uniform (S hb) r n l
       (target_prefix ++
@@ -366,7 +366,7 @@ Proof.
         marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause d))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names names) typ))).
     eapply hm_marked_fact_only_back_replay; eauto.
 Qed.

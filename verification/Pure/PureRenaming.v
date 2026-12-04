@@ -193,8 +193,8 @@ Definition rename_context_rel (f : variable -> variable) (d d' : context) :=
 (** Раскрытие при соответствующих окружениях коммутирует с переименованием. *)
 Lemma rename_instantiate_rel : forall B (t : term B) e e' f,
     rename_env_rel f e e' ->
-    instantiate e' (rename_full_term f t) =
-      rename_full_term f (instantiate e t).
+    apply_bound_env e' (rename_full_term f t) =
+      rename_full_term f (apply_bound_env e t).
 Proof.
   intros B t; induction t; intros e e' f E; simpl; try reflexivity.
   - apply E.

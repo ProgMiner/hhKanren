@@ -24,11 +24,11 @@ Module RF := RuleFormulas.
 Lemma hm_cover_decoded_type_instance :
     forall t gamma epsilon theta base xs,
     (forall x, In x (term_logical_support t) ->
-      theta x = hm_cover_decode base xs (instance epsilon (gamma x))) ->
+      theta x = hm_cover_decode base xs (subst_logical epsilon (gamma x))) ->
     (forall c, In c (term_constants t) ->
       c < base \/ base + length xs <= c) ->
-    instance theta t =
-      hm_cover_decode base xs (instance epsilon (instance gamma t)).
+    subst_logical theta t =
+      hm_cover_decode base xs (subst_logical epsilon (subst_logical gamma t)).
 Proof.
   induction t as [x|x|x|c|a IHa b IHb];
     intros gamma epsilon theta base xs Agree Fresh; simpl in *.
@@ -64,12 +64,12 @@ Definition hm_cover_opened_assignment
     а не о замене [beta] локальным преобразованием глобально. *)
 Theorem hm_cover_opened_type_exact :
     forall t quantified gamma epsilon beta base xs result,
-    hm_cover_decode base xs (instance epsilon (instance gamma t)) = result ->
+    hm_cover_decode base xs (subst_logical epsilon (subst_logical gamma t)) = result ->
     (forall c, In c (term_constants t) ->
       c < base \/ base + length xs <= c) ->
     (forall x, In x (term_logical_support t) -> ~ In x quantified ->
-      hm_cover_decode base xs (instance epsilon (gamma x)) = beta x) ->
-    instance
+      hm_cover_decode base xs (subst_logical epsilon (gamma x)) = beta x) ->
+    subst_logical
       (hm_cover_opened_assignment quantified
         (hm_cover_local_vector_witness t gamma epsilon base xs) beta) t = result.
 Proof.
@@ -92,14 +92,14 @@ Qed.
 Theorem hm_cover_actual_derived_opened_type :
     forall B (q a : RF.goal B) (d : RF.clause B) mu matching
       (env : environment B) vs ctx slot gamma epsilon beta base xs result,
-    hm_cover_decode base xs (instance epsilon (instance gamma (mu slot))) =
+    hm_cover_decode base xs (subst_logical epsilon (subst_logical gamma (mu slot))) =
       result ->
     (forall c, In c (term_constants (mu slot)) ->
       c < base \/ base + length xs <= c) ->
     (forall x, In x (term_logical_support (mu slot)) ->
       ~ In x (hm_cover_quantified mu matching env q a d vs ctx) ->
-      hm_cover_decode base xs (instance epsilon (gamma x)) = beta x) ->
-    instance
+      hm_cover_decode base xs (subst_logical epsilon (gamma x)) = beta x) ->
+    subst_logical
       (hm_cover_opened_assignment (hm_cover_quantified mu matching env q a d vs ctx)
         (hm_cover_local_vector_witness (mu slot) gamma epsilon base xs) beta)
       (mu slot) = result.

@@ -73,7 +73,7 @@ Qed.
 (** Подстановка логических переменных не меняет среду eigen-имён, в том
     числе при произвольных образах и уровнях переменных подстановки. *)
 Lemma hm_names_instance : forall rho xs,
-    instance rho (hm_names xs) = hm_names xs.
+    subst_logical rho (hm_names xs) = hm_names xs.
 Proof.
   intros rho xs; induction xs as [|x xs IH]; simpl; auto.
   unfold hcons in *. simpl. rewrite IH. reflexivity.

@@ -113,8 +113,9 @@ Rule/Reduction/Syntactic/RuleReductionSyntacticTrace.v
 Rule/Reduction/Syntactic/RuleReductionSyntacticAnswerDecomposition.v
 Rule/Reduction/Syntactic/RuleReductionSyntacticStreamBridge.v
 Rule/Search/RuleSearchAnswerMultiplicity.v
-Rule/Reduction/Syntactic/RuleReductionSyntacticAnswerCoverage.v
 Rule/Reduction/Syntactic/RuleReductionSyntacticUniformReduction.v
+Rule/AnswerCoverage/PureUniformAnswerCoverage.v
+Rule/AnswerCoverage/RuleAnswerCoverage.v
 Rule/Derived/RuleDerivedCut.v
 Rule/Derived/RuleDerivedGeneralization.v
 Rule/Derived/RuleDerivedWitnesses.v
@@ -226,6 +227,7 @@ tests/RuleSearchHistoricalObligation.v
 tests/RuleForwardSoundExamples.v
 tests/RuleMatchingSemanticsExamples.v
 tests/RuleSearchSchedulingExamples.v
+tests/RuleSearchFreshnessHistorical.v
 tests/RuleSearchFreshnessExamples.v
 tests/RuleSyntacticMatchingExamples.v
 tests/RuleSearchInvariantsExamples.v
@@ -289,6 +291,7 @@ tests/RuleForwardSoundAssumptions.v
 tests/RuleMatchingSemanticsAssumptions.v
 tests/RuleMatchingSemanticsClosureAssumptions.v
 tests/RulePaperCorrespondenceAssumptions.v
+tests/RulePrepareTreeHistorical.v
 tests/RulePrepareAssumptions.v
 tests/RuleSearchAssumptions.v
 tests/RuleSearchFairnessAssumptions.v

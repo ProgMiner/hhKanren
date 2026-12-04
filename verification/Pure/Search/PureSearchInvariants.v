@@ -112,7 +112,7 @@ Qed.
 (** Корректный атомный лист переходит к корректному выбору правила;
     корректность целевого терма следует из корректности инстанцирования. *)
 Lemma atom_select_wf : forall {B} d (env : environment B) level p t u s,
-    leaf_wf d env level (GAtom p t) s -> instantiate env t = u ->
+    leaf_wf d env level (GAtom p t) s -> apply_bound_env env t = u ->
     select_wf d d level u s.
 Proof.
   intros B d env level p t u s [S [D [E T]]] I.
@@ -168,7 +168,7 @@ Proof. intros k s S [D [E G]]; split; [exact S|]. auto. Qed.
 Lemma back_implies_success_wf : forall {B} d (env : environment B)
     level body p head target s h out,
     backchain_wf d env level (DImplies body p head) target s ->
-    instantiate env head = h -> unify [(h, target)] s (Some out) ->
+    apply_bound_env env head = h -> unify [(h, target)] s (Some out) ->
     leaf_wf d env level body out /\ next_id s <= next_id out.
 Proof.
   intros B d env level body p head target s h out

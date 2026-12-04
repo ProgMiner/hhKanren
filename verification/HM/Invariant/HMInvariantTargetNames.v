@@ -35,7 +35,7 @@ Fixpoint hm_target_back {B} (names : list variable) old level
    | RF.DImplies g head_p head => fun e =>
        p = head_p -> forall theta,
        hm_saved_target names theta p target ->
-       instance theta (instantiate e head) = instance theta target ->
+       subst_logical theta (apply_bound_env e head) = subst_logical theta target ->
        hm_saved_goal names None e theta g
    | RF.DForall body => fun e =>
        hm_target_back names (S old) level
@@ -72,14 +72,14 @@ Definition hm_target_origin (p : guided_indexed_position) : Prop :=
 Local Lemma hm_target_head_names :
     forall B (env : environment B) (e ns t : term B) names theta target,
     hm_saved_target names theta hm_typeof target ->
-    instance theta (instantiate env (args3 e ns t)) =
-      instance theta target ->
-    instance theta (instantiate env ns) = hm_names names.
+    subst_logical theta (apply_bound_env env (args3 e ns t)) =
+      subst_logical theta target ->
+    subst_logical theta (apply_bound_env env ns) = hm_names names.
 Proof.
   intros B env e ns t names theta target [TypeCase _] Eq.
   destruct (TypeCase eq_refl) as [value [typ Value]].
   rewrite Value in Eq. unfold args3 in Eq.
-  cbn [instantiate instance] in Eq.
+  cbn [apply_bound_env subst_logical] in Eq.
   now inversion Eq.
 Qed.
 
@@ -90,12 +90,12 @@ Proof.
   intros names old l pred target. cbn [type_app hm_target_back].
   intros -> theta Target Eq.
   pose proof (hm_target_head_names _ _ _ _ _ _ _ _ Target Eq) as Names.
-  cbn [v1 instantiate extend_environment instance] in Names.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Names.
   cbn [hm_saved_goal]. intro w. split;
-    cbn [typeof hm_saved_goal hm_saved_target instantiate args3 instance];
+    cbn [typeof hm_saved_goal hm_saved_target apply_bound_env args3 subst_logical];
     split; intros P; try discriminate;
     eexists; eexists;
-    cbn [v0 v1 v2 v3 v4 instantiate extend_environment instance];
+    cbn [v0 v1 v2 v3 v4 apply_bound_env extend_environment subst_logical];
     rewrite Names; reflexivity.
 Qed.
 
@@ -106,12 +106,12 @@ Proof.
   intros names old l pred target. cbn [type_pair hm_target_back].
   intros -> theta Target Eq.
   pose proof (hm_target_head_names _ _ _ _ _ _ _ _ Target Eq) as Names.
-  cbn [v1 instantiate extend_environment instance] in Names.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Names.
   cbn [hm_saved_goal]. intros w1 w2. split; [exact I|]. split;
-    cbn [typeof hm_saved_goal hm_saved_target instantiate args3 instance];
+    cbn [typeof hm_saved_goal hm_saved_target apply_bound_env args3 subst_logical];
     split; intros P; try discriminate;
     eexists; eexists;
-    cbn [v0 v1 v2 v3 v4 v5 instantiate extend_environment instance];
+    cbn [v0 v1 v2 v3 v4 v5 apply_bound_env extend_environment subst_logical];
     rewrite Names; reflexivity.
 Qed.
 
@@ -122,12 +122,12 @@ Proof.
   intros names old l pred target. cbn [type_lam hm_target_back].
   intros -> theta Target Eq.
   pose proof (hm_target_head_names _ _ _ _ _ _ _ _ Target Eq) as Names.
-  cbn [v1 instantiate extend_environment instance] in Names.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Names.
   cbn [hm_saved_goal]. intros w1 w2. split; [exact I|].
   intros key. exists key, None, v2. repeat split; try reflexivity.
   cbn [typeof hm_saved_goal hm_saved_target].
   - intros _. eexists. eexists.
-    cbn [args3 hcons v0 v1 v2 v3 v4 v5 instantiate extend_environment instance].
+    cbn [args3 hcons v0 v1 v2 v3 v4 v5 apply_bound_env extend_environment subst_logical].
     rewrite Names. reflexivity.
   - discriminate.
 Qed.
@@ -140,13 +140,13 @@ Proof.
   intros names old l pred target. cbn [type_let hm_target_back].
   intros -> theta Target Eq.
   pose proof (hm_target_head_names _ _ _ _ _ _ _ _ Target Eq) as Names.
-  cbn [v1 instantiate extend_environment instance] in Names.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Names.
   cbn [hm_saved_goal]. intros key w.
   exists key, (Some None), v0. repeat split; try reflexivity;
     cbn [typeof hm_saved_goal hm_saved_target]; try discriminate;
     intros _; eexists; eexists;
     cbn [args3 hcons v0 v1 v2 v3 v4 v5 v6
-      instantiate extend_environment instance];
+      apply_bound_env extend_environment subst_logical];
     rewrite Names; reflexivity.
 Qed.
 
@@ -157,11 +157,11 @@ Proof.
   intros names old l pred target. cbn [type_var hm_target_back].
   intros -> theta Target Eq.
   pose proof (hm_target_head_names _ _ _ _ _ _ _ _ Target Eq) as Names.
-  cbn [v1 instantiate extend_environment instance] in Names.
+  cbn [v1 apply_bound_env extend_environment subst_logical] in Names.
   cbn [hm_saved_goal]. intros w. split.
   - cbn [lookup hm_saved_goal hm_saved_target]. split; [discriminate|].
     intros _. exists [], names. eexists. eexists. split; [reflexivity|].
-    cbn [args3 v0 v1 v2 v3 instantiate extend_environment instance].
+    cbn [args3 v0 v1 v2 v3 apply_bound_env extend_environment subst_logical].
     rewrite Names. reflexivity.
   - cbn [binding hm_saved_goal hm_saved_target].
     split; discriminate.
@@ -176,7 +176,7 @@ Proof.
   intros -> theta [_ Target] Eq.
   destruct (Target eq_refl) as [prefix [suffix [index [name [Names Value]]]]].
   rewrite Value in Eq.
-  cbn [args3 hsucc hcons v0 v1 v2 v3 instantiate extend_environment instance]
+  cbn [args3 hsucc hcons v0 v1 v2 v3 apply_bound_env extend_environment subst_logical]
     in Eq.
   destruct suffix as [|key tail]; [discriminate|].
   cbn [hm_names hcons args3] in Eq.
@@ -185,7 +185,7 @@ Proof.
   cbn [hm_saved_goal lookup hm_saved_target]. split; [discriminate|].
   intros _. exists (prefix ++ [key]), tail. eexists. eexists. split.
   - rewrite Names. now rewrite <- app_assoc.
-  - cbn [args3 v0 v1 v2 v3 instantiate extend_environment instance].
+  - cbn [args3 v0 v1 v2 v3 apply_bound_env extend_environment subst_logical].
     rewrite Rest. reflexivity.
 Qed.
 
@@ -240,7 +240,7 @@ Qed.
 Theorem hm_target_open_root :
     forall local e ns t keys old level alpha rho,
     hm_supplied_stack keys local ->
-    ids_below old ns -> instance rho ns = hm_names keys ->
+    ids_below old ns -> subst_logical rho ns = hm_names keys ->
     hm_target_origin
       (Guided_indexed_goal Empty_set (local ++ hm_context) closed_environment
         old level alpha rho (typeof e ns t)).
@@ -253,9 +253,9 @@ Proof.
   exists None. intros theta Agree.
   cbn [hm_saved_goal typeof hm_saved_target].
   split; [|discriminate]. intros _.
-  exists (instance theta e), (instance theta t).
-  rewrite instantiate_runtime. cbn [args3 instance].
-  now rewrite <- (instance_same_below old rho theta ns Old Agree), Names.
+  exists (subst_logical theta e), (subst_logical theta t).
+  rewrite apply_bound_env_runtime. cbn [args3 subst_logical].
+  now rewrite <- (subst_logical_same_below old rho theta ns Old Agree), Names.
 Qed.
 
 (** При сырой корректности и свежести обычные рёбра сохраняют целевое
@@ -339,7 +339,7 @@ Proof.
           RF.closure_clause := d; RF.closure_env := ce |})
         (RF.closure_clause {| RF.closure_binders := C;
           RF.closure_clause := d; RF.closure_env := ce |})
-        p (instantiate env t)).
+        p (apply_bound_env env t)).
       rewrite <- Eq. simpl. now apply hm_target_program_back.
   - destruct Focus as [Target Back].
     exists names, locals. split; [exact Context|]. split; [exact Origin|].
@@ -350,11 +350,11 @@ Proof.
     eapply Back; [reflexivity|exact (Target theta Same)|].
     cbn [hm_raw_position_wf RF.clause_wf] in Raw.
     destruct Raw as [_ [Env [[_ Head] [Tgt _]]]].
-    assert (HeadIDs : ids_below old (instantiate env head)).
+    assert (HeadIDs : ids_below old (apply_bound_env env head)).
     { pose proof (instantiate_wf head env old l _ Head Env eq_refl) as WF.
       exact (proj1 WF). }
-    rewrite <- (instance_same_below old rho theta _ HeadIDs Same),
-      <- (instance_same_below old rho theta _ Tgt Same).
+    rewrite <- (subst_logical_same_below old rho theta _ HeadIDs Same),
+      <- (subst_logical_same_below old rho theta _ Tgt Same).
     exact H.
   - destruct Focus as [Target [Left Right]].
     exists names, locals. split; [exact Context|]. split; [exact Origin|].

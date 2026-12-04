@@ -41,7 +41,7 @@ Inductive bounded_uniform : nat -> nat -> nat -> context -> forall B,
 | BU_true : forall h n l d B (e : environment B),
     bounded_uniform h n l d B e GTrue
 | BU_eq : forall h n l d B (e : environment B) a b,
-    instantiate e a = instantiate e b -> bounded_uniform h n l d B e (GEq a b)
+    apply_bound_env e a = apply_bound_env e b -> bounded_uniform h n l d B e (GEq a b)
 | BU_and : forall h n l d B (e : environment B) a b,
     bounded_uniform h n l d B e a -> bounded_uniform h n l d B e b ->
     bounded_uniform (S h) n l d B e (GAnd a b)
@@ -64,17 +64,17 @@ Inductive bounded_uniform : nat -> nat -> nat -> context -> forall B,
       B e g -> bounded_uniform (S h) n l d B e (GImplies c g)
 | BU_atom : forall h n l d B (e : environment B) p t c,
     In c d -> bounded_uniform_back h n l d (closure_binders c) (closure_env c)
-      (closure_clause c) p (instantiate e t) ->
+      (closure_clause c) p (apply_bound_env e t) ->
     bounded_uniform (S h) n l d B e (GAtom p t)
 (** Обратные правила с посылкой добавляют единицу к границе подвывода;
     факт, как и прямые базовые правила, допустим при любой границе. *)
 with bounded_uniform_back : nat -> nat -> nat -> context -> forall B,
     environment B -> clause B -> nat -> runtime_term -> Prop :=
 | BUB_fact : forall h n l d B (e : environment B) p head t,
-    instantiate e head = t ->
+    apply_bound_env e head = t ->
     bounded_uniform_back h n l d B e (DAtom p head) p t
 | BUB_rule : forall h n l d B (e : environment B) g p head t,
-    instantiate e head = t -> bounded_uniform h n l d B e g ->
+    apply_bound_env e head = t -> bounded_uniform h n l d B e g ->
     bounded_uniform_back (S h) n l d B e (DImplies g p head) p t
 | BUB_and_l : forall h n l d B (e : environment B) a b p t,
     bounded_uniform_back h n l d B e a p t ->
@@ -172,8 +172,8 @@ Lemma bounded_uniform_pointwise_mutual :
 Proof.
   apply bounded_uniform_mutind; intros.
   - constructor.
-  - apply BU_eq. rewrite <- (instantiate_environment_pointwise B a e e' H0).
-    rewrite <- (instantiate_environment_pointwise B b e e' H0). exact e0.
+  - apply BU_eq. rewrite <- (apply_bound_env_pointwise B a e e' H0).
+    rewrite <- (apply_bound_env_pointwise B b e e' H0). exact e0.
   - apply BU_and; [eapply H|eapply H0]; eauto.
   - apply BU_or_l. eapply H; eauto.
   - apply BU_or_r. eapply H; eauto.
@@ -195,12 +195,12 @@ Proof.
   - destruct (proj1 H0 c i) as [c' [I R]]. destruct R.
     eapply BU_atom with (c := {| closure_binders := B0;
       closure_clause := c; closure_env := e'0 |}); simpl; [exact I|].
-    rewrite <- (instantiate_environment_pointwise B t e e' H1).
+    rewrite <- (apply_bound_env_pointwise B t e e' H1).
     eapply H; eauto.
-  - apply BUB_fact. rewrite <- (instantiate_environment_pointwise B head e e' H0).
+  - apply BUB_fact. rewrite <- (apply_bound_env_pointwise B head e e' H0).
     exact e0.
   - apply BUB_rule.
-    + rewrite <- (instantiate_environment_pointwise B head e e' H1). exact e0.
+    + rewrite <- (apply_bound_env_pointwise B head e e' H1). exact e0.
     + eapply H; eauto.
   - apply BUB_and_l. eapply H; eauto.
   - apply BUB_and_r. eapply H; eauto.
@@ -408,14 +408,14 @@ Lemma bounded_solution_back_same_below : forall h B (c : clause B) d
     ids_below n target -> same_below n rho q ->
     bounded_uniform_back h n l (solution_context rho d) B
       (solution_environment rho e) (solution_clause rho c) p
-      (instance rho target) ->
+      (subst_logical rho target) ->
     bounded_uniform_back h n l (solution_context q d) B
       (solution_environment q e) (solution_clause q c) p
-      (instance q target).
+      (subst_logical q target).
 Proof.
   intros h B c d e n l p target rho q D E C T S U.
   rewrite <- (proj2 solution_formulas_same_below B c n l rho q C S).
-  rewrite <- (instance_same_below n rho q target T S).
+  rewrite <- (subst_logical_same_below n rho q target T S).
   eapply (proj2 bounded_uniform_pointwise_mutual); [exact U| |].
   - eapply solution_context_same_below; eauto.
   - eapply solution_environment_same_below; eauto.

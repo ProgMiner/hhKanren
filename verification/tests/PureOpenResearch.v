@@ -211,7 +211,7 @@ Proof.
   pose proof (open_semantic_uniform_bridge B d e level (GEq a b) s rho
     W SC V) as U.
   pose proof (uniform_equality_observation _ _ _ _ _ _ U) as Eq.
-  simpl in Eq. repeat rewrite instantiate_solution_term in Eq. exact Eq.
+  simpl in Eq. repeat rewrite apply_bound_env_solution_term in Eq. exact Eq.
 Qed.
 
 (** В частности, равенство свежего свидетеля заданной старой переменной
@@ -357,10 +357,10 @@ Qed.
     сохраняет её модельность: связанные переменные подставляются одновременно. *)
 Lemma open_store_model_compose : forall s q residual,
     store_model q s ->
-    store_model (fun x => instance residual (q x)) s.
+    store_model (fun x => subst_logical residual (q x)) s.
 Proof.
   intros s q residual M x t L.
-  rewrite <- instance_compose. now rewrite <- (M x t L).
+  rewrite <- subst_logical_compose. now rewrite <- (M x t L).
 Qed.
 
 (** Если одно решение получается из другого единой допустимой подстановкой
@@ -368,15 +368,15 @@ Qed.
     представляет и первое. Остатки компонуются одновременно для всех уровней. *)
 Lemma open_represents_factor_through : forall bound rho q residual out,
     scoped_instance residual ->
-    (forall x, fst x < bound -> rho x = instance residual (q x)) ->
+    (forall x, fst x < bound -> rho x = subst_logical residual (q x)) ->
     represents_below bound q out -> represents_below bound rho out.
 Proof.
   intros bound rho q residual out SC Factor [r [R [Model Rep]]].
-  exists (fun x => instance residual (r x)); split.
+  exists (fun x => subst_logical residual (r x)); split.
   - now apply scoped_instance_compose.
   - split; [now apply open_store_model_compose|].
     intros x u X U. rewrite (Factor x X), (Rep x u X U).
-    apply instance_compose.
+    apply subst_logical_compose.
 Qed.
 
 (** Сшивка сохраняет обобщённые значения на конечной опоре и исходное
@@ -398,7 +398,7 @@ Qed.
     в целом конечном терме; общие имена обрабатываются одинаково. *)
 Lemma open_instance_support_agrees : forall t q r,
     (forall x, In x (term_logical_support t) -> q x = r x) ->
-    instance q t = instance r t.
+    subst_logical q t = subst_logical r t.
 Proof.
   induction t as [b|x|x|c|a IH b JH]; intros q r H; simpl in *;
     try reflexivity.
@@ -429,11 +429,11 @@ Qed.
     Последнее условие относится к самим термам, а не к их идентификаторам. *)
 Lemma open_support_splice_factor : forall xs bound q rho residual,
     (forall x, In x xs -> fst x < bound ->
-      rho x = instance residual (q x)) ->
+      rho x = subst_logical residual (q x)) ->
     (forall x, ~ In x xs -> fst x < bound ->
-      rho x = instance residual (rho x)) ->
+      rho x = subst_logical residual (rho x)) ->
     forall x, fst x < bound ->
-      rho x = instance residual (open_support_splice xs q rho x).
+      rho x = subst_logical residual (open_support_splice xs q rho x).
 Proof.
   intros xs bound q rho residual Inside Outside x X.
   unfold open_support_splice. destruct (in_dec variable_eq_dec x xs);
@@ -448,13 +448,13 @@ Lemma open_relevant_splice_model_factor : forall B d (e : environment B)
     (g : goal B) s q rho residual,
     scoped_instance q -> scoped_instance rho -> store_model q (store s) ->
     (forall x, In x (open_relevant_support d e g s) -> fst x < next_id s ->
-      rho x = instance residual (q x)) ->
+      rho x = subst_logical residual (q x)) ->
     (forall x, ~ In x (open_relevant_support d e g s) -> fst x < next_id s ->
-      rho x = instance residual (rho x)) ->
+      rho x = subst_logical residual (rho x)) ->
     scoped_instance (open_support_splice (open_relevant_support d e g s) q rho) /\
     store_model (open_support_splice (open_relevant_support d e g s) q rho)
       (store s) /\
-    (forall x, fst x < next_id s -> rho x = instance residual
+    (forall x, fst x < next_id s -> rho x = subst_logical residual
       (open_support_splice (open_relevant_support d e g s) q rho x)).
 Proof.
   intros B d e g s q rho residual Q R M I O.
@@ -471,7 +471,7 @@ Qed.
 Lemma open_splice_placeholder_collision :
     ~ exists residual : variable -> runtime_term,
       residual (0, 0) = Cst 0 /\
-      instance residual (LVar (0, 0)) = LVar (0, 0).
+      subst_logical residual (LVar (0, 0)) = LVar (0, 0).
 Proof. intros [r [A B]]. simpl in B. rewrite A in B. discriminate. Qed.
 
 (** Конкретное допустимое решение для столкновения: вне опоры [(0,0)]
@@ -494,7 +494,7 @@ Qed.
 Lemma open_splice_collision_no_factor :
     ~ exists residual : variable -> runtime_term,
       forall x, fst x < 1 ->
-        open_splice_collision_solution x = instance residual
+        open_splice_collision_solution x = subst_logical residual
           (open_support_splice [(0, 0)] (fun z => LVar z)
             open_splice_collision_solution x).
 Proof.
@@ -517,7 +517,7 @@ Definition open_solution_generalizes {B} d (e : environment B) level
   uniform (next_id s) level (solution_context q d) B
     (solution_environment q e) (solution_goal q g) /\
   exists residual, scoped_instance residual /\
-    forall x, fst x < next_id s -> rho x = instance residual (q x).
+    forall x, fst x < next_id s -> rho x = subst_logical residual (q x).
 
 (** Для конкретного решения такого обобщения достаточно: прямой lifting и
     композиция единого остатка дают нужный ответ любого исходного исполнения.
@@ -609,7 +609,7 @@ Qed.
     логической переменной, обязательно сам равен единственному доступному
     логическому имени [(0,0)]. Подстановка не меняет конструкторы терма. *)
 Lemma open_one_placeholder_preimage : forall t residual x,
-    proof_term 1 0 t -> instance residual t = LVar x -> t = LVar (0, 0).
+    proof_term 1 0 t -> subst_logical residual t = LVar x -> t = LVar (0, 0).
 Proof.
   intros t residual x [Ids Scope] Eq.
   destruct t as [[i l]|y|b|c|a b]; simpl in Eq; try discriminate.
@@ -633,8 +633,8 @@ Proof.
   pose proof (uniform_exists_observation _ _ _ _ _ _ U1) as O2.
   simpl in O2. destruct O2 as [b [B U2]].
   pose proof (uniform_equality_observation _ _ _ _ _ _ U2) as Eq.
-  cbn [instantiate extend_environment solution_term lift_runtime] in Eq.
-  rewrite instantiate_lift_runtime in Eq. simpl in Eq.
+  cbn [apply_bound_env extend_environment solution_term lift_runtime] in Eq.
+  rewrite apply_bound_env_lift_runtime in Eq. simpl in Eq.
   pose proof (Factor (0, 0) ltac:(simpl; lia)) as F.
   cbn [open_pair_generalization_solution open_pair_generalization_state] in F.
   rewrite Eq in F. simpl in F. injection F as F1 F2.
@@ -932,7 +932,7 @@ Proof.
     open_large_solution variable_eq_dec] in H.
   destruct H as [t [[Ids Scope] Body]].
   pose proof (uniform_equality_observation _ _ _ _ _ _ Body) as E.
-  cbn [instantiate extend_environment] in E.
+  cbn [apply_bound_env extend_environment] in E.
   change (t = LVar (100, 0)) in E.
   subst t. unfold ids_below in Ids. specialize (Ids 100).
   simpl in Ids. assert (100 < 1) by (apply Ids; auto). lia.

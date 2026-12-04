@@ -131,33 +131,32 @@ Definition environment (B : Type) := B -> runtime_term.
 Definition closed_environment : environment Empty_set :=
   fun x => match x with end.
 
-(** При использовании формулы поиск подставляет сохранённые в окружении
-    термы вместо связанных имён. Это не подстановка логических переменных:
-    они, как и eigen-переменные, здесь остаются на месте. *)
-Fixpoint instantiate {B} (env : environment B) (t : term B)
+(** Раскрытие окружения заменяет только листья [BVar] и даёт исполняемый
+    терм. Логические и eigen-имена сохраняются. *)
+Fixpoint apply_bound_env {B} (env : environment B) (t : term B)
     : runtime_term :=
   match t with
   | LVar x => LVar x
   | EVar x => EVar x
   | BVar x => env x
   | Cst c => Cst c
-  | Con a b => Con (instantiate env a) (instantiate env b)
+  | Con a b => Con (apply_bound_env env a) (apply_bound_env env b)
   end.
 
 (** Поточечное равенство окружений сохраняет раскрытие терма. *)
-Lemma instantiate_environment_pointwise : forall B (t : term B) e e',
-    (forall x, e x = e' x) -> instantiate e t = instantiate e' t.
+Lemma apply_bound_env_pointwise : forall B (t : term B) e e',
+    (forall x, e x = e' x) -> apply_bound_env e t = apply_bound_env e' t.
 Proof.
   intros B t; induction t; intros e e' E; simpl; try reflexivity.
   - apply E.
   - now rewrite (IHt1 e e' E), (IHt2 e e' E).
 Qed.
 
-(** Инстанцирование runtime-терма не зависит от окружения: связанных имён в
-    нём нет, поэтому раскрытие ничего не меняет. *)
-Lemma instantiate_runtime : forall (env : environment Empty_set)
+(** В исполняемом терме нет связанных имён, поэтому раскрытие окружения
+    его не меняет. *)
+Lemma apply_bound_env_runtime : forall (env : environment Empty_set)
     (t : runtime_term),
-    instantiate env t = t.
+    apply_bound_env env t = t.
 Proof.
   intros env t. induction t as [x|x|x|c|a IHa b IHb]; simpl;
     try reflexivity.
@@ -168,9 +167,9 @@ Qed.
 (** При раскрытии терма логическое имя происходит либо из самого терма,
     либо из образа одного из действительно используемых связанных имён.
     Сохраняется полная пара имени, а не только его идентификатор. *)
-Lemma instantiate_logical_origin :
+Lemma apply_bound_env_logical_origin :
     forall B (t : term B) (env : environment B) x,
-    In x (term_logical_support (instantiate env t)) ->
+    In x (term_logical_support (apply_bound_env env t)) ->
     In x (term_logical_support t) \/
     exists b, In b (term_binder_support t) /\
       In x (term_logical_support (env b)).
@@ -189,9 +188,9 @@ Qed.
 
 (** При раскрытии eigen-имя приходит только из самого терма или из
     значения реально использованного связанного имени. *)
-Lemma instantiate_eigen_origin :
+Lemma apply_bound_env_eigen_origin :
     forall B (t : term B) (env : environment B) x,
-    In x (term_eigen_support (instantiate env t)) ->
+    In x (term_eigen_support (apply_bound_env env t)) ->
     In x (term_eigen_support t) \/
     exists b, In b (term_binder_support t) /\
       In x (term_eigen_support (env b)).
@@ -284,18 +283,17 @@ Definition runtime_term_eq_dec :
     forall x y : runtime_term, {x = y} + {x <> y} :=
   term_eq_dec (fun x : Empty_set => match x with end).
 
-(** Синтаксическая подстановка [rho] сопоставляет каждому логическому имени
-    терм, а не элемент семантического носителя. Операция [instance] заменяет
-    логические переменные одновременно: eigen-переменные остаются на месте,
-    а внутрь подставленных образов операция не спускается. *)
-Fixpoint instance (rho : variable -> runtime_term) (t : runtime_term)
+(** Подстановка [rho] сопоставляет логическому имени терм, а не элемент
+    модели. Она заменяет только листья [LVar], одновременно и без
+    повторного обхода подставленных образов. *)
+Fixpoint subst_logical (rho : variable -> runtime_term) (t : runtime_term)
     : runtime_term :=
   match t with
   | LVar x => rho x
   | EVar x => EVar x
   | BVar x => match x with end
   | Cst c => Cst c
-  | Con a b => Con (instance rho a) (instance rho b)
+  | Con a b => Con (subst_logical rho a) (subst_logical rho b)
   end.
 
 (** Одноточечная подстановка оставляет все прочие имена на месте. *)
@@ -316,9 +314,9 @@ Definition same_below n (rho sigma : variable -> runtime_term) :=
 
 (** Совпадения ниже границы достаточно для одинакового применения к терму;
     индукция по терму разбирает переменную и компоненты пары. *)
-Lemma instance_same_below : forall n rho sigma t,
+Lemma subst_logical_same_below : forall n rho sigma t,
     ids_below n t -> same_below n rho sigma ->
-    instance rho t = instance sigma t.
+    subst_logical rho t = subst_logical sigma t.
 Proof.
   intros n rho sigma t; induction t as [x|x|x|c|a IH1 b IH2];
     intros B A; simpl; try reflexivity.
@@ -326,7 +324,7 @@ Proof.
   - apply ids_below_pair in B as [Ba Bb]; f_equal; auto.
 Qed.
 
-(** В отличие от применения [instance (instance_single old (LVar fresh))]
+(** В отличие от применения [subst_logical (instance_single old (LVar fresh))]
     ко всему терму, [rename_head] заменяет [old] только тогда, когда сам терм
     является логической переменной. Она не спускается в пару; её связь с
     разыменованием доказывается в [SubstitutionWalk]. *)
@@ -438,9 +436,9 @@ Qed.
 
 (** Допустимая подстановка сохраняет допустимость терма: для переменной
     используем допустимость её образа и монотонность уровня. *)
-Lemma instance_scoped : forall t rho level,
+Lemma subst_logical_scoped : forall t rho level,
     scoped_instance rho -> scoped_term level t ->
-    scoped_term level (instance rho t).
+    scoped_term level (subst_logical rho t).
 Proof.
   induction t as [x | x | x | c | a IHa b IHb];
     intros rho level Hr Ht; simpl in *; try assumption; try trivial.
@@ -451,8 +449,8 @@ Qed.
 
 (** Тождественная подстановка не меняет терм; доказательство индукцией
     по его строению. *)
-Lemma instance_identity : forall t,
-    instance (fun x => LVar x) t = t.
+Lemma subst_logical_identity : forall t,
+    subst_logical (fun x => LVar x) t = t.
 Proof.
   induction t as [x | x | x | c | a IHa b IHb]; simpl; try reflexivity.
   - destruct x.
@@ -462,17 +460,17 @@ Qed.
 (** Поточечная композиция применяет сначала [inner], затем [outer]. *)
 Definition compose_instance (outer inner : variable -> runtime_term)
     : variable -> runtime_term :=
-  fun x => instance outer (inner x).
+  fun x => subst_logical outer (inner x).
 
 (** Внешняя подстановка поглощает внутреннюю, если композиция не меняет
     её образы. Равенство проверяется поточечно. *)
 Definition instance_absorbs (outer inner : variable -> runtime_term) : Prop :=
-  forall x, instance outer (inner x) = outer x.
+  forall x, subst_logical outer (inner x) = outer x.
 
 (** Поточечное поглощение распространяется на произвольный runtime-терм. *)
 Lemma instance_absorbs_term : forall outer inner,
     instance_absorbs outer inner ->
-    forall t, instance outer (instance inner t) = instance outer t.
+    forall t, subst_logical outer (subst_logical inner t) = subst_logical outer t.
 Proof.
   intros outer inner Abs t.
   induction t as [x|x|x|c|a IHa b IHb]; simpl; try reflexivity.
@@ -482,16 +480,16 @@ Proof.
 Qed.
 
 (** Поточечная идемпотентность — поглощение подстановкой самой себя. *)
-Lemma instance_idempotent_term : forall rho,
-    (forall x, instance rho (rho x) = rho x) ->
-    forall t, instance rho (instance rho t) = instance rho t.
+Lemma subst_logical_idempotent : forall rho,
+    (forall x, subst_logical rho (rho x) = rho x) ->
+    forall t, subst_logical rho (subst_logical rho t) = subst_logical rho t.
 Proof. intro rho. exact (instance_absorbs_term rho rho). Qed.
 
 (** Два последовательных применения равны поточечной композиции подстановок;
     индукция по терму раскрывает случай переменной и случай пары. *)
-Lemma instance_compose : forall rho sigma t,
-    instance rho (instance sigma t) =
-    instance (fun x => instance rho (sigma x)) t.
+Lemma subst_logical_compose : forall rho sigma t,
+    subst_logical rho (subst_logical sigma t) =
+    subst_logical (fun x => subst_logical rho (sigma x)) t.
 Proof.
   intros rho sigma t; induction t as [x | x | x | c | a IHa b IHb];
     simpl; try reflexivity.
@@ -503,9 +501,9 @@ Qed.
     при подстановке в каждый образ. *)
 Lemma scoped_instance_compose : forall rho sigma,
     scoped_instance rho -> scoped_instance sigma ->
-    scoped_instance (fun x => instance rho (sigma x)).
+    scoped_instance (fun x => subst_logical rho (sigma x)).
 Proof.
-  intros rho sigma R S x; apply instance_scoped; auto.
+  intros rho sigma R S x; apply subst_logical_scoped; auto.
 Qed.
 
 (** Для проверки вхождения нам понадобится размер конечного дерева терма.
@@ -517,7 +515,7 @@ Notation term_size :=
 
 (** Замена одной переменной другой сохраняет размер терма; индукция по терму. *)
 Lemma root_rename_size : forall old fresh t,
-    term_size (instance (instance_single old (LVar fresh)) t) = term_size t.
+    term_size (subst_logical (instance_single old (LVar fresh)) t) = term_size t.
 Proof.
   intros old fresh t; induction t as [v|v|z|c|a IHa b IHb]; simpl.
   - unfold instance_single; destruct (variable_eq_dec v old); reflexivity.
@@ -533,7 +531,7 @@ Qed.
     пары. *)
 Lemma root_rename_ids_below : forall t old fresh n,
     ids_below n t -> fst fresh < n ->
-    ids_below n (instance (instance_single old (LVar fresh)) t).
+    ids_below n (subst_logical (instance_single old (LVar fresh)) t).
 Proof.
   induction t as [v|v|z|c|a IH b IH']; intros old fresh n T F; simpl in *.
   - unfold instance_single. destruct (variable_eq_dec v old); simpl in *;
@@ -602,7 +600,7 @@ Qed.
 (** Корень результата замены либо уже встречался в терме, либо пришёл из [u]
     через вхождение [x]. Индукция по терму разбирает переменную и обе ветви пары. *)
 Lemma occurs_bind_root : forall t x u y,
-    occurs y (instance (instance_single x u) t) ->
+    occurs y (subst_logical (instance_single x u) t) ->
     occurs y t \/ (occurs x t /\ occurs y u).
 Proof.
   induction t as [v|v|z|c|a IA b IB]; intros x u y O; simpl in O.
@@ -614,11 +612,11 @@ Proof.
   - destruct z.
   - inversion O.
   - inversion O; subst.
-    + match goal with H : occurs y (instance _ a) |- _ =>
+    + match goal with H : occurs y (subst_logical _ a) |- _ =>
         destruct (IA _ _ _ H) as [A|[A B]] end.
       * left; now apply Occurs_left.
       * right; split; auto using Occurs_left.
-    + match goal with H : occurs y (instance _ b) |- _ =>
+    + match goal with H : occurs y (subst_logical _ b) |- _ =>
         destruct (IB _ _ _ H) as [A|[A B]] end.
       * left; now apply Occurs_right.
       * right; split; auto using Occurs_right.
@@ -630,7 +628,7 @@ Qed.
 Lemma occurs_root_rename : forall t old fresh v,
     occurs v t ->
     occurs (if variable_eq_dec v old then fresh else v)
-      (instance (instance_single old (LVar fresh)) t).
+      (subst_logical (instance_single old (LVar fresh)) t).
 Proof.
   intros t old fresh v O; induction O; simpl.
   - unfold instance_single; destruct (variable_eq_dec v old); constructor.
@@ -642,7 +640,7 @@ Qed.
     исходного вхождения. Без условия свежести разные исходные имена могут иметь
     один образ. Индукция по терму восстанавливает исходное имя и его образ. *)
 Lemma occurs_root_rename_inv : forall t old fresh v,
-    occurs v (instance (instance_single old (LVar fresh)) t) ->
+    occurs v (subst_logical (instance_single old (LVar fresh)) t) ->
     exists w, occurs w t /\
       v = (if variable_eq_dec w old then fresh else w).
 Proof.
@@ -656,10 +654,10 @@ Proof.
   - destruct z.
   - inversion O.
   - inversion O; subst.
-    + match goal with H : occurs v (instance _ a) |- _ =>
+    + match goal with H : occurs v (subst_logical _ a) |- _ =>
         destruct (IH old fresh v H) as [w [W E]] end.
       exists w; split; [now apply Occurs_left|exact E].
-    + match goal with H : occurs v (instance _ b) |- _ =>
+    + match goal with H : occurs v (subst_logical _ b) |- _ =>
         destruct (IH' old fresh v H) as [w [W E]] end.
       exists w; split; [now apply Occurs_right|exact E].
 Qed.
@@ -701,27 +699,27 @@ Qed.
 
 (** Если переменная входит в терм, её образ не больше результата подстановки;
     индукция по вхождению учитывает положительный размер соседнего подтерма. *)
-Lemma instance_occurs_size : forall x t rho,
-    occurs x t -> term_size (rho x) <= term_size (instance rho t).
+Lemma subst_logical_occurs_size : forall x t rho,
+    occurs x t -> term_size (rho x) <= term_size (subst_logical rho t).
 Proof.
   intros x t rho H; induction H; simpl.
   - reflexivity.
-  - pose proof (term_size_positive (instance rho b)); lia.
-  - pose proof (term_size_positive (instance rho a)); lia.
+  - pose proof (term_size_positive (subst_logical rho b)); lia.
+  - pose proof (term_size_positive (subst_logical rho a)); lia.
 Qed.
 
 (** Образ переменной не может совпадать с образом содержащей её пары:
     иначе оценка размеров и положительность второго компонента противоречат
     друг другу. *)
-Lemma instance_occurs_pair : forall x a b rho,
-    occurs x (Con a b) -> rho x <> instance rho (Con a b).
+Lemma subst_logical_occurs_pair : forall x a b rho,
+    occurs x (Con a b) -> rho x <> subst_logical rho (Con a b).
 Proof.
   intros x a b rho H E; inversion H as [|a' b' Hocc|a' b' Hocc]; subst.
-  - pose proof (instance_occurs_size _ _ rho Hocc) as Hsize.
-    pose proof (term_size_positive (instance rho b)).
+  - pose proof (subst_logical_occurs_size _ _ rho Hocc) as Hsize.
+    pose proof (term_size_positive (subst_logical rho b)).
     rewrite E in Hsize; simpl in Hsize; lia.
-  - pose proof (instance_occurs_size _ _ rho Hocc) as Hsize.
-    pose proof (term_size_positive (instance rho a)).
+  - pose proof (subst_logical_occurs_size _ _ rho Hocc) as Hsize.
+    pose proof (term_size_positive (subst_logical rho a)).
     rewrite E in Hsize; simpl in Hsize; lia.
 Qed.
 
@@ -747,8 +745,8 @@ Proof.
 Qed.
 
 (** Инстанцирование вставленного runtime-терма не зависит от окружения. *)
-Lemma instantiate_lift_runtime : forall B (env : environment B) t,
-    instantiate env (lift_runtime t) = t.
+Lemma apply_bound_env_lift_runtime : forall B (env : environment B) t,
+    apply_bound_env env (lift_runtime t) = t.
 Proof.
   intros B env t; induction t as [x|x|x|c|a IHa b IHb];
     simpl; try reflexivity.
@@ -769,13 +767,13 @@ Fixpoint solution_term {B} (rho : variable -> runtime_term) (t : term B)
   end.
 
 (** Для любой подстановки логических переменных стандартная операция
-    [solution_term] на runtime-терме совпадает с [instance]. *)
+    [solution_term] на runtime-терме совпадает с [subst_logical]. *)
 Lemma solution_term_runtime : forall (rho : variable -> runtime_term)
     (t : runtime_term),
-  solution_term rho t = instance rho t.
+  solution_term rho t = subst_logical rho t.
 Proof.
   intros rho t; induction t as [x|x|z|c|a IHa b IHb]; simpl;
-    unfold instance; simpl; try reflexivity.
+    unfold subst_logical; simpl; try reflexivity.
   - rewrite lift_runtime_runtime. reflexivity.
   - destruct z.
   - now rewrite IHa, IHb.
@@ -788,7 +786,7 @@ Proof. intros B t; induction t; simpl; congruence. Qed.
 
 (** Решение преобразует и лексическое окружение, а не только формулу. *)
 Definition solution_environment {B} (rho : variable -> runtime_term)
-    (env : environment B) : environment B := fun x => instance rho (env x).
+    (env : environment B) : environment B := fun x => subst_logical rho (env x).
 
 (** ** Границы образов решения
 
@@ -829,7 +827,7 @@ Qed.
     уровень и ограничивается вычисленной границей прямоугольника. *)
 Lemma open_rectangle_instance_wf : forall t n level rho,
     scoped_instance rho -> proof_term n level t ->
-    proof_term (open_rectangle_bound n level rho) level (instance rho t).
+    proof_term (open_rectangle_bound n level rho) level (subst_logical rho t).
 Proof.
   intros t n level rho SC [Ids Scope]. split.
   - revert Ids Scope. induction t as [x|x|x|c|a IH b IH'];
@@ -844,19 +842,19 @@ Proof.
     + unfold ids_below; simpl; intuition.
     + apply ids_below_pair in Ids as [A B0]. destruct Scope as [C D].
       apply ids_below_pair. split; auto.
-  - now apply instance_scoped.
+  - now apply subst_logical_scoped.
 Qed.
 
 (** Раскрытие преобразованного терма и окружения совпадает с применением
     решения к раскрытому исходному терму. Индукция по терму использует
-    [instantiate_lift_runtime] для образа логической переменной; случай
+    [apply_bound_env_lift_runtime] для образа логической переменной; случай
     связанной переменной следует из преобразования окружения. *)
-Lemma instantiate_solution_term : forall B (env : environment B) rho t,
-    instantiate (solution_environment rho env) (solution_term rho t) =
-      instance rho (instantiate env t).
+Lemma apply_bound_env_solution_term : forall B (env : environment B) rho t,
+    apply_bound_env (solution_environment rho env) (solution_term rho t) =
+      subst_logical rho (apply_bound_env env t).
 Proof.
   intros B env rho t; induction t; simpl; try reflexivity.
-  - apply instantiate_lift_runtime.
+  - apply apply_bound_env_lift_runtime.
   - now rewrite IHt1, IHt2.
 Qed.
 

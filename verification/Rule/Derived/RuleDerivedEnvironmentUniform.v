@@ -18,7 +18,7 @@ Definition full_env_closure_rel (n l : nat) (c c' : closure) : Prop :=
             closure_clause := full_env_clause f (closure_clause c);
             closure_env := e |} /\
     (forall b, formula_term_wf n l (f b)) /\
-    forall b, closure_env c b = instantiate e (f b).
+    forall b, closure_env c b = apply_bound_env e (f b).
 
 (** Для выбора программной формулы требуются представители в обоих
     направлениях, но порядок и кратность контекста несущественны. *)
@@ -73,7 +73,7 @@ Lemma full_env_uniform_forward :
       context_wf n l D' -> environment_wf n l e' ->
       (forall b, formula_term_wf n l (f b)) ->
       full_env_context_rel n l D D' ->
-      (forall b, e b = instantiate e' (f b)) ->
+      (forall b, e b = apply_bound_env e' (f b)) ->
       uniform n l D' C e' (full_env_goal f g)) /\
   (forall n l D B (e : environment B) d p t,
     uniform_back n l D B e d p t ->
@@ -82,17 +82,17 @@ Lemma full_env_uniform_forward :
       context_wf n l D' -> environment_wf n l e' ->
       (forall b, formula_term_wf n l (f b)) ->
       full_env_context_rel n l D D' ->
-      (forall b, e b = instantiate e' (f b)) ->
+      (forall b, e b = apply_bound_env e' (f b)) ->
       uniform_back n l D' C e' (full_env_clause f d) p t).
 Proof.
   apply uniform_renaming_mutind; intros.
   - apply U_true.
   - apply U_eq.
     rewrite !full_env_instantiate_term.
-    rewrite <- (instantiate_environment_pointwise B a e
-      (fun b => instantiate e' (f b))).
-    + rewrite <- (instantiate_environment_pointwise B b e
-        (fun b => instantiate e' (f b))); eauto.
+    rewrite <- (apply_bound_env_pointwise B a e
+      (fun b => apply_bound_env e' (f b))).
+    + rewrite <- (apply_bound_env_pointwise B b e
+        (fun b => apply_bound_env e' (f b))); eauto.
     + auto.
   - apply U_and; [eapply H|eapply H0]; eauto; simpl in *; tauto.
   - apply U_or_l. eapply H; eauto; simpl in *; tauto.
@@ -151,8 +151,8 @@ Proof.
                closure_clause := full_env_clause f0 (closure_clause c);
                closure_env := ec |}); [exact In'|].
     rewrite full_env_instantiate_term.
-    rewrite <- (instantiate_environment_pointwise B t e
-      (fun b => instantiate e' (f b))).
+    rewrite <- (apply_bound_env_pointwise B t e
+      (fun b => apply_bound_env e' (f b))).
     + pose proof H0 as WC. pose proof H3 as WC'.
       apply Forall_forall with (x := c) in WC; [|exact i].
       apply Forall_forall with
@@ -163,12 +163,12 @@ Proof.
     + auto.
   - cbn [full_env_clause]. apply UB_fact.
     rewrite full_env_instantiate_term.
-    rewrite <- (instantiate_environment_pointwise B h e
-      (fun b => instantiate e' (f b))); auto.
+    rewrite <- (apply_bound_env_pointwise B h e
+      (fun b => apply_bound_env e' (f b))); auto.
   - cbn [full_env_clause]. apply UB_rule.
     + rewrite full_env_instantiate_term.
-      rewrite <- (instantiate_environment_pointwise B h e
-        (fun b => instantiate e' (f b))); auto.
+      rewrite <- (apply_bound_env_pointwise B h e
+        (fun b => apply_bound_env e' (f b))); auto.
     + eapply H; eauto; simpl in *; tauto.
   - apply UB_and_l. eapply H; eauto; simpl in *; tauto.
   - apply UB_and_r. eapply H; eauto; simpl in *; tauto.
@@ -190,7 +190,7 @@ Lemma full_env_uniform_reverse_induction :
       context_wf n l D' -> environment_wf n l e' ->
       (forall b, formula_term_wf n l (f b)) ->
       full_env_context_rel n l D D' ->
-      (forall b, e b = instantiate e' (f b)) ->
+      (forall b, e b = apply_bound_env e' (f b)) ->
       uniform n l D B e g) /\
   (forall n l D' C (e' : environment C) d' p t,
     uniform_back n l D' C e' d' p t ->
@@ -200,7 +200,7 @@ Lemma full_env_uniform_reverse_induction :
       context_wf n l D' -> environment_wf n l e' ->
       (forall b, formula_term_wf n l (f b)) ->
       full_env_context_rel n l D D' ->
-      (forall b, e b = instantiate e' (f b)) ->
+      (forall b, e b = apply_bound_env e' (f b)) ->
       uniform_back n l D B e d p t).
 Proof.
   apply uniform_renaming_mutind; intros.
@@ -216,10 +216,10 @@ Proof.
          | GEq _ x => fun _ => x | _ => fun x => x end) b) H). }
     rewrite Ea, Eb, !full_env_instantiate_term in e0.
     apply U_eq.
-    rewrite <- (instantiate_environment_pointwise B0 t e1
-      (fun x => instantiate e (f x))) in e0 by auto.
-    rewrite <- (instantiate_environment_pointwise B0 t0 e1
-      (fun x => instantiate e (f x))) in e0 by auto.
+    rewrite <- (apply_bound_env_pointwise B0 t e1
+      (fun x => apply_bound_env e (f x))) in e0 by auto.
+    rewrite <- (apply_bound_env_pointwise B0 t0 e1
+      (fun x => apply_bound_env e (f x))) in e0 by auto.
     exact e0.
   - destruct g; simpl in H1; try discriminate.
     assert (Ea : a = full_env_goal f g1).
@@ -332,9 +332,9 @@ Proof.
                closure_env := ec |}) in Wc; [|exact i].
     destruct Wc as [Ew Cw].
     eapply U_atom with (c := c0); [exact Ic|].
-    assert (Inst : instantiate e t = instantiate e0 t0).
+    assert (Inst : apply_bound_env e t = apply_bound_env e0 t0).
     { rewrite Et, full_env_instantiate_term.
-      symmetry. apply instantiate_environment_pointwise.
+      symmetry. apply apply_bound_env_pointwise.
       intros z. exact (H8 z). }
     rewrite <- Inst.
     eapply H with (f := f0); eauto.
@@ -349,8 +349,8 @@ Proof.
          | DAtom _ x => fun _ => x | _ => fun x => x end) h) H). }
     subst n0. rewrite Eh, full_env_instantiate_term in e0.
     apply UB_fact.
-    rewrite <- (instantiate_environment_pointwise B0 t0 e1
-      (fun x => instantiate e (f x))) in e0 by auto.
+    rewrite <- (apply_bound_env_pointwise B0 t0 e1
+      (fun x => apply_bound_env e (f x))) in e0 by auto.
     exact e0.
   - destruct d0; simpl in H0; try discriminate.
     assert (Ep : p = n0).
@@ -365,8 +365,8 @@ Proof.
         (match z in clause T return goal T -> goal T with
          | DImplies x _ _ => fun _ => x | _ => fun x => x end) g) H0). }
     subst n0. rewrite Eh, full_env_instantiate_term in e0. apply UB_rule.
-    + rewrite <- (instantiate_environment_pointwise B0 t0 e1
-        (fun x => instantiate e (f x))) in e0 by auto.
+    + rewrite <- (apply_bound_env_pointwise B0 t0 e1
+        (fun x => apply_bound_env e (f x))) in e0 by auto.
       exact e0.
     + simpl in H3. eapply H; eauto. exact (proj1 H3).
   - destruct d0; simpl in H0; try discriminate.
@@ -404,7 +404,7 @@ Lemma full_env_uniform_reverse :
     goal_wf n l g ->
     (forall b, formula_term_wf n l (f b)) ->
     full_env_context_rel n l D D' ->
-    (forall b, e b = instantiate e' (f b)) ->
+    (forall b, e b = apply_bound_env e' (f b)) ->
     uniform n l D' C e' (full_env_goal f g) -> uniform n l D B e g) /\
   (forall n l D D' B C (e : environment B) (e' : environment C)
       (f : B -> term C) (d : clause B) p t,
@@ -413,7 +413,7 @@ Lemma full_env_uniform_reverse :
     clause_wf n l d ->
     (forall b, formula_term_wf n l (f b)) ->
     full_env_context_rel n l D D' ->
-    (forall b, e b = instantiate e' (f b)) ->
+    (forall b, e b = apply_bound_env e' (f b)) ->
     uniform_back n l D' C e' (full_env_clause f d) p t ->
     uniform_back n l D B e d p t).
 Proof.
@@ -436,7 +436,7 @@ Theorem full_env_uniform_transport :
     goal_wf n l g ->
     (forall b, formula_term_wf n l (f b)) ->
     full_env_context_rel n l D D' ->
-    (forall b, e b = instantiate e' (f b)) ->
+    (forall b, e b = apply_bound_env e' (f b)) ->
     (uniform n l D B e g <-> uniform n l D' C e' (full_env_goal f g))) /\
   (forall n l D D' B C (e : environment B) (e' : environment C)
       (f : B -> term C) (d : clause B) p t,
@@ -445,7 +445,7 @@ Theorem full_env_uniform_transport :
     clause_wf n l d ->
     (forall b, formula_term_wf n l (f b)) ->
     full_env_context_rel n l D D' ->
-    (forall b, e b = instantiate e' (f b)) ->
+    (forall b, e b = apply_bound_env e' (f b)) ->
     (uniform_back n l D B e d p t <->
      uniform_back n l D' C e' (full_env_clause f d) p t)).
 Proof.

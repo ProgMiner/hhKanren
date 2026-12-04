@@ -61,11 +61,11 @@ Theorem extract_equality_certificate :
 Proof.
   intros B ctx env level a b s rho W Model Scoped U.
   pose proof (uniform_equality_observation _ _ _ _ _ _ U) as Eq.
-  simpl in Eq. repeat rewrite instantiate_solution_term in Eq.
+  simpl in Eq. repeat rewrite apply_bound_env_solution_term in Eq.
   destruct W as [SW [CW [EW [AW BW]]]].
-  destruct (instantiate_wf a env (next_id s) level (instantiate env a)
+  destruct (instantiate_wf a env (next_id s) level (apply_bound_env env a)
     AW EW eq_refl) as [A _].
-  destruct (instantiate_wf b env (next_id s) level (instantiate env b)
+  destruct (instantiate_wf b env (next_id s) level (apply_bound_env env b)
     BW EW eq_refl) as [B0 _].
   destruct (equation_has_representing_unifier _ _ _ _ SW A B0
     Model Scoped Eq) as [out [Unify Rep]].
@@ -81,14 +81,14 @@ Theorem extract_back_fact_certificate :
   forall B (ctx : RF.context) (env : environment B) level p head target s rho,
   RS.backchain_wf ctx env level (RF.DAtom p head) target s ->
   store_model rho (store s) -> scoped_instance rho ->
-  instance rho (instantiate env head) = instance rho target ->
+  subst_logical rho (apply_bound_env env head) = subst_logical rho target ->
   exists out, Cert.finite_certificate
       (RS.RBackchain ctx env level (RF.DAtom p head) p target s) out /\
     represents_below (next_id s) rho out.
 Proof.
   intros B ctx env level p head target s rho W Model Scoped Eq.
   destruct W as [SW [CW [EW [HW TW]]]].
-  destruct (instantiate_wf head env (next_id s) level (instantiate env head)
+  destruct (instantiate_wf head env (next_id s) level (apply_bound_env env head)
     HW EW eq_refl) as [Head _].
   destruct (equation_has_representing_unifier _ _ _ _ SW Head (proj1 TW)
     Model Scoped Eq) as [out [Unify Rep]].

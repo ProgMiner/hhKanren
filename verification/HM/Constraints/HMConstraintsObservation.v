@@ -274,7 +274,7 @@ Theorem hm_observed_lambda_push_fresh :
     scoped_instance model ->
     hm_observed_stack model names frames old ->
     ~ In key names ->
-    env b = EVar key -> instantiate env argtype = witness ->
+    env b = EVar key -> apply_bound_env env argtype = witness ->
     scoped_term (snd slot) witness ->
     ~ In slot (hm_observed_frames_support frames) ->
     let extended := hm_constraint_extend [(slot, witness)] model in
@@ -373,7 +373,7 @@ Proof.
     (old ++ marked_solution_context source (marked_translate_context hm_context))
     Empty_set closed_environment _ Binding) as Focus.
   simpl in Focus. destruct Focus as (hb & selected & Height & Member & Back).
-  rewrite instantiate_runtime in Back.
+  rewrite apply_bound_env_runtime in Back.
   apply in_app_or in Member. destruct Member as [Local|Static].
   - pose proof (hm_lexical_binding_selected_position names old Lexical
       i key selected hb r n level _ typ At Local Back) as Pos.
@@ -573,12 +573,12 @@ Proof.
       Empty_set closed_environment
       (MGAtom hm_lookup (args3 (hm_index index) (hm_names names) w))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact Lookup].
-    rewrite instantiate_runtime. simpl. now rewrite Index, Names. }
+    rewrite apply_bound_env_runtime. simpl. now rewrite Index, Names. }
   assert (BindingClosed : ranked_uniform hb rb n level
       (old ++ marked_solution_context source (marked_translate_context hm_context))
       Empty_set closed_environment (MGAtom hm_binding (Con w (env ty)))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact Binding].
-    rewrite instantiate_runtime. reflexivity. }
+    rewrite apply_bound_env_runtime. reflexivity. }
   assert (Spec : hm_lookup_context_spec
       (old ++ marked_solution_context source (marked_translate_context hm_context))).
   { apply hm_lexical_lookup_context. intros c Member.
@@ -619,7 +619,7 @@ Theorem hm_observed_type_var_focused_wellscoped :
       (old ++ marked_solution_context source (marked_translate_context hm_context))
       Empty_set (solution_environment source closed_environment)
       (marked_solution_clause source (marked_translate_clause type_var))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names names) typ)) ->
     hm_layout_wellscoped frames value.
 Proof.
@@ -629,14 +629,14 @@ Proof.
     (old ++ marked_solution_context source (marked_translate_context hm_context))
     Empty_set (solution_environment source closed_environment)
     (marked_solution_clause source (marked_translate_clause type_var))
-    hm_typeof (instantiate closed_environment
+    hm_typeof (apply_bound_env closed_environment
       (args3 value (hm_names names) typ)) Back
     (fun B e g p head => hm_variable_rule_shape g p head)
     (hm_type_var_guarded_spine source
       (solution_environment source closed_environment)))
     as (k & B & env & g & head & Less & Shape & Head & Body).
   destruct Shape as (idx & ns & ty & Predicate & Goal & HeadShape).
-  subst g head. rewrite instantiate_runtime in Head.
+  subst g head. rewrite apply_bound_env_runtime in Head.
   destruct (hm_variable_head_decode B env idx ns ty value names typ Ground Head)
     as (index & Index & Names).
   assert (Value : value = hvar (hm_index index)).
@@ -759,7 +759,7 @@ Proof.
           (hcons (BVar None) (BVar (Some (Some (Some ns)))))
           (BVar (Some None))))) in TypeProof.
     eapply hm_ranked_atom_instantiate_transport; [|exact TypeProof].
-    rewrite instantiate_runtime. unfold localenv. simpl.
+    rewrite apply_bound_env_runtime. unfold localenv. simpl.
     now rewrite Value, Names. }
   assert (BodyScope : hm_layout_wellscoped (hm_cmono (LVar slot) :: frames) F).
   { eapply (IH h5 ltac:(lia) rf (S n) (S level) nextmodel
@@ -854,7 +854,7 @@ Proof.
       Empty_set closed_environment
       (MGAtom hm_typeof (args3 F (hm_names names) w))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact Query].
-    rewrite instantiate_runtime. simpl. now rewrite Value, Names. }
+    rewrite apply_bound_env_runtime. simpl. now rewrite Value, Names. }
   assert (BodyClosed : ranked_uniform hc rk (S n) (S level)
       ((local :: old) ++
         marked_solution_context source (marked_translate_context hm_context))
@@ -870,7 +870,7 @@ Proof.
           (hcons (BVar (Some None)) (BVar (Some (Some ns))))
           (BVar (Some (Some result)))))) in Body.
     eapply hm_ranked_atom_instantiate_transport; [|exact Body].
-    rewrite instantiate_runtime. unfold e2. simpl.
+    rewrite apply_bound_env_runtime. unfold e2. simpl.
     now rewrite BodyValue, Names. }
   apply hm_ws_let.
   - eapply (IH (S hc) ltac:(lia) rq (S n) (S level) model names frames old F w);
@@ -907,7 +907,7 @@ Theorem hm_observed_type_lam_focused_wellscoped :
       (old ++ marked_solution_context source (marked_translate_context hm_context))
       Empty_set (solution_environment source closed_environment)
       (marked_solution_clause source (marked_translate_clause type_lam))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names names) typ)) ->
     hm_layout_wellscoped frames value.
 Proof.
@@ -917,14 +917,14 @@ Proof.
     (old ++ marked_solution_context source (marked_translate_context hm_context))
     Empty_set (solution_environment source closed_environment)
     (marked_solution_clause source (marked_translate_clause type_lam))
-    hm_typeof (instantiate closed_environment
+    hm_typeof (apply_bound_env closed_environment
       (args3 value (hm_names names) typ)) Back
     (fun B e g p head => hm_lambda_rule_shape g p head)
     (hm_type_lam_guarded_spine source
       (solution_environment source closed_environment)))
     as (k & B & env & g & head & Less & Shape & Head & Body).
   destruct Shape as (body & ns & result & Predicate & Goal & HeadShape).
-  subst g head. rewrite instantiate_runtime in Head.
+  subst g head. rewrite apply_bound_env_runtime in Head.
   destruct (hm_lambda_head_decode B env body ns result value names typ Ground Head)
     as [BodyGround Names].
   assert (Value : value = hlam (env body)).
@@ -962,7 +962,7 @@ Theorem hm_observed_type_let_focused_wellscoped :
       (old ++ marked_solution_context source (marked_translate_context hm_context))
       Empty_set (solution_environment source closed_environment)
       (marked_solution_clause source (marked_translate_clause type_let))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names names) typ)) ->
     hm_layout_wellscoped frames value.
 Proof.
@@ -972,14 +972,14 @@ Proof.
     (old ++ marked_solution_context source (marked_translate_context hm_context))
     Empty_set (solution_environment source closed_environment)
     (marked_solution_clause source (marked_translate_clause type_let))
-    hm_typeof (instantiate closed_environment
+    hm_typeof (apply_bound_env closed_environment
       (args3 value (hm_names names) typ)) Back
     (fun B e g p head => hm_let_rule_shape g p head)
     (hm_type_let_guarded_spine source
       (solution_environment source closed_environment)))
     as (k & B & env & g & head & Less & Shape & Head & Body).
   destruct Shape as (v & b & ns & result & Predicate & Goal & HeadShape).
-  subst g head. rewrite instantiate_runtime in Head.
+  subst g head. rewrite apply_bound_env_runtime in Head.
   destruct (hm_let_head_decode B env v b ns result value names typ Ground Head)
     as (ValueGround & BodyGround & Names).
   assert (Value : value = hlet (env v) (env b)).
@@ -1026,7 +1026,7 @@ Theorem hm_observed_linear_fact_model :
       Some (stop, slots, typ) ->
     ranked_uniform_back h r n level ctx (marked_binders actual)
       (marked_env actual) (marked_body actual) hm_binding
-      (Con (EVar key) (instance model target)) ->
+      (Con (EVar key) (subst_logical model target)) ->
     exists assignments,
       map fst assignments = slots /\
       Forall (fun xt => scoped_term (snd (fst xt)) (snd xt)) assignments /\
@@ -1047,7 +1047,7 @@ Proof.
     eapply hm_fact_lexical_no_rules. exact SymbolicFact. }
   pose proof (hm_no_rules_back_observed_closure h r n level ctx actual
     (marked_solution_closure model symbolic) hm_binding
-    (Con (EVar key) (instance model target)) Observed NoRules Back) as Back'.
+    (Con (EVar key) (subst_logical model target)) Observed NoRules Back) as Back'.
   cbn [marked_solution_closure] in Back'.
   assert (FactBound : forall x,
       In x (hm_fact_closure_support (marked_body symbolic) (marked_env symbolic)) ->
@@ -1056,7 +1056,7 @@ Proof.
     eapply hm_observed_fact_support_in_frames; eauto. }
   destruct (hm_linear_layout_ranked_model h r n level ctx
     (marked_binders symbolic) (marked_env symbolic) (marked_body symbolic)
-    key model (instance model target) start start stop slots typ Linear Scoped
+    key model (subst_logical model target) start start stop slots typ Linear Scoped
     (le_n start) FactBound Layout Back')
     as (assignments & Slots & Table & Extended & Same & Value & Preserved).
   exists assignments. split; [exact Slots|]. split; [exact Table|].
@@ -1064,6 +1064,6 @@ Proof.
   - eapply hm_observed_stack_change_model; [exact Stack|].
     intros x I. symmetry. apply Same, Bound. exact I.
   - unfold equations_model. constructor; [|constructor]. simpl.
-    rewrite (instance_same_below start (hm_constraint_extend assignments model)
+    rewrite (subst_logical_same_below start (hm_constraint_extend assignments model)
       model target TargetBound Same). now symmetry.
 Qed.

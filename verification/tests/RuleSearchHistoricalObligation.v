@@ -8,7 +8,7 @@ Require Import Terms Store Kripke Substitution.Substitution
   Pure.Search.PureSearchSoundness Pure.Search.PureSearchFairness
   Pure.Search.PureSearchCompleteness
   Rule.RuleFormulas Rule.RuleTranslation Rule.Preparation.RulePreparation Rule.Preparation.RulePreparationDerive
-  Rule.Search.RuleSearch Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.
+  Rule.Search.RuleSearch Rule.AnswerCoverage.PureUniformAnswerCoverage.
 
 Require Import Rule.RuleTranslationContext.
 

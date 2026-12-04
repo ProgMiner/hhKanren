@@ -60,7 +60,7 @@ Proof.
       RuleDerivedWitnesses.quantified_witness_assignment xs ws v
     else rho v).
   assert (Equal : hm_sem_scheme nu witness s =
-    Terms.instance opened (encode_type names (scheme_body s))).
+    Terms.subst_logical opened (encode_type names (scheme_body s))).
   { unfold hm_sem_scheme. apply hm_sem_type_encode. intros x Occ.
     unfold hm_sem_override, opened.
     destruct (in_dec Nat.eq_dec x (scheme_bound s)) as [InBound|OutBound].
@@ -80,8 +80,8 @@ Proof.
   exists (length ws). cbn [hm_decl_scheme_frame].
   cbn [solution_term instantiate] in Back.
   rewrite solution_term_lift_runtime in Back.
-  cbn [Terms.instantiate] in Back.
-  rewrite instantiate_lift_runtime in Back.
+  cbn [Terms.apply_bound_env] in Back.
+  rewrite apply_bound_env_lift_runtime in Back.
   unfold opened in Equal.
   now rewrite <- Equal in Back.
 Qed.
@@ -217,7 +217,7 @@ Proof.
     + apply Includes. unfold marked_solution_context, marked_translate_context.
       apply in_map. apply in_map. apply in_or_app. now left.
     + cbn [hm_decl_scheme_frame marked_solution_closure
-        marked_translate_closure]. rewrite instantiate_runtime.
+        marked_translate_closure]. rewrite apply_bound_env_runtime.
       eapply (proj2 ranked_uniform_pointwise_mutual); [exact Back| |].
       * apply marked_context_pointwise_refl.
       * intros [].
@@ -301,19 +301,19 @@ Proof.
       * eapply RUB_forall with (witness := hm_names keys); [exact Names|].
         eapply RUB_forall with (witness := b); [exact B|].
         eapply RUB_rule.
-        -- rewrite instantiate_runtime.
+        -- rewrite apply_bound_env_runtime.
            cbn [instantiate extend_environment args3 happ v0 v1 v2 v3].
            reflexivity.
         -- eapply RU_exists with (t := a); [exact A|].
            eapply (RU_and common rf re bound level _ _ _ false).
            ++ eapply hm_ranked_atom_instantiate_transport; [|].
-              ** rewrite instantiate_runtime.
+              ** rewrite apply_bound_env_runtime.
                  cbn [instantiate extend_environment args3 tarrow
                    v0 v1 v2 v3 v4]. reflexivity.
               ** eapply (proj1 hm_cover_ranked_height_monotone);
                    [exact Left|unfold common; apply Nat.le_max_l].
            ++ eapply hm_ranked_atom_instantiate_transport; [|].
-              ** rewrite instantiate_runtime.
+              ** rewrite apply_bound_env_runtime.
                  cbn [instantiate extend_environment args3 v0 v1 v2 v3].
                  reflexivity.
               ** eapply (proj1 hm_cover_ranked_height_monotone);
@@ -357,7 +357,7 @@ Proof.
         -- unfold tpair. repeat apply hm_synth_con_witness; auto.
            unfold proof_term, ids_below. simpl. firstorder.
         -- eapply RUB_rule.
-           ++ rewrite instantiate_runtime.
+           ++ rewrite apply_bound_env_runtime.
               cbn [instantiate extend_environment args3 hpair tpair
                 v0 v1 v2 v3]. reflexivity.
            ++ eapply RU_exists with (t := a); [exact A|].
@@ -370,13 +370,13 @@ Proof.
                    v0 v1 v2]. reflexivity.
               ** eapply (RU_and common r1 r2 bound level _ _ _ false).
                  --- eapply hm_ranked_atom_instantiate_transport; [|].
-                     +++ rewrite instantiate_runtime.
+                     +++ rewrite apply_bound_env_runtime.
                          cbn [instantiate extend_environment args3
                            v0 v1 v2 v3 v4 v5]. reflexivity.
                      +++ eapply (proj1 hm_cover_ranked_height_monotone);
                            [exact Left|unfold common; apply Nat.le_max_l].
                  --- eapply hm_ranked_atom_instantiate_transport; [|].
-                     +++ rewrite instantiate_runtime.
+                     +++ rewrite apply_bound_env_runtime.
                          cbn [instantiate extend_environment args3
                            v0 v1 v2 v3 v4]. reflexivity.
                      +++ eapply (proj1 hm_cover_ranked_height_monotone);
@@ -437,7 +437,7 @@ Proof.
     try contradiction.
   destruct Shape as [_ Instances].
   eapply RU_atom; [exact Member|].
-  rewrite instantiate_runtime.
+  rewrite apply_bound_env_runtime.
   eapply RUB_forall with (witness := typ); [exact TypeWF|].
   eapply hm_synth_law_instance_back; [apply Instances|exact Query].
 Qed.
@@ -513,7 +513,7 @@ Proof.
     + cbn [hm_static_solved_closure type_int marked_translate_closure
         marked_solution_closure marked_translate_clause marked_solution_clause].
       eapply RUB_forall with (witness := hm_names keys); [exact Names|].
-      apply RUB_fact. rewrite instantiate_runtime.
+      apply RUB_fact. rewrite apply_bound_env_runtime.
       cbn [instantiate extend_environment args3 v0 hint tint]. reflexivity.
   - exists 2, 0.
     eapply RU_atom with (c := hm_static_solved_closure rho type_bool).
@@ -522,7 +522,7 @@ Proof.
     + cbn [hm_static_solved_closure type_bool marked_translate_closure
         marked_solution_closure marked_translate_clause marked_solution_clause].
       eapply RUB_forall with (witness := hm_names keys); [exact Names|].
-      apply RUB_fact. rewrite instantiate_runtime.
+      apply RUB_fact. rewrite apply_bound_env_runtime.
       cbn [instantiate extend_environment args3 v0 hbool tbool]. reflexivity.
   - set (key := (bound, S level)).
     set (aval := hm_sem_type nu a).
@@ -595,7 +595,7 @@ Proof.
       eapply RU_atom with (c := dynamic).
       - apply Included. now left.
       - unfold dynamic. cbn [marked_binders marked_body marked_env].
-        apply RUB_fact. rewrite instantiate_runtime.
+        apply RUB_fact. rewrite apply_bound_env_runtime.
         unfold hm_sem_scheme, hm_sem_override, mono, e6, e5, e4, aval.
         cbn [instantiate extend_environment]. reflexivity. }
     destruct (IHTyp nu (key :: keys) (dynamic :: local) rho (S bound) (S level)
@@ -610,7 +610,7 @@ Proof.
       eapply RUB_forall with (witness := hm_names keys); [exact Names|].
       eapply RUB_forall with (witness := tarrow aval bval); [exact ArrowWF|].
       eapply RUB_rule.
-      * rewrite instantiate_runtime.
+      * rewrite apply_bound_env_runtime.
         cbn [instantiate extend_environment args3 hlam tarrow v0 v1 v2].
         reflexivity.
       * eapply RU_exists with (t := aval); [exact A|].
@@ -629,7 +629,7 @@ Proof.
                 v0 v1 v2 v3 v4 v5 solution_term]. tauto.
            ++ apply RU_implies.
               eapply hm_ranked_atom_instantiate_transport; [|exact Body].
-              rewrite instantiate_runtime.
+              rewrite apply_bound_env_runtime.
               cbn [instantiate extend_environment args3 hcons v0 v1 v2 v3
                 v4 v5 e6 e5 e4 e3 e2 e1 e0 key].
               reflexivity.
@@ -790,7 +790,7 @@ Proof.
       eapply RUB_forall with (witness := hm_names keys); [exact Names|].
       eapply RUB_forall with (witness := result_type); [exact ResultWF|].
       eapply RUB_rule.
-      * rewrite instantiate_runtime.
+      * rewrite apply_bound_env_runtime.
         cbn [instantiate extend_environment args3 hlet v0 v1 v2 v3].
         reflexivity.
       * apply RU_forall.
@@ -804,13 +804,13 @@ Proof.
         -- eapply RU_exists with (t := value_type); [exact ValueLift|].
            eapply ranked_rule_construct.
            ++ eapply hm_ranked_atom_instantiate_transport; [|].
-              ** rewrite instantiate_runtime.
+              ** rewrite apply_bound_env_runtime.
                  cbn [instantiate extend_environment args3 v0 v1 v2 v3 v4 v5].
                  reflexivity.
               ** eapply (proj1 hm_cover_ranked_height_monotone);
                    [exact Query|unfold common; lia].
            ++ eapply hm_ranked_atom_instantiate_transport; [|].
-              ** rewrite instantiate_runtime.
+              ** rewrite apply_bound_env_runtime.
                  cbn [instantiate extend_environment args3 hcons v0 v1 v2 v3 v4
                    e6 e5 e4 e3 e2 e1 e0 key]. reflexivity.
               ** eapply (proj1 hm_cover_ranked_height_monotone);

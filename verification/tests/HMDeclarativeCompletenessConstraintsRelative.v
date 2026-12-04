@@ -27,7 +27,7 @@ Definition hm_relative_support (rho : variable -> runtime_term)
 (** Равенство одновременно инстанцированных термов отражается на каждом
     встречающемся в шаблоне логическом имени. *)
 Lemma hm_relative_instance_leaf_agree : forall t rho sigma x,
-  Terms.instance rho t = Terms.instance sigma t ->
+  Terms.subst_logical rho t = Terms.subst_logical sigma t ->
   In x (term_logical_support t) -> rho x = sigma x.
 Proof.
   induction t as [y|y|y|c|a IHa b IHb];
@@ -43,13 +43,13 @@ Qed.
     равенства проверяются после одной общей композиции. *)
 Lemma hm_relative_equations_postcompose : forall work rho theta,
   equations_model rho work ->
-  equations_model (fun x => Terms.instance theta (rho x)) work.
+  equations_model (fun x => Terms.subst_logical theta (rho x)) work.
 Proof.
   intros work rho theta Model.
   unfold equations_model in *.
   apply Forall_forall. intros [a b] Member.
   apply Forall_forall with (x := (a, b)) in Model; [|exact Member].
-  simpl in *. rewrite <- !instance_compose. now rewrite Model.
+  simpl in *. rewrite <- !subst_logical_compose. now rewrite Model.
 Qed.
 
 (** Каждое имя образа используемого листа входит в поддержку полного
@@ -57,7 +57,7 @@ Qed.
 Lemma hm_relative_instance_leaf_support : forall t rho x y,
   In x (term_logical_support t) ->
   In y (term_logical_support (rho x)) ->
-  In y (term_logical_support (Terms.instance rho t)).
+  In y (term_logical_support (Terms.subst_logical rho t)).
 Proof.
   induction t as [z|z|z|c|a IHa b IHb];
     intros rho x y Used Leaf; simpl in *.
@@ -75,8 +75,8 @@ Qed.
 Lemma hm_relative_captured_agreement :
   forall ports principal delta0 delta,
   (forall x, In x ports ->
-    Terms.instance delta (principal x) =
-      Terms.instance delta0 (principal x)) ->
+    Terms.subst_logical delta (principal x) =
+      Terms.subst_logical delta0 (principal x)) ->
   forall u, In u (hm_relative_support principal ports) ->
     delta u = delta0 u.
 Proof.
@@ -91,7 +91,7 @@ Qed.
 Lemma hm_relative_captured_image_support :
   forall ports principal delta0 fixed,
   (forall x, In x ports ->
-    Terms.instance delta0 (principal x) = fixed x) ->
+    Terms.subst_logical delta0 (principal x) = fixed x) ->
   forall u v, In u (hm_relative_support principal ports) ->
     In v (term_logical_support (delta0 u)) ->
     In v (hm_relative_support fixed ports).
@@ -178,15 +178,15 @@ Qed.
 (** Защищённый конечный носитель фиксируется остатком буквально. *)
 Lemma hm_relative_residual_fixed : forall protected offset delta t,
   (forall x, In x (term_logical_support t) -> In x protected) ->
-  Terms.instance (hm_relative_residual protected offset delta) t = t.
+  Terms.subst_logical (hm_relative_residual protected offset delta) t = t.
 Proof.
   intros protected offset delta t Cover.
-  transitivity (Terms.instance (fun x => LVar x) t).
+  transitivity (Terms.subst_logical (fun x => LVar x) t).
   - apply hm_fact_instance_support. intros x Used.
     unfold hm_relative_residual.
     destruct (in_dec variable_eq_dec x protected); [reflexivity|].
     exfalso. apply n, Cover, Used.
-  - apply instance_identity.
+  - apply subst_logical_identity.
 Qed.
 
 (** На незахваченных параметрах остаток обращает именно тот сдвиг, который
@@ -210,7 +210,7 @@ Lemma hm_relative_theta_sorted : forall ports principal delta0 bound offset,
   (forall x, fst x < bound ->
     hm_type_code (fun _ => False) (principal x)) ->
   (forall x, In x ports ->
-    hm_type_code (fun _ => False) (Terms.instance delta0 (principal x))) ->
+    hm_type_code (fun _ => False) (Terms.subst_logical delta0 (principal x))) ->
   forall u,
     hm_type_code (fun _ => False)
       (hm_relative_theta (hm_relative_support principal ports) offset delta0 u).
@@ -243,23 +243,23 @@ Theorem hm_relative_principal_factor :
   (forall x, fst x < bound ->
     hm_type_code (fun _ => False) (principal x)) ->
   (forall x, In x ports ->
-    Terms.instance delta0 (principal x) = fixed x) ->
+    Terms.subst_logical delta0 (principal x) = fixed x) ->
   (forall x, In x ports -> hm_type_code (fun _ => False) (fixed x)) ->
   (forall model, models model -> scoped_instance model ->
     exists delta, scoped_instance delta /\
       forall x, fst x < bound ->
-        model x = Terms.instance delta (principal x)) ->
+        model x = Terms.subst_logical delta (principal x)) ->
   exists theta,
     scoped_instance theta /\
     (forall u, hm_type_code (fun _ => False) (theta u)) /\
     (forall x, In x ports ->
-      Terms.instance theta (principal x) = fixed x) /\
+      Terms.subst_logical theta (principal x) = fixed x) /\
     (forall model, models model -> scoped_instance model ->
       (forall x, In x ports -> model x = fixed x) ->
       exists epsilon, scoped_instance epsilon /\
         forall x, fst x < bound ->
-          model x = Terms.instance epsilon
-            (Terms.instance theta (principal x))).
+          model x = Terms.subst_logical epsilon
+            (Terms.subst_logical theta (principal x))).
 Proof.
   intros models ports principal fixed delta0 bound PrincipalScoped DeltaScoped
     Old Sorted Fixed FixedSorted Principal.
@@ -290,7 +290,7 @@ Proof.
         exact Fixed. }
       exists (hm_relative_residual protected offset delta).
       split; [now apply hm_relative_residual_scoped|].
-      intros x X. rewrite (Factor x X), instance_compose.
+      intros x X. rewrite (Factor x X), subst_logical_compose.
       symmetry. apply hm_fact_instance_support. intros u Leaf.
       unfold hm_relative_theta.
       destruct (in_dec variable_eq_dec u used) as [InUsed|NotUsed].
@@ -319,7 +319,7 @@ Theorem hm_relative_equations_principal :
   (forall model, scoped_instance model -> equations_model model work ->
     exists delta, scoped_instance delta /\
       forall x, fst x < bound ->
-        model x = Terms.instance delta (sigma x)) ->
+        model x = Terms.subst_logical delta (sigma x)) ->
   exists pi,
     scoped_instance pi /\ equations_model pi work /\
     (forall x, fst x < bound ->
@@ -329,20 +329,20 @@ Theorem hm_relative_equations_principal :
       (forall x, In x ports -> model x = fixed x) ->
       exists epsilon, scoped_instance epsilon /\
         forall x, fst x < bound ->
-          model x = Terms.instance epsilon (pi x)).
+          model x = Terms.subst_logical epsilon (pi x)).
 Proof.
   intros work ports sigma fixed bound SigmaScoped SigmaModel Sorted Old
     FixedScoped FixedModel FixedSorted Principal.
   destruct (Principal fixed FixedScoped FixedModel) as [delta0 [D0 Factor0]].
   assert (OnPorts : forall x, In x ports ->
-    Terms.instance delta0 (sigma x) = fixed x).
+    Terms.subst_logical delta0 (sigma x) = fixed x).
   { intros x X. symmetry. now apply Factor0, Old. }
   destruct (hm_relative_principal_factor
     (fun model => equations_model model work) ports sigma fixed delta0 bound
     SigmaScoped D0 Old Sorted OnPorts FixedSorted
     ltac:(intros model M S; now apply Principal))
     as [theta [Theta [ThetaSorted [Ports Universal]]]].
-  exists (fun x => Terms.instance theta (sigma x)).
+  exists (fun x => Terms.subst_logical theta (sigma x)).
   split; [now apply scoped_instance_compose|].
   split; [now apply hm_relative_equations_postcompose|].
   split.
@@ -382,7 +382,7 @@ Lemma hm_decl_relative_empty_above :
       (forall x, In x ports -> model x = fixed x) ->
       exists epsilon, scoped_instance epsilon /\
         forall x, fst x < bound ->
-          model x = Terms.instance epsilon (pi x)).
+          model x = Terms.subst_logical epsilon (pi x)).
 Proof.
   intros work ports fixed base Work Scoped Model PortSorted.
   destruct (hm_relative_ports_bound ports) as [portBound PortBound].
@@ -394,7 +394,7 @@ Proof.
   assert (Factor : forall model, scoped_instance model ->
     equations_model model work -> exists delta, scoped_instance delta /\
       forall x, fst x < bound ->
-        model x = Terms.instance delta (sigma x)).
+        model x = Terms.subst_logical delta (sigma x)).
   { intros model MS MM. destruct (Principal model MS MM) as [d [D [_ F]]].
     exists d. auto. }
   destruct (hm_relative_equations_principal work ports sigma fixed bound

@@ -141,7 +141,7 @@ Lemma hm_lambda_binding_linear :
       (MDAtom hm_binding (Con (BVar b) typ)).
 Proof.
   intros B env b key typ Key. simpl. split; [reflexivity|].
-  exists (instantiate env typ). now rewrite Key.
+  exists (apply_bound_env env typ). now rewrite Key.
 Qed.
 
 (** Список закрываемых символических имён в точности повторяет
@@ -356,7 +356,7 @@ Proof.
       marked_solution_clause hm_layout_fact] in *; try contradiction.
   - destruct Trace as [E _]. subst ws.
     destruct (Nat.eq_dec n hm_binding); [|discriminate].
-    destruct (instantiate env t) as [x|x|x|k|a b]; try discriminate.
+    destruct (apply_bound_env env t) as [x|x|x|k|a b]; try discriminate.
     destruct a as [z|k|z|tag|u v]; try discriminate.
     destruct (variable_eq_dec k key); [|discriminate].
     inversion Run. reflexivity.
@@ -420,7 +420,7 @@ Theorem hm_linear_layout_ranked_model :
       Forall (fun xt => scoped_term (snd (fst xt)) (snd xt)) assignments /\
       scoped_instance (hm_constraint_extend assignments rho) /\
       same_below old_bound (hm_constraint_extend assignments rho) rho /\
-      instance (hm_constraint_extend assignments rho) symbolic = typ /\
+      subst_logical (hm_constraint_extend assignments rho) symbolic = typ /\
       (forall x, In x (hm_fact_closure_support c env) ->
         hm_constraint_extend assignments rho x = rho x).
 Proof.
@@ -474,7 +474,7 @@ Proof.
   split.
   - unfold assignments. now apply hm_world_witness_assignments_scoped.
   - change (scoped_instance model /\ same_below old_bound model rho /\
-      instance model symbolic = typ /\
+      subst_logical model symbolic = typ /\
       (forall x, In x (hm_fact_closure_support c env) -> model x = rho x)).
     split.
     + unfold model. apply hm_constraint_extend_scoped; [exact Scoped|].
@@ -499,7 +499,7 @@ Corollary hm_linear_layout_ranked_equation :
     hm_layout_fact c env key start level = Some (stop, slots, symbolic) ->
     ranked_uniform_back h r n level ctx B (solution_environment rho env)
       (marked_solution_clause rho c) hm_binding
-      (Con (EVar key) (instance rho target)) ->
+      (Con (EVar key) (subst_logical rho target)) ->
     exists model,
       scoped_instance model /\ same_below old_bound model rho /\
       equations_model model [(target, symbolic)] /\
@@ -508,13 +508,13 @@ Proof.
   intros h r n level ctx B env c key rho target old_bound start stop slots
     symbolic Shape Scoped Old TargetBound Bound Layout Back.
   destruct (hm_linear_layout_ranked_model h r n level ctx B env c key rho
-    (instance rho target) old_bound start stop slots symbolic Shape Scoped
+    (subst_logical rho target) old_bound start stop slots symbolic Shape Scoped
     Old Bound Layout Back) as
     (assignments & Slots & ScopedTable & Model & Same & Value & Preserved).
   exists (hm_constraint_extend assignments rho).
   split; [exact Model|]. split; [exact Same|]. split.
   - unfold equations_model. constructor; [|constructor]. simpl.
-    rewrite (instance_same_below old_bound (hm_constraint_extend assignments rho)
+    rewrite (subst_logical_same_below old_bound (hm_constraint_extend assignments rho)
       rho target TargetBound Same).
     now symmetry.
   - exact Preserved.

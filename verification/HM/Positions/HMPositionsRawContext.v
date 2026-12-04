@@ -7,7 +7,7 @@ Require Import Terms Store Pure.PureFormulas
   Rule.Preparation.RulePreparationDerive
   Rule.Preparation.RulePreparationSymbolicGeneralization
   Rule.MatchingSyntax.RuleMatchingSyntaxFullInvariant.
-Require Rule.RuleFormulas.
+Require Rule.RuleFormulas Rule.RuleInstantiation.
 Require Rule.Preparation.RulePreparationSymbolic.
 Require Import Substitution.SubstitutionCanonical.
 
@@ -15,6 +15,7 @@ Require Import Substitution.SubstitutionCanonical.
 Export HMProgram (hm_raw_program_wf).
 
 Module RF := RuleFormulas.
+Module RI := RuleInstantiation.
 Module RD := RulePreparationDerive.
 Module SG := RulePreparationSymbolicGeneralization.
 Module RSI := RuleSearchInvariants.
@@ -63,7 +64,7 @@ Proof.
   intros B old level alpha env q n a d vs a' d' matching Canon Env Query Prep.
   assert (QW : RF.goal_wf old level
     (RD.sigma_subst_goal alpha (RP.close_goal env q))).
-  { apply (proj1 RD.sigma_subst_wf).
+  { apply (proj1 RI.sigma_subst_wf).
     - intros x W. eapply hm_raw_canonical_image_wf; eauto.
     - unfold RP.close_goal.
       eapply (proj1 FI.subst_binders_formulas_wf B q); eauto.
@@ -149,7 +150,7 @@ Definition hm_raw_step_derived_wf
           RF.closure_clause := SG.symbolic_derived mu
             (fun x => StoreImpl.lookup x matching) env q a' d' vs ctx;
           RF.closure_env := env |} :: ctx) env m level mu
-      (fun x => instance delta (gamma x)) k ->
+      (fun x => subst_logical delta (gamma x)) k ->
     RF.clause_wf m level
       (SG.symbolic_derived mu (fun x => StoreImpl.lookup x matching)
         env q a' d' vs ctx).
@@ -170,9 +171,9 @@ Proof.
   intros B bound level mu matching env q a d vs ctx Canon Match Clause.
   unfold SG.symbolic_derived.
   apply RD.close_many_wf.
-  apply (proj2 RD.sigma_subst_wf).
+  apply (proj2 RI.sigma_subst_wf).
   - intros x W. eapply hm_raw_canonical_image_wf; eauto.
-  - apply (proj2 RD.sigma_subst_wf); [|exact Clause].
+  - apply (proj2 RI.sigma_subst_wf); [|exact Clause].
     intros x [Bound Level].
     destruct (matching x) as [t|] eqn:Found.
     + now apply (Match x t).

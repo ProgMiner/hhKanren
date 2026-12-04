@@ -40,7 +40,7 @@ Module MT := RuleReductionSyntacticMatchTransport.
 Definition symbolic_extended_target (old : nat)
     (target alpha beta : variable -> runtime_term) : variable -> runtime_term :=
   fun x => if Nat.ltb (fst x) old then target x
-           else instance beta (alpha x).
+           else subst_logical beta (alpha x).
 
 (** Совпадение на старых идентификаторах охватывает все уровни. *)
 Lemma symbolic_extended_target_old :
@@ -58,7 +58,7 @@ Lemma symbolic_extended_target_new :
   forall old target alpha beta x,
   old <= fst x ->
   symbolic_extended_target old target alpha beta x =
-    instance beta (alpha x).
+    subst_logical beta (alpha x).
 Proof.
   intros old target alpha beta x X.
   unfold symbolic_extended_target.
@@ -77,7 +77,7 @@ Proof.
   unfold symbolic_extended_target.
   destruct (Nat.ltb (fst x) old).
   - apply T.
-  - apply instance_scoped; auto.
+  - apply subst_logical_scoped; auto.
 Qed.
 
 (** Одна и та же остаточная подстановка теперь факторизует новую цель
@@ -85,7 +85,7 @@ Qed.
 Lemma symbolic_extended_target_factor :
   forall old target alpha beta,
   SI.symbolic_factor old target alpha beta ->
-  forall x, instance beta (alpha x) =
+  forall x, subst_logical beta (alpha x) =
     symbolic_extended_target old target alpha beta x.
 Proof.
   intros old target alpha beta F x.
@@ -112,7 +112,7 @@ Qed.
 Lemma symbolic_instance_pointwise :
   forall rho sigma,
   (forall x, rho x = sigma x) ->
-  forall t, instance rho t = instance sigma t.
+  forall t, subst_logical rho t = subst_logical sigma t.
 Proof.
   intros rho sigma E t.
   induction t as [x|x|x|c|a IHa b IHb]; simpl; try reflexivity.
@@ -145,10 +145,10 @@ Proof.
   intros old target alpha beta st Factor Model x t Lookup.
   rewrite <- (symbolic_extended_target_factor old target alpha beta Factor x).
   rewrite <- (symbolic_instance_pointwise
-    (fun y => instance beta (alpha y))
+    (fun y => subst_logical beta (alpha y))
     (symbolic_extended_target old target alpha beta)
     (symbolic_extended_target_factor old target alpha beta Factor) t).
-  rewrite <- instance_compose.
+  rewrite <- subst_logical_compose.
   now rewrite <- (Model x t Lookup).
 Qed.
 
@@ -323,7 +323,7 @@ Lemma symbolic_pure_continuation_absorb :
     derived old level bound alpha beta,
   context_wf old level base -> environment_wf old level env ->
   goal_wf old level g ->
-  (forall x, fst x < old -> instance beta (alpha x) = beta x) ->
+  (forall x, fst x < old -> subst_logical beta (alpha x) = beta x) ->
   uniform bound level
     (solution_context beta (derived :: solution_context alpha base)) B
     (solution_environment beta (solution_environment alpha env))
@@ -333,7 +333,7 @@ Lemma symbolic_pure_continuation_absorb :
 Proof.
   intros B base env g derived old level bound alpha beta CW EW GW Absorb U.
   assert (Agree : UR.scoped_agree old level
-    (fun x => instance beta (alpha x)) beta).
+    (fun x => subst_logical beta (alpha x)) beta).
   { intros x Id Lev. now apply Absorb. }
   rewrite (proj1 MT.solution_goal_compose_both B g beta alpha) in U.
   rewrite (proj1 UR.solution_formulas_scoped_agree
@@ -355,7 +355,7 @@ Proof.
         simpl. constructor. reflexivity.
       * destruct (Backward c In) as [c' [In' R]].
         exists c'. split; [now right|exact R].
-  - intro x. unfold solution_environment. rewrite instance_compose.
+  - intro x. unfold solution_environment. rewrite subst_logical_compose.
     eapply UR.instance_scoped_agree; eauto.
 Qed.
 

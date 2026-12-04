@@ -99,7 +99,7 @@ Qed.
 (** Тот же шаблон типа после раскрытия связанных имён свежими eigen. *)
 Definition hm_open_forall_type k level s
     (t : term (hm_open_forall_binders k Empty_set)) : runtime_term :=
-  Terms.instantiate (hm_open_forall_env k closed_environment level s) t.
+  Terms.apply_bound_env (hm_open_forall_env k closed_environment level s) t.
 
 (** Из корректности исходного листа получается корректность листа под
     всеми кванторами. В ходе поиска возрастают и счётчик, и уровень. *)
@@ -188,11 +188,11 @@ Qed.
     окружение HM остаются буквально теми же термами. *)
 Local Lemma hm_open_forall_body_instantiate :
   forall B (lex : environment B) e env (t : term B),
-  Terms.instantiate lex (args3 (lift_runtime e) (lift_runtime env) t) =
-    args3 e env (Terms.instantiate lex t).
+  Terms.apply_bound_env lex (args3 (lift_runtime e) (lift_runtime env) t) =
+    args3 e env (Terms.apply_bound_env lex t).
 Proof.
-  intros. cbn [args3 Terms.instantiate].
-  now rewrite !instantiate_lift_runtime.
+  intros. cbn [args3 Terms.apply_bound_env].
+  now rewrite !apply_bound_env_lift_runtime.
 Qed.
 
 (** Оценка аргумента атома совпадает с оценкой его runtime-экземпляра. *)
@@ -200,13 +200,13 @@ Local Lemma hm_open_forall_eval_atom : forall B (env : environment B)
     (a : term B) rho (M : kripke_model) (v : valuation M Empty_set),
   eval M (environment_valuation M v (solution_environment rho env))
     (solution_term rho a) =
-  eval_runtime M v (Terms.instance rho (Terms.instantiate env a)).
+  eval_runtime M v (Terms.subst_logical rho (Terms.apply_bound_env env a)).
 Proof.
   intros B env a rho M v.
   rewrite (instantiate_semantics M B (solution_term rho a)
     (solution_environment rho env) _
     (environment_valuation_agrees M B v (solution_environment rho env))).
-  rewrite instantiate_solution_term. now apply eval_runtime_logical_agrees.
+  rewrite apply_bound_env_solution_term. now apply eval_runtime_logical_agrees.
 Qed.
 
 (** Семантика тела с лексическим окружением совпадает с семантикой
@@ -216,7 +216,7 @@ Local Lemma hm_open_forall_body_valid :
   (open_solution_valid (RuleTranslationContext.translate_context ctx) lex
       (RT.translate_goal (hm_open_forall_body e env t)) rho <->
    open_solution_valid (RuleTranslationContext.translate_context ctx) closed_environment
-       (RT.translate_goal (typeof e env (Terms.instantiate lex t))) rho).
+       (RT.translate_goal (typeof e env (Terms.apply_bound_env lex t))) rho).
 Proof.
   intros B ctx lex e env t rho.
   unfold open_solution_valid, sequent_valid.
@@ -226,8 +226,8 @@ Proof.
     rewrite hm_open_forall_eval_atom in H |- *;
     rewrite hm_open_forall_body_instantiate in H || rewrite
       hm_open_forall_body_instantiate;
-    rewrite Terms.instantiate_runtime in H ||
-      rewrite Terms.instantiate_runtime;
+    rewrite Terms.apply_bound_env_runtime in H ||
+      rewrite Terms.apply_bound_env_runtime;
     exact H.
 Qed.
 
@@ -272,8 +272,8 @@ Qed.
     параметрами в предоставленном [gamma]. Ни выбор выражения, ни [rho]
     не находятся под квантором по значениям этих параметров. *)
 Definition hm_open_forall_declarative_instance k e t gamma level s rho : Prop :=
-  exists E T, Terms.instance rho e = encode_expr E /\
-    Terms.instance rho (hm_open_forall_type k level s t) =
+  exists E T, Terms.subst_logical rho e = encode_expr E /\
+    Terms.subst_logical rho (hm_open_forall_type k level s t) =
       hm_open_eigen_encode_type T /\ hm_has_type gamma E T.
 
 (** Типизация общего экземпляра равносильна сортированной общезначимости
@@ -287,7 +287,7 @@ Theorem hm_open_forall_declarative_instance_iff_kripke :
   scoped_instance rho ->
   (hm_open_forall_declarative_instance k e t gamma level s rho <->
    hm_type_code (fun _ => True)
-     (Terms.instance rho (hm_open_forall_type k level s t)) /\
+     (Terms.subst_logical rho (hm_open_forall_type k level s t)) /\
    open_solution_valid (RuleTranslationContext.translate_context (local ++ hm_context))
      closed_environment (RT.translate_goal (hm_open_forall_query k e env t))
      rho).
@@ -345,7 +345,7 @@ Local Lemma hm_open_forall_trace_atomic :
   RS.executes (RS.RRunning (RS.RLeaf ctx lex level
     (hm_open_forall_body e env t) s)) tr ->
   RS.executes (RS.RRunning (RS.RLeaf ctx closed_environment level
-    (typeof e env (Terms.instantiate lex t)) s)) tr.
+    (typeof e env (Terms.apply_bound_env lex t)) s)) tr.
 Proof.
   intros B ctx lex level e env t s tr Run.
   unfold hm_open_forall_body, typeof in *.
@@ -354,7 +354,7 @@ Proof.
       (hm_open_forall_body_instantiate B lex e env t)) Run)
     as [rest [-> Rest]].
   econstructor; [apply RS.Step_atom|exact Rest].
-  apply Terms.instantiate_runtime.
+  apply Terms.apply_bound_env_runtime.
 Qed.
 
 (** Для заданной трассы структурно корректного листа с внешним
@@ -371,7 +371,7 @@ Qed.
 Theorem hm_open_forall_kripke_valid_iff_represented_trace :
   forall k local e env t keys level s (N : store_normalizes (store s)) rho tr,
   hm_supplied_frames keys local ->
-  Terms.instance rho env = hm_names keys ->
+  Terms.subst_logical rho env = hm_names keys ->
   RS.leaf_wf (local ++ hm_context) closed_environment level
     (hm_open_forall_query k e env t) s ->
   store_model rho (store s) -> scoped_instance rho ->
@@ -414,7 +414,7 @@ Qed.
 Theorem hm_open_forall_kripke_valid_iff_represented_answer :
   forall k local e env t keys level s (N : store_normalizes (store s)) rho,
   hm_supplied_frames keys local ->
-  Terms.instance rho env = hm_names keys ->
+  Terms.subst_logical rho env = hm_names keys ->
   RS.leaf_wf (local ++ hm_context) closed_environment level
     (hm_open_forall_query k e env t) s ->
   store_model rho (store s) -> scoped_instance rho ->
@@ -456,7 +456,7 @@ Corollary hm_open_forall_declarative_instance_iff_answer :
   store_model rho (store s) -> scoped_instance rho ->
   (hm_open_forall_declarative_instance k e t gamma level s rho <->
    hm_type_code (fun _ => True)
-     (Terms.instance rho (hm_open_forall_type k level s t)) /\
+     (Terms.subst_logical rho (hm_open_forall_type k level s t)) /\
    forall tr,
       RS.executes (RS.RRunning (RS.RLeaf (local ++ hm_context)
         closed_environment level (hm_open_forall_query k e env t) s)) tr ->

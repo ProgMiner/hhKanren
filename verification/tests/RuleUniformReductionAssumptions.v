@@ -6,9 +6,9 @@ Require Import Terms Store Streams Substitution.Substitution
   Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Invariants.RuleSearchInvariantsStore
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Pure.Search.PureSearchAnswerUniform
   Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism Pure.Uniform.PureUniformCut
-  Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
-  Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge.
 Require Import Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
+Require Import Rule.AnswerCoverage.RuleAnswerCoverage.
 Require Renaming.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)

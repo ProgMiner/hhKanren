@@ -45,7 +45,7 @@ Section TreeSemantics.
   (** Вычисление [eval_subst] совпадает с вычислением подставленного терма
       в исходной оценке. *)
   Lemma eval_subst_instance : forall B (rho : valuation M B) tau t,
-      eval_subst rho tau t = eval_runtime M rho (instance tau t).
+      eval_subst rho tau t = eval_runtime M rho (subst_logical tau t).
   Proof.
     intros B rho tau t. unfold eval_subst.
     symmetry. apply eval_runtime_instance.
@@ -127,9 +127,9 @@ Section TreeSemantics.
   Fixpoint tree_holds (tau : variable -> runtime_term)
       (x y : RP.goal_tree Empty_set) : Prop :=
     match x, y with
-    | RP.GTAtom p t, RP.GTAtom p' t' => p = p' /\ instance tau t = t'
+    | RP.GTAtom p t, RP.GTAtom p' t' => p = p' /\ subst_logical tau t = t'
     | RP.GTEq a1 a2, RP.GTEq b1 b2 =>
-        instance tau a1 = b1 /\ instance tau a2 = b2
+        subst_logical tau a1 = b1 /\ subst_logical tau a2 = b2
     | RP.GTTrue, RP.GTTrue => True
     | RP.GTFalse, RP.GTFalse => True
     | RP.GTAnd x1 x2, RP.GTAnd y1 y2 =>
@@ -168,10 +168,10 @@ Section TreeSemantics.
       intros y H; destruct y as [p' t'|b1 b2| | |y1 y2|y1 y2];
       simpl in H; simpl; try tauto; try discriminate.
     - destruct H as [Ep E]. subst p'.
-      rewrite !eval_subst_instance. rewrite !instance_identity.
+      rewrite !eval_subst_instance. rewrite !subst_logical_identity.
       rewrite E. tauto.
     - destruct H as [E1 E2].
-      rewrite !eval_subst_instance. rewrite !instance_identity.
+      rewrite !eval_subst_instance. rewrite !subst_logical_identity.
       rewrite E1, E2. tauto.
     - destruct H as [H1 H2]; split; intros [J1 J2]; split.
       + exact (proj1 (IH1 y1 H1) J1).
@@ -192,7 +192,7 @@ Section TreeSemantics.
   Lemma eval_environment_instantiate : forall B (rho : valuation M Empty_set)
       (env : environment B) t,
       eval M (environment_valuation M rho env) t =
-      eval_runtime M rho (instantiate env t).
+      eval_runtime M rho (apply_bound_env env t).
   Proof.
     intros B rho env t.
     exact (instantiate_semantics M B t env (environment_valuation M rho env)

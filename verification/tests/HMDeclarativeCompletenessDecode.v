@@ -54,7 +54,7 @@ Qed.
 Lemma hm_decl_principal_image_occurs :
   forall names principal rho x v,
   In x (type_fv principal) -> occurs v (rho (names x)) ->
-  occurs v (Terms.instance rho (encode_type names principal)).
+  occurs v (Terms.subst_logical rho (encode_type names principal)).
 Proof.
   intros names principal. induction principal; intros rho x v InType Occ;
     simpl in *.
@@ -98,8 +98,8 @@ Qed.
 Lemma hm_decl_principal_images_decode :
   forall names principal rho,
   hm_type_code (fun _ => False)
-    (Terms.instance rho (encode_type names principal)) ->
-  (forall v, occurs v (Terms.instance rho (encode_type names principal)) ->
+    (Terms.subst_logical rho (encode_type names principal)) ->
+  (forall v, occurs v (Terms.subst_logical rho (encode_type names principal)) ->
     exists y, names y = v) ->
   forall x, In x (type_fv principal) ->
     exists a, encode_type names a = rho (names x).
@@ -130,7 +130,7 @@ Qed.
     существование самого принципального вывода здесь не утверждается. *)
 Corollary hm_decl_principal_images_encoded_result :
   forall names principal result rho,
-  Terms.instance rho (encode_type names principal) =
+  Terms.subst_logical rho (encode_type names principal) =
     encode_type names result ->
   forall x, In x (type_fv principal) ->
     exists a, encode_type names a = rho (names x).

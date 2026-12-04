@@ -6,12 +6,13 @@ Require Import Terms Store Substitution.Substitution
 Require Import Rule.Search.Invariants.RuleSearchInvariantsSupport.
 
 Require Import tests.RuleSearchInvariantsExamples.
+Require tests.RulePrepareTreeHistorical.
 
 (** Проверка аксиоматических зависимостей результатов модуля. *)
 Print Assumptions RD.derive_wf.
 Print Assumptions match_store_wf_mono.
 Print Assumptions RulePreparationDerive.match_term_preserves_wf.
-Print Assumptions RulePreparationDerive.match_tree_preserves_wf.
+Print Assumptions RulePrepareTreeHistorical.match_tree_preserves_wf.
 Print Assumptions leaves_norm_wf.
 Print Assumptions RD.prepare_match_store_wf_any.
 Print Assumptions inst_tree_leaves_wf.

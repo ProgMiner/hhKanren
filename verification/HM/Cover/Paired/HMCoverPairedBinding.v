@@ -78,7 +78,7 @@ Proof.
       (prefix ++ derived :: old ++
         marked_solution_context rho (marked_translate_context hm_context))
       (keys ++ key :: names) (prefix ++ law :: old) selected hm_binding
-      (instantiate closed_environment arg) Stack Retained Back)
+      (apply_bound_env closed_environment arg) Stack Retained Back)
       as (height & rank & Bound & Back').
     + intros captured Included F Ground w k Less Body.
       eapply IH; [exact Included|exact Ground| |exact Body]. lia.
@@ -87,7 +87,7 @@ Proof.
       apply in_or_app. now left.
   - simpl in Rest. destruct Rest as [Equal|Rest].
     + subst selected.
-      destruct (Replace hb (instantiate closed_environment arg) Back)
+      destruct (Replace hb (apply_bound_env closed_environment arg) Back)
         as [height Back'].
       exists (S height), 0. split; [lia|].
       eapply RU_atom with (c := derived); [|exact Back'].
@@ -101,7 +101,7 @@ Proof.
           (prefix ++ derived :: old ++
             marked_solution_context rho (marked_translate_context hm_context))
           (keys ++ key :: names) (prefix ++ law :: old) selected hm_binding
-          (instantiate closed_environment arg) Stack Retained Back)
+          (apply_bound_env closed_environment arg) Stack Retained Back)
           as (height & rank & Bound & Back').
         -- intros captured Included F Ground w k Less Body.
            eapply IH; [exact Included|exact Ground| |exact Body]. lia.

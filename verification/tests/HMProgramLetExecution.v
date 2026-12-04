@@ -99,7 +99,7 @@ Definition hm_let_clause_head_state : state :=
 
 (** Полная унификация раскрытой головы с исходным [let]-запросом. *)
 Lemma hm_let_clause_head_unify :
-  unify [(instantiate hm_let_clause_env hm_let_clause_head,
+  unify [(apply_bound_env hm_let_clause_env hm_let_clause_head,
           hm_let_identity_target)]
     hm_let_clause_fresh (Some hm_let_clause_head_state).
 Proof.
@@ -110,7 +110,7 @@ Proof.
   - unfold hm_let_clause_env, hm_let_clause_head, hm_let_identity_target,
       hm_let_identity, hm_identity, args3, hlet, hlam, hvar, hzero, hnil,
       v0, v1, v2, v3.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk; [constructor|constructor|].
@@ -469,7 +469,7 @@ Qed.
     runtime-атом: значение и окружение пока остаются логическими именами
     до применения текущего хранилища. *)
 Lemma hm_let_actual_query_instantiated :
-  instantiate hm_let_rule_env (args3 v5 v3 v0) =
+  apply_bound_env hm_let_rule_env (args3 v5 v3 v0) =
     args3 (LVar (1, 0)) (LVar (3, 0)) (LVar (6, 1)).
 Proof. reflexivity. Qed.
 
@@ -531,14 +531,14 @@ Definition hm_let_rhs_head_state : state :=
 
 (** Унификация головы лямбды с фактической целью правой части. *)
 Lemma hm_let_rhs_head_unify :
-  unify [(instantiate hm_let_rhs_lam_env hm_lam_head, hm_let_rhs_target)]
+  unify [(apply_bound_env hm_let_rhs_lam_env hm_lam_head, hm_let_rhs_target)]
     hm_let_rhs_lam_fresh (Some hm_let_rhs_head_state).
 Proof.
   split.
   - apply store_normalizes_normal_work. exact hm_let_rule_state_normalizes.
   - unfold hm_let_rhs_lam_env, hm_lam_head, hm_let_rhs_target, args3, hlam,
       v0, v1, v2.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -855,7 +855,7 @@ Qed.
 
 (** Фактическая унификация головы [type_var] на уровне два. *)
 Lemma hm_let_rhs_var_head_unify :
-  unify [(instantiate hm_let_rhs_var_env hm_identity_var_head,
+  unify [(apply_bound_env hm_let_rhs_var_env hm_identity_var_head,
           hm_let_rhs_var_target)]
     hm_let_rhs_var_fresh (Some hm_let_rhs_var_head_state).
 Proof.
@@ -863,7 +863,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_let_rhs_var_fresh_normalizes.
   - unfold hm_let_rhs_var_env, hm_identity_var_head, hm_let_rhs_var_target,
       args3, hvar, v0, v1, v2.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -1063,7 +1063,7 @@ Definition hm_let_rhs_zero_answer : state :=
 
 (** Полная унификация выбранной головы [lookup_zero] с фактическим атомом. *)
 Lemma hm_let_rhs_zero_unify :
-  unify [(instantiate hm_let_rhs_zero_env hm_identity_zero_head,
+  unify [(apply_bound_env hm_let_rhs_zero_env hm_identity_zero_head,
           hm_let_rhs_lookup_target)]
     hm_let_rhs_zero_fresh (Some hm_let_rhs_zero_answer).
 Proof.
@@ -1071,7 +1071,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_let_rhs_lookup_normalizes.
   - unfold hm_let_rhs_zero_env, hm_identity_zero_head,
       hm_let_rhs_lookup_target, args3, hzero, hcons, v0, v1.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -1795,7 +1795,7 @@ Ltac hm_let_concrete_lookup :=
 
 (** Унификация головы [type_var] с фактической целью тела [let]. *)
 Lemma hm_let_body_var_head_unify :
-  unify [(instantiate hm_let_body_var_env hm_identity_var_head,
+  unify [(apply_bound_env hm_let_body_var_env hm_identity_var_head,
           hm_let_body_target)]
     hm_let_body_var_fresh (Some hm_let_body_var_head_state).
 Proof.
@@ -1803,7 +1803,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_let_rhs_answer_normalizes.
   - unfold hm_let_body_var_env, hm_identity_var_head, hm_let_body_target,
       args3, hvar, v0, v1, v2.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.
@@ -2016,7 +2016,7 @@ Ltac hm_let_body_lookup_solve :=
 
 (** Полная унификация головы нулевого поиска в продолжении [let]. *)
 Lemma hm_let_body_zero_unify :
-  unify [(instantiate hm_let_body_zero_env hm_identity_zero_head,
+  unify [(apply_bound_env hm_let_body_zero_env hm_identity_zero_head,
           hm_let_body_lookup_target)]
     hm_let_body_zero_fresh (Some hm_let_body_zero_answer).
 Proof.
@@ -2024,7 +2024,7 @@ Proof.
   - apply store_normalizes_normal_work. exact hm_let_body_lookup_normalizes.
   - unfold hm_let_body_zero_env, hm_identity_zero_head,
       hm_let_body_lookup_target, args3, hzero, hcons, v0, v1.
-    cbn [instantiate extend_environment].
+    cbn [apply_bound_env extend_environment].
     eapply Unify_walk; [constructor|constructor|].
     apply Unify_pair; [discriminate|].
     eapply Unify_walk.

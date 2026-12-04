@@ -65,25 +65,25 @@ Theorem hm_cover_real_law_use_replace :
     (exists context_bound,
       context_wf context_bound old_level (erase_context actual)) ->
     hm_layout_stack_linear frames ->
-    ids_below (fst slot) (instantiate env v5) ->
-    instance rho (instantiate env v5) = value ->
+    ids_below (fst slot) (apply_bound_env env v5) ->
+    subst_logical rho (apply_bound_env env v5) = value ->
     RulePreparationSymbolic.symbolic_prepare old old_level alpha env (@hm_cover_let_query B) 1
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
     guided_fresh_frame old 1 old_level mu ->
     SI.symbolic_factor old mu alpha mu ->
-    ids_below old (instantiate env v3) ->
-    instance alpha (instantiate env v3) = hm_names names ->
-    instance mu (instantiate env v5) = value ->
-    env (Some None) = EVar key -> instantiate env v0 = LVar slot ->
+    ids_below old (apply_bound_env env v3) ->
+    subst_logical alpha (apply_bound_env env v3) = hm_names names ->
+    subst_logical mu (apply_bound_env env v5) = value ->
+    env (Some None) = EVar key -> apply_bound_env env v0 = LVar slot ->
     RF.context_wf (fst slot) old_level ctx ->
     fst slot < factor_bound ->
     SI.symbolic_factor factor_bound rho pi delta ->
     SI.symbolic_factor factor_bound pi mu gamma ->
     (forall model, scoped_instance model -> guided_absorbs model alpha ->
       equations_model model
-        ((instantiate env v5, value) :: hm_layout_work layout) ->
+        ((apply_bound_env env v5, value) :: hm_layout_work layout) ->
       exists epsilon, scoped_instance epsilon /\
         SI.symbolic_factor factor_bound model pi epsilon) ->
     exists bound,
@@ -93,8 +93,8 @@ Theorem hm_cover_real_law_use_replace :
           (fun y => StoreImpl.lookup y matching) env (@hm_cover_let_query B)
           a' d' vs ctx))
         0 bound current mctx _
-        (solution_environment (fun x => instance delta (gamma x)) env)
-        (marked_solution_clause (fun x => instance delta (gamma x))
+        (solution_environment (fun x => subst_logical delta (gamma x)) env)
+        (marked_solution_clause (fun x => subst_logical delta (gamma x))
           (marked_translate_clause
             (SG.symbolic_derived mu (fun y => StoreImpl.lookup y matching) env
               (@hm_cover_let_query B) a' d' vs ctx)))
@@ -130,12 +130,12 @@ Proof.
     as (model & codes & ModelScoped & Same & ModelAbs & ModelW & Outside &
       Encoded & Decode).
   assert (Frozen : equations_model model
-    ((instantiate env v5, value) :: hm_layout_work layout)).
+    ((apply_bound_env env v5, value) :: hm_layout_work layout)).
   { eapply hm_cover_model_preserves_ground_expression; eauto. }
   destruct (Principal model ModelScoped ModelAbs Frozen)
     as [epsilon [EpsilonScoped ModelFactor]].
   assert (Output :
-    hm_cover_decode base codes (instance epsilon (instance gamma (mu slot))) =
+    hm_cover_decode base codes (subst_logical epsilon (subst_logical gamma (mu slot))) =
       witness).
   { rewrite (FactorGamma slot FactorBound), (ModelFactor slot FactorBound).
     now apply Decode. }

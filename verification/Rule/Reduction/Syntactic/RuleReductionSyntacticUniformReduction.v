@@ -8,8 +8,8 @@ Require Import Terms Renaming Store Streams Substitution.Substitution
   Rule.Search.Invariants.RuleSearchInvariants Rule.Search.Invariants.RuleSearchInvariantsStore
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace Pure.Search.PureSearchAnswerUniform
   Rule.Search.Scheduling.RuleSearchSchedulingStepDeterminism Pure.Uniform.PureUniformCut
-  Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
-  Rule.Reduction.Syntactic.RuleReductionSyntacticAnswerCoverage.
+  Rule.Reduction.Syntactic.RuleReductionSyntacticMatchTransport
+  Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge.
 
 Module RF := RuleFormulas.
 Module RT := RuleTranslation.
@@ -33,12 +33,7 @@ Module PF := PureFormulas.
     запроса и конечное состояние ответа продолжения. При корректности исходного
     листа и указанной локальной гипотезе конечный ответ даёт равномерный
     вывод чистой секвенции, к которой применена нормальная подстановка
-    конечного хранилища, на некоторой достаточной границе имён.
-    Для покрытия дополнительно задаётся исполнение чистого перевода; в
-    формулировке через потоки задаётся также исполнение Rule. Один выбранный
-    чистый ответ представляет все подстановки, соблюдающие уровни и
-    моделирующие хранилище Rule-ответа, ниже исходной границы имён. Это не
-    утверждение о равенстве состояний, потоков или списков имён. *)
+    конечного хранилища, на некоторой достаточной границе имён. *)
 
 (** Если конечное хранилище расширяет поиск связей промежуточного и оба
     нормализуемы, применение конечной нормальной подстановки к результату
@@ -50,7 +45,7 @@ Lemma canonical_lookup_factor :
     (Sout : store_normalizes (store out)),
   lookup_extends (store mid) (store out) ->
   forall x,
-  instance (normal_substitution (store out) Sout)
+  subst_logical (normal_substitution (store out) Sout)
     (normal_substitution (store mid) Smid x) =
   normal_substitution (store out) Sout x.
 Proof.
@@ -99,8 +94,8 @@ Qed.
 Lemma bounded_answer_instance :
   forall out (Sout : store_normalizes (store out)) n level t,
   Terms.proof_term n level t ->
-  instance (bounded_answer_substitution out Sout n level) t =
-  instance (normal_substitution (store out) Sout) t.
+  subst_logical (bounded_answer_substitution out Sout n level) t =
+  subst_logical (normal_substitution (store out) Sout) t.
 Proof.
   intros out Sout n level t.
   induction t as [x|x|z|c|a IHa b IHb]; intros [Ids Scope]; simpl in *.
@@ -127,7 +122,7 @@ Lemma bounded_canonical_lookup_factor :
   RS.state_wf mid ->
   lookup_extends (store mid) (store out) ->
   forall x, fst x < n -> snd x <= level ->
-  instance
+  subst_logical
     (bounded_answer_substitution out Sout (Nat.max n (next_id mid)) level)
     (normal_substitution (store mid) Smid x) =
   normal_substitution (store out) Sout x.
@@ -461,7 +456,7 @@ Qed.
 Lemma instance_scoped_agree :
   forall t n level rho sigma,
   Terms.proof_term n level t -> scoped_agree n level rho sigma ->
-  instance rho t = instance sigma t.
+  subst_logical rho t = subst_logical sigma t.
 Proof.
   intros t. induction t as [x|x|z|c|a IHa b IHb];
     intros n level rho sigma [Ids Sc] A; simpl in *; try reflexivity.
@@ -477,7 +472,7 @@ Qed.
 Lemma composed_solution_closure_rel :
   forall n level (c : PF.closure) rho sigma tau,
   PF.closure_wf n level c ->
-  scoped_agree n level (fun x => instance rho (sigma x)) tau ->
+  scoped_agree n level (fun x => subst_logical rho (sigma x)) tau ->
   lifting_closure_rel
     (solution_closure rho (solution_closure sigma c))
     (solution_closure tau c).
@@ -487,7 +482,7 @@ Proof.
   rewrite (proj2 solution_goal_compose_both B cl rho sigma).
   rewrite (proj2 solution_formulas_scoped_agree B cl n level _ _ WC A).
   constructor. intros x. unfold solution_environment.
-  rewrite instance_compose.
+  rewrite subst_logical_compose.
   eapply instance_scoped_agree; eauto.
 Qed.
 
@@ -498,7 +493,7 @@ Qed.
 Lemma composed_solution_context_rel :
   forall n level d rho sigma tau,
   PF.context_wf n level d ->
-  scoped_agree n level (fun x => instance rho (sigma x)) tau ->
+  scoped_agree n level (fun x => subst_logical rho (sigma x)) tau ->
   lifting_context_rel
     (solution_context rho (solution_context sigma d))
     (solution_context tau d).
@@ -570,7 +565,7 @@ Proof.
   set (sigma := normal_substitution (store mid) Smid).
   set (tau := normal_substitution (store out) Sout).
   set (bound' := Nat.max bound (Nat.max cutoff (next_id out))).
-  assert (Agree : scoped_agree n level (fun x => instance rho (sigma x)) tau).
+  assert (Agree : scoped_agree n level (fun x => subst_logical rho (sigma x)) tau).
   { intros x Id Lev. unfold rho, sigma, tau, cutoff.
     eapply bounded_canonical_lookup_factor; eauto. }
   assert (RW : substitution_wf bound' level rho).
@@ -592,7 +587,7 @@ Proof.
   eapply (proj1 lifting_uniform_pointwise_mutual); [exact Sub| |].
   - eapply composed_solution_context_rel; eauto.
   - intros x. unfold solution_environment.
-    rewrite instance_compose. eapply instance_scoped_agree; eauto.
+    rewrite subst_logical_compose. eapply instance_scoped_agree; eauto.
 Qed.
 
 (** * Сведение конечного ответа к равномерному выводу
@@ -958,7 +953,7 @@ Theorem rule_eq_success_uniform :
   forall B (ctx : RF.context) (env : environment B) level
     (a b : term B) s out
     (Sout : store_normalizes (store out)),
-  Unification.unify [(instantiate env a, instantiate env b)] s (Some out) ->
+  Unification.unify [(apply_bound_env env a, apply_bound_env env b)] s (Some out) ->
   forall bound, next_id s <= bound -> next_id out <= bound ->
   uniform bound level
     (solution_context (normal_substitution (store out) Sout)
@@ -1098,7 +1093,7 @@ Lemma bounded_atom_factor :
     p (t : term B) s out,
   bounded_emits (S fuel) (RS.RLeaf ctx env level (RF.GAtom p t) s) out ->
   bounded_emits fuel
-    (RS.RSelect ctx ctx level p (instantiate env t) s) out.
+    (RS.RSelect ctx ctx level p (apply_bound_env env t) s) out.
 Proof.
   intros fuel B ctx env level p t s out E.
   inversion E as [n u out0 next Step|n u lab v out0 Step Sub]; subst.
@@ -1153,7 +1148,7 @@ Lemma bounded_back_fact_unifies :
   bounded_emits fuel
     (RS.RBackchain ctx env level (RF.DAtom predicate h) p target s) out ->
   predicate = p /\
-  Unification.unify [(instantiate env h, target)] s (Some out).
+  Unification.unify [(apply_bound_env env h, target)] s (Some out).
 Proof.
   intros fuel B ctx env level p h target s out predicate E.
   inversion E as [n u out0 next Step|n u lab v out0 Step Sub]; subst.
@@ -1187,7 +1182,7 @@ Lemma bounded_back_fact_uniform :
     B (solution_environment (normal_substitution (store out) Sout) env)
     (solution_clause (normal_substitution (store out) Sout)
       (RT.translate_clause (RF.DAtom predicate h))) p
-    (instance (normal_substitution (store out) Sout) target).
+    (subst_logical (normal_substitution (store out) Sout) target).
 Proof.
   intros fuel B ctx env level p h target s out predicate Sout bound E.
   destruct (bounded_back_fact_unifies _ _ _ _ _ _ _ _ _ _ _ E) as [Eq U].
@@ -1204,7 +1199,7 @@ Lemma bounded_back_rule_factor :
     (RS.RBackchain ctx env level (RF.DImplies body predicate h) p target s) out ->
   predicate = p /\
   exists mid,
-    Unification.unify [(instantiate env h, target)] s (Some mid) /\
+    Unification.unify [(apply_bound_env env h, target)] s (Some mid) /\
     bounded_emits fuel (RS.RLeaf ctx env level body mid) out.
 Proof.
   intros fuel B ctx env level body predicate h p target s out E.
@@ -1296,7 +1291,7 @@ Lemma bounded_back_uniform_mutual :
       B (solution_environment (normal_substitution (store out) Sout) env)
       (solution_clause (normal_substitution (store out) Sout)
         (RT.translate_clause cl)) p
-      (instance (normal_substitution (store out) Sout) target).
+      (subst_logical (normal_substitution (store out) Sout) target).
 Proof.
   intros budget GoalIH fuel. induction fuel as [|fuel IH];
     intros Le B ctx env level cl p target s out W E Sout.
@@ -1316,7 +1311,7 @@ Proof.
       pose proof (leaf_answer_lookup_extends _ _ _ _ _ _ _ _ _ Reach Step)
         as Ext.
       exists bound. split; [lia|]. simpl. apply UB_rule.
-      * rewrite instantiate_solution_term.
+      * rewrite apply_bound_env_solution_term.
         eapply unify_equation_equality; [exact Unify|].
         eapply store_model_restrict; [exact Ext|apply normal_substitution_is_model].
       * exact Ub.
@@ -1458,10 +1453,10 @@ Proof.
         [|exact InSelected].
       destruct SelectedWF as [Wec Wcl].
       assert (TargetWF : Terms.proof_term (next_id s) level
-        (instantiate env t0)).
+        (apply_bound_env env t0)).
       { eapply PF.instantiate_wf; eauto. }
       assert (BackWF : RS.backchain_wf ctx (RF.closure_env selected) level
-        (RF.closure_clause selected) (instantiate env t0) s).
+        (RF.closure_clause selected) (apply_bound_env env t0) s).
       { exact (conj Ws (conj Wctx (conj Wec (conj Wcl TargetWF)))). }
       destruct (bounded_back_uniform_mutual fuel IH fuel (le_n _)
         _ _ _ _ _ _ _ _ _ BackWF Back Sout) as [bound [N U]].
@@ -1472,7 +1467,7 @@ Proof.
       * unfold solution_context, RuleTranslationContext.translate_context.
         apply in_map. apply in_map. exact InSelected.
       * destruct selected as [C cl ec]. simpl in U |- *.
-        rewrite instantiate_solution_term. exact U.
+        rewrite apply_bound_env_solution_term. exact U.
     + eapply bounded_eq_uniform. exact E.
     + eapply bounded_true_uniform. exact E.
     + exfalso. eapply bounded_false_no_answer. exact E.
@@ -1716,72 +1711,4 @@ Proof.
   apply chain_sound in C.
   destruct (emits_reaches _ _ C) as [u [next [R Step]]].
   eapply leaf_answer_lookup_extends; eassumption.
-Qed.
-
-(** * Покрытие фактического Rule-ответа одним чистым ответом
-
-    Это условная теорема: [concrete_forward_uniform] остаётся явной
-    гипотезой о конкретном forward-шаге. Корректность выходного состояния,
-    нормализуемость, соблюдение уровней в хранилище и расширение исходного
-    хранилища выводятся из фактической конечной цепочки корректного листа,
-    а не предполагаются.
-    Каноническая подстановка применяется в [uniform_answer_coverage];
-    там же из соблюдения уровней в хранилище доказывается её допустимость.
-    Для каждого заданного исполнения чистого перевода существует один ответ
-    [pure_out], представляющий всякую соблюдающую уровни модель конечного
-    Rule-хранилища ниже исходной границы [next_id s]. Выбор ответа предшествует
-    квантору по моделям; существование самого исполнения не утверждается. *)
-Theorem rule_chain_uniform_answer_coverage :
-  concrete_forward_uniform ->
-  forall B (ctx : RF.context) (env : environment B) level
-    (g : RF.goal B) s out (pure_trace : @stream PureSearch.label),
-  RS.leaf_wf ctx env level g s ->
-  answer_chain (RS.RLeaf ctx env level g s) out ->
-  PureSearch.executes
-    (PureSearch.Running
-      (PureSearch.Leaf (RuleTranslationContext.translate_context ctx) env level
-        (RT.translate_goal g) s)) pure_trace ->
-  exists pure_out,
-    in_stream (PureSearch.Answer pure_out) pure_trace /\
-    forall rho, scoped_instance rho -> store_model rho (store out) ->
-      represents_below (next_id s) rho pure_out.
-Proof.
-  intros Forward B ctx env level g s out pure_trace W Chain Ex.
-  destruct (emits_has_bound _ _ (chain_sound _ _ Chain)) as [fuel E].
-  destruct (bounded_leaf_answer_safe _ _ _ _ _ _ _ _ W E)
-    as [[Fresh [Sout Scoped]] OutBound].
-  pose proof (rule_chain_store_extends B ctx env level g s out Chain) as Ext.
-  destruct (rule_answer_chain_uniform Forward B ctx env level g s out
-    W Chain Sout) as [bound [Bound Uniform]].
-  eapply RuleReductionSyntacticAnswerCoverage.uniform_answer_coverage;
-    [apply RSound.rule_leaf_wf_translate; exact W
-    |exact Scoped|exact Ext|exact Bound|exact Uniform|exact Ex].
-Qed.
-
-(** Если ответ наблюдён в данном фактическом Rule-исполнении, то для
-    заданного исполнения чистого перевода выбирается один [pure_out]
-    до квантора по всем подстановкам [rho], соблюдающим уровни и моделирующим
-    хранилище Rule-ответа. Представление ограничено исходным [next_id s].
-    Ни одно из двух исполнений данная теорема не строит. *)
-Theorem rule_execution_uniform_answer_coverage :
-  concrete_forward_uniform ->
-  forall B (ctx : RF.context) (env : environment B) level
-    (g : RF.goal B) s out
-    (rule_trace : @stream RS.label) (pure_trace : @stream PureSearch.label),
-  RS.leaf_wf ctx env level g s ->
-  RS.executes (RS.RRunning (RS.RLeaf ctx env level g s)) rule_trace ->
-  in_stream (RS.RAnswer out) rule_trace ->
-  PureSearch.executes
-    (PureSearch.Running
-      (PureSearch.Leaf (RuleTranslationContext.translate_context ctx) env level
-        (RT.translate_goal g) s)) pure_trace ->
-  exists pure_out,
-    in_stream (PureSearch.Answer pure_out) pure_trace /\
-    forall rho, scoped_instance rho -> store_model rho (store out) ->
-      represents_below (next_id s) rho pure_out.
-Proof.
-  intros Forward B ctx env level g s out rule_trace pure_trace W RuleEx In Ex.
-  eapply rule_chain_uniform_answer_coverage; [exact Forward|exact W| |exact Ex].
-  apply (proj1 (RuleReductionSyntacticStreamBridge.executes_answer_chain
-    (RS.RLeaf ctx env level g s) out rule_trace RuleEx)). exact In.
 Qed.

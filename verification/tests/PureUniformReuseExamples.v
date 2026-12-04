@@ -187,7 +187,7 @@ Proof. intros; apply U_true. Qed.
     совпадает с целью, а тело выводится правилом [U_true]. *)
 Lemma fresh_rule_backchain : forall n l (d : context),
     uniform_back n l d Empty_set closed_environment
-      (DImplies GTrue 0 (Cst 0)) 0 (instantiate closed_environment (Cst 0)).
+      (DImplies GTrue 0 (Cst 0)) 0 (apply_bound_env closed_environment (Cst 0)).
 Proof.
   intros n l d. eapply UB_rule.
   - reflexivity.
@@ -283,6 +283,6 @@ Proof.
   unfold law in Bk. cbn in Bk.
   pose proof (Pred 1 0 [law] Empty_set closed_environment
     (DImplies GTrue 1 (Cst 0)) 0
-    (instantiate closed_environment (Cst 0)) Bk) as Contra.
+    (apply_bound_env closed_environment (Cst 0)) Bk) as Contra.
   discriminate Contra.
 Qed.

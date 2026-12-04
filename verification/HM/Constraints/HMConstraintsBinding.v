@@ -140,7 +140,7 @@ Proof.
     (old ++ marked_solution_context rho (marked_translate_context hm_context))
     Empty_set closed_environment _ Binding) as Focus.
   simpl in Focus. destruct Focus as (hb & selected & Height & Member & Back).
-  rewrite instantiate_runtime in Back.
+  rewrite apply_bound_env_runtime in Back.
   apply in_app_or in Member. destruct Member as [Local|Static].
   - pose proof (hm_lexical_binding_selected_position names old Lexical
       i key selected hb r n level _ typ At Local Back) as Pos.
@@ -326,13 +326,13 @@ Proof.
       Empty_set closed_environment
       (MGAtom hm_lookup (args3 (hm_index index) (hm_names names) w))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact Lookup].
-    rewrite instantiate_runtime. simpl. now rewrite Index, Names. }
+    rewrite apply_bound_env_runtime. simpl. now rewrite Index, Names. }
   assert (BindingClosed : ranked_uniform hb rb n level
       (old ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_binding (Con w (env ty)))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact Binding].
-    rewrite instantiate_runtime. reflexivity. }
+    rewrite apply_bound_env_runtime. reflexivity. }
   destruct (hm_constraint_ranked_lookup_frame rho names frames old hb rl n level
     index w Stack Lexical LookupClosed) as (key & frame & Name & At & Frame).
   subst w.
@@ -369,7 +369,7 @@ Theorem hm_type_var_focused_wellscoped :
       (old ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set (solution_environment rho closed_environment)
       (marked_solution_clause rho (marked_translate_clause type_var))
-      hm_typeof (instantiate closed_environment
+      hm_typeof (apply_bound_env closed_environment
         (args3 value (hm_names names) typ)) ->
     hm_layout_wellscoped frames value.
 Proof.
@@ -379,14 +379,14 @@ Proof.
     (old ++ marked_solution_context rho (marked_translate_context hm_context))
     Empty_set (solution_environment rho closed_environment)
     (marked_solution_clause rho (marked_translate_clause type_var))
-    hm_typeof (instantiate closed_environment
+    hm_typeof (apply_bound_env closed_environment
       (args3 value (hm_names names) typ)) Back
     (fun B e g p head => hm_variable_rule_shape g p head)
     (hm_type_var_guarded_spine rho (solution_environment rho closed_environment)))
     as (k & B & env & g & head & Less & Shape & Head & Body).
   destruct Shape as (idx & ns & ty & Predicate & Goal & HeadShape).
   subst g head.
-  rewrite instantiate_runtime in Head.
+  rewrite apply_bound_env_runtime in Head.
   destruct (hm_variable_head_decode B env idx ns ty value names typ Ground Head)
     as (index & Index & Names).
   assert (Value : value = hvar (hm_index index)).
@@ -437,13 +437,13 @@ Proof.
       Empty_set closed_environment
       (MGAtom hm_typeof (args3 F (hm_names names) (tarrow w (env result))))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact Left].
-    rewrite instantiate_runtime. simpl. now rewrite EF, EN. }
+    rewrite apply_bound_env_runtime. simpl. now rewrite EF, EN. }
   assert (RightClosed : ranked_uniform hb rr n level
       (old ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof (args3 X (hm_names names) w))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact Right].
-    rewrite instantiate_runtime. simpl. now rewrite EX, EN. }
+    rewrite apply_bound_env_runtime. simpl. now rewrite EX, EN. }
   apply hm_ws_apply.
   - exact (IH hb rl F (tarrow w (env result)) ltac:(lia)
       (or_introl eq_refl) LeftClosed).
@@ -495,13 +495,13 @@ Proof.
       Empty_set closed_environment
       (MGAtom hm_typeof (args3 F (hm_names names) w1))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact L].
-    rewrite instantiate_runtime. simpl. now rewrite EF, EN. }
+    rewrite apply_bound_env_runtime. simpl. now rewrite EF, EN. }
   assert (RightClosed : ranked_uniform h4 rr n level
       (old ++ marked_solution_context rho (marked_translate_context hm_context))
       Empty_set closed_environment
       (MGAtom hm_typeof (args3 X (hm_names names) w2))).
   { eapply hm_ranked_atom_instantiate_transport; [|exact R].
-    rewrite instantiate_runtime. simpl. now rewrite EX, EN. }
+    rewrite apply_bound_env_runtime. simpl. now rewrite EX, EN. }
   apply hm_ws_pair.
   - exact (IH h4 rl F w1 ltac:(lia) (or_introl eq_refl) LeftClosed).
   - exact (IH h4 rr X w2 ltac:(lia) (or_intror eq_refl) RightClosed).

@@ -142,9 +142,9 @@ Proof.
   intros local keys gamma E level bound q tr T
     (Old & Root & Stack & Rep) Run Scope.
   set (rho := instance_single q (hm_open_eigen_encode_type T)).
-  assert (Expr : Terms.instance rho (encode_expr E) = encode_expr E)
+  assert (Expr : Terms.subst_logical rho (encode_expr E) = encode_expr E)
     by (apply hm_ground_expression_instance, encode_expr_ground).
-  assert (TypeEq : Terms.instance rho (LVar q) =
+  assert (TypeEq : Terms.subst_logical rho (LVar q) =
     hm_open_eigen_encode_type T) by apply instance_single_at.
   split.
   - intro Accepted.
@@ -237,7 +237,7 @@ Lemma hm_w_query_result_factors : forall bound q out u
   fst q < bound ->
   represents_below bound (instance_single q u) out ->
   exists delta, scoped_instance delta /\ store_model delta (store out) /\
-    Terms.instance delta (normal_substitution (store out) N q) = u.
+    Terms.subst_logical delta (normal_substitution (store out) N q) = u.
 Proof.
   intros bound q out u N Old Represented.
   rewrite <- (instance_single_at q u).

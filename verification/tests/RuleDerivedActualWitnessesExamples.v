@@ -32,9 +32,9 @@ Example closed_witness_after_normalization_differs :
   let tau := generalization_substitution 1 0 [x]
     (quantified_witness_assignment [x] [Cst 1]) in
   quantified_witness_assignment [x] [Cst 1] x = Cst 1 /\
-  instance tau ((fun _ => Cst 0) x) = Cst 0 /\
+  subst_logical tau ((fun _ => Cst 0) x) = Cst 0 /\
   quantified_witness_assignment [x] [Cst 1] x <>
-    instance tau ((fun _ => Cst 0) x).
+    subst_logical tau ((fun _ => Cst 0) x).
 Proof. simpl. repeat split; discriminate. Qed.
 
 (** Расширение хранилища может внести имя в нормализованную поддержку

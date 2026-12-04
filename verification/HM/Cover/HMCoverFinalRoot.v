@@ -25,12 +25,12 @@ Lemma hm_cover_root_rho_names :
     forall B (env : environment (hm_cover_let_binders B)) old level
       alpha rho names,
     environment_wf old level env -> guided_absorbs rho alpha ->
-    instance alpha (instantiate env v3) = hm_names names ->
-    instance rho (instantiate env v3) = hm_names names.
+    subst_logical alpha (apply_bound_env env v3) = hm_names names ->
+    subst_logical rho (apply_bound_env env v3) = hm_names names.
 Proof.
   intros B env old level alpha rho names Env Abs Names.
   eapply hm_cover_factor_saved_names with (old := old) (alpha := alpha).
-  - cbn [instantiate v3]. exact (proj1 (Env _)).
+  - cbn [apply_bound_env v3]. exact (proj1 (Env _)).
   - intros x _. exact (Abs x).
   - exact Names.
 Qed.
@@ -61,7 +61,7 @@ Proof.
   pose proof (hm_ranked_typeof_ground_reflection h r n level rho
     (law :: actual) Empty_set closed_environment F (hm_names (key :: names))
     typ Keyed D) as Ground.
-  now rewrite instantiate_runtime in Ground.
+  now rewrite apply_bound_env_runtime in Ground.
 Qed.
 
 (** Продолжение корневого [let] раскрывается в закрытый атом с точно
@@ -70,25 +70,25 @@ Qed.
 Lemma hm_cover_root_closed_continuation :
     forall B (env : environment (hm_cover_let_binders B)) rho names key
       h r n level source,
-    instance rho (instantiate env v3) = hm_names names ->
+    subst_logical rho (apply_bound_env env v3) = hm_names names ->
     env (Some None) = EVar key ->
     ranked_uniform h r n level source _ (solution_environment rho env)
       (marked_solution_goal rho
         (marked_translate_goal (@hm_cover_let_continuation B))) ->
     ranked_uniform h r n level source Empty_set closed_environment
       (MGAtom hm_typeof
-        (args3 (instance rho (instantiate env v4)) (hm_names (key :: names))
-          (instance rho (instantiate env v2)))).
+        (args3 (subst_logical rho (apply_bound_env env v4)) (hm_names (key :: names))
+          (subst_logical rho (apply_bound_env env v2)))).
 Proof.
   intros B env rho names key h r n level source Names Key D.
   cbn [hm_cover_let_continuation marked_translate_goal marked_solution_goal
     typeof] in D.
   eapply hm_ranked_atom_instantiate_transport; [|exact D].
-  unfold args3. cbn [solution_term instantiate].
-  rewrite !instantiate_solution_term.
-  rewrite !instantiate_runtime.
-  cbn [instantiate v1 v2 v3 v4 hcons instance hm_names] in *.
-  rewrite Key. cbn [instance].
+  unfold args3. cbn [solution_term apply_bound_env].
+  rewrite !apply_bound_env_solution_term.
+  rewrite !apply_bound_env_runtime.
+  cbn [apply_bound_env v1 v2 v3 v4 hcons subst_logical hm_names] in *.
+  rewrite Key. cbn [subst_logical].
   rewrite Names. reflexivity.
 Qed.
 
@@ -99,8 +99,8 @@ Lemma hm_cover_root_source_law_at :
     forall B (env : environment (hm_cover_let_binders B)) old level
       alpha rho names key value,
     environment_wf old level env -> guided_absorbs rho alpha ->
-    instance alpha (instantiate env v3) = hm_names names ->
-    instance rho (instantiate env v5) = value ->
+    subst_logical alpha (apply_bound_env env v3) = hm_names names ->
+    subst_logical rho (apply_bound_env env v5) = value ->
     hm_ground_expression value -> env (Some None) = EVar key ->
     HMConstraintsExtraction.hm_lexical_law_at names key value
       (solution_environment rho env)
@@ -117,9 +117,9 @@ Proof.
     typeof binding_fact args3 solution_term v0 v2 v4 v6].
   split; [exact Ground|]. intros w.
   cbn [hm_lexical_law_instance marked_solution_goal hm_lexical_law_query
-    instantiate args3 solution_term v0 v2 v4 v6 extend_environment
+    apply_bound_env args3 solution_term v0 v2 v4 v6 extend_environment
     solution_environment].
-  cbn [instantiate v3 v5] in RhoNames, Value.
+  cbn [apply_bound_env v3 v5] in RhoNames, Value.
   unfold solution_environment.
   rewrite Value, RhoNames, Key. repeat split; reflexivity.
 Qed.

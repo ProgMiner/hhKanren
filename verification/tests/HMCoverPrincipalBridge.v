@@ -72,13 +72,13 @@ Theorem hm_cover_reachable_principal_common_frames :
       scoped_instance pi /\ scoped_instance delta /\
       guided_absorbs pi alpha /\
       SI.symbolic_factor (old + n) rho pi delta /\
-      hm_layout_expr frames (instance rho (instantiate env expr))
-        (instantiate env typ) start level out /\
-      instance pi (instantiate env expr) = instance rho (instantiate env expr) /\
+      hm_layout_expr frames (subst_logical rho (apply_bound_env env expr))
+        (apply_bound_env env typ) start level out /\
+      subst_logical pi (apply_bound_env env expr) = subst_logical rho (apply_bound_env env expr) /\
       equations_model pi (hm_layout_work out) /\
       (forall model, scoped_instance model -> guided_absorbs model alpha ->
         equations_model model
-          ((instantiate env expr, instance rho (instantiate env expr)) ::
+          ((apply_bound_env env expr, subst_logical rho (apply_bound_env env expr)) ::
             hm_layout_work out) ->
         exists residual, scoped_instance residual /\
           SI.symbolic_factor (old + n) model pi residual) /\
@@ -111,8 +111,8 @@ Proof.
     - apply hm_application_raw_solution_fact_stack with (theta := rho).
       now apply hm_family_origin_is_raw. }
   subst savedNames.
-  assert (Names : instance alpha (instantiate env ns) = hm_names names).
-  { cbn [args3 instantiate instance] in SavedHead. now inversion SavedHead. }
+  assert (Names : subst_logical alpha (apply_bound_env env ns) = hm_names names).
+  { cbn [args3 apply_bound_env subst_logical] in SavedHead. now inversion SavedHead. }
   pose proof (hm_raw_reachable_wf e t root_old root_level root_alpha root_rho
     RootWF _ Reach) as Raw.
   cbn [hm_raw_position_wf RF.goal_wf] in Raw.

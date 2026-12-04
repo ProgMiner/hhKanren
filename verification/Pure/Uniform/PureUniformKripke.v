@@ -47,20 +47,20 @@ Proof.
     rewrite (instantiate_semantics M B t e (environment_valuation M rho e)
       (environment_valuation_agrees M B rho e)).
     rewrite (eval_runtime_logical_agrees M _ _ (environment_valuation M rho e)
-      rho (instantiate e t)) by reflexivity.
+      rho (apply_bound_env e t)) by reflexivity.
     eapply H; eauto. apply Forall_forall with (x := c) in C; auto.
   - unfold uniform_back_valid. intros M w rho V C Fact. simpl in Fact.
     rewrite (instantiate_semantics M B h e (environment_valuation M rho e)
       (environment_valuation_agrees M B rho e)) in Fact.
     rewrite (eval_runtime_logical_agrees M _ _ (environment_valuation M rho e)
-      rho (instantiate e h)) in Fact by reflexivity.
+      rho (apply_bound_env e h)) in Fact by reflexivity.
     now rewrite e0 in Fact.
   - unfold uniform_back_valid. intros M w rho V C Rule. simpl in Rule.
     specialize (Rule w (future_refl M w) (H M w rho V C)).
     rewrite (instantiate_semantics M B h e (environment_valuation M rho e)
       (environment_valuation_agrees M B rho e)) in Rule.
     rewrite (eval_runtime_logical_agrees M _ _ (environment_valuation M rho e)
-      rho (instantiate e h)) in Rule by reflexivity.
+      rho (apply_bound_env e h)) in Rule by reflexivity.
     now rewrite e0 in Rule.
   - unfold uniform_back_valid in *. intros M w rho V C [A D].
     eapply H; eauto.

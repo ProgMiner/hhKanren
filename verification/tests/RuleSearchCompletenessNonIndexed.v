@@ -93,7 +93,7 @@ Theorem guided_conditional_lifting_mutual :
       (marked_solution_context rho (marked_translate_context ctx)) B
       (solution_environment rho env)
       (marked_solution_clause rho (marked_translate_clause d)) p
-      (instance rho target) ->
+      (subst_logical rho target) ->
     RS.executes (RS.RRunning (RS.RBackchain ctx env level d p target s)) tr ->
     exists out, in_stream (RS.RAnswer out) tr /\
       represents_below (next_id s) rho out).
@@ -127,14 +127,14 @@ Proof.
         apply in_map_iff in In.
         destruct In as [[C clause e] [EqT Member]].
         subst selected translated. simpl in Der.
-        rewrite instantiate_solution_term in Der.
+        rewrite apply_bound_env_solution_term in Der.
         set (cl := {| RF.closure_binders := C; RF.closure_clause := clause;
           RF.closure_env := e |}).
         assert (ClauseReach : A (Guided_back C ctx e (next_id s) level rho clause
-          pred (instantiate env term))).
+          pred (apply_bound_env env term))).
         { eapply Closed; [exact Reach|].
           eapply Guided_select. exact Member. }
-        assert (BW : RS.backchain_wf ctx e level clause (instantiate env term) s).
+        assert (BW : RS.backchain_wf ctx e level clause (apply_bound_env env term) s).
         { destruct W as [SW [DW [EW TW]]].
           pose proof DW as CW. apply Forall_forall with (x := cl) in CW;
             [|exact Member].
@@ -142,24 +142,24 @@ Proof.
           unfold RS.backchain_wf. split; [exact SW|]. split; [exact DW|].
           split; [exact CE|]. split; [exact CP|].
           eapply instantiate_wf; eauto. }
-        assert (SelectW : RS.select_wf ctx ctx level (instantiate env term) s).
+        assert (SelectW : RS.select_wf ctx ctx level (apply_bound_env env term) s).
         { eapply RuleSearchInvariants.atom_select_wf; [exact W|reflexivity]. }
         assert (Step : RS.step (RS.RLeaf ctx env level (RF.GAtom pred term) s)
           RS.RTick (RS.RRunning (RS.RSelect ctx ctx level pred
-            (instantiate env term) s))).
+            (apply_bound_env env term) s))).
         { eapply RS.Step_atom; reflexivity. }
         pose proof (matching_well_formed_step _ _ _ Match Step) as SelectGood.
         assert (BackGood : matching_well_formed
-          (RS.RBackchain ctx e level clause pred (instantiate env term) s)).
+          (RS.RBackchain ctx e level clause pred (apply_bound_env env term) s)).
         { change (matching_well_formed
             (RS.RBackchain ctx (RF.closure_env cl) level
-              (RF.closure_clause cl) pred (instantiate env term) s)).
+              (RF.closure_clause cl) pred (apply_bound_env env term) s)).
           eapply rule_select_member_matching; eassumption. }
         destruct (RuleSearchScheduling.structural_execution_exists
-          (RS.RBackchain ctx e level clause pred (instantiate env term) s)
+          (RS.RBackchain ctx e level clause pred (apply_bound_env env term) s)
           (next_id s) ltac:(simpl; auto)) as [bt BT].
         destruct ((proj2 (HeightIH h ltac:(lia))) C ctx e level clause pred
-          (instantiate env term) s rho bt bound ClauseReach BW BackGood Model Scoped
+          (apply_bound_env env term) s rho bt bound ClauseReach BW BackGood Model Scoped
           Bound Der BT) as [out [Answer Rep]].
         inversion Ex; subst.
         match goal with
@@ -339,7 +339,7 @@ Proof.
           eapply (proj1 ranked_uniform_pointwise_mutual); [exact Body| |].
           - eapply marked_solution_context_same_below; eauto.
           - intros [x|]; simpl.
-            + eapply instance_same_below; [exact (proj1 (PEW x))|exact Same].
+            + eapply subst_logical_same_below; [exact (proj1 (PEW x))|exact Same].
             + symmetry. exact ThetaW. }
         assert (Sub : A (Guided_goal _ ctx
           (extend_environment (LVar (next_id s, level)) env)
@@ -642,7 +642,7 @@ Proof.
         _ _ _ _ _ _ _ _ _ U0 eq_refl) as Obs.
       destruct d; simpl in Obs; try contradiction.
       destruct Obs as [P Eq]. subst p.
-      rewrite instantiate_solution_term in Eq.
+      rewrite apply_bound_env_solution_term in Eq.
       eapply rule_backchain_fact_complete; eassumption.
     + destruct d as [pred head|body pred head|body|a b].
       * pose proof ((proj2 ranked_uniform_erase) _ _ _ _ _ _ _ _ _ _ U) as U0.
@@ -652,7 +652,7 @@ Proof.
           _ _ _ _ _ _ _ _
           ((proj2 bounded_uniform_forget) _ _ _ _ _ _ _ _ _ U0)) as Obs.
         simpl in Obs. destruct Obs as [P Eq]. subst p.
-        rewrite instantiate_solution_term in Eq.
+        rewrite apply_bound_env_solution_term in Eq.
         eapply rule_backchain_fact_complete; eassumption.
       * rename body into B. rename pred into body. rename head into pred.
         rename t into head.
@@ -660,7 +660,7 @@ Proof.
         cbn [RC.ranked_back_rule_view marked_translate_clause
           marked_solution_clause] in Obs.
         destruct Obs as [P [Eq [h' [Height Body]]]]. subst p.
-        inversion Height; subst h'. rewrite instantiate_solution_term in Eq.
+        inversion Height; subst h'. rewrite apply_bound_env_solution_term in Eq.
         assert (PW : PureSearchInvariants.backchain_wf
           (erase_context (marked_translate_context ctx)) env level
           (DImplies (erase_goal (marked_translate_goal body)) pred head) target s).
@@ -734,14 +734,14 @@ Proof.
           (marked_solution_context theta (marked_translate_context ctx)) (option B)
           (solution_environment theta (extend_environment (fst (fresh level s)) env))
           (marked_solution_clause theta (marked_translate_clause body)) p
-          (instance theta target)).
+          (subst_logical theta target)).
         { rewrite <- (proj2 marked_solution_formulas_same_below _
             (marked_translate_clause body) (next_id s) level rho theta PC Same).
-          rewrite <- (instance_same_below _ _ _ _ (proj1 TW) Same).
+          rewrite <- (subst_logical_same_below _ _ _ _ (proj1 TW) Same).
           eapply (proj2 ranked_uniform_pointwise_mutual); [exact Der| |].
           - eapply marked_solution_context_same_below; eauto.
           - intros [x|]; simpl.
-            + eapply instance_same_below; [exact (proj1 (EW x))|exact Same].
+            + eapply subst_logical_same_below; [exact (proj1 (EW x))|exact Same].
             + symmetry. exact ThetaW. }
         assert (Sub : A (Guided_back _ ctx
           (extend_environment (LVar (next_id s, level)) env)

@@ -40,7 +40,7 @@ Module RD := RulePreparationDerive.
     окружением с последующим применением [theta], [EVar] не добавляет
     логических имён. Порядок и повторы списка сохраняются. *)
 Notation symbolic_term_support theta env :=
-  (RuleSupport.term_support_by theta%function (instance theta%function) env)
+  (RuleSupport.term_support_by theta%function (subst_logical theta%function) env)
   (only parsing).
 
 (** Взаимный обход списков имён цели и программной формулы охватывает все
@@ -49,9 +49,9 @@ Notation symbolic_term_support theta env :=
     имён; внешние значения окружения сохраняются. Это приём вычисления
     списка, а не раскрытие квантора в самой формуле. *)
 Notation symbolic_goal_support theta :=
-  (RuleSupport.goal_support_by theta (instance theta)) (only parsing).
+  (RuleSupport.goal_support_by theta (subst_logical theta)) (only parsing).
 Notation symbolic_clause_support theta :=
-  (RuleSupport.clause_support_by theta (instance theta)) (only parsing).
+  (RuleSupport.clause_support_by theta (subst_logical theta)) (only parsing).
 
 (** Список логических имён образов программных формул лексического
     контекста после [theta], с конкатенацией списков замыканий. *)

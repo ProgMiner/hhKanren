@@ -89,8 +89,8 @@ Qed.
 (** Раскрытие связанных имён коммутирует с одновременной подстановкой:
     окружение также преобразуется поточечно. *)
 Lemma herbrand_ground_instantiate : forall B (t : term B) e,
-    instantiate (fun x => herbrand_ground_term (e x))
-      (herbrand_ground_term t) = herbrand_ground_term (instantiate e t).
+    apply_bound_env (fun x => herbrand_ground_term (e x))
+      (herbrand_ground_term t) = herbrand_ground_term (apply_bound_env e t).
 Proof.
   intros B t; induction t; intros e; simpl; try reflexivity.
   now rewrite IHt1, IHt2.
@@ -161,13 +161,13 @@ Qed.
 (** Декодирование коммутирует с раскрытием терма в декодированном
     окружении; это сохраняет все равенства и совместное использование имён. *)
 Lemma open_decode_term_instantiate : forall B (t : term B) e n level,
-    instantiate (fun b => open_decode_term n level (e b))
+    apply_bound_env (fun b => open_decode_term n level (e b))
       (open_decode_term n level t) =
-    open_decode_term n level (instantiate e t).
+    open_decode_term n level (apply_bound_env e t).
 Proof.
   intros B t; induction t as [x|x|x|c|a IH b IH']; intros e n level;
     simpl; try reflexivity.
-  - rewrite instantiate_lift_runtime. unfold open_decode_eigen.
+  - rewrite apply_bound_env_lift_runtime. unfold open_decode_eigen.
     destruct (snd x <=? level); [destruct (Nat.even (fst x))|]; reflexivity.
   - now rewrite IH, IH'.
 Qed.

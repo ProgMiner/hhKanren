@@ -132,7 +132,7 @@ Qed.
 Lemma hm_ranked_atom_instantiate_transport :
     forall h r n l ctx B C (env : environment B) (env' : environment C)
       p (t : term B) (t' : term C),
-    instantiate env t = instantiate env' t' ->
+    apply_bound_env env t = apply_bound_env env' t' ->
     ranked_uniform h r n l ctx B env (MGAtom p t) ->
     ranked_uniform h r n l ctx C env' (MGAtom p t').
 Proof.
@@ -150,18 +150,18 @@ Qed.
 Lemma hm_ranked_open_typeof_replay :
     forall h r n l source target B (env : environment B)
       (value ns typ : term B) F names,
-    instantiate env value = F -> instantiate env ns = hm_names names ->
+    apply_bound_env env value = F -> apply_bound_env env ns = hm_names names ->
     (ranked_uniform h r n l source Empty_set closed_environment
-      (MGAtom hm_typeof (args3 F (hm_names names) (instantiate env typ))) ->
+      (MGAtom hm_typeof (args3 F (hm_names names) (apply_bound_env env typ))) ->
      ranked_uniform h r n l target Empty_set closed_environment
-      (MGAtom hm_typeof (args3 F (hm_names names) (instantiate env typ)))) ->
+      (MGAtom hm_typeof (args3 F (hm_names names) (apply_bound_env env typ)))) ->
     ranked_uniform h r n l source B env (MGAtom hm_typeof (args3 value ns typ)) ->
     ranked_uniform h r n l target B env (MGAtom hm_typeof (args3 value ns typ)).
 Proof.
   intros h r n l source target B env value ns typ F names V N IH D.
-  assert (Eq : instantiate env (args3 value ns typ) =
-      instantiate closed_environment (args3 F (hm_names names) (instantiate env typ))).
-  { unfold args3. simpl. rewrite V, N. now repeat rewrite instantiate_runtime. }
+  assert (Eq : apply_bound_env env (args3 value ns typ) =
+      apply_bound_env closed_environment (args3 F (hm_names names) (apply_bound_env env typ))).
+  { unfold args3. simpl. rewrite V, N. now repeat rewrite apply_bound_env_runtime. }
   eapply hm_ranked_atom_instantiate_transport; [symmetry; exact Eq|].
   apply IH. eapply hm_ranked_atom_instantiate_transport; eauto.
 Qed.
@@ -262,7 +262,7 @@ Lemma hm_guarded_spine_body_observe :
     ranked_uniform_back h r n level ctx B env c p target ->
     forall P, hm_ranked_guarded_spine P env c ->
     exists k C (e : environment C) (g : marked_goal C) (head : term C),
-      k < h /\ P C e g p head /\ instantiate e head = target /\
+      k < h /\ P C e g p head /\ apply_bound_env e head = target /\
       ranked_uniform k r n level ctx C e g.
 Proof.
   intros h r n level ctx B env c p target Back.
@@ -285,7 +285,7 @@ Lemma hm_ranked_guarded_spine_replay :
       target,
     hm_ranked_guarded_spine P env c ->
     (forall C (e : environment C) g q head k, k < h ->
-      P C e g q head -> q = p -> instantiate e head = t ->
+      P C e g q head -> q = p -> apply_bound_env e head = t ->
       ranked_uniform k r n l source C e g ->
       ranked_uniform k r n l target C e g) ->
     ranked_uniform_back h r n l target B env c p t.
@@ -458,7 +458,7 @@ Proof.
     Empty_set closed_environment _ D) as Focus.
   cbn in Focus.
   destruct Focus as [hb [c [Height [Member Back]]]].
-  rewrite instantiate_runtime in Back.
+  rewrite apply_bound_env_runtime in Back.
   apply in_app_or in Member. destruct Member as [New|Old].
   - destruct (Later c New) as [key [Fresh Keyed]].
     exfalso. eapply hm_environment_keyed_tree_fresh; eauto.
@@ -525,5 +525,5 @@ Proof.
     h rank n l N Later D) as [hb [c [Height [Member Back]]]].
   subst h. eapply RU_atom.
   - exact Member.
-  - rewrite instantiate_runtime. now apply IH.
+  - rewrite apply_bound_env_runtime. now apply IH.
 Qed.

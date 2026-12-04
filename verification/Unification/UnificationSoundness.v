@@ -89,7 +89,7 @@ Qed.
     образы его сторон совпадают. *)
 Corollary unify_single_model_sound : forall h t s mid rho,
   unify [(h, t)] s (Some mid) -> store_model rho (store mid) ->
-  store_model rho (store s) /\ instance rho h = instance rho t.
+  store_model rho (store s) /\ subst_logical rho h = subst_logical rho t.
 Proof.
   intros h t s mid rho U M.
   destruct (unify_model_sound _ _ _ _ U M) as [A E].
@@ -122,7 +122,7 @@ Lemma work_bind_extension : forall x t s u mid todo out rho,
     work_extension_property todo (put x u mid) (Some out) ->
     fresh_state s -> fst x < next_id s -> ids_below (next_id s) t ->
     equations_below (next_id s) todo -> store_model rho (store s) ->
-    scoped_instance rho -> rho x = instance rho t ->
+    scoped_instance rho -> rho x = subst_logical rho t ->
     equations_model rho todo ->
     exists q, fresh_state out /\ next_id s <= next_id out /\
       same_below (next_id s) rho q /\ store_model q (store out) /\
@@ -246,7 +246,7 @@ Proof.
     as [q [F [N [A [MQ SQ]]]]].
   exists q; split; [exact SQ|]. split; [exact MQ|].
   intros x u X H; rewrite (A x X).
-  change (instance q (LVar x) = instance q u).
+  change (subst_logical q (LVar x) = subst_logical q u).
   eapply normal_instance; eauto.
 Qed.
 
@@ -369,7 +369,7 @@ Theorem relational_scoped_mgu : forall work s out sigma,
       exists residual, scoped_instance residual /\
         store_model residual (store out) /\
         forall x, fst x < next_id s ->
-          rho x = instance residual (sigma x).
+          rho x = subst_logical residual (sigma x).
 Proof.
   intros work s out sigma U F B N.
   assert (M : store_model sigma (store out)).
@@ -398,7 +398,7 @@ Corollary relational_scoped_mgu_from_store : forall work s out sigma,
       exists residual, scoped_instance residual /\
         store_model residual (store out) /\
         forall x, fst x < next_id s ->
-          rho x = instance residual (sigma x).
+          rho x = subst_logical residual (sigma x).
 Proof.
   intros work s out sigma U F B S N.
   assert (SC : scoped_instance sigma).
@@ -424,7 +424,7 @@ Theorem normal_unifier_principal : forall work s out
       exists residual, scoped_instance residual /\
         store_model residual (store out) /\
         forall x, fst x < next_id s ->
-          rho x = instance residual (sigma x).
+          rho x = subst_logical residual (sigma x).
 Proof.
   intros work s out S U F B Scope; cbn zeta.
   eapply relational_scoped_mgu_from_store; eauto.
@@ -448,7 +448,7 @@ Theorem unify_normal_scoped_mgu : forall work s out,
         exists residual, scoped_instance residual /\
           store_model residual (store out) /\
           forall x, fst x < next_id s ->
-            rho x = instance residual (sigma x).
+            rho x = subst_logical residual (sigma x).
 Proof.
   intros work s out U F B Scope Normal.
   destruct (unify_preserves_scoped_normalization work s out U F B Scope Normal)
@@ -471,7 +471,7 @@ Theorem unify_scoped_mgu : forall work s out,
         exists residual, scoped_instance residual /\
           store_model residual (store out) /\
           forall x, fst x < next_id s ->
-            rho x = instance residual (sigma x).
+            rho x = subst_logical residual (sigma x).
 Proof.
   intros work s out U Fresh Bound Scoped Normal.
   destruct (unify_normal_scoped_mgu work s out U Fresh Bound Scoped Normal)

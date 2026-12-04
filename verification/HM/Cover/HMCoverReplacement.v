@@ -47,7 +47,7 @@ Definition hm_cover_focused_replacement (law : marked_closure) : Prop :=
     forall h r n level B (env : environment B) p arg,
     ranked_uniform_back h r n level source
       (marked_binders law) (marked_env law) (marked_body law)
-      p (instantiate env arg) ->
+      p (apply_bound_env env arg) ->
     ranked_uniform (S h) r n level target B env (MGAtom p arg).
 
 (** Совместная индукция заменяет все обращения к [law], сохраняя в
@@ -136,7 +136,7 @@ Definition hm_cover_focused_replacement_unbounded (law : marked_closure) : Prop 
     forall h r n level B (env : environment B) p arg,
     ranked_uniform_back h r n level source
       (marked_binders law) (marked_env law) (marked_body law)
-      p (instantiate env arg) ->
+      p (apply_bound_env env arg) ->
     exists h', ranked_uniform h' r n level target B env (MGAtom p arg).
 
 (** Из локальных замен произвольной высоты следует полный перенос с
@@ -214,7 +214,7 @@ Definition hm_cover_focused_policy (law : marked_closure)
     forall h r n level B (env : environment B) p arg,
     ranked_uniform_back h r n level source
       (marked_binders law) (marked_env law) (marked_body law)
-      p (instantiate env arg) ->
+      p (apply_bound_env env arg) ->
     exists h' r', r' <= r /\
       ranked_uniform h' r' n level target B env (MGAtom p arg).
 

@@ -262,7 +262,7 @@ Lemma spec_back_atom : forall B ctx (env : environment B) level q h p t s
     n P,
   RS.backchain_wf ctx env level (RF.DAtom q h) t s ->
   (forall out, q = p ->
-     unify [(instantiate env h, t)] s (Some out) ->
+     unify [(apply_bound_env env h, t)] s (Some out) ->
      RS.state_wf out -> 1 <= n /\ P out) ->
   answer_spec (RS.RBackchain ctx env level (RF.DAtom q h) p t s) n P.
 Proof.
@@ -287,7 +287,7 @@ Lemma spec_back_rule : forall B ctx (env : environment B) level body
     q h p t s n P,
   RS.backchain_wf ctx env level (RF.DImplies body q h) t s ->
   (forall mid, q = p ->
-     unify [(instantiate env h, t)] s (Some mid) ->
+     unify [(apply_bound_env env h, t)] s (Some mid) ->
      RS.leaf_wf ctx env level body mid -> next_id s <= next_id mid ->
      answer_spec (RS.RLeaf ctx env level body mid) n P) ->
   answer_spec
@@ -386,7 +386,7 @@ Qed.
 (** Атом сначала открывает терм цели, а затем перебирает реальные клаузы. *)
 Lemma spec_atom : forall B ctx (env : environment B) level p t s n P,
   RS.leaf_wf ctx env level (RF.GAtom p t) s ->
-  select_specs ctx level p (instantiate env t) s P ctx n ->
+  select_specs ctx level p (apply_bound_env env t) s P ctx n ->
   answer_spec (RS.RLeaf ctx env level (RF.GAtom p t) s) n P.
 Proof.
   intros. eapply spec_tick; [apply RS.Step_atom; reflexivity|].

@@ -37,15 +37,15 @@ Theorem quantitative_substitute_mutual :
     bounded_uniform_back h n l ctx B env d p t ->
     forall rho, substitution_wf n l rho ->
     bounded_uniform_back h n l (solution_context rho ctx) B
-      (solution_environment rho env) (solution_clause rho d) p (instance rho t)).
+      (solution_environment rho env) (solution_clause rho d) p (subst_logical rho t)).
 Proof.
   apply bounded_uniform_mutind; intros.
   - constructor.
-  - apply BU_eq. rewrite !instantiate_solution_term, e0. reflexivity.
+  - apply BU_eq. rewrite !apply_bound_env_solution_term, e0. reflexivity.
   - apply BU_and; [eapply H|eapply H0]; eauto.
   - apply BU_or_l. eapply H; eauto.
   - apply BU_or_r. eapply H; eauto.
-  - eapply BU_exists with (t := instance rho t).
+  - eapply BU_exists with (t := subst_logical rho t).
     + now apply instance_proof_term.
     + eapply (proj1 bounded_uniform_pointwise_mutual).
       * eapply H; eauto.
@@ -63,14 +63,14 @@ Proof.
   - apply BU_implies. eapply H; eauto.
   - eapply BU_atom with (c := solution_closure rho c).
     + apply in_map. exact i.
-    + rewrite instantiate_solution_term. eapply H; eauto.
-  - apply BUB_fact. rewrite instantiate_solution_term, e0. reflexivity.
+    + rewrite apply_bound_env_solution_term. eapply H; eauto.
+  - apply BUB_fact. rewrite apply_bound_env_solution_term, e0. reflexivity.
   - apply BUB_rule.
-    + rewrite instantiate_solution_term, e0. reflexivity.
+    + rewrite apply_bound_env_solution_term, e0. reflexivity.
     + eapply H; eauto.
   - apply BUB_and_l. eapply H; eauto.
   - apply BUB_and_r. eapply H; eauto.
-  - eapply BUB_forall with (witness := instance rho witness).
+  - eapply BUB_forall with (witness := subst_logical rho witness).
     + now apply instance_proof_term.
     + eapply (proj2 bounded_uniform_pointwise_mutual).
       * eapply H; eauto.
@@ -119,7 +119,7 @@ Theorem quantitative_bounded_parallel_residual_back :
       (Actual.bounded_parallel_residual bound level xs ws out Sout) env)
     (solution_clause
       (Actual.bounded_parallel_residual bound level xs ws out Sout) d) p
-    (instance (Actual.bounded_parallel_residual bound level xs ws out Sout) t).
+    (subst_logical (Actual.bounded_parallel_residual bound level xs ws out Sout) t).
 Proof.
   intros h bound level D B env d p t xs ws out Sout OW Bound WW U.
   eapply (proj2 quantitative_substitute_mutual); [exact U|].
@@ -220,9 +220,9 @@ Proof.
   - constructor.
   - apply BU_eq.
     rewrite !RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-    rewrite <- (instantiate_environment_pointwise B a e
+    rewrite <- (apply_bound_env_pointwise B a e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')).
-    + rewrite <- (instantiate_environment_pointwise B b e
+    + rewrite <- (apply_bound_env_pointwise B b e
         (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
       intros z. exact (H6 z).
     + intros z. exact (H6 z).
@@ -268,7 +268,7 @@ Proof.
                  (closure_clause c);
                closure_env := ec |}); [exact I|].
     rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-    rewrite <- (instantiate_environment_pointwise B t e
+    rewrite <- (apply_bound_env_pointwise B t e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')).
     + pose proof H1 as CW. pose proof H4 as CW'.
       apply Forall_forall with (x := c) in CW; [|exact i].
@@ -281,12 +281,12 @@ Proof.
     + intros z. exact (H7 z).
   - apply BUB_fact.
     rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-    rewrite <- (instantiate_environment_pointwise B head e
+    rewrite <- (apply_bound_env_pointwise B head e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
     intros z. exact (H6 z).
   - apply BUB_rule.
     + rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-      rewrite <- (instantiate_environment_pointwise B head e
+      rewrite <- (apply_bound_env_pointwise B head e
         (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
       intros z. exact (H7 z).
     + eapply H; eauto; simpl in *; tauto.
@@ -734,7 +734,7 @@ Theorem quantitative_full_env_forward :
       context_wf n l D' -> environment_wf n l e' ->
       (forall b, formula_term_wf n l (f b)) ->
       full_env_context_rel n l D D' ->
-      (forall b, e b = instantiate e' (f b)) ->
+      (forall b, e b = apply_bound_env e' (f b)) ->
       bounded_uniform h n l D' C e' (full_env_goal f g)) /\
   (forall h n l D B (e : environment B) d p t,
     bounded_uniform_back h n l D B e d p t ->
@@ -743,17 +743,17 @@ Theorem quantitative_full_env_forward :
       context_wf n l D' -> environment_wf n l e' ->
       (forall b, formula_term_wf n l (f b)) ->
       full_env_context_rel n l D D' ->
-      (forall b, e b = instantiate e' (f b)) ->
+      (forall b, e b = apply_bound_env e' (f b)) ->
       bounded_uniform_back h n l D' C e' (full_env_clause f d) p t).
 Proof.
   apply bounded_uniform_mutind; intros.
   - constructor.
   - apply BU_eq.
     rewrite !full_env_instantiate_term.
-    rewrite <- (instantiate_environment_pointwise B a e
-      (fun b => instantiate e' (f b))).
-    + rewrite <- (instantiate_environment_pointwise B b e
-        (fun b => instantiate e' (f b))); eauto.
+    rewrite <- (apply_bound_env_pointwise B a e
+      (fun b => apply_bound_env e' (f b))).
+    + rewrite <- (apply_bound_env_pointwise B b e
+        (fun b => apply_bound_env e' (f b))); eauto.
     + auto.
   - apply BU_and; [eapply H|eapply H0]; eauto; simpl in *; tauto.
   - apply BU_or_l. eapply H; eauto; simpl in *; tauto.
@@ -810,8 +810,8 @@ Proof.
                closure_clause := full_env_clause f0 (closure_clause c);
                closure_env := ec |}); [exact In'|].
     rewrite full_env_instantiate_term.
-    rewrite <- (instantiate_environment_pointwise B t e
-      (fun b => instantiate e' (f b))).
+    rewrite <- (apply_bound_env_pointwise B t e
+      (fun b => apply_bound_env e' (f b))).
     + pose proof H0 as WC. pose proof H3 as WC'.
       apply Forall_forall with (x := c) in WC; [|exact i].
       apply Forall_forall with
@@ -822,12 +822,12 @@ Proof.
     + auto.
   - cbn [full_env_clause]. apply BUB_fact.
     rewrite full_env_instantiate_term.
-    rewrite <- (instantiate_environment_pointwise B head e
-      (fun b => instantiate e' (f b))); auto.
+    rewrite <- (apply_bound_env_pointwise B head e
+      (fun b => apply_bound_env e' (f b))); auto.
   - cbn [full_env_clause]. apply BUB_rule.
     + rewrite full_env_instantiate_term.
-      rewrite <- (instantiate_environment_pointwise B head e
-        (fun b => instantiate e' (f b))); auto.
+      rewrite <- (apply_bound_env_pointwise B head e
+        (fun b => apply_bound_env e' (f b))); auto.
     + eapply H; eauto; simpl in *; tauto.
   - apply BUB_and_l. eapply H; eauto; simpl in *; tauto.
   - apply BUB_and_r. eapply H; eauto; simpl in *; tauto.
@@ -852,7 +852,7 @@ Theorem quantitative_full_env_reverse :
       context_wf n l D' -> environment_wf n l e' ->
       (forall b, formula_term_wf n l (f b)) ->
       full_env_context_rel n l D D' ->
-      (forall b, e b = instantiate e' (f b)) ->
+      (forall b, e b = apply_bound_env e' (f b)) ->
       bounded_uniform h n l D B e g) /\
   (forall h n l D' C (e' : environment C) d' p t,
     bounded_uniform_back h n l D' C e' d' p t ->
@@ -862,7 +862,7 @@ Theorem quantitative_full_env_reverse :
       context_wf n l D' -> environment_wf n l e' ->
       (forall b, formula_term_wf n l (f b)) ->
       full_env_context_rel n l D D' ->
-      (forall b, e b = instantiate e' (f b)) ->
+      (forall b, e b = apply_bound_env e' (f b)) ->
       bounded_uniform_back h n l D B e d p t).
 Proof.
   apply bounded_uniform_mutind; intros.
@@ -878,10 +878,10 @@ Proof.
          | GEq _ x => fun _ => x | _ => fun x => x end) b) H). }
     rewrite Ea, Eb, !full_env_instantiate_term in e0.
     apply BU_eq.
-    rewrite <- (instantiate_environment_pointwise B0 t e1
-      (fun x => instantiate e (f x))) in e0 by auto.
-    rewrite <- (instantiate_environment_pointwise B0 t0 e1
-      (fun x => instantiate e (f x))) in e0 by auto.
+    rewrite <- (apply_bound_env_pointwise B0 t e1
+      (fun x => apply_bound_env e (f x))) in e0 by auto.
+    rewrite <- (apply_bound_env_pointwise B0 t0 e1
+      (fun x => apply_bound_env e (f x))) in e0 by auto.
     exact e0.
   - destruct g; simpl in H1; try discriminate.
     assert (Ea : a = full_env_goal f g1).
@@ -994,9 +994,9 @@ Proof.
                closure_env := ec |}) in Wc; [|exact i].
     destruct Wc as [Ew Cw].
     eapply BU_atom with (c := c0); [exact Ic|].
-    assert (Inst : instantiate e t = instantiate e0 t0).
+    assert (Inst : apply_bound_env e t = apply_bound_env e0 t0).
     { rewrite Et, full_env_instantiate_term.
-      symmetry. apply instantiate_environment_pointwise.
+      symmetry. apply apply_bound_env_pointwise.
       intros z. exact (H8 z). }
     rewrite <- Inst.
     eapply H with (f := f0); eauto.
@@ -1011,8 +1011,8 @@ Proof.
          | DAtom _ x => fun _ => x | _ => fun x => x end) head) H). }
     subst n0. rewrite Eh, full_env_instantiate_term in e0.
     apply BUB_fact.
-    rewrite <- (instantiate_environment_pointwise B0 t0 e1
-      (fun x => instantiate e (f x))) in e0 by auto.
+    rewrite <- (apply_bound_env_pointwise B0 t0 e1
+      (fun x => apply_bound_env e (f x))) in e0 by auto.
     exact e0.
   - destruct d0; simpl in H0; try discriminate.
     assert (Ep : p = n0).
@@ -1027,8 +1027,8 @@ Proof.
         (match z in clause T return goal T -> goal T with
          | DImplies x _ _ => fun _ => x | _ => fun x => x end) g) H0). }
     subst n0. rewrite Eh, full_env_instantiate_term in e0. apply BUB_rule.
-    + rewrite <- (instantiate_environment_pointwise B0 t0 e1
-        (fun x => instantiate e (f x))) in e0 by auto.
+    + rewrite <- (apply_bound_env_pointwise B0 t0 e1
+        (fun x => apply_bound_env e (f x))) in e0 by auto.
       exact e0.
     + simpl in H3. eapply H; eauto. exact (proj1 H3).
   - destruct d0; simpl in H0; try discriminate.
@@ -1327,18 +1327,18 @@ Proof.
   assert (ResidualEnv : forall c, In c ctx ->
     forall b, In b (clause_binder_support
       (RuleTranslation.translate_clause (RuleFormulas.closure_clause c))) ->
-    instance parallel
-      (instance (normal_substitution (store mid) Smid)
+    subst_logical parallel
+      (subst_logical (normal_substitution (store mid) Smid)
         (RuleFormulas.closure_env c b)) =
-    instance rho (RuleFormulas.closure_env c b)).
+    subst_logical rho (RuleFormulas.closure_env c b)).
   { intros c Ic b Bc.
-    transitivity (instance rho
-      (instance (normal_substitution (store mid) Smid) (RuleFormulas.closure_env c b))).
+    transitivity (subst_logical rho
+      (subst_logical (normal_substitution (store mid) Smid) (RuleFormulas.closure_env c b))).
     - apply instance_logical_support_agree. intros x X.
       unfold parallel. destruct (in_dec variable_eq_dec x quantified) as [Q|Q];
         [|reflexivity].
       exfalso. exact (proj2 (Fresh c Ic x Q) b Bc X).
-    - rewrite instance_compose.
+    - rewrite subst_logical_compose.
       apply instance_logical_support_agree. intros x _.
       symmetry. unfold rho.
       exact (normal_instance (store mid) (LVar x)
@@ -1409,8 +1409,8 @@ Proof.
     intros b Ib.
     rewrite (proj2 RuleDerivedGeneralization.solution_formulas_binder_support) in Ib.
     unfold solution_environment.
-    transitivity (instance parallel
-      (instance (normal_substitution (store mid) Smid) (ec b))).
+    transitivity (subst_logical parallel
+      (subst_logical (normal_substitution (store mid) Smid) (ec b))).
     - unfold residual, parallel, rho.
       apply Actual.bounded_parallel_residual_instance. apply ME.
     - apply EE. exact Ib. }
@@ -1661,8 +1661,8 @@ Lemma quantitative_actual_match_closed_premise :
     (RuleSearch.RLeaf ctx env level q prepared) mid ->
   let mu := Matching.match_image vs sigma in
   let theta := normal_substitution (store mid) Smid in
-  let values := fun i => instance tau
-    (instance theta (instance mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
+  let values := fun i => subst_logical tau
+    (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
   full_env_goal
     (RuleDerivedTelescope.law_binders_environment n values
       (solution_environment tau (solution_environment theta
@@ -1734,8 +1734,8 @@ Theorem quantitative_actual_match_premise_from_closed :
     h bound lev D,
   let mu := Matching.match_image vs sigma in
   let theta := normal_substitution (store mid) Smid in
-  let values := fun i => instance tau
-    (instance theta (instance mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
+  let values := fun i => subst_logical tau
+    (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
   let law_env := RuleDerivedTelescope.law_binders_environment n values
     (solution_environment tau (solution_environment theta
       (solution_environment mu env))) in
@@ -1763,9 +1763,9 @@ Proof.
   apply (proj2 (proj1 quantitative_full_env_close h bound lev D
     (RuleFormulas.binders n B)
     (RuleDerivedTelescope.law_binders_environment n
-      (fun i => instance tau
-        (instance (normal_substitution (store mid) Smid)
-          (instance (Matching.match_image vs sigma)
+      (fun i => subst_logical tau
+        (subst_logical (normal_substitution (store mid) Smid)
+          (subst_logical (Matching.match_image vs sigma)
             (nth i (map (fun v => LVar v) vs) (Cst 0)))))
       (solution_environment tau
         (solution_environment (normal_substitution (store mid) Smid)
@@ -1817,8 +1817,8 @@ Theorem quantitative_actual_matched_law_wf :
   let rho := normal_substitution (store out) Sout in
   let parallel := fun x => if in_dec variable_eq_dec x xs
     then RuleDerivedWitnesses.quantified_witness_assignment xs ws x else rho x in
-  let values := fun i => instance parallel
-    (instance theta (instance mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
+  let values := fun i => subst_logical parallel
+    (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
   let law_env := RuleDerivedTelescope.law_binders_environment n values
     (solution_environment parallel (solution_environment theta
       (solution_environment mu env))) in
@@ -1847,12 +1847,12 @@ Proof.
     intro InVs.
     pose proof (RuleSearchFreshness.prepare_vs_above B level s Sin env q n a d
       vs a' d' sigma prepared Prep x InVs). lia. }
-  assert (OriginalEnvironmentMatch : forall b, instance mu (env b) = env b).
-  { intro b. transitivity (instance (fun x => LVar x) (env b)).
-    - apply instance_same_below with (n := next_id s).
+  assert (OriginalEnvironmentMatch : forall b, subst_logical mu (env b) = env b).
+  { intro b. transitivity (subst_logical (fun x => LVar x) (env b)).
+    - apply subst_logical_same_below with (n := next_id s).
       + exact (proj1 (EW b)).
       + exact MatchBelow.
-    - apply instance_identity. }
+    - apply subst_logical_identity. }
   assert (OriginalPremiseMatch :
     solution_goal mu (RuleTranslation.translate_goal a) =
       RuleTranslation.translate_goal a).
@@ -1873,15 +1873,15 @@ Proof.
   { intros b. unfold solution_environment.
     unfold parallel, rho.
     rewrite <- (Actual.bounded_parallel_residual_instance out Sout bound lev
-      xs ws (instance theta (env b)) (MidEnv b)).
+      xs ws (subst_logical theta (env b)) (MidEnv b)).
     exact (solution_environment_wf bound lev residual B
       (solution_environment theta env) MidEnv ResidualW b). }
   assert (MatchW : RuleSearchInvariantsSupport.match_store_wf bound lev sigma).
   { eapply Actual.actual_prepare_match_store_wf; eauto. }
   assert (ValuesW : forall i, i < n ->
     proof_term bound lev
-      (instance parallel
-        (instance theta (instance mu
+      (subst_logical parallel
+        (subst_logical theta (subst_logical mu
           (nth i (map (fun v => LVar v) vs) (Cst 0)))))).
   { intros i I.
     assert (Nth :
@@ -1953,8 +1953,8 @@ Theorem quantitative_actual_query_to_law_premise :
   let rho := normal_substitution (store out) Sout in
   let parallel := fun x => if in_dec variable_eq_dec x quantified
     then RuleDerivedWitnesses.quantified_witness_assignment quantified ws x else rho x in
-  let values := fun i => instance parallel
-    (instance theta (instance mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
+  let values := fun i => subst_logical parallel
+    (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
   let law_env := RuleDerivedTelescope.law_binders_environment n values
     (solution_environment parallel (solution_environment theta
       (solution_environment mu env))) in
@@ -1996,8 +1996,8 @@ Proof.
     in *.
   set (residual := Actual.bounded_parallel_residual nb lev quantified ws out Sout)
     in *.
-  set (values := fun i => instance parallel
-    (instance theta (instance mu (nth i (map (fun v => LVar v) vs) (Cst 0)))))
+  set (values := fun i => subst_logical parallel
+    (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))))
     in *.
   set (law_env := RuleDerivedTelescope.law_binders_environment n values
     (solution_environment parallel (solution_environment theta
@@ -2211,9 +2211,9 @@ Lemma quantitative_actual_opened_environment_agree :
   forall b,
   In b (goal_binder_support (RuleTranslation.translate_goal a')) \/
   In b (clause_binder_support (RuleTranslation.translate_clause d')) ->
-  instance parallel
-    (instance (normal_substitution (store mid) Smid) (env b)) =
-  instance rho (env b).
+  subst_logical parallel
+    (subst_logical (normal_substitution (store mid) Smid) (env b)) =
+  subst_logical rho (env b).
 Proof.
   intros B ctx env level q n a d k s Sin vs a' d' sigma prepared mid Smid
     out Sout ws WF Prep Emits Ext.
@@ -2232,7 +2232,7 @@ Proof.
   { eapply RuleSearchFreshness.env_fresh_of_wf; eauto. }
   assert (EnvFresh : forall x, In x vs ->
     ~ In x (term_logical_support
-      (instance (normal_substitution (store mid) Smid) (env b)))).
+      (subst_logical (normal_substitution (store mid) Smid) (env b)))).
   { intros x V X.
     pose proof (RuleDerivedGeneralization.term_free_norm_fresh
       (store mid) Smid B (BVar b) env vs
@@ -2242,8 +2242,8 @@ Proof.
     apply (proj2 (RuleDerivedGeneralization.term_norm_support_bridge
       (store mid) Smid B env (BVar b) x)).
     right. exists b. simpl. auto. }
-  transitivity (instance (normal_substitution (store out) Sout)
-    (instance (normal_substitution (store mid) Smid) (env b))).
+  transitivity (subst_logical (normal_substitution (store out) Sout)
+    (subst_logical (normal_substitution (store mid) Smid) (env b))).
   - apply instance_logical_support_agree. intros x X.
     destruct (in_dec variable_eq_dec x
       (quantitative_actual_quantified mid Smid env ctx q a' d' vs sigma))
@@ -2270,7 +2270,7 @@ Proof.
       * pose proof (proj1
           (RulePreparationDerive.derive_remain_spec vs sigma x R)) as XV.
         contradiction.
-  - rewrite instance_compose.
+  - rewrite subst_logical_compose.
     apply instance_logical_support_agree. intros x _.
     symmetry.
     exact (normal_instance (store mid) (LVar x)
@@ -2370,9 +2370,9 @@ Theorem quantitative_actual_opened_conclusion_image :
   let parallel := fun x => if in_dec variable_eq_dec x xs
     then RuleDerivedWitnesses.quantified_witness_assignment xs ws x else rho x in
   let mu := Matching.match_image vs sigma in
-  let values := fun i => instance parallel
-    (instance (normal_substitution (store mid) Smid)
-      (instance mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
+  let values := fun i => subst_logical parallel
+    (subst_logical (normal_substitution (store mid) Smid)
+      (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
   solution_clause parallel
     (RuleTranslation.translate_clause
       (RulePreparation.norm_clause (store mid) Smid
@@ -2465,9 +2465,9 @@ Theorem quantitative_actual_extract_opened_conclusion :
     h = length xs + remaining /\
     let parallel := fun x => if in_dec variable_eq_dec x xs
       then RuleDerivedWitnesses.quantified_witness_assignment xs ws x else rho x in
-    let values := fun i => instance parallel
-      (instance (normal_substitution (store mid) Smid)
-        (instance (Matching.match_image vs sigma)
+    let values := fun i => subst_logical parallel
+      (subst_logical (normal_substitution (store mid) Smid)
+        (subst_logical (Matching.match_image vs sigma)
           (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
     bounded_uniform_back remaining bound lev D B (solution_environment rho env)
       (RuleDerivedTelescope.pure_telescope_open_clause n values
@@ -2717,8 +2717,8 @@ Theorem quantitative_actual_query_to_solved_law_premise :
   let rho := normal_substitution (store out) Sout in
   let parallel := fun x => if in_dec variable_eq_dec x xs
     then RuleDerivedWitnesses.quantified_witness_assignment xs ws x else rho x in
-  let values := fun i => instance parallel
-    (instance theta (instance mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
+  let values := fun i => subst_logical parallel
+    (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))) in
   let law := {| closure_binders := B;
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |} in
@@ -2754,8 +2754,8 @@ Proof.
   set (rho := normal_substitution (store out) Sout).
   set (parallel := fun x => if in_dec variable_eq_dec x xs
     then RuleDerivedWitnesses.quantified_witness_assignment xs ws x else rho x).
-  set (values := fun i => instance parallel
-    (instance theta (instance mu (nth i (map (fun v => LVar v) vs) (Cst 0))))).
+  set (values := fun i => subst_logical parallel
+    (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0))))).
   set (law := {| closure_binders := B;
     closure_clause := RuleTranslation.law n (RuleTranslation.translate_goal a)
       (RuleTranslation.translate_clause d); closure_env := env |}).
@@ -2773,12 +2773,12 @@ Proof.
     apply RuleReductionSyntacticMatching.match_image_outside.
     intro V. pose proof (RuleSearchFreshness.prepare_vs_above B level s Sin
       env q n a d vs a' d' sigma prepared Prep x V). lia. }
-  assert (MatchEnv : forall b, instance mu (env b) = env b).
-  { intro b. transitivity (instance (fun x => LVar x) (env b)).
-    - apply instance_same_below with (n := next_id s).
+  assert (MatchEnv : forall b, subst_logical mu (env b) = env b).
+  { intro b. transitivity (subst_logical (fun x => LVar x) (env b)).
+    - apply subst_logical_same_below with (n := next_id s).
       + exact (proj1 (proj1 (proj2 (proj2 WF)) b)).
       + exact MatchBelow.
-    - apply instance_identity. }
+    - apply subst_logical_identity. }
   assert (MatchA : solution_goal mu (RuleTranslation.translate_goal a) =
     RuleTranslation.translate_goal a).
   { transitivity (solution_goal (fun x => LVar x)
@@ -2836,14 +2836,14 @@ Proof.
     unfold mid_env, dst, values, parallel, xs, rho, theta, mu.
     exact (proj1 (quantitative_actual_law_environment_support B ctx env level q
       n a d k s Sin vs a' d' sigma prepared mid Smid out Sout ws
-      (fun i => instance
+      (fun i => subst_logical
         (fun x => if in_dec variable_eq_dec x
           (quantitative_actual_quantified mid Smid env ctx q a' d' vs sigma)
           then RuleDerivedWitnesses.quantified_witness_assignment
             (quantitative_actual_quantified mid Smid env ctx q a' d' vs sigma) ws x
           else normal_substitution (store out) Sout x)
-        (instance (normal_substitution (store mid) Smid)
-          (instance (Matching.match_image vs sigma)
+        (subst_logical (normal_substitution (store mid) Smid)
+          (subst_logical (Matching.match_image vs sigma)
             (nth i (map (fun v => LVar v) vs) (Cst 0)))))
       WF Prep Emits Ext) b Support).
 Qed.
@@ -2890,7 +2890,7 @@ Theorem quantitative_actual_atomic_step_with_derived_wf :
     (RuleTranslation.translate_clause derived)) ->
   bounded_uniform_back hb nb lev D B (solution_environment rho env)
     (solution_clause rho (RuleTranslation.translate_clause derived))
-    p (instantiate e target) ->
+    p (apply_bound_env e target) ->
   bounded_uniform (hb + hq + 2 + n) nb lev D C e (GAtom p target).
 Proof.
   intros B ctx env level q n a d k s Sin vs a' d' sigma prepared mid Smid
@@ -2935,10 +2935,10 @@ Proof.
             (RulePreparationDerive.sigma_subst_clause
               (fun x => match StoreImpl.lookup x sigma with
                         | Some u => u | None => LVar x end) d')))))
-    p (instantiate e target)) in Back.
+    p (apply_bound_env e target)) in Back.
   destruct (quantitative_actual_extract_opened_conclusion B ctx env level q n
     a d k s Sin vs a' d' sigma prepared mid Smid out Sout nb lev D p
-    (instantiate e target) hb WF Prep Emits Ext FullW SolvedEnv DerivedW Back)
+    (apply_bound_env e target) hb WF Prep Emits Ext FullW SolvedEnv DerivedW Back)
     as [ws [remaining [Len [WW [Height Opened]]]]].
   set (xs := quantitative_actual_quantified mid Smid env ctx q a' d' vs sigma)
     in *.
@@ -2947,8 +2947,8 @@ Proof.
   set (parallel := fun x => if in_dec variable_eq_dec x xs
     then RuleDerivedWitnesses.quantified_witness_assignment xs ws x else rho x)
     in *.
-  set (values := fun i => instance parallel
-    (instance theta (instance mu (nth i (map (fun v => LVar v) vs) (Cst 0)))))
+  set (values := fun i => subst_logical parallel
+    (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))))
     in *.
   assert (ValuesW : forall i, i < n -> proof_term nb lev (values i)).
   { pose proof (quantitative_actual_matched_law_wf B ctx env level q n a d k
@@ -2966,7 +2966,7 @@ Proof.
   pose proof (quantitative_opened_conclusion_to_law n B
     (solution_goal rho (RuleTranslation.translate_goal a))
     (solution_clause rho (RuleTranslation.translate_clause d))
-    nb lev D (solution_environment rho env) values p (instantiate e target)
+    nb lev D (solution_environment rho env) values p (apply_bound_env e target)
     remaining hq FullW SolvedEnv AW DW ValuesW Premise Opened) as LawBack.
   rewrite <- RuleReductionSyntacticBridge.bridge_solution_law in LawBack.
   eapply (proj1 bounded_uniform_height_mono)
@@ -3084,7 +3084,7 @@ Theorem quantitative_actual_atomic_step :
   context_wf nb lev D ->
   bounded_uniform_back hb nb lev D B (solution_environment rho env)
     (solution_clause rho (RuleTranslation.translate_clause derived))
-    p (instantiate e target) ->
+    p (apply_bound_env e target) ->
   bounded_uniform (hb + hq + 2 + n) nb lev D C e (GAtom p target).
 Proof.
   intros B ctx env level q n a d k s Sin vs a' d' sigma prepared mid Smid

@@ -1,4 +1,5 @@
 From Stdlib Require Import List Bool Arith.
+Require Utils.
 Import ListNotations.
 
 (** * Синтаксис декларативной системы Хиндли — Милнера
@@ -97,6 +98,16 @@ Definition scheme_fv (s : hm_scheme) : list nat :=
   filter (fun x => negb (existsb (Nat.eqb x) (scheme_bound s)))
     (type_fv (scheme_body s)).
 
+(** Свободные имена схемы — свободные имена тела за вычетом кванторов. *)
+Lemma scheme_fv_spec : forall s x,
+  In x (scheme_fv s) <->
+  In x (type_fv (scheme_body s)) /\ ~ In x (scheme_bound s).
+Proof.
+  intros s x. unfold scheme_fv.
+  now rewrite filter_In, Bool.negb_true_iff, <- Bool.not_true_iff_false,
+    Utils.existsb_nat_eqb_spec.
+Qed.
+
 (** Окружение схем индексируется индексами де Брейна. *)
 Definition hm_env := list hm_scheme.
 
@@ -180,17 +191,9 @@ Qed.
 Lemma gen_vars_spec : forall g t x,
   In x (gen_vars g t) <-> In x (type_fv t) /\ ~ In x (env_fv g).
 Proof.
-  intros g t x. unfold gen_vars. rewrite nodup_In, filter_In.
-  rewrite Bool.negb_true_iff.
-  split.
-  - intros [H N]. split; [exact H|]. intros I.
-    assert (existsb (Nat.eqb x) (env_fv g) = true) as E.
-    { apply existsb_exists. exists x. split; [exact I|apply Nat.eqb_refl]. }
-    rewrite N in E. discriminate.
-  - intros [H N]. split; [exact H|].
-    destruct (existsb (Nat.eqb x) (env_fv g)) eqn:E; [|reflexivity].
-    apply existsb_exists in E. destruct E as [y [I E]].
-    apply Nat.eqb_eq in E. subst y. contradiction.
+  intros g t x. unfold gen_vars.
+  now rewrite nodup_In, filter_In, Bool.negb_true_iff,
+    <- Bool.not_true_iff_false, Utils.existsb_nat_eqb_spec.
 Qed.
 
 (** Пустая подстановка сохраняет любой монотип независимо от кванторов. *)

@@ -38,14 +38,14 @@ Require Import HM.Lexical.HMLexicalSuppliedFrames.
 Theorem hm_open_context_represented_answer_declarative :
   forall local (env e t : runtime_term) gamma T keys level s rho out tr,
   hm_open_context_representation rho env local gamma keys ->
-  Terms.instance rho t = hm_open_eigen_encode_type T ->
+  Terms.subst_logical rho t = hm_open_eigen_encode_type T ->
   RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
     (typeof e env t) s ->
   RuleSearch.executes (RuleSearch.RRunning (RuleSearch.RLeaf
     (local ++ hm_context) closed_environment level (typeof e env t) s)) tr ->
   in_stream (RuleSearch.RAnswer out) tr ->
   represents_below (next_id s) rho out ->
-  exists E, Terms.instance rho e = encode_expr E /\ hm_has_type gamma E T.
+  exists E, Terms.subst_logical rho e = encode_expr E /\ hm_has_type gamma E T.
 Proof.
   intros local env e t gamma T keys level s rho out tr
     Rep TypeEq Root Run Occurs Represents.
@@ -59,15 +59,15 @@ Qed.
 Corollary hm_open_context_sorted_answer_declarative :
   forall local (env e t : runtime_term) gamma keys level s rho out tr,
   hm_open_context_representation rho env local gamma keys ->
-  hm_type_code (fun _ => True) (Terms.instance rho t) ->
+  hm_type_code (fun _ => True) (Terms.subst_logical rho t) ->
   RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
     (typeof e env t) s ->
   RuleSearch.executes (RuleSearch.RRunning (RuleSearch.RLeaf
     (local ++ hm_context) closed_environment level (typeof e env t) s)) tr ->
   in_stream (RuleSearch.RAnswer out) tr ->
   represents_below (next_id s) rho out ->
-  exists E T, Terms.instance rho e = encode_expr E /\
-    Terms.instance rho t = hm_open_eigen_encode_type T /\ hm_has_type gamma E T.
+  exists E T, Terms.subst_logical rho e = encode_expr E /\
+    Terms.subst_logical rho t = hm_open_eigen_encode_type T /\ hm_has_type gamma E T.
 Proof.
   intros local env e t gamma keys level s rho out tr Rep Sort Root Run
     Occurs Represents.
@@ -100,7 +100,7 @@ Lemma hm_open_context_actual_answer_repaired :
     forall N' : store_normalizes (store out),
     let rho := normal_substitution (store out) N' in
     scoped_instance rho /\
-    exists A, open_context_repair_type (Terms.instance rho t) =
+    exists A, open_context_repair_type (Terms.subst_logical rho t) =
       hm_open_eigen_encode_type A /\ hm_has_type gamma E A.
 Proof.
   intros local E t gamma keys level s out tr Stable Root Run Answer.
@@ -134,10 +134,10 @@ Theorem hm_open_context_instance_iff_answer :
   RuleSearch.leaf_wf (local ++ hm_context) closed_environment level
     (typeof e env t) s ->
   store_model rho (store s) -> scoped_instance rho ->
-  ((exists E T, Terms.instance rho e = encode_expr E /\
-    Terms.instance rho t = hm_open_eigen_encode_type T /\ hm_has_type gamma E T)
+  ((exists E T, Terms.subst_logical rho e = encode_expr E /\
+    Terms.subst_logical rho t = hm_open_eigen_encode_type T /\ hm_has_type gamma E T)
    <->
-   hm_type_code (fun _ => True) (Terms.instance rho t) /\
+   hm_type_code (fun _ => True) (Terms.subst_logical rho t) /\
    forall tr, RuleSearch.executes (RuleSearch.RRunning (RuleSearch.RLeaf
      (local ++ hm_context) closed_environment level (typeof e env t) s)) tr ->
    exists out, in_stream (RuleSearch.RAnswer out) tr /\

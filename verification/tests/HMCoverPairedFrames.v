@@ -59,7 +59,7 @@ Lemma hm_cover_paired_target_focus :
     ranked_uniform_back h r n level
       (hm_cover_paired_context prefix target suffix)
       (marked_binders target) (marked_env target) (marked_body target)
-      p (instantiate env t) ->
+      p (apply_bound_env env t) ->
     ranked_uniform (S h) r n level
       (hm_cover_paired_context prefix target suffix) B env (MGAtom p t).
 Proof.
@@ -86,7 +86,7 @@ Lemma hm_cover_paired_retained_fact_focus :
     ranked_uniform_back h r n level
       (hm_cover_paired_context prefix source suffix)
       (marked_binders selected) (marked_env selected) (marked_body selected)
-      p (instantiate env t) ->
+      p (apply_bound_env env t) ->
     ranked_uniform (S h) r n level
       (hm_cover_paired_context prefix target suffix) B env (MGAtom p t).
 Proof.
@@ -130,7 +130,7 @@ Lemma hm_cover_paired_source_ground :
       (hm_cover_paired_context prefix law
         (saved ++ marked_solution_context rho (marked_translate_context hm_context)))
       B env (MGAtom hm_typeof (args3 expr names ty)) ->
-    hm_ground_expression (instantiate env expr).
+    hm_ground_expression (apply_bound_env env expr).
 Proof.
   intros prefix law saved rho h r n level B env expr names ty
     Prefix Law Saved Derivation.

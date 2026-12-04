@@ -18,7 +18,7 @@ Lemma uniform_cut_above_bounded :
     (forall n l, n0 <= n -> l0 <= l ->
       forall (d1 : context) B (e : environment B) p (t : term B),
         uniform_back n l (d1 ++ d0) (closure_binders c) (closure_env c)
-          (closure_clause c) p (instantiate e t) ->
+          (closure_clause c) p (apply_bound_env e t) ->
         uniform n l (d1 ++ d0) B e (GAtom p t)) ->
     (forall h n l (d : context) B (e : environment B) g,
       bounded_uniform h n l d B e g ->
@@ -73,7 +73,7 @@ Theorem uniform_cut_above :
     (forall n' l', n <= n' -> l <= l' ->
       forall (d1 : context) B (e : environment B) p (t : term B),
         uniform_back n' l' (d1 ++ d0) (closure_binders c) (closure_env c)
-          (closure_clause c) p (instantiate e t) ->
+          (closure_clause c) p (apply_bound_env e t) ->
         uniform n' l' (d1 ++ d0) B e (GAtom p t)) ->
     forall d1 B (e : environment B) g,
       uniform n l (d1 ++ c :: d0) B e g ->
@@ -97,7 +97,7 @@ Theorem uniform_replace_above :
       forall (d1 : context) B (e : environment B) p (t : term B),
         uniform_back n' l' (d1 ++ law :: C)
           (closure_binders derived) (closure_env derived)
-          (closure_clause derived) p (instantiate e t) ->
+          (closure_clause derived) p (apply_bound_env e t) ->
         uniform n' l' (d1 ++ law :: C) B e (GAtom p t)) ->
     forall B (e : environment B) g,
       uniform n l (derived :: C) B e g ->

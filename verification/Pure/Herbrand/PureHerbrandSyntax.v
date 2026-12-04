@@ -26,7 +26,7 @@ Fixpoint herbrand_runtime (t : herbrand_term) : runtime_term :=
 (** Вложение терма Эрбрана не содержит связанных переменных и не меняется
     при раскрытии пустого окружения. *)
 Lemma herbrand_runtime_instantiate : forall t e,
-    instantiate e (herbrand_runtime t) = herbrand_runtime t.
+    apply_bound_env e (herbrand_runtime t) = herbrand_runtime t.
 Proof.
   induction t; intros e; simpl; try reflexivity.
   now rewrite IHt1, IHt2.

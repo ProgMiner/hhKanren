@@ -56,9 +56,9 @@ Definition rule_continuation_fresh_full (vs : list variable)
   (forall v, In v (RS.rr_fresh k) -> ~ In v vs) /\
   match_store_fresh vs (RS.rr_match_store k).
 
-(** [tree_fresh_strong] повторяет [tree_fresh] везде, кроме произведений:
-    [RProduct] проверяет также [continuation_fresh], а [RRuleProduct] —
-    [rule_continuation_fresh_full]. *)
+(** Инвариант использует локальную свежесть активных узлов. Для суммы он
+    проверяет обе ветви, а для произведения — левую ветвь и сохранённое
+    продолжение соответствующего вида. *)
 
 Fixpoint tree_fresh_strong (vs : list variable) (t : RS.search_tree)
     : Prop :=
@@ -456,8 +456,8 @@ Qed.
 
 (** ** Перенос инварианта по достижимости
 
-    Безусловный аналог [RuleSearchFreshness.tree_fresh_reaches]: сильный
-    инвариант начального листа переходит на каждый достижимый узел. *)
+    Сохранение на одном шаге переносит инвариант с любого начального
+    дерева на каждый достижимый узел. *)
 
 Theorem tree_fresh_strong_reaches : forall vs t u,
   tree_fresh_strong vs t ->
@@ -475,8 +475,8 @@ Qed.
 
     Если стартовый лист сильно свеж и из него достижим узел, дающий ответ,
     то хранилище ответа не содержит [vs] — ровно тот инвариант, который
-    нужен семантике [GRule] (значения выделенных имён не ограничены
-    ответом), но теперь без гипотезы об обязательстве шага. *)
+    нужен семантике [GRule]: ответ не ограничивает значения выделенных
+    имён. *)
 
 Theorem answer_store_absent_strong : forall vs B
     (ctx : RF.context) (env : environment B) level (g : RF.goal B)
@@ -492,6 +492,6 @@ Proof.
     (tree_fresh_strong_reaches vs _ _ Inv R))).
 Qed.
 
-(** Чтобы применить этот результат к подготовленному запросу [rule],
-    остаётся установить инвариант в его начальном листе для имён
-    выделенного телескопа. *)
+(** Для подготовленного запроса [rule] начальную свежесть даёт
+    [prepare_query_leaf_fresh]. Связь с хранилищем ответа установлена
+    в [RuleSearchFreshnessConnection]. *)

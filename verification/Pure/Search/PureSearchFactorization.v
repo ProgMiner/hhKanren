@@ -437,7 +437,7 @@ Definition search_active_context n level (d : context) : Prop :=
     runtime-терм, в том числе под произвольным типом связанных имён. *)
 Lemma search_instantiate_active : forall B (t : term B) e n level,
     search_active_formula_term n level t -> search_active_environment n level e ->
-    search_active_term n level (instantiate e t).
+    search_active_term n level (apply_bound_env e t).
 Proof.
   intros B t; induction t; intros e bound level T E; simpl in *; auto.
   destruct T; split; eauto.
@@ -703,10 +703,10 @@ Proof.
       [apply normal_substitution_correct|exact Scoped|simpl; lia]. }
   assert (Smodel : store_model sigma (store s)).
   { unfold sigma. apply normal_substitution_is_model. }
-  exists (fun x => instance r (sigma x)). split.
+  exists (fun x => subst_logical r (sigma x)). split.
   - now apply scoped_instance_compose.
   - split.
-    + intros x t L. rewrite <- instance_compose, <- (Smodel x t L).
+    + intros x t L. rewrite <- subst_logical_compose, <- (Smodel x t L).
       reflexivity.
     + intros x X. unfold r at 1.
       rewrite <- (search_rename_var_old n m x X) at 1.
@@ -716,7 +716,7 @@ Proof.
         (store s') Stores) as N'.
       pose proof (normal_instance _ _ _ q N' Model) as Eq.
       change (q (search_rename_var n m x) =
-        instance q (search_rename_term (search_rename_var n m) (sigma x))) in Eq.
+        subst_logical q (search_rename_term (search_rename_var n m) (sigma x))) in Eq.
       rewrite (search_instance_precompose (sigma x) n m q (Old x _ X N)).
       exact Eq.
 Qed.
