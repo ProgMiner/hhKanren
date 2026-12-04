@@ -26,8 +26,8 @@ Lemma search_unify_work_rename_mutual : forall n m,
         search_unify_result_rel n m r r') /\
     (forall a b work s r, unify_heads a b work s r -> forall s',
       search_raw_state_rel n m s s' ->
-      exists r', unify_heads (search_rename_term (search_rename_var n m) a)
-        (search_rename_term (search_rename_var n m) b)
+      exists r', unify_heads (rename_free_term (search_rename_var n m) a)
+        (rename_free_term (search_rename_var n m) b)
         (search_rename_work n m work) s' r' /\
         search_unify_result_rel n m r r').
 Proof.
@@ -47,32 +47,32 @@ Proof.
   - destruct (proj1 (search_lower_rename_mutual n m x NM) _ _ _ l s' H)
       as [[p|] [L R]]; [destruct p; contradiction|].
     exists None; split; [|exact I]. simpl. apply Unify_left_failure; [|exact L].
-    intro E. apply n0. eapply search_rename_term_injective; [exact Inj|exact E].
+    intro E. apply n0. eapply rename_free_term_injective; [exact Inj|exact E].
   - destruct (proj1 (search_lower_rename_mutual n m x NM) _ _ _ l s'0 H0)
       as [[p|] [L R]]; [destruct p as [v mid]|contradiction].
     simpl in R. destruct R as [-> Mid].
     destruct (H (put (search_rename_var n m x)
-      (search_rename_term (search_rename_var n m) u) mid)) as [r' [U RR]].
+      (rename_free_term (search_rename_var n m) u) mid)) as [r' [U RR]].
     + now apply search_raw_put.
     + exists r'; split; [|exact RR]. simpl. eapply Unify_left_success;
         [|exact L|exact U].
-      intro E. apply n0. eapply search_rename_term_injective;
+      intro E. apply n0. eapply rename_free_term_injective;
         [exact Inj|exact E].
   - destruct (proj1 (search_lower_rename_mutual n m x NM) _ _ _ l s' H)
       as [[p|] [L R]]; [destruct p; contradiction|].
     exists None; split; [|exact I]. simpl. apply Unify_right_failure;
-      [now apply search_rename_non_variable|exact L].
+      [now apply rename_free_term_not_logical_var|exact L].
   - destruct (proj1 (search_lower_rename_mutual n m x NM) _ _ _ l s'0 H0)
       as [[p|] [L R]]; [destruct p as [v mid]|contradiction].
     simpl in R. destruct R as [-> Mid].
     destruct (H (put (search_rename_var n m x)
-      (search_rename_term (search_rename_var n m) u) mid)) as [r' [U RR]].
+      (rename_free_term (search_rename_var n m) u) mid)) as [r' [U RR]].
     + now apply search_raw_put.
     + exists r'; split; [|exact RR]. simpl. eapply Unify_right_success;
-        [now apply search_rename_non_variable|exact L|exact U].
+        [now apply rename_free_term_not_logical_var|exact L|exact U].
   - destruct (H s' H0) as [r' [U R]]. exists r'; split; [|exact R].
     simpl. eapply Unify_pair.
-    + intro E. apply n0. eapply search_rename_term_injective;
+    + intro E. apply n0. eapply rename_free_term_injective;
         [exact Inj|exact E].
     + exact U.
   - exists None; split; [|exact I]. apply Unify_clash.
@@ -110,8 +110,8 @@ Theorem search_unify_pair_rename : forall n m a b s s' r,
     n <= m -> search_state_rel n m s s' ->
     ids_below (next_id s) a -> ids_below (next_id s) b ->
     unify [(a, b)] s r ->
-    exists r', unify [(search_rename_term (search_rename_var n m) a,
-                       search_rename_term (search_rename_var n m) b)] s' r' /\
+    exists r', unify [(rename_free_term (search_rename_var n m) a,
+                       rename_free_term (search_rename_var n m) b)] s' r' /\
        Utils.option_outcome_rel (search_state_rel n m) r r'.
 Proof.
   intros n m a b s s' r NM Rel A B U.
@@ -123,10 +123,10 @@ Proof.
   destruct Rel as [N [Counter [SW [SW' StoreRel]]]].
   destruct (unification_state_wf a b s out SW A B U) as [OW _].
   assert (A' : ids_below (next_id s')
-      (search_rename_term (search_rename_var n m) a)).
+      (rename_free_term (search_rename_var n m) a)).
   { rewrite Counter. now apply search_rename_ids. }
   assert (B' : ids_below (next_id s')
-      (search_rename_term (search_rename_var n m) b)).
+      (rename_free_term (search_rename_var n m) b)).
   { rewrite Counter. now apply search_rename_ids. }
   destruct (unification_state_wf _ _ _ _ SW' A' B' U') as [OW' _].
   destruct Raw as [R0 [R1 R2]]. unfold search_state_rel.

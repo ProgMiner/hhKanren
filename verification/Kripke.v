@@ -32,6 +32,8 @@ Record kripke_model : Type := {
       future w v -> predicate p x w -> predicate p x v
 }.
 
+(** ** Оценки и интерпретация термов *)
+
 Section Semantics.
   Context (M : kripke_model).
 
@@ -105,6 +107,8 @@ Fixpoint term_free_agrees (M : kripke_model) {B C} (rho sigma : valuation M C)
   | Con a b => term_free_agrees M rho sigma a /\
                term_free_agrees M rho sigma b
   end.
+
+(** ** Согласие и допустимость оценок *)
 
 Section Properties.
   Context (M : kripke_model).
@@ -369,6 +373,8 @@ Section Properties.
 
 End Properties.
 
+(** ** Изменение значения eigen-имени *)
+
 Section EigenUpdates.
   Context (M : kripke_model).
 
@@ -416,6 +422,8 @@ Section EigenUpdates.
       now rewrite (IH k z a), (IH' k z a).
   Qed.
 End EigenUpdates.
+
+(** ** Изменение значений логических имён *)
 
 Section LogicalReassignment.
   Context (M : kripke_model).
@@ -521,7 +529,7 @@ End LogicalReassignment.
 
 (** Согласованность оценок для переименования связанных имён: свободные
     компоненты совпадают, а значения связанных имён согласованы через [f]. *)
-Definition guard_rename_agree (M : kripke_model) {B C} (f : B -> C)
+Definition binder_renaming_agrees (M : kripke_model) {B C} (f : B -> C)
     (rho : valuation M B) (sigma : valuation M C) : Prop :=
   (forall x, logical_value M sigma x = logical_value M rho x) /\
   (forall x, eigen_value M sigma x = eigen_value M rho x) /\
@@ -532,8 +540,8 @@ Definition guard_rename_agree (M : kripke_model) {B C} (f : B -> C)
     получает общее значение [x] с обеих сторон. *)
 Lemma guard_rename_agree_extend : forall (M : kripke_model) B C (f : B -> C)
     (x : individual M) (rho : valuation M B) (sigma : valuation M C),
-    guard_rename_agree M f rho sigma ->
-    guard_rename_agree M (option_map f) (extend M x rho) (extend M x sigma).
+    binder_renaming_agrees M f rho sigma ->
+    binder_renaming_agrees M (option_map f) (extend M x rho) (extend M x sigma).
 Proof.
   intros M B C f x rho sigma [L [E B']]; split; [|split].
   - intros x0; simpl; exact (L x0).
@@ -544,9 +552,9 @@ Qed.
 (** Оценка [extend x rho] согласована с [rho] для поднятия [Some]: новое
     связанное имя получает значение [x], а значения прежних имён совпадают
     по определению расширения оценки. *)
-Lemma guard_rename_agree_some : forall (M : kripke_model) B
+Lemma binder_renaming_agrees_some : forall (M : kripke_model) B
     (x : individual M) (rho : valuation M B),
-    guard_rename_agree M (@Some B) rho (extend M x rho).
+    binder_renaming_agrees M (@Some B) rho (extend M x rho).
 Proof.
   intros M B x rho; split; [|split]; intros; reflexivity.
 Qed.
@@ -554,11 +562,12 @@ Qed.
 (** При согласованных оценках переименование связанных имён не меняет
     значения терма: на связанных листьях значения совпадают по определению
     согласованности, свободные переменные совпадают по условию. *)
-Lemma guard_rename_term_eval : forall (M : kripke_model) B C (f : B -> C)
+Lemma rename_binders_term_eval : forall (M : kripke_model) B C (f : B -> C)
     (t : term B) (rho : valuation M B) (sigma : valuation M C),
-    guard_rename_agree M f rho sigma ->
-    eval M sigma (guard_rename_term f t) = eval M rho t.
+    binder_renaming_agrees M f rho sigma ->
+    eval M sigma (rename_binders_term f t) = eval M rho t.
 Proof.
+  unfold rename_binders_term.
   intros M B C f t rho sigma [L [E B']]; induction t; simpl; auto.
   now rewrite IHt1, IHt2.
 Qed.
@@ -605,6 +614,7 @@ Section TermOpening.
       (H : open_agree pm t rho sigma) :
     eval M sigma (rename_open_term pm t u) = eval M rho u.
   Proof.
+    unfold rename_open_term, subst_binders_term.
     destruct H as [L [E B']]; induction u as [x|x|b|c|a IHa b' IHb];
       simpl.
     - exact (L x).

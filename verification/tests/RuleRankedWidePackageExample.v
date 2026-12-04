@@ -13,7 +13,7 @@ Require Import tests.RuleTestTraversals.
 Require TermBinders.
 
 Local Notation hm_matching_weaken :=
-  (TermBinders.guard_rename_term Some) (only parsing).
+  (TermBinders.rename_binders_term Some) (only parsing).
 
 Module RF := RuleFormulas.
 
@@ -191,7 +191,7 @@ Definition pkg_marked_ok (t : nat) : marked_closure :=
      marked_env := closed_environment |}.
 
 (** Из открытого пакета и двух фактов получается публичный интерфейс
-    нулевого ранга. У носителя нет условия [proof_term]: в обратной цепочке
+    нулевого ранга. У носителя нет условия [runtime_term_wf]: в обратной цепочке
     свидетелями служат только константы. *)
 Lemma pkg_open_public_rank_zero :
   forall c h ctx bound level,
@@ -249,8 +249,7 @@ Print Assumptions pkg_open_test_rank_zero.
 Lemma pkg_lift_runtime : forall B (t : runtime_term),
   hm_matching_weaken (lift_runtime (B := B) t) = lift_runtime t.
 Proof.
-  intros B t. induction t as [x|x|x|x|a IHa b IHb]; simpl;
-    try reflexivity; try contradiction. now rewrite IHa, IHb.
+  intros B t. apply TermBinders.rename_binders_lift_runtime.
 Qed.
 
 (** Подстановка в открытом пакете преобразует носитель целиком, одинаково
@@ -301,7 +300,7 @@ Print Assumptions pkg_parallel_open.
 (** Все свидетели внешнего телескопа допустимы при любой границе вывода;
     допустимость образов [beta] здесь не используется. *)
 Lemma pkg_parallel_witnesses_wf : forall (xs : list variable) bound level,
-  Forall (proof_term bound level) (repeat (Cst 4) (length xs)).
+  Forall (runtime_term_wf bound level) (repeat (Cst 4) (length xs)).
 Proof.
   intros xs bound level. apply Forall_forall. intros t InT.
   apply repeat_spec in InT. subst t. split.
@@ -388,7 +387,7 @@ Fixpoint pkg_ranked_spine (ws : list runtime_term) h rank bound level ctx
     достаточно допустимости самих свидетелей. *)
 Lemma pkg_ranked_spine_back :
   forall ws h rank bound level ctx B (env : environment B) d p t,
-  Forall (proof_term bound level) ws ->
+  Forall (runtime_term_wf bound level) ws ->
   pkg_ranked_spine ws h rank bound level ctx env d p t ->
   ranked_uniform_back (length ws + h) rank bound level ctx B env d p t.
 Proof.
@@ -581,7 +580,7 @@ Lemma pkg_open_head_environment :
   apply_bound_env (extend_environment w env) head.
 Proof.
   intros B head env w.
-  rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+  rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term.
   apply apply_bound_env_pointwise. intros [x|]; reflexivity.
 Qed.
 
@@ -667,6 +666,7 @@ Lemma pkg_close_lift :
     (RulePreparationDerive.ms_lift ms) (hm_matching_weaken t) =
   hm_matching_weaken (RulePreparationDerive.closeTerm x sh ms t).
 Proof.
+  unfold RulePreparationDerive.closeTerm.
   intros B t. induction t; intros x sh ms; simpl; try reflexivity.
   - destruct (variable_eq_dec v x); reflexivity.
   - now rewrite IHt1, IHt2.
@@ -680,8 +680,12 @@ Lemma pkg_close_package :
   RulePreparationDerive.closeCen x sh ms (pkg_package (Cst c) h) =
   pkg_package (Cst c) (RulePreparationDerive.closeTerm x sh ms h).
 Proof.
-  intros. unfold pkg_package. simpl.
-  now rewrite !pkg_close_lift.
+  intros B h c x sh ms.
+  pose proof (pkg_close_lift B h x sh ms) as Lift.
+  cbn [pkg_package RulePreparationDerive.closeCen
+    RulePreparationDerive.closeGen fst snd].
+  cbn [RulePreparationDerive.closeTerm term_fold] in Lift |- *.
+  now rewrite !Lift.
 Qed.
 
 (** Форма пакета под любым числом программных кванторов. *)
@@ -950,7 +954,7 @@ Proof.
   | context [match ?result with Some _ => _ | None => _ end] =>
       destruct result eqn:Matched
   end; try discriminate.
-  inversion Prep; subst. unfold symbolic_fresh in *.
+  inversion Prep; subst. unfold variable_block in *.
   cbn in *. rewrite !Nat.add_0_r in *. repeat split; reflexivity.
 Qed.
 
@@ -981,7 +985,7 @@ Proof.
     _ _ _ _ _ _ _ _ Matched (0, 0) (StoreImpl.lookup_empty (0, 0)))
     as Domain.
   destruct (proj1 Domain (ex_intro _ r Lookup)) as [Member _].
-  unfold symbolic_fresh in Member. simpl in Member.
+  unfold variable_block in Member. simpl in Member.
   rewrite Nat.add_0_r in Member.
   destruct Member as [E|[]]. inversion E. lia.
 Qed.
@@ -1739,8 +1743,8 @@ Proof.
         apply uniform_and_observation in U; destruct U as [Left Right]
     end.
     all: split.
-    all: apply herbrand_uniform_atomic_back in Left;
-      apply herbrand_uniform_atomic_back in Right; simpl in *; eauto.
+    all: apply uniform_atomic_back in Left;
+      apply uniform_atomic_back in Right; simpl in *; eauto.
   - destruct Policy. eauto.
   - destruct Policy. eauto.
   - eauto.
@@ -1791,7 +1795,7 @@ Theorem pkg_query_inversion :
       (PureFormulas.closure_clause c) 3 (Cst 3)).
 Proof.
   intros ctx rho bound level Reach Query.
-  apply herbrand_uniform_atomic_back in Query.
+  apply uniform_atomic_back in Query.
   simpl in Query.
   destruct Query as [selected [Member Back]].
   unfold solution_context, RuleTranslationContext.translate_context in Member.
@@ -2193,7 +2197,7 @@ Lemma pkg_prepare_empty_env :
     (pkg_offer (LVar (0, 0)) (BVar None))
     (pkg_package (LVar (0, 0)) (BVar None)).
 Proof.
-  intros. unfold symbolic_prepare, symbolic_fresh.
+  intros. unfold symbolic_prepare, variable_block.
   cbn [pkg_offer RuleInstantiation.open_layers
     RuleInstantiation.open_goal RuleInstantiation.rename_open_goal
      Terms.term_fold
@@ -2544,18 +2548,17 @@ Proof.
   { eapply normal_ids_below; [apply normal_form_correct|exact Below|].
     unfold ids_below. simpl. intros i [E|[]]. subst i. exact Old. }
   unfold RulePreparation.prepare, RulePreparation.match_closed_goals.
-  cbn [RulePreparation.allocate_fresh RuleInstantiation.open_layers
-     RuleInstantiation.open_goal
-    RuleInstantiation.open_clause RuleInstantiation.rename_open_goal
-     RuleInstantiation.rename_open_clause Terms.term_fold
-    pkg_offer RulePreparation.close_goal
-    RulePreparation.subst_binders_goal RulePreparation.subst_binders_clause
-      RuleInstantiation.sigma_subst_goal
-     RuleInstantiation.sigma_subst_clause Terms.solution_term
-     normal_substitution].
-  cbv beta iota zeta delta [fst snd hd map lift_runtime
-      Terms.term_fold Terms.solution_term
-    normal_substitution].
+  cbn [RulePreparation.allocate_fresh RulePreparation.norm_goal
+    RuleInstantiation.open_telescope_goal
+    RuleInstantiation.open_telescope_clause RuleInstantiation.open_layers
+    RuleInstantiation.open_goal RuleInstantiation.open_clause
+    RuleInstantiation.rename_open_goal RuleInstantiation.rename_open_clause
+    pkg_offer RulePreparation.close_goal RulePreparation.subst_binders_goal
+    RulePreparation.subst_binders_clause RuleInstantiation.sigma_subst_goal
+    RuleInstantiation.sigma_subst_clause fst snd hd map lift_runtime
+    term_fold solution_term TermBinders.subst_binders_term
+    TermBinders.rename_open_term].
+  unfold normal_substitution.
   rewrite (pkg_normal_fresh _ Sn _ Fresh).
   unfold RuleMatchingSyntax.match_goal_full, RuleMatchingSyntax.build_gpair,
     RuleMatchingSyntax.match_gpair, RuleMatchingSyntax.env_opening.
@@ -3118,7 +3121,7 @@ Definition pkg_pure_ok (rho : variable -> runtime_term) c :=
     любом расширении программы, содержащем оба исходных факта OK. *)
 Lemma pkg_uniform_offer_from_program :
   forall rho c w bound level ctx B (env : environment B),
-  proof_term bound level w ->
+  runtime_term_wf bound level w ->
   In (pkg_pure_producer rho c) ctx ->
   In (pkg_pure_ok rho 2) ctx -> In (pkg_pure_ok rho 3) ctx ->
   uniform bound level ctx B env
@@ -3147,7 +3150,7 @@ Print Assumptions pkg_uniform_offer_from_program.
     в текущем окружении равно допустимому runtime-свидетелю. *)
 Lemma pkg_uniform_offer_term :
   forall rho c w bound level ctx B (env : environment B) (t : term B),
-  proof_term bound level w -> apply_bound_env env t = w ->
+  runtime_term_wf bound level w -> apply_bound_env env t = w ->
   In (pkg_pure_producer rho c) ctx ->
   In (pkg_pure_ok rho 2) ctx -> In (pkg_pure_ok rho 3) ctx ->
   uniform bound level ctx B env (PureFormulas.GAtom 0 (Con (Cst c) t)).
@@ -3155,7 +3158,7 @@ Proof.
   intros rho c w bound level ctx B env t W Value Prod Ok2 Ok3.
   pose proof (pkg_uniform_offer_from_program rho c w bound level ctx B env
     W Prod Ok2 Ok3) as Offer.
-  apply herbrand_uniform_atomic_back in Offer.
+  apply uniform_atomic_back in Offer.
   simpl in Offer. destruct Offer as [cl [Member Back]].
   eapply U_atom with (c := cl); [exact Member|].
   simpl in *. rewrite apply_bound_env_lift_runtime in Back.
@@ -3192,8 +3195,9 @@ Proof.
   all: unfold pkg_pure_law, RuleTranslation.law,
     RuleTranslation.guard_close, pkg_offer, pkg_package in *.
   all: cbn [RuleTranslation.translate_goal RuleTranslation.translate_clause
-    RuleGuard.pure_guard RuleGuard.guard_rename_goal Terms.term_fold
-    solution_clause solution_goal solution_term].
+    RuleGuard.pure_guard RuleGuard.rename_binders_goal
+    TermBinders.rename_binders_term Terms.term_fold solution_clause
+    solution_goal solution_term].
   all: rewrite Color; simpl.
   all: eapply UB_forall with (witness := Con (Cst c) (Cst _)).
   1,3: split; [intros i I; contradiction|simpl; auto].
@@ -3212,7 +3216,7 @@ Print Assumptions pkg_uniform_fast_from_law.
 Lemma pkg_uniform_rule_from_program :
   forall rho c z bound level ctx,
   rho (0, 0) = Cst c -> rho (1, 0) = z ->
-  proof_term bound level z ->
+  runtime_term_wf bound level z ->
   In (pkg_pure_producer rho c) ctx ->
   In (pkg_pure_ok rho 2) ctx -> In (pkg_pure_ok rho 3) ctx ->
   uniform bound level ctx Empty_set (solution_environment rho closed_environment)
@@ -3249,7 +3253,7 @@ Print Assumptions pkg_uniform_rule_from_program.
 Theorem pkg_uniform_root :
   forall rho c z bound level,
   (c = 0 \/ c = 1) -> rho (0, 0) = Cst c -> rho (1, 0) = z ->
-  proof_term bound level z ->
+  runtime_term_wf bound level z ->
   uniform bound level
     (solution_context rho (RuleTranslationContext.translate_context pkg_program))
     Empty_set (solution_environment rho closed_environment)
@@ -3284,7 +3288,7 @@ Print Assumptions pkg_uniform_root.
 Theorem pkg_every_execution_represents :
   forall rho c z bound trace,
   (c = 0 \/ c = 1) -> rho (0, 0) = Cst c -> rho (1, 0) = z ->
-  scoped_instance rho -> 2 <= bound -> proof_term bound 0 z ->
+  scoped_instance rho -> 2 <= bound -> runtime_term_wf bound 0 z ->
   RuleSearch.executes
     (RuleSearch.RRunning
       (RuleSearch.RLeaf pkg_program closed_environment 0 pkg_root pkg_initial_state))
@@ -3360,7 +3364,7 @@ Qed.
     границе, включая имена произвольного уровня. *)
 Theorem pkg_actual_answer_for_color_and_handle :
   forall c z bound,
-  (c = 0 \/ c = 1) -> 2 <= bound -> proof_term bound 0 z ->
+  (c = 0 \/ c = 1) -> 2 <= bound -> runtime_term_wf bound 0 z ->
   exists trace out,
     RuleSearch.executes
       (RuleSearch.RRunning
@@ -3389,7 +3393,7 @@ Print Assumptions pkg_actual_answer_for_color_and_handle.
     утверждается, что это различные состояния или что один ответ покрывает
     все возможные значения [Z]. *)
 Theorem pkg_actual_red_and_blue :
-  forall z bound, 2 <= bound -> proof_term bound 0 z ->
+  forall z bound, 2 <= bound -> runtime_term_wf bound 0 z ->
   exists trace red blue,
     RuleSearch.executes
       (RuleSearch.RRunning
@@ -3507,7 +3511,7 @@ Proof.
   destruct (pkg_runtime_has_bound z) as [n Below].
   set (bound := Nat.max 2 n).
   assert (Bound : 2 <= bound) by (unfold bound; apply Nat.le_max_l).
-  assert (Witness : proof_term bound 0 z).
+  assert (Witness : runtime_term_wf bound 0 z).
   { split; [|exact Scope]. eapply ids_below_mono;
       [unfold bound; apply Nat.le_max_r|exact Below]. }
   assert (RedScoped : scoped_instance (pkg_target 0 z))

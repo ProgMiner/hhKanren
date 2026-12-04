@@ -28,7 +28,7 @@ Lemma hm_ranked_let_focus_observe :
       context_wf n level (erase_context ctx) /\ environment_wf n level env /\
       ranked_uniform k r n level ctx B env
         (hm_open_let_body value body ns result) /\
-      proof_term (S n) (S level) w /\
+      runtime_term_wf (S n) (S level) w /\
       let e2 := extend_environment w
         (extend_environment (EVar (n, S level)) env) in
       ranked_uniform (S hc) rq (S n) (S level) ctx (option (option B)) e2

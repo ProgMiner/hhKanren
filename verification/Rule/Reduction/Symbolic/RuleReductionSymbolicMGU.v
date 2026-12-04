@@ -51,6 +51,8 @@ Require Import Substitution.SubstitutionCanonical.
     нормальных форм старых имён в самом хранилище; образы целевого решения
     и остатка не ограничиваются. *)
 
+(** ** Назначение свежего свидетеля и факторизация *)
+
 (** Переопределить только свежую логическую переменную; другие уровни того
     же идентификатора и все прежние идентификаторы сохраняются. *)
 Definition symbolic_assign_witness (old level : nat) (w : runtime_term)
@@ -188,6 +190,8 @@ Proof.
   - exact Fresh.
 Qed.
 
+(** ** Выделение имён в шагах кванторов и перенос вывода *)
+
 (** После шага [GForall] новое имя — eigen-переменная, а не логическая:
     любая подстановка решений оставляет её буквально той же. *)
 Lemma symbolic_forall_eigen_stable :
@@ -308,6 +312,8 @@ Proof.
   - intros x. symmetry.
     eapply symbolic_witness_target_environment; eauto.
 Qed.
+
+(** ** Абстрактная факторизация и свежесть относительно входа *)
 
 (** Чистая версия алгебры, независимая от реализации store: в качестве
     символического инварианта предъявляются только два проверяемых свойства
@@ -446,7 +452,7 @@ Proof.
   unfold RP.prepare.
   destruct (RP.allocate_fresh level n s) as [fresh allocated] eqn:A.
   simpl in Prepared |- *.
-  unfold RP.match_closed_goals.
+  unfold RP.match_closed_goals, RP.norm_goal.
   destruct (RuleMatchingSyntax.match_goal_full closed_environment RP.empty_binder_eq
     fresh
     (RD.sigma_subst_goal (normal_substitution (store s) S)
@@ -492,6 +498,8 @@ Qed.
     Следующая спецификация не содержит store, шагов LTS или потока ответов.
     Входная оценка описывает текущие ограничения; выходная оценка задаётся
     конструктором равенства как наиболее общее допустимое решение. *)
+
+(** ** Спецификация ограниченного MGU одной пары *)
 
 (** Декларативный ограниченный scoped MGU для пары исходных runtime-термов.
     Любое допустимое решение входной оценки и уравнения факторизуется на всех
@@ -570,6 +578,8 @@ Proof.
     (fun y => subst_logical rho (normal_substitution st S y)) rho Abs t) in F.
   exact F.
 Qed.
+
+(** ** Фактическая унификация и взаимная факторизация *)
 
 (** Реальная успешная унификация одной пары удовлетворяет store-free
     спецификации [symbolic_pair_mgu] на канонических входе и выходе.
@@ -693,6 +703,8 @@ Proof.
   eapply symbolic_pair_mgu_bifactor; eauto.
 Qed.
 
+(** ** Остаточная оценка фактического ответа [GRule] *)
+
 (** Посткомпозиция модели store произвольной подстановкой остаётся моделью:
     одновременная подстановка применяется ровно один раз. *)
 Lemma symbolic_store_model_postcompose :
@@ -792,6 +804,8 @@ Proof.
       rewrite RP.allocate_fresh_next. lia.
 Qed.
 
+(** ** Уточнение оценки и сохранение выделенных имён *)
+
 (** Уточнение оценок транзитивно на всех именах и уровнях: если [beta]
     поглощает [alpha], а [gamma] поглощает [beta], то [gamma] поглощает
     [alpha]. Не требуется равенство функций и ограничение образов. *)
@@ -828,7 +842,7 @@ Theorem symbolic_actual_pair_mgu_allocated_frame :
     (Sout : store_normalizes (store actual)),
     RS.state_wf s -> RS.state_wf actual ->
     ids_below (next_id s) a -> ids_below (next_id s) b ->
-    Terms.vs_below vs (next_id s) ->
+    Terms.variable_ids_below vs (next_id s) ->
     Terms.rt_absent vs a ->
     Terms.rt_absent vs b ->
     Store.store_absent vs (store s) ->
@@ -869,7 +883,7 @@ Theorem symbolic_select_actual_local_mgu :
   forall vs a b s (Sin : store_normalizes (store s)) target,
     RS.state_wf s ->
     ids_below (next_id s) a -> ids_below (next_id s) b ->
-    Terms.vs_below vs (next_id s) ->
+    Terms.variable_ids_below vs (next_id s) ->
     Terms.rt_absent vs a ->
     Terms.rt_absent vs b ->
     Store.store_absent vs (store s) ->
@@ -921,6 +935,8 @@ Proof.
     split; [exact ResidualScope|]. split; assumption.
 Qed.
 
+(** ** Символическая спецификация локального выбора MGU *)
+
 (** Кандидат чисто символической локальной спецификации для *данного*
     конечного защитного набора. Она сохраняет прежнюю спецификацию MGU и
     требует поточечной неподвижности защищённых имён; сами определения
@@ -942,7 +958,7 @@ Corollary symbolic_framed_mgu_select_from_store :
   forall vs a b s (Sin : store_normalizes (store s)) target,
     RS.state_wf s ->
     ids_below (next_id s) a -> ids_below (next_id s) b ->
-    Terms.vs_below vs (next_id s) ->
+    Terms.variable_ids_below vs (next_id s) ->
     Terms.rt_absent vs a ->
     Terms.rt_absent vs b ->
     Store.store_absent vs (store s) ->

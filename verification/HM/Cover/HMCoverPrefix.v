@@ -167,8 +167,8 @@ Theorem hm_cover_prefix_push_let :
     let local := {| marked_binders := option B;
       marked_body := marked_law 1
         (MGAtom hm_typeof
-          (args3 (RuleGuard.guard_rename_term Some value)
-            (RuleGuard.guard_rename_term Some names) (BVar None)))
+          (args3 (RuleGuard.rename_binders_term Some value)
+            (RuleGuard.rename_binders_term Some names) (BVar None)))
         (MDAtom hm_binding (Con (BVar (Some None)) (BVar None)));
       marked_env := localenv |} in
     hm_cover_lexical_prefix base (key :: keys) (local :: prefix).
@@ -183,8 +183,8 @@ Proof.
       (extend_environment (EVar (n, S l)) env)
       (marked_law 1
         (MGAtom hm_typeof
-          (args3 (RuleGuard.guard_rename_term Some value)
-            (RuleGuard.guard_rename_term Some names) (BVar None)))
+          (args3 (RuleGuard.rename_binders_term Some value)
+            (RuleGuard.rename_binders_term Some names) (BVar None)))
         (MDAtom hm_binding (Con (BVar (Some None)) (BVar None))))).
     eapply hm_marked_rule_law_lexical; eauto.
 Qed.

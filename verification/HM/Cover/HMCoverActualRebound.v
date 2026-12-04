@@ -47,7 +47,7 @@ Theorem hm_cover_actual_derived_rebound :
       (@hm_cover_let_premise B) (@hm_cover_let_binding B) =
         Some (vs, a', d', matching) ->
     (forall v, In v vs -> StoreImpl.lookup v matching = Some (LVar slot)) ->
-    proof_term n current target ->
+    runtime_term_wf n current target ->
     ranked_uniform_back h r b current mctx _
       (solution_environment beta env)
       (marked_solution_clause beta

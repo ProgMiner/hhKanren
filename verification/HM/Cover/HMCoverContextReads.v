@@ -77,11 +77,14 @@ Theorem hm_cover_reads_exact_support :
       flat_map (fun t => term_logical_support (subst_logical mu t))
         (hm_cover_clause_reads d env)).
 Proof.
+  pose proof symbolic_term_support_instantiated as Term.
+  unfold SG.symbolic_term_support in Term.
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros;
-     cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
+    cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
       hm_cover_goal_reads hm_cover_clause_reads flat_map];
     repeat rewrite flat_map_app;
-    repeat rewrite symbolic_term_support_instantiated;
+    repeat rewrite Term;
     repeat match goal with H : forall _ _, _ = _ |- _ => rewrite H end;
     cbn [flat_map]; repeat rewrite app_nil_r; reflexivity.
 Qed.
@@ -114,7 +117,7 @@ Qed.
 Lemma hm_cover_single_read_wf :
     forall B (t : term B) env bound level,
     formula_term_wf bound level t -> environment_wf bound level env ->
-    Forall (proof_term bound level) [apply_bound_env env t].
+    Forall (runtime_term_wf bound level) [apply_bound_env env t].
 Proof.
   intros. constructor; [eapply instantiate_wf; eauto|constructor].
 Qed.
@@ -124,10 +127,10 @@ Qed.
 Theorem hm_cover_reads_wf :
     (forall B (g : RF.goal B), forall env bound level,
       RF.goal_wf bound level g -> environment_wf bound level env ->
-      Forall (proof_term bound level) (hm_cover_goal_reads g env)) /\
+      Forall (runtime_term_wf bound level) (hm_cover_goal_reads g env)) /\
     (forall B (d : RF.clause B), forall env bound level,
       RF.clause_wf bound level d -> environment_wf bound level env ->
-      Forall (proof_term bound level) (hm_cover_clause_reads d env)).
+      Forall (runtime_term_wf bound level) (hm_cover_clause_reads d env)).
 Proof.
   apply RF.formula_mutual_ind; intros;
     cbn [hm_cover_goal_reads hm_cover_clause_reads RF.goal_wf RF.clause_wf] in *;
@@ -163,7 +166,7 @@ Qed.
 Lemma hm_cover_context_reads_wf :
     forall ctx bound level,
     RF.context_wf bound level ctx ->
-    Forall (proof_term bound level) (hm_cover_context_reads ctx).
+    Forall (runtime_term_wf bound level) (hm_cover_context_reads ctx).
 Proof.
   intros ctx bound level WF. induction WF as [|c ctx Head Tail IH].
   - constructor.
@@ -181,7 +184,7 @@ Theorem hm_cover_context_support_runtime_read :
     RF.context_wf bound level ctx ->
     In x (SG.symbolic_context_support mu ctx) ->
     exists t, In t (hm_cover_context_reads ctx) /\
-      proof_term bound level t /\
+      runtime_term_wf bound level t /\
       In x (term_logical_support (subst_logical mu t)).
 Proof.
   intros ctx mu bound level x WF Used.

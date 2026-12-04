@@ -24,6 +24,9 @@ Require Import Terms Pure.PureFormulas HM.Program.HMProgram HM.Lexical.HMLexical
     условиях стоимость одновременно ограничивает ранг заданного исходного
     вывода снизу и служит рангом синтезируемого вывода. Это утверждение
     о помеченных ранговых секвенциях, а не о завершении поиска. *)
+
+(** ** Свидетельство стоимости и соответствие исходного стека *)
+
 (** Каждое свидетельство стоимости забывается в тот же самый layout. *)
 Lemma hm_layout_cost_layout :
     forall stack value typ start level out cost,
@@ -32,6 +35,16 @@ Lemma hm_layout_cost_layout :
 Proof.
   intros stack value typ start level out cost Cost.
   exists cost. exact Cost.
+Qed.
+
+(** Для всякого структурного layout существует стоимость в [Prop].
+    Здесь не требуется ни модель уравнений, ни вывод, ни выбор в [Type]. *)
+Lemma hm_layout_has_cost :
+    forall stack value typ start level out,
+    hm_layout_expr stack value typ start level out ->
+    exists cost, hm_layout_cost stack value typ start level out cost.
+Proof.
+  intros stack value typ start level out Layout. exact Layout.
 Qed.
 
 (** Скелет исходного стека не фиксирует типы мономорфных кадров и
@@ -159,10 +172,12 @@ Proof.
     simpl. repeat split; auto; congruence.
 Qed.
 
+(** ** Допустимость свидетелей и поиск в списке имён *)
+
 (** Код индекса содержит только программные константы и корректен
     в любом мире и при любой границе идентификаторов. *)
 Lemma hm_synth_index_witness :
-    forall i bound level, proof_term bound level (hm_index i).
+    forall i bound level, runtime_term_wf bound level (hm_index i).
 Proof.
   intros i bound level. induction i as [|i [Ids Scope]].
   - split; simpl; [unfold ids_below; simpl; tauto|exact I].
@@ -176,8 +191,8 @@ Qed.
 (** Допустимость пары сохраняется при построении runtime-конструктора. *)
 Lemma hm_synth_con_witness :
     forall a b bound level,
-    proof_term bound level a -> proof_term bound level b ->
-    proof_term bound level (Con a b).
+    runtime_term_wf bound level a -> runtime_term_wf bound level b ->
+    runtime_term_wf bound level (Con a b).
 Proof.
   intros a b bound level [AI AS] [BI BS]. split.
   - apply ids_below_pair. auto.
@@ -188,7 +203,7 @@ Qed.
     поэтому он допустим как свидетель в любом мире. *)
 Lemma hm_synth_ground_witness :
     forall value, hm_ground_expression value ->
-    forall bound level, proof_term bound level value.
+    forall bound level, runtime_term_wf bound level value.
 Proof.
   intros value Ground. induction Ground; intros bound level.
   - split; simpl; [unfold ids_below; simpl; tauto|exact I].
@@ -212,15 +227,15 @@ Qed.
     Это даёт свидетелей обеих клауз [lookup] без ограничения длины списка. *)
 Lemma hm_synth_names_cons_witness :
     forall key names bound level,
-    proof_term bound level (hm_names (key :: names)) ->
-    proof_term bound level (EVar key) /\
-      proof_term bound level (hm_names names).
+    runtime_term_wf bound level (hm_names (key :: names)) ->
+    runtime_term_wf bound level (EVar key) /\
+      runtime_term_wf bound level (hm_names names).
 Proof.
   intros key names bound level [Ids Scope].
   cbn [hm_names hcons] in Ids, Scope.
   apply ids_below_pair in Ids as [_ Ids].
   apply ids_below_pair in Ids as [KeyIds TailIds].
-  cbn [Terms.term_fold] in Scope.
+   cbn [scoped_term Terms.term_fold] in Scope.
   destruct Scope as [_ [KeyScope TailScope]].
   split; split; assumption.
 Qed.
@@ -229,8 +244,8 @@ Qed.
     в том же мире, независимо от его позиции. *)
 Lemma hm_synth_nth_witness :
     forall names i key bound level,
-    proof_term bound level (hm_names names) ->
-    nth_error names i = Some key -> proof_term bound level (EVar key).
+    runtime_term_wf bound level (hm_names names) ->
+    nth_error names i = Some key -> runtime_term_wf bound level (EVar key).
 Proof.
   induction names as [|first rest IH]; intros [|i] key bound level WF At;
     simpl in At; try discriminate.
@@ -244,7 +259,7 @@ Qed.
     полного окружения, независимо от мощности типа старых связующих. *)
 Lemma hm_synth_extend_environment_wf :
     forall B (env : environment B) bound level value,
-    environment_wf bound level env -> proof_term bound level value ->
+    environment_wf bound level env -> runtime_term_wf bound level value ->
     environment_wf bound level (extend_environment value env).
 Proof.
   intros B env bound level value Env Value [b|]; simpl; auto.
@@ -254,7 +269,7 @@ Qed.
     независимо от его нового уровня. *)
 Lemma hm_synth_names_fresh :
     forall names bound level newlevel,
-    proof_term bound level (hm_names names) ->
+    runtime_term_wf bound level (hm_names names) ->
     ~ In (bound, newlevel) names.
 Proof.
   intros names bound level newlevel [Ids _] Member.
@@ -268,7 +283,7 @@ Qed.
     позиции в корректном кодированном списке. Ранг поиска равен нулю. *)
 Lemma hm_synth_lookup :
     forall names i key bound level pi local,
-    proof_term bound level (hm_names names) ->
+    runtime_term_wf bound level (hm_names names) ->
     nth_error names i = Some key ->
     exists h, ranked_uniform h 0 bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))
@@ -314,6 +329,8 @@ Proof.
            cbn [apply_bound_env extend_environment args3 v0 v1 v2 v3]. reflexivity.
 Qed.
 
+(** ** Синтез обратных цепочек для локальных связываний *)
+
 (** Фиксированная фактная трасса строит обратную цепочку ранга ноль:
     каждый символический свидетель применяется ровно один раз, а
     согласование окружений предъявляется поточечно, без равенства функций. *)
@@ -322,7 +339,7 @@ Lemma hm_synth_fact_trace_back :
     hm_fact_witness_trace c env key typ witnesses ->
     forall pi actual bound level ctx,
     (forall b, actual b = subst_logical pi (env b)) ->
-    Forall (fun w => proof_term bound level (subst_logical pi w)) witnesses ->
+    Forall (fun w => runtime_term_wf bound level (subst_logical pi w)) witnesses ->
     exists h, ranked_uniform_back h 0 bound level ctx B actual
       (marked_solution_clause pi c) hm_binding
       (Con (EVar key) (subst_logical pi typ)).
@@ -360,8 +377,8 @@ Qed.
     Высоты согласуются отдельно; ранг связывания сохраняется. *)
 Lemma hm_synth_variable_from_binding :
     forall pi names local i key typ bound level hb rb,
-    proof_term bound level (hm_names names) ->
-    proof_term bound level typ ->
+    runtime_term_wf bound level (hm_names names) ->
+    runtime_term_wf bound level typ ->
     nth_error names i = Some key ->
     ranked_uniform hb rb bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))
@@ -375,7 +392,7 @@ Proof.
   intros pi names local i key typ bound level hb rb NamesWF TypeWF KeyAt Binding.
   destruct (hm_synth_lookup names i key bound level pi local NamesWF KeyAt)
     as (hl & Lookup).
-  assert (KeyWF : proof_term bound level (EVar key)).
+  assert (KeyWF : runtime_term_wf bound level (EVar key)).
   { eapply hm_synth_nth_witness; eauto. }
   set (common := Nat.max hl hb).
   exists (S (S (S (S (S (S (S common))))))).
@@ -436,6 +453,8 @@ Proof.
   rewrite apply_bound_env_runtime. symmetry. exact QueryHead.
 Qed.
 
+(** ** Синтез вывода точного ранга по модели раскладки *)
+
 (** Синтез: один layout и его модель строят вывод ровно
     заданной стоимости. Полная корректность контекста предъявлена явно;
     уровень образа каждого слота проверяется в мире самого слота.
@@ -453,10 +472,10 @@ Theorem hm_layout_cost_synth_pi :
       (erase_context
         (local ++ marked_solution_context pi
           (marked_translate_context hm_context))) ->
-    proof_term bound level (hm_names names) ->
-    proof_term bound level (subst_logical pi typ) ->
+    runtime_term_wf bound level (hm_names names) ->
+    runtime_term_wf bound level (subst_logical pi typ) ->
     (forall x, In x (hm_layout_slots out) ->
-      proof_term bound (snd x) (pi x)) ->
+      runtime_term_wf bound (snd x) (pi x)) ->
     exists h, ranked_uniform h cost bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))
       Empty_set closed_environment
@@ -506,7 +525,7 @@ Proof.
       Stack H) as (key & KeyAt & Binding).
     destruct (hm_synth_lookup names i key bound level pi local NamesWF KeyAt)
       as (h & Lookup).
-    assert (KeyWF : proof_term bound level (EVar key)).
+    assert (KeyWF : runtime_term_wf bound level (EVar key)).
     { eapply hm_synth_nth_witness; eauto. }
     set (common := Nat.max h 1).
     exists (S (S (S (S (S (S (S common))))))).
@@ -557,7 +576,7 @@ Proof.
         (marked_env c) key start level stop slots u H1) as (_ & _ & L).
       exact L. }
     assert (Witnesses : Forall
-      (fun w => proof_term bound level (subst_logical pi w)) (map LVar slots)).
+      (fun w => runtime_term_wf bound level (subst_logical pi w)) (map LVar slots)).
     { apply Forall_forall. intros w Member.
       apply in_map_iff in Member. destruct Member as [x [<- Member]].
       simpl. specialize (Slots x Member).
@@ -605,7 +624,7 @@ Proof.
     { destruct selected as [B d env]. simpl in Law.
       unfold HMConstraintsExtraction.hm_lexical_law_at in Law.
       destruct d; simpl in Law; tauto. }
-    assert (SavedNamesWF : proof_term bound level (hm_names saved)).
+    assert (SavedNamesWF : runtime_term_wf bound level (hm_names saved)).
     { rewrite Names in NamesWF.
       clear Names KeysLen.
       revert NamesWF. induction keys as [|first rest IH]; intros NamesWF.
@@ -667,22 +686,22 @@ Proof.
   - (* Открытое тело λ. *)
     cbn [hm_layout_work] in Model.
     inversion Model as [|? ? Equation BodyModel]; subst.
-    assert (ArgWF : proof_term bound level (pi (start, level))).
+    assert (ArgWF : runtime_term_wf bound level (pi (start, level))).
     { specialize (Slots (start, level)).
       cbn [hm_layout_slots] in Slots. apply Slots. now left. }
-    assert (BodyTypeWF : proof_term bound level (pi (S start, level))).
+    assert (BodyTypeWF : runtime_term_wf bound level (pi (S start, level))).
     { specialize (Slots (S start, level)).
       cbn [hm_layout_slots] in Slots. apply Slots. now right; left. }
     assert (FreshKey : ~ In (bound, S level) names).
     { eapply hm_synth_names_fresh. exact NamesWF. }
-    assert (EigenWF : proof_term (S bound) (S level) (EVar (bound, S level))).
-    { unfold proof_term, ids_below. simpl. split.
+    assert (EigenWF : runtime_term_wf (S bound) (S level) (EVar (bound, S level))).
+    { unfold runtime_term_wf, ids_below. simpl. split.
       - intros j [Equal|Impossible]; [subst j; lia|contradiction].
       - lia. }
-    assert (OldNamesLift : proof_term (S bound) (S level) (hm_names names)).
+    assert (OldNamesLift : runtime_term_wf (S bound) (S level) (hm_names names)).
     { eapply (runtime_wf_mono (hm_names names) bound (S bound)
         level (S level)); [lia|lia|exact NamesWF]. }
-    assert (NewNamesWF : proof_term (S bound) (S level)
+    assert (NewNamesWF : runtime_term_wf (S bound) (S level)
       (hm_names ((bound, S level) :: names))).
     { cbn [hm_names hcons]. repeat apply hm_synth_con_witness; auto.
       split; simpl; [unfold ids_below; simpl; tauto|exact I]. }
@@ -692,7 +711,7 @@ Proof.
     { eapply (context_wf_mono _ bound (S bound) level (S level));
         [lia|lia|exact ContextWF]. }
     assert (BodySlots : forall z, In z (hm_layout_slots inner) ->
-      proof_term (S bound) (snd z) (pi z)).
+      runtime_term_wf (S bound) (snd z) (pi z)).
     { intros z Member. specialize (Slots z).
       assert (InParent : In z
         ((start, level) :: (S start, level) :: hm_layout_slots inner))
@@ -703,7 +722,7 @@ Proof.
         |exact Scope]. }
     assert (BodyGround : hm_ground_expression body).
     { inversion Ground; subst; try discriminate; assumption. }
-    assert (BodyWF : proof_term bound level body).
+    assert (BodyWF : runtime_term_wf bound level body).
     { now apply hm_synth_ground_witness. }
     assert (ArrowEq : subst_logical pi typ =
       tarrow (pi (start, level)) (pi (S start, level))).
@@ -754,7 +773,7 @@ Proof.
         change (True /\ True). tauto.
       - exact ContextLift. }
     assert (BodyTypeLift :
-      proof_term (S bound) (S level) (pi (S start, level))).
+      runtime_term_wf (S bound) (S level) (pi (S start, level))).
     { eapply (runtime_wf_mono (pi (S start, level)) bound (S bound)
         level (S level)); [lia|lia|exact BodyTypeWF]. }
     destruct (IHCost pi ((bound, S level) :: names) (newlocal :: local)
@@ -784,8 +803,9 @@ Proof.
            ++ exact Env5WF.
            ++ cbn [erase_goal erase_clause marked_solution_goal
                 marked_solution_clause marked_translate_goal marked_translate_clause
-                goal_wf clause_wf Terms.term_fold binding_fact typeof args3 hcons
-                v0 v1 v2 v3 v4 v5 solution_term]. tauto.
+                 goal_wf clause_wf TermBinders.formula_term_wf Terms.term_fold
+                 binding_fact typeof args3 hcons v0 v1 v2 v3 v4 v5
+                 solution_term]. tauto.
            ++ apply RU_implies.
               eapply hm_ranked_atom_instantiate_transport; [|exact BodyProof].
               ** rewrite apply_bound_env_runtime.
@@ -795,19 +815,19 @@ Proof.
   - (* Применение и общий слот. *)
     cbn [hm_layout_work] in Model.
     apply Forall_app in Model as [LeftModel RightModel].
-    assert (ArgWF : proof_term bound level (pi (start, level))).
+    assert (ArgWF : runtime_term_wf bound level (pi (start, level))).
     { specialize (Slots (start, level)).
       cbn [hm_layout_slots] in Slots. apply Slots. now left. }
     assert (ArrowWF :
-      proof_term bound level (subst_logical pi (tarrow (LVar (start, level)) typ))).
+      runtime_term_wf bound level (subst_logical pi (tarrow (LVar (start, level)) typ))).
     { cbn [subst_logical tarrow]. repeat apply hm_synth_con_witness; auto.
       split; simpl; [unfold ids_below; simpl; tauto|exact I]. }
     assert (LeftSlots : forall z, In z (hm_layout_slots left) ->
-      proof_term bound (snd z) (pi z)).
+      runtime_term_wf bound (snd z) (pi z)).
     { intros z Member. apply Slots. cbn [hm_layout_slots].
       right. apply in_or_app. now left. }
     assert (RightSlots : forall z, In z (hm_layout_slots right) ->
-      proof_term bound (snd z) (pi z)).
+      runtime_term_wf bound (snd z) (pi z)).
     { intros z Member. apply Slots. cbn [hm_layout_slots].
       right. apply in_or_app. now right. }
     destruct (hm_ground_application_parts f x Ground) as [GroundF GroundX].
@@ -856,18 +876,18 @@ Proof.
     assert (Equal : subst_logical pi typ =
       tpair (pi (start, level)) (pi (S start, level))).
     { cbn [subst_logical tpair] in Equation. exact Equation. }
-    assert (FirstWF : proof_term bound level (pi (start, level))).
+    assert (FirstWF : runtime_term_wf bound level (pi (start, level))).
     { specialize (Slots (start, level)).
       cbn [hm_layout_slots] in Slots. apply Slots. now left. }
-    assert (SecondWF : proof_term bound level (pi (S start, level))).
+    assert (SecondWF : runtime_term_wf bound level (pi (S start, level))).
     { specialize (Slots (S start, level)).
       cbn [hm_layout_slots] in Slots. apply Slots. now right; left. }
     assert (LeftSlots : forall z, In z (hm_layout_slots left) ->
-      proof_term bound (snd z) (pi z)).
+      runtime_term_wf bound (snd z) (pi z)).
     { intros z Member. apply Slots. cbn [hm_layout_slots].
       right. right. apply in_or_app. now left. }
     assert (RightSlots : forall z, In z (hm_layout_slots right) ->
-      proof_term bound (snd z) (pi z)).
+      runtime_term_wf bound (snd z) (pi z)).
     { intros z Member. apply Slots. cbn [hm_layout_slots].
       right. right. apply in_or_app. now right. }
     destruct (hm_ground_pair_parts x y Ground) as [GroundX GroundY].
@@ -920,13 +940,13 @@ Proof.
   - (* Помеченное раскрытие let. *)
     cbn [hm_layout_work] in Model.
     apply Forall_app in Model as [FirstModel SecondModel].
-    assert (ValueTypeWF : proof_term bound (S level) (pi (start, S level))).
+    assert (ValueTypeWF : runtime_term_wf bound (S level) (pi (start, S level))).
     { specialize (Slots (start, S level)).
       cbn [hm_layout_slots] in Slots. apply Slots. now left. }
     assert (FreshKey : ~ In (bound, S level) names).
     { eapply hm_synth_names_fresh. exact NamesWF. }
-    assert (EigenWF : proof_term (S bound) (S level) (EVar (bound, S level))).
-    { unfold proof_term, ids_below. simpl. split.
+    assert (EigenWF : runtime_term_wf (S bound) (S level) (EVar (bound, S level))).
+    { unfold runtime_term_wf, ids_below. simpl. split.
       - intros j [Equal|Impossible]; [subst j; lia|contradiction].
       - lia. }
     assert (ContextLift : context_wf (S bound) (S level)
@@ -935,14 +955,14 @@ Proof.
     { eapply (context_wf_mono _ bound (S bound) level (S level));
         [lia|lia|exact ContextWF]. }
     assert (FirstSlots : forall z, In z (hm_layout_slots first) ->
-      proof_term (S bound) (snd z) (pi z)).
+      runtime_term_wf (S bound) (snd z) (pi z)).
     { intros z Member. specialize (Slots z).
       cbn [hm_layout_slots] in Slots.
       destruct (Slots ltac:(right; apply in_or_app; now left)) as [Ids Scope].
       split; [exact (ids_below_mono bound (S bound) (pi z) ltac:(lia) Ids)
         |exact Scope]. }
     assert (SecondSlots : forall z, In z (hm_layout_slots second) ->
-      proof_term (S bound) (snd z) (pi z)).
+      runtime_term_wf (S bound) (snd z) (pi z)).
     { intros z Member. specialize (Slots z).
       cbn [hm_layout_slots] in Slots.
       destruct (Slots ltac:(right; apply in_or_app; now right)) as [Ids Scope].
@@ -952,21 +972,21 @@ Proof.
     { inversion Ground; subst; try discriminate; assumption. }
     assert (GroundBody : hm_ground_expression body).
     { inversion Ground; subst; try discriminate; assumption. }
-    assert (ValueWF : proof_term bound level value).
+    assert (ValueWF : runtime_term_wf bound level value).
     { now apply hm_synth_ground_witness. }
-    assert (BodyWF : proof_term bound level body).
+    assert (BodyWF : runtime_term_wf bound level body).
     { now apply hm_synth_ground_witness. }
-    assert (NamesLift : proof_term (S bound) (S level) (hm_names names)).
+    assert (NamesLift : runtime_term_wf (S bound) (S level) (hm_names names)).
     { eapply (runtime_wf_mono (hm_names names) bound (S bound)
         level (S level)); [lia|lia|exact NamesWF]. }
-    assert (TypeLift : proof_term (S bound) (S level) (subst_logical pi typ)).
+    assert (TypeLift : runtime_term_wf (S bound) (S level) (subst_logical pi typ)).
     { eapply (runtime_wf_mono (subst_logical pi typ) bound (S bound)
         level (S level)); [lia|lia|exact TypeWF]. }
     assert (ValueTypeLift :
-      proof_term (S bound) (S level) (pi (start, S level))).
+      runtime_term_wf (S bound) (S level) (pi (start, S level))).
     { eapply (runtime_wf_mono (pi (start, S level)) bound (S bound)
         (S level) (S level)); [lia|lia|exact ValueTypeWF]. }
-    assert (NewNamesWF : proof_term (S bound) (S level)
+    assert (NewNamesWF : runtime_term_wf (S bound) (S level)
       (hm_names ((bound, S level) :: names))).
     { cbn [hm_names hcons]. repeat apply hm_synth_con_witness; auto.
       split; simpl; [unfold ids_below; simpl; tauto|exact I]. }
@@ -1049,7 +1069,8 @@ Proof.
         -- exact Env4WF.
         -- cbn [erase_goal erase_clause marked_solution_goal
              marked_solution_clause marked_translate_goal marked_translate_clause
-             goal_wf clause_wf Terms.term_fold marked_law marked_guard_close
+              goal_wf clause_wf TermBinders.formula_term_wf Terms.term_fold
+              marked_law marked_guard_close
              marked_guard typeof binding_fact args3 hcons
              v0 v1 v2 v3 v4 v5 v6 solution_term]. tauto.
         -- eapply RU_exists with (t := pi (start, S level)); [exact ValueTypeLift|].
@@ -1067,6 +1088,8 @@ Proof.
               ** eapply (proj1 hm_cover_ranked_height_monotone);
                    [exact BodyProof|unfold common; apply Nat.le_max_r].
 Qed.
+
+(** ** Нижняя граница ранга исходного вывода *)
 
 (** Нижняя оценка: любой исходный вывод той же ground-формы
     и того же скелета имеет ранг не меньше стоимости. Тип цели и свидетели
@@ -1474,14 +1497,4 @@ Proof.
         (newlocal :: local) actual_type hc rk (S bound)
         NextStack GB BodyClosed) as BodyBound.
       rewrite Rank. apply le_n_S. apply Nat.max_lub; lia.
-Qed.
-
-(** Для всякого структурного layout существует стоимость в [Prop].
-    Здесь не требуется ни модель уравнений, ни вывод, ни выбор в [Type]. *)
-Lemma hm_layout_has_cost :
-    forall stack value typ start level out,
-    hm_layout_expr stack value typ start level out ->
-    exists cost, hm_layout_cost stack value typ start level out cost.
-Proof.
-  intros stack value typ start level out Layout. exact Layout.
 Qed.

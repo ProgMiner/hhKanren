@@ -35,6 +35,8 @@ Module PF := PureFormulas.
     вывод чистой секвенции, к которой применена нормальная подстановка
     конечного хранилища, на некоторой достаточной границе имён. *)
 
+(** ** Факторизация нормализации через конечное хранилище *)
+
 (** Если конечное хранилище расширяет поиск связей промежуточного и оба
     нормализуемы, применение конечной нормальной подстановки к результату
     промежуточной равно её непосредственному применению. Равенство относится
@@ -93,7 +95,7 @@ Qed.
     действует так же, как нормальная подстановка выходного хранилища. *)
 Lemma bounded_answer_instance :
   forall out (Sout : store_normalizes (store out)) n level t,
-  Terms.proof_term n level t ->
+  Terms.runtime_term_wf n level t ->
   subst_logical (bounded_answer_substitution out Sout n level) t =
   subst_logical (normal_substitution (store out) Sout) t.
 Proof.
@@ -135,12 +137,7 @@ Proof.
     + exact (rho_image_scoped mid Smid level x Scope Lev).
 Qed.
 
-(** [scoped_agree n level rho sigma] требует совпадения подстановок только
-    на логических переменных с идентификатором меньше [n] и уровнем не выше
-    [level]. Вне этой области их значения могут различаться. *)
-Definition scoped_agree (n level : nat)
-    (rho sigma : variable -> runtime_term) : Prop :=
-  forall x, fst x < n -> snd x <= level -> rho x = sigma x.
+(** ** Обмен eigen-имён и сохранение равномерного вывода *)
 
 (** Обмен двух имён; при равенстве их уровней он используется для замены
     eigen-переменной всеобщности и не затрагивает имена других уровней.
@@ -179,8 +176,9 @@ Qed.
 Lemma eigen_swap_scoped_fixed :
   forall (t : runtime_term) level a b,
   snd a = snd b -> level < snd a -> scoped_term level t ->
-  rename_full_term (eigen_swap a b) t = t.
+  rename_eigen_term (eigen_swap a b) t = t.
 Proof.
+  unfold rename_eigen_term.
   intros t. induction t as [x|x|z|c|u IHu v IHv];
     intros level a b Same Above Scope; simpl in *; try reflexivity.
   - rewrite (proj2 (eigen_swap_levels a b x Same)); [reflexivity|lia].
@@ -195,7 +193,7 @@ Lemma swap_formula_term_wf :
   forall B (t : term B) n level a b,
   fst a < n -> fst b < n -> snd a = snd b ->
   PF.formula_term_wf n level t ->
-  PF.formula_term_wf n level (rename_full_term (eigen_swap a b) t).
+  PF.formula_term_wf n level (rename_eigen_term (eigen_swap a b) t).
 Proof.
   intros B t n level a b A Bnd Same W.
   eapply rename_full_formula_term_wf; [apply le_n|apply le_n| |exact W].
@@ -230,11 +228,11 @@ Qed.
 Lemma swap_runtime_wf :
   forall t n level a b,
   fst a < n -> fst b < n -> snd a = snd b ->
-  Terms.proof_term n level t ->
-  Terms.proof_term n level (rename_full_term (eigen_swap a b) t).
+  Terms.runtime_term_wf n level t ->
+  Terms.runtime_term_wf n level (rename_eigen_term (eigen_swap a b) t).
 Proof.
   intros t n level a b A Bnd Same W.
-  eapply rename_full_proof_term;
+  eapply rename_eigen_term_wf;
     [apply le_n|apply le_n| | |exact W].
   - intros x X. eapply eigen_swap_below; eassumption.
   - intro x. exact (proj1 (eigen_swap_levels a b x Same)).
@@ -256,7 +254,7 @@ Lemma swap_uniform_mutual :
     uniform_back n level (rename_full_context (eigen_swap a b) d) B
       (rename_full_env (eigen_swap a b) env)
       (rename_full_clause (eigen_swap a b) cl) p
-      (rename_full_term (eigen_swap a b) t)).
+      (rename_eigen_term (eigen_swap a b) t)).
 Proof.
   apply uniform_renaming_mutind; intros.
   - apply U_true.
@@ -269,7 +267,7 @@ Proof.
   - apply U_and; [eapply H|eapply H0]; eauto.
   - apply U_or_l. eapply H; eauto.
   - apply U_or_r. eapply H; eauto.
-  - eapply U_exists with (t := rename_full_term (eigen_swap a b) t).
+  - eapply U_exists with (t := rename_eigen_term (eigen_swap a b) t).
     + eapply swap_runtime_wf; eauto.
     + eapply uniform_env_pointwise.
       * eapply H; eauto.
@@ -308,20 +306,23 @@ Proof.
     + eapply H; eauto.
   - apply UB_and_l. eapply H; eauto.
   - apply UB_and_r. eapply H; eauto.
-  - eapply UB_forall with (witness := rename_full_term (eigen_swap a b) witness).
+  - eapply UB_forall with (witness := rename_eigen_term (eigen_swap a b) witness).
     + eapply swap_runtime_wf; eauto.
     + eapply uniform_back_env_pointwise.
       * eapply H; eauto.
       * intros [x|]; reflexivity.
 Qed.
 
+(** ** Неподвижность формул и контекстов при обмене имён высокого уровня *)
+
 (** Обмен имён более высокого уровня не меняет корректный терм формулы. *)
 Lemma swap_formula_term_fixed :
   forall B (t : term B) n level a b,
   snd a = snd b -> level < snd a ->
   PF.formula_term_wf n level t ->
-  rename_full_term (eigen_swap a b) t = t.
+  rename_eigen_term (eigen_swap a b) t = t.
 Proof.
+  unfold rename_eigen_term.
   intros B t. induction t as [x|x|z|c|u IHu v IHv];
     intros n level a b Same Above W; simpl in *; try reflexivity.
   - destruct W as [_ L].
@@ -390,7 +391,7 @@ Proof.
     destruct W as [WE WC]. unfold rename_full_closure. simpl.
     rewrite (proj2 swap_formulas_fixed B cl n level a b Same Above WC).
     constructor. intros x. unfold rename_full_env.
-    change (rename_full_term (eigen_swap a b) (env x) = env x).
+    change (rename_eigen_term (eigen_swap a b) (env x) = env x).
     apply eigen_swap_scoped_fixed with (level := level); try assumption.
     exact (proj2 (WE x)). }
   split.
@@ -400,6 +401,15 @@ Proof.
   - intros c I. exists (rename_full_closure (eigen_swap a b) c).
     split; [unfold rename_full_context; now apply in_map|now apply R].
 Qed.
+
+(** ** Согласие подстановок в пределах области видимости *)
+
+(** [scoped_agree n level rho sigma] требует совпадения подстановок только
+    на логических переменных с идентификатором меньше [n] и уровнем не выше
+    [level]. Вне этой области их значения могут различаться. *)
+Definition scoped_agree (n level : nat)
+    (rho sigma : variable -> runtime_term) : Prop :=
+  forall x, fst x < n -> snd x <= level -> rho x = sigma x.
 
 (** Терм формулы, корректный при [n] и [level], не различает подстановки,
     совпадающие на логических переменных этой области. Связанные переменные
@@ -455,7 +465,7 @@ Qed.
     совпадения, включая окружения замыканий. *)
 Lemma instance_scoped_agree :
   forall t n level rho sigma,
-  Terms.proof_term n level t -> scoped_agree n level rho sigma ->
+  Terms.runtime_term_wf n level t -> scoped_agree n level rho sigma ->
   subst_logical rho t = subst_logical sigma t.
 Proof.
   intros t. induction t as [x|x|z|c|a IHa b IHb];
@@ -465,6 +475,8 @@ Proof.
     now rewrite (IHa n level rho sigma (conj Ia Sa) A),
       (IHb n level rho sigma (conj Ib Sb) A).
 Qed.
+
+(** ** Перенос контекста и вывода к конечной подстановке *)
 
 (** Двойное преобразование одного корректного замыкания согласовано с
     однократным преобразованием, если композиция совпадает на области
@@ -598,6 +610,8 @@ Qed.
     индукция доказана при этой явно предъявленной гипотезе; доказательство
     самой гипотезы находится в [RuleDerivedUniform]. *)
 
+(** ** Локальный контракт введения закона *)
+
 (** Локальное обязательство forward-шага. Запрос действительно выдаёт
     промежуточный ответ [mid]; его uniform-вывод на [mid] поступает из
     индукционного предположения по меньшей субтрассе. Кроме него требуются
@@ -670,6 +684,8 @@ Proof.
   simpl. apply U_and; [exact Q|]. apply U_implies. exact K.
 Qed.
 
+(** ** Конечный ответ с бюджетом шагов *)
+
 (** [bounded_emits n t out] свидетельствует об ответе не более чем за [n]
     шагов, включая выдающий шаг. Это логическая оценка конечной трассы,
     а не вычислительный запас шагов поиска. *)
@@ -711,6 +727,8 @@ Proof.
   - eapply Emits_answer; eassumption.
   - eapply Emits_step; eassumption.
 Qed.
+
+(** ** Разложение бюджета суммы и произведений *)
 
 (** Атрибуция суммы сохраняет ту же оценку числа шагов, в том числе при
     перестановке ветвей планировщиком. *)
@@ -848,6 +866,8 @@ Proof.
     + eapply bounded_emits_mono; [exact R|lia].
 Qed.
 
+(** ** Корректность промежуточных ответов и сборка вывода [GRule] *)
+
 (** Из структурного инварианта следует корректность каждого конечного
     ответа и монотонность счётчика, в том числе после вложенного [GRule]. *)
 Lemma bounded_answer_safe : forall n t out,
@@ -925,6 +945,8 @@ Proof.
   eapply (Forward B ctx env level q n a d k s Sin vs a' d' sigma
     prepared mid Smid out Sout bound); eassumption.
 Qed.
+
+(** ** Ответы истинности, равенства и ложности *)
 
 (** Случай истинности завершён для любого числа шагов: её лист отвечает сразу
     и не имеет продолжающего шага. *)
@@ -1011,6 +1033,8 @@ Proof.
     cbn [RuleSearchSchedulingStepDeterminism.step_graph] in G; discriminate G.
 Qed.
 
+(** ** Инверсия шагов логических связок и кванторов *)
+
 (** При дизъюнкции первый шаг детерминирован; затем атрибуция суммы
     выбирает отвечающую ветвь с строго меньшим бюджетом. *)
 Lemma bounded_or_factor :
@@ -1086,6 +1110,8 @@ Proof.
     injection G as _ Eq. subst u. exact Sub.
 Qed.
 
+(** ** Выбор программной формулы для атома *)
+
 (** Атом после единственного внутреннего шага запускает выбор исходного
     контекста с раскрытым аргументом. *)
 Lemma bounded_atom_factor :
@@ -1139,6 +1165,8 @@ Proof.
            exists c. split; [right; exact InC|].
            eapply bounded_emits_mono; [exact Back|lia].
 Qed.
+
+(** ** Обратные цепочки и равномерный обратный вывод *)
 
 (** Базовый случай обратной цепочки: факт может ответить только при
     совпадении предикатов и успешной унификации раскрытой головы. *)
@@ -1352,6 +1380,8 @@ Proof.
         exists bound. split; [exact N|]. simpl. now apply UB_and_r.
 Qed.
 
+(** ** Вход в [GRule] и разложение ответа подготовки *)
+
 (** Вход в правило — один детерминированный внутренний шаг. *)
 Lemma bounded_rule_enter_factor :
   forall fuel B (ctx : RF.context) (env : environment B) level
@@ -1415,6 +1445,8 @@ Proof.
     + discriminate Eq.
 Qed.
 
+(** ** Сборка равномерного вывода из фактической трассы *)
+
 (** Композиционная индукция для произвольного конечного ответа корректного
     листа, при предъявленном сертификате нормализуемости ответа.
     Она охватывает произведения, обратную цепочку и вложенные правила.
@@ -1452,7 +1484,7 @@ Proof.
       apply Forall_forall with (x := selected) in SelectedWF;
         [|exact InSelected].
       destruct SelectedWF as [Wec Wcl].
-      assert (TargetWF : Terms.proof_term (next_id s) level
+      assert (TargetWF : Terms.runtime_term_wf (next_id s) level
         (apply_bound_env env t0)).
       { eapply PF.instantiate_wf; eauto. }
       assert (BackWF : RS.backchain_wf ctx (RF.closure_env selected) level
@@ -1598,7 +1630,7 @@ Proof.
                 [reflexivity|simpl; lia|exact CD].
            ++ intros [x|].
               ** change
-                (rename_full_term
+                (rename_eigen_term
                   (eigen_swap (next_id s, S level) (big, S level))
                   (solution_environment (normal_substitution (store out) Sout)
                     env x) =

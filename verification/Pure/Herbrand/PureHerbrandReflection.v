@@ -13,6 +13,8 @@ Require Export Pure.Herbrand.PureHerbrandValuations.
     расширяем сигнатуру свежей eigen-переменной и канонизируем оценку.
     Эти выводы требуют перечисленных ниже условий ground и корректности. *)
 
+(** ** Доступность программных формул *)
+
 (** Доступность программной формулы означает, что в каждом будущем
     мире всякая обратная цепочка по этой формуле даёт истинный
     целевой атом в том же мире. *)
@@ -36,6 +38,8 @@ Proof.
   - apply Inc, InW.
   - simpl. rewrite herbrand_runtime_instantiate. exact Back.
 Qed.
+
+(** ** Взаимное отражение целей и интерпретация программы *)
 
 (** Отражение для целей и истинность доступных программных формул.
     При указанных условиях отсутствия логических имён, корректности
@@ -67,22 +71,22 @@ Proof.
     cbn [herbrand_ground_goal herbrand_ground_clause goal_wf clause_wf
       forces_goal forces_clause]; intros;
     try solve [intuition eauto using uniform].
-  - assert (T : herbrand_no_logical t).
+  - assert (T : no_logical_vars t).
     { change (match GAtom n t with
-              | GAtom _ a => herbrand_no_logical a | _ => True end).
-      rewrite <- H0. apply herbrand_ground_no_logical. }
+              | GAtom _ a => no_logical_vars a | _ => True end).
+      rewrite <- H0. apply logical_vars_to_zero_no_logical. }
     pose proof (herbrand_eval_ground_matches B t w e rho H2 T H5) as E.
     change (herbrand_predicate n (eval herbrand_model rho t) w) in H6.
     unfold herbrand_predicate in H6.
-    pose proof (herbrand_uniform_atomic_back _ _ _ _ _ _ H6) as A.
+    pose proof (uniform_atomic_back _ _ _ _ _ _ H6) as A.
     simpl in A. destruct A as [c [C A]].
     rewrite herbrand_runtime_instantiate in A.
     eapply U_atom; [exact C|]. now rewrite <- E.
-  - assert (T : herbrand_no_logical t /\ herbrand_no_logical t0).
+  - assert (T : no_logical_vars t /\ no_logical_vars t0).
     { change (match GEq t t0 with
-              | GEq a b => herbrand_no_logical a /\ herbrand_no_logical b
+              | GEq a b => no_logical_vars a /\ no_logical_vars b
               | _ => True end).
-      rewrite <- H0. split; apply herbrand_ground_no_logical. }
+      rewrite <- H0. split; apply logical_vars_to_zero_no_logical. }
     destruct T as [T T0], H2 as [W W0].
     pose proof (herbrand_eval_ground_matches B t w e rho W T H5) as E.
     pose proof (herbrand_eval_ground_matches B t0 w e rho W0 T0 H5) as E0.
@@ -177,10 +181,10 @@ Proof.
     pose proof (H0 v e rho (hw_context_ground v) D H3 GV EV VI VM
       (H8 v F PC)) as R.
     rewrite N, L, C in R. exact R.
-  - assert (T : herbrand_no_logical t).
+  - assert (T : no_logical_vars t).
     { change (match DAtom n t with
-              | DAtom _ a => herbrand_no_logical a | _ => True end).
-      rewrite <- H0. apply herbrand_ground_no_logical. }
+              | DAtom _ a => no_logical_vars a | _ => True end).
+      rewrite <- H0. apply logical_vars_to_zero_no_logical. }
     pose proof (herbrand_eval_ground_matches B t w e rho H2 T H5) as E.
     change (herbrand_predicate n (eval herbrand_model rho t) w).
     apply (H6 w (herbrand_future_refl w)).
@@ -189,10 +193,10 @@ Proof.
       match q in clause C return goal C with
       | DImplies a _ _ => a | _ => GTrue end) H1) as A.
     simpl in A.
-    assert (T : herbrand_no_logical t).
+    assert (T : no_logical_vars t).
     { change (match DImplies g n t with
-              | DImplies _ _ h => herbrand_no_logical h | _ => True end).
-      rewrite <- H1. apply herbrand_ground_no_logical. }
+              | DImplies _ _ h => no_logical_vars h | _ => True end).
+      rewrite <- H1. apply logical_vars_to_zero_no_logical. }
     pose proof (herbrand_eval_ground_matches B t w e rho (proj2 H3) T H6)
       as ET.
     set (sigma := herbrand_canonical_valuation v rho).

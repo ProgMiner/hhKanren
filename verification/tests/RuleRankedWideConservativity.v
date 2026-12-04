@@ -50,7 +50,7 @@ Lemma conservativity_prepare :
   Some ([(0, 0)], RF.GEq (LVar (0, 0)) (LVar (0, 0)),
     RF.DAtom 1 (LVar (0, 0)), conservativity_match).
 Proof.
-  unfold symbolic_prepare, symbolic_fresh, conservativity_match.
+  unfold symbolic_prepare, variable_block, conservativity_match.
   cbn.
   rewrite StoreImpl.lookup_empty.
   cbn.
@@ -340,7 +340,7 @@ Proof.
   unfold RS.leaf_wf. split; [apply conservativity_initial_wf|].
   split; [constructor|]. split; [intros []|].
   cbn [conservativity_r conservativity_s RF.goal_wf RF.clause_wf
-    Terms.term_fold]. tauto.
+    PureFormulas.formula_term_wf Terms.term_fold]. tauto.
 Qed.
 
 (** Нормализация не меняет логическое имя, отсутствующее в хранилище. *)
@@ -370,15 +370,14 @@ Proof.
       [|reflexivity].
     exfalso. destruct (Below _ _ E) as [H _]. simpl in H. lia. }
   unfold RP.prepare, RP.match_closed_goals.
-  cbn [RP.allocate_fresh RI.open_layers
-    RI.open_goal RI.open_clause RI.rename_open_goal RI.rename_open_clause
-     Terms.term_fold RP.close_goal RP.subst_binders_goal
-      RP.subst_binders_clause
-     RuleInstantiation.sigma_subst_goal RuleInstantiation.sigma_subst_clause
-     Terms.solution_term normal_substitution].
-  cbv beta iota zeta delta [fst snd hd map lift_runtime
-      Terms.term_fold Terms.solution_term normal_substitution].
-  rewrite (conservativity_normal_fresh _ Sn _ Fresh).
+  cbn [RP.allocate_fresh RP.norm_goal RI.open_telescope_goal
+    RI.open_telescope_clause RI.open_layers RI.open_goal RI.open_clause
+    RI.rename_open_goal RI.rename_open_clause RP.close_goal
+    RP.subst_binders_goal RP.subst_binders_clause RI.sigma_subst_goal
+    RI.sigma_subst_clause fst snd hd map lift_runtime term_fold solution_term
+    TermBinders.subst_binders_term TermBinders.rename_open_term].
+  unfold normal_substitution.
+  rewrite !(conservativity_normal_fresh _ Sn _ Fresh).
   unfold MS.match_goal_full, MS.build_gpair, MS.match_gpair, MS.env_opening.
   cbn. rewrite StoreImpl.lookup_empty.
   destruct (Nat.eq_dec (next_id s) (next_id s)); [|contradiction].
@@ -781,7 +780,7 @@ Proof.
   eexists. apply RU_or_l. eapply RU_atom.
   - left. reflexivity.
   - cbn [conservativity_law]. eapply RUB_forall with (witness := Cst 1).
-    + unfold proof_term, ids_below. cbn. tauto.
+    + unfold runtime_term_wf, ids_below. cbn. tauto.
     + apply RUB_rule; [reflexivity|]. apply RU_eq. reflexivity.
   Unshelve. all: exact 0.
 Qed.
@@ -889,7 +888,7 @@ Proof.
     by (intros []).
   assert (GW : RF.goal_wf 0 0 (@conservativity_r Empty_set)).
   { cbn [conservativity_r conservativity_s RF.goal_wf RF.clause_wf
-      Terms.term_fold]. tauto. }
+      PureFormulas.formula_term_wf Terms.term_fold]. tauto. }
   unfold conservativity_r in GW.
   specialize (Local CW EW GW
     (fun x => LVar x) [(0, 0)]
@@ -955,7 +954,7 @@ Proof.
   - constructor.
   - intros [].
   - cbn [conservativity_r conservativity_s RF.goal_wf RF.clause_wf
-      Terms.term_fold]. tauto.
+      PureFormulas.formula_term_wf Terms.term_fold]. tauto.
 Qed.
 
 (** Строгое разделение условий: корректный начальный лист с исходным

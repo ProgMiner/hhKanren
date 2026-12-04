@@ -24,7 +24,7 @@ Lemma hm_cover_solution_formula_read_wf :
     forall B (t : term B) theta bound level x,
     formula_term_wf bound level (solution_term theta t) ->
     In x (term_logical_support t) ->
-    proof_term bound level (theta x).
+    runtime_term_wf bound level (theta x).
 Proof.
   intros B t. induction t as [y|y|y|c|a IHa b IHb];
     intros theta bound level x WF Used; simpl in Used.
@@ -47,7 +47,7 @@ Lemma hm_cover_solution_fact_read_wf :
     forall B (d : marked_clause B) env key theta bound level x,
     hm_lexical_fact_tree key env d ->
     clause_wf bound level (erase_clause (marked_solution_clause theta d)) ->
-    In x (hm_fact_logical_support d) -> proof_term bound level (theta x).
+    In x (hm_fact_logical_support d) -> runtime_term_wf bound level (theta x).
 Proof.
   intros B d. induction d; intros env key theta bound level x Shape WF Used;
     cbn [hm_lexical_fact_tree hm_fact_logical_support
@@ -68,7 +68,7 @@ Theorem hm_cover_observed_read_images_wf :
     hm_observed_stack theta names frames actual ->
     context_wf bound level (erase_context actual) ->
     forall x, In x (hm_observed_frames_support frames) ->
-      proof_term bound level (theta x).
+      runtime_term_wf bound level (theta x).
 Proof.
   intros theta names frames actual bound level Stack.
   induction Stack; intros WF x Used.
@@ -97,9 +97,9 @@ Proof.
       destruct actual as [B d env]. simpl in *.
       unfold closure_wf in Head. simpl in Head.
       destruct Head as [Env Form]. rewrite Body in Form. simpl in Form.
-      assert (Term : proof_term bound level (Con (EVar key) (subst_logical theta typ))).
+      assert (Term : runtime_term_wf bound level (Con (EVar key) (subst_logical theta typ))).
       { eapply instantiate_wf; eauto. }
-      unfold proof_term in Term. destruct Term as [IDs Scope].
+      unfold runtime_term_wf in Term. destruct Term as [IDs Scope].
       apply ids_below_pair in IDs. simpl in Scope.
       eapply hm_cover_logical_image_runtime_wf; [|exact Here].
       split; [tauto|tauto].
@@ -230,7 +230,7 @@ Proof.
       destruct actual as [B d env]. simpl in *.
       unfold closure_wf in Head. simpl in Head.
       destruct Head as [Env Form]. rewrite Body in Form. simpl in Form.
-      assert (Term : proof_term bound level (Con (EVar key) (subst_logical theta typ))).
+      assert (Term : runtime_term_wf bound level (Con (EVar key) (subst_logical theta typ))).
       { eapply instantiate_wf; eauto. }
       destruct Term as [_ Scope]. simpl in Scope.
       eapply hm_cover_raw_eigen_scope_from_instance; [exact (proj2 Scope)|].

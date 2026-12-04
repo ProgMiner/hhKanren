@@ -31,6 +31,8 @@ Require Export Rule.Derived.RuleDerivedGeneralization.
     синтаксическом обратном выводе, а не непосредственно об истинности
     секвенции. *)
 
+(** ** Единичное раскрытие и прозрачность нормализации *)
+
 (** Первый слой обратного вывода фактического закрытия раскрывается
     некоторым допустимым свидетелем. Этот свидетель не отождествляется
     с канонической нормальной формой:
@@ -41,7 +43,7 @@ Lemma close_many_back_witness :
   forall n l D B (e : environment B) x xs (d : RF.clause B) p t,
     uniform_back n l D B e
       (RT.translate_clause (RD.close_many (x :: xs) d)) p t ->
-    exists w, proof_term n l w /\
+    exists w, runtime_term_wf n l w /\
       uniform_back n l D (option B) (extend_environment w e)
         (RT.translate_clause (RD.close_body x (RD.close_many xs d))) p t.
 Proof.
@@ -59,13 +61,9 @@ Lemma rule_normal_term_model : forall B (t : term B) s
     (S : store_normalizes s) mu,
   store_model mu s -> solution_term mu (RP.norm_term s S t) = solution_term mu t.
 Proof.
-  intros B t; induction t as [x|x|b|c|a IHa d IHd];
-    intros s S mu Model; simpl; try reflexivity.
-  - rewrite RuleReductionSyntacticMatchTransport.solution_term_lift_runtime.
-    f_equal. symmetry.
-    exact (normal_instance s (LVar x) (normal_form s S (LVar x)) mu
-      (normal_form_correct s S (LVar x)) Model).
-  - now rewrite IHa, IHd.
+  intros B t s S mu Model.
+  exact (RuleReductionSyntacticMatchTransport.solution_term_norm_model
+    B s S mu t Model).
 Qed.
 
 (** Нормализация прозрачна в модели на полных формулах. *)
@@ -79,9 +77,12 @@ Lemma rule_normal_formulas_model :
     RuleMatchingSyntaxFormulas.sigma_subst_clause mu (RP.norm_clause s S d) =
     RuleMatchingSyntaxFormulas.sigma_subst_clause mu d).
 Proof.
+  unfold RP.norm_goal, RP.norm_clause.
   apply RF.formula_mutual_ind; intros; simpl;
     try reflexivity; try solve [f_equal; eauto using rule_normal_term_model].
 Qed.
+
+(** ** Внешние кванторы и извлечение списка свидетелей *)
 
 (** Число идущих подряд внешних кванторов чистой программной формулы;
     обход прекращается на первом некванторном конструкторе. *)
@@ -97,7 +98,7 @@ Fixpoint clause_outer_foralls {B} (c : clause B) : nat :=
     внешний конструктор не является квантором, условие ложно. Базовый
     случай хранит реальную обратную цепочку оставшейся программной
     формулы, а не предположение о её голове или теле. Само определение
-    не требует допустимости термов: она задаётся отдельно через [proof_term]. *)
+    не требует допустимости термов: она задаётся отдельно через [runtime_term_wf]. *)
 Fixpoint backchain_open_many (n l : nat) (D : context) (p : nat)
     (t : runtime_term) (ws : list runtime_term) {B}
     (e : environment B) (c : clause B) : Prop :=
@@ -120,7 +121,7 @@ Lemma uniform_back_open_many :
   forall k n l D B (e : environment B) (c : clause B) p t,
     k <= clause_outer_foralls c ->
     uniform_back n l D B e c p t ->
-    exists ws, length ws = k /\ Forall (proof_term n l) ws /\
+    exists ws, length ws = k /\ Forall (runtime_term_wf n l) ws /\
       backchain_open_many n l D p t ws e c.
 Proof.
   induction k as [|k IH]; intros n l D B e c p t Count Back.
@@ -168,7 +169,7 @@ Theorem close_many_back_witnesses :
   forall xs n l D B (e : environment B) (d : RF.clause B) rho p t,
     uniform_back n l D B e
       (solution_clause rho (RT.translate_clause (RD.close_many xs d))) p t ->
-    exists ws, length ws = length xs /\ Forall (proof_term n l) ws /\
+    exists ws, length ws = length xs /\ Forall (runtime_term_wf n l) ws /\
       backchain_open_many n l D p t ws e
         (solution_clause rho (RT.translate_clause (RD.close_many xs d))).
 Proof.
@@ -176,6 +177,8 @@ Proof.
   eapply uniform_back_open_many; [apply close_many_outer_foralls|exact Back].
 Qed.
 
+
+(** ** Подстановка из списка свидетелей закрытия *)
 
 (** Чтение свидетеля по имени из двух списков, сопоставленных по порядку.
     Возвращается терм первой найденной пары; если имя не найдено до
@@ -193,14 +196,14 @@ Fixpoint quantified_witness_assignment (xs : list variable)
 
 (** Все значения функции допустимы, если допустимы свидетели списка. *)
 Lemma quantified_witness_assignment_wf : forall n l xs ws,
-  Forall (proof_term n l) ws ->
-  forall x, proof_term n l (quantified_witness_assignment xs ws x).
+  Forall (runtime_term_wf n l) ws ->
+  forall x, runtime_term_wf n l (quantified_witness_assignment xs ws x).
 Proof.
   intros n l xs; induction xs as [|y ys IH]; intros ws W x;
     destruct ws as [|w rest]; simpl.
-  - unfold proof_term, ids_below. simpl. split; firstorder.
-  - unfold proof_term, ids_below. simpl. split; firstorder.
-  - unfold proof_term, ids_below. simpl. split; firstorder.
+  - unfold runtime_term_wf, ids_below. simpl. split; firstorder.
+  - unfold runtime_term_wf, ids_below. simpl. split; firstorder.
+  - unfold runtime_term_wf, ids_below. simpl. split; firstorder.
   - inversion W as [|? ? Ww Wr]; subst.
     destruct (variable_eq_dec x y); [exact Ww|].
     apply IH. exact Wr.
@@ -240,7 +243,7 @@ Theorem close_many_witness_substitution :
       (solution_clause rho (RT.translate_clause (RD.close_many xs d))) p t ->
     exists ws,
       length ws = length xs /\
-      Forall (proof_term n l) ws /\
+      Forall (runtime_term_wf n l) ws /\
       backchain_open_many n l D p t ws e
         (solution_clause rho (RT.translate_clause (RD.close_many xs d))) /\
       substitution_wf n l
@@ -263,6 +266,8 @@ Proof.
     + eapply in_combine_l. exact In.
 Qed.
 
+
+(** ** Свидетели фактической производной и перенос вывода запроса *)
 
 (** Специализация извлечения на результат [derive_ctx]. Список [captured]
     содержит свободные после нормализации имена посылки и заключения за
@@ -293,7 +298,7 @@ Theorem derive_ctx_back_witness_substitution :
     p t ->
   exists ws,
     length ws = length quantified /\
-    Forall (proof_term n l) ws /\
+    Forall (runtime_term_wf n l) ws /\
     backchain_open_many n l D p t ws use_env
       (solution_clause rho
         (RT.translate_clause (RD.derive_ctx out Sout env q a d vs sigma ctx))) /\
@@ -315,7 +320,7 @@ Proof.
                       | Some u => u | None => LVar x end) d))))) p t) in Back.
   change (exists ws,
     length ws = length quantified /\
-    Forall (proof_term n l) ws /\
+    Forall (runtime_term_wf n l) ws /\
     backchain_open_many n l D p t ws use_env
       (solution_clause rho (RT.translate_clause
         (RD.close_many quantified
@@ -384,7 +389,7 @@ Theorem derive_ctx_witnesses_transport_query :
     p t ->
   exists ws,
     length ws = length quantified /\
-    Forall (proof_term bound lev) ws /\
+    Forall (runtime_term_wf bound lev) ws /\
     backchain_open_many bound lev D p t ws use_env
       (solution_clause rho
         (RT.translate_clause
@@ -432,6 +437,8 @@ Proof.
       exact (proj2 (Fresh x Xq) b Ib In).
 Qed.
 
+
+(** ** Совместимость открытия и сопоставления с подстановкой *)
 
 (** Открытие одного закрытого слоя произвольным runtime-термом согласуется с
     чистым переводом и подстановкой этого терма вместо закрытой логической
@@ -496,6 +503,8 @@ Proof.
 Qed.
 
 
+(** ** Прозрачность входной нормализации на свежих именах *)
+
 (** Если выделенные имена отсутствуют в исходном хранилище и в его образах,
     то после сопоставления и применения модели этого хранилища нормализация
     одной переменной прозрачна. Для выделенной переменной нормализация
@@ -547,6 +556,7 @@ Lemma match_after_normal_term :
         (RP.norm_term s S t)) =
     solution_term mu (solution_term (Matching.Matching.match_image vs sigma) t).
 Proof.
+  unfold RP.norm_term.
   intros B t; induction t as [x|x|b|c|a IHa b IHb];
     intros s S vs sigma mu Absent Model; simpl; try reflexivity.
   - rewrite !RuleReductionSyntacticMatchTransport.solution_term_lift_runtime.
@@ -572,9 +582,11 @@ Lemma match_after_normal_formulas :
     solution_clause mu
       (solution_clause (Matching.Matching.match_image vs sigma) d)).
 Proof.
+  pose proof match_after_normal_term as Term.
+  unfold RP.norm_term in Term.
   apply formula_mutual_ind; intros; simpl.
-  - now rewrite match_after_normal_term.
-  - now rewrite !match_after_normal_term.
+  - now rewrite Term.
+  - now rewrite !Term.
   - reflexivity.
   - reflexivity.
   - now rewrite H, H0.
@@ -582,8 +594,8 @@ Proof.
   - now rewrite H.
   - now rewrite H.
   - now rewrite H, H0.
-  - now rewrite match_after_normal_term.
-  - now rewrite H, match_after_normal_term.
+  - now rewrite Term.
+  - now rewrite H, Term.
   - now rewrite H.
   - now rewrite H, H0.
 Qed.
@@ -607,6 +619,7 @@ Lemma rule_match_after_normal_formulas :
       (RuleMatchingSyntaxFormulas.sigma_subst_clause
         (Matching.Matching.match_image vs sigma) d)).
 Proof.
+  unfold RP.norm_goal, RP.norm_clause.
   apply RF.formula_mutual_ind; intros; simpl;
     try reflexivity;
     try solve [f_equal; eauto using match_after_normal_term].
@@ -643,6 +656,8 @@ Proof.
   exact Eq.
 Qed.
 
+
+(** ** Сопоставление на фактических свидетелях ответа *)
 
 (** Для фактических подготовки и ответа совпадение инстанцированных
     посылки и запроса сохраняется после произвольной подстановки
@@ -775,7 +790,7 @@ Theorem derive_mid_witnesses_matching :
     p t ->
    exists ws,
     length ws = length quantified /\
-    Forall (proof_term bound lev) ws /\
+    Forall (runtime_term_wf bound lev) ws /\
     backchain_open_many bound lev D p t ws (solution_environment theta env)
       (solution_clause theta
         (RT.translate_clause

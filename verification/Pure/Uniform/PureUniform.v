@@ -3,18 +3,19 @@ Import ListNotations.
 Require Import Terms Pure.PureFormulas.
 Require TermBinders.
 
-(** Обозначение для перевода условия допустимости свидетеля в условие
-    корректности терма формулы. *)
-Notation herbrand_runtime_formula_wf :=
-  TermBinders.proof_term_to_formula_term_wf (only parsing).
-
 (** * Синтаксис равномерных выводов
 
-    Между общезначимостью и конкретным алгоритмом поиска вводится независимая
-    система конечных выводов. Она разбирает неатомарную цель по её главной
-    связке, а для атома выбирает программную формулу и переходит к обратному
-    выводу. Свидетели здесь задаются явно; работа унификатора и планировщика
-    не входит в определение. *)
+    Равномерный вывод — конечный вывод, который разбирает неатомарную
+    цель по её главной связке, а для атома выбирает программную
+    формулу и переходит к обратному выводу. Свидетели задаются явно.
+    Ни модель, ни алгоритм унификации или чередования ветвей не входят
+    в определение. *)
+
+(** Совместимое сокращение для синтаксического свойства термов:
+    допустимый свидетель проходит проверку терма формулы с пустым
+    типом связанных имён. Модель Эрбрана здесь не предполагается. *)
+Notation herbrand_runtime_formula_wf :=
+  TermBinders.proof_term_to_formula_term_wf (only parsing).
 
 (** Взаимные отношения представляют правые правила цели и сфокусированный
     обратный вывод выбранной программной формулы. Равенство проверяется
@@ -38,7 +39,7 @@ Inductive uniform : nat -> nat -> context -> forall B,
 | U_or_r : forall n l d B (e : environment B) a b,
     uniform n l d B e b -> uniform n l d B e (GOr a b)
 | U_exists : forall n l d B (e : environment B) g t,
-    proof_term n l t ->
+    forall (p : runtime_term_wf n l t),
     uniform n l d (option B) (extend_environment t e) g ->
     uniform n l d B e (GExists g)
 | U_forall : forall n l d B (e : environment B) g,
@@ -70,13 +71,14 @@ with uniform_back : nat -> nat -> context -> forall B,
     uniform_back n l d B e b p t ->
     uniform_back n l d B e (DAnd a b) p t
 | UB_forall : forall n l d B (e : environment B) c p t witness,
-    proof_term n l witness ->
+    forall (p0 : runtime_term_wf n l witness),
     uniform_back n l d (option B) (extend_environment witness e) c p t ->
     uniform_back n l d B e (DForall c) p t.
 
 (** Атомарный равномерный вывод содержит выбранное замыкание и обратную
-    цепочку с тем же раскрытым аргументом. *)
-Lemma herbrand_uniform_atomic_back : forall n l d B (e : environment B) g,
+    цепочку с тем же раскрытым аргументом. Наблюдение следует из формы
+    вывода и не зависит от модели Эрбрана. *)
+Lemma uniform_atomic_back : forall n l d B (e : environment B) g,
     uniform n l d B e g ->
     match g in goal C return environment C -> Prop with
     | GAtom p t => fun e0 => exists c, In c d /\

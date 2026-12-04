@@ -19,6 +19,8 @@ Module SG := RulePreparationSymbolicGeneralization.
     контекста можно читать по свободным именам Γ, не раскрывая все
     варианты инстанцирования схем. *)
 
+(** ** Закрытие фактного телескопа и маскирование имён *)
+
 (** Формулы, состоящие из атома и конечного телескопа кванторов. *)
 Inductive hm_decl_fact : forall B, RF.clause B -> Prop :=
 | hm_decl_fact_atom : forall B p (t : term B),
@@ -56,6 +58,8 @@ Lemma hm_decl_close_term_support :
     (fun y => if variable_eq_dec y x then Cst 0 else mu y)
     env t.
 Proof.
+  unfold SG.symbolic_term_support, RuleSupport.term_support_by,
+    RuleClosing.closeTerm.
   intros B t. induction t; intros x sh ms mu env env' Env Env'; simpl.
   - destruct (variable_eq_dec v x); simpl; [now rewrite Env'|reflexivity].
   - reflexivity.
@@ -101,6 +105,7 @@ Lemma hm_decl_term_support_pointwise : forall B (t : term B) env mu nu,
   (forall x, mu x = nu x) ->
   SG.symbolic_term_support mu env t = SG.symbolic_term_support nu env t.
 Proof.
+  unfold SG.symbolic_term_support, RuleSupport.term_support_by.
   intros B t. induction t; intros env mu nu Same; simpl; try reflexivity.
   - now rewrite Same.
   - f_equal. remember (env b) as u. clear Hequ.
@@ -146,12 +151,15 @@ Proof.
     + intros [b|]; simpl; auto.
 Qed.
 
+(** ** Поддержка схемы и представленного окружения *)
+
 (** Поддержка образа кода типа — конкатенация поддержек образов всех его
     переменных; образы могут быть произвольными термами. *)
 Lemma hm_decl_encode_support_images : forall names rho t,
   term_logical_support (Terms.subst_logical rho (encode_type names t)) =
   flat_map (fun x => term_logical_support (rho (names x))) (type_fv t).
 Proof.
+  unfold term_logical_support, type_fv.
   intros names rho t. induction t; simpl; try reflexivity;
     unfold tarrow, tpair; simpl;
     rewrite ?IHt1, ?IHt2, ?flat_map_app, ?app_nil_r;
@@ -264,6 +272,8 @@ Proof.
     apply IH. intros y Y. apply A. now right. }
   now apply H.
 Qed.
+
+(** ** Добавление замкнутой статической программы *)
 
 (** Статическая программа HM не содержит свободных логических имён;
     поэтому её добавление не изменяет поддержку лексических кадров. *)

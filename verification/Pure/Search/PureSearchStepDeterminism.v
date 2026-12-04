@@ -10,6 +10,8 @@ Require Import Streams Pure.PureFormulas Pure.Search.PureSearchInvariants Pure.S
     структурный граф использует детерминированность реляционной унификации.
     Это ещё не утверждение о существовании шага или ответа. *)
 
+(** ** Граф шага по форме узла и исходу унификации *)
+
 (** Результат унификации задаёт ответ либо остановку без ответа. *)
 Definition unify_answer (r : option state) : label * configuration :=
   match r with Some s => (Answer s, Stop) | None => (Tick, Stop) end.
@@ -96,6 +98,8 @@ Fixpoint step_graph (t : search_tree) (out : label * configuration) : Prop :=
   | Sum lhs rhs => exists r, step_graph lhs r /\ out = sum_result rhs r
   | Product lhs k => exists r, step_graph lhs r /\ out = product_result k r
   end.
+
+(** ** Эквивалентность графа и однозначность перехода *)
 
 (** Каждый переход удовлетворяет структурному графу. *)
 Lemma step_graph_of_step : forall t l c, step t l c -> step_graph t (l, c).

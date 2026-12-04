@@ -4,14 +4,15 @@ Import ListNotations.
 
 (** * Синтаксис декларативной системы Хиндли — Милнера
 
-    Ответы уже сопоставлены с общезначимостью экземпляра [typeof].
-    Чтобы выяснить, когда этот экземпляр действительно выражает
-    типизацию Хиндли — Милнера, зададим синтаксис и правила независимо
-    от термов FOHH и от поиска.
+    Этот раздел задаёт выражения и типы независимо от термов FOHH
+    и от поиска, чтобы затем связать декларативную типизацию с
+    программным предикатом [typeof].
 
     Имена типовых переменных натуральные. Схема хранит монотип и конечный
     список связываемых имён без повторений. При инстанцировании
     вхождения остальных имён остаются неизменными. *)
+
+(** ** Монотипы и выражения *)
 
 (** Монотипы, включая переменные и бинарные типовые конструкторы. *)
 Inductive hm_type : Type :=
@@ -74,16 +75,18 @@ Fixpoint hm_expr_fold {P A : Type} (under : P -> P) (var : P -> nat -> A)
 
 (** Все свободные индексы выражения находятся в конечном префиксе;
     у лямбды и тела [let] глубина увеличивается на единицу. *)
-Notation hm_decl_expr_scoped :=
-  (hm_expr_fold S (fun depth x => x < depth) True True
-    (fun body => body) and and and)
-  (only parsing).
+Definition hm_decl_expr_scoped : nat -> hm_expr -> Prop :=
+  hm_expr_fold S (fun depth x => x < depth) True True
+    (fun body => body) and and and.
+Arguments hm_decl_expr_scoped depth !e /.
 
 (** Вхождения свободных переменных перечисляются слева направо,
     с сохранением повторов. *)
-Notation type_fv :=
-  (hm_type_fold (fun (_ : unit) x => [x]) [] [] (@app nat) (@app nat) tt)
-  (only parsing).
+Definition type_fv : hm_type -> list nat :=
+  hm_type_fold (fun (_ : unit) x => [x]) [] [] (@app nat) (@app nat) tt.
+Arguments type_fv !t /.
+
+(** ** Схемы, окружения и обобщение *)
 
 (** Схема первого ранга; список связанных переменных конструктивно
     отделён от свободных и не содержит повторов. *)
@@ -126,42 +129,56 @@ Definition gen_vars (g : hm_env) (t : hm_type) : list nat :=
     (filter (fun x => negb (existsb (Nat.eqb x) (env_fv g)))
       (type_fv t)).
 
+(** Кванторы обобщения в точности задают разность свободных переменных. *)
+Lemma gen_vars_spec : forall g t x,
+  In x (gen_vars g t) <-> In x (type_fv t) /\ ~ In x (env_fv g).
+Proof.
+  intros g t x. unfold gen_vars.
+  now rewrite nodup_In, filter_In, Bool.negb_true_iff,
+    <- Bool.not_true_iff_false, Utils.existsb_nat_eqb_spec.
+Qed.
+
 (** Ровно стандартное обобщение [FV(t) \ FV(g)]. *)
 Definition Gen (g : hm_env) (t : hm_type) : hm_scheme :=
   {| scheme_bound := gen_vars g t; scheme_body := t;
      scheme_bound_nodup := NoDup_nodup Nat.eq_dec _ |}.
+
+(** ** Конечные подстановки и экземпляры схем *)
 
 (** Конечная одновременная подстановка; первое совпадение имеет приоритет. *)
 Definition hm_subst := list (nat * hm_type).
 
 (** Поиск образа в конечной подстановке возвращает значение первой
     записи с нужным ключом, в том числе при повторяющихся ключах. *)
-Notation "'subst_lookup' x s" :=
-  (option_map snd
-    (List.find (fun entry => Nat.eqb x (fst entry)) (s : hm_subst)))
-  (at level 10, x at level 9, s at level 9, only parsing).
+Definition subst_lookup (x : nat) (s : hm_subst) : option hm_type :=
+  option_map snd (List.find (fun entry => Nat.eqb x (fst entry)) s).
+Arguments subst_lookup x !s /.
 
 (** На голове таблицы поиск возвращает её значение либо продолжает
     поиск в хвосте, не проверяя никаких условий на ключи хвоста. *)
 Lemma subst_lookup_cons : forall x y t s,
   subst_lookup x ((y, t) :: s) =
     if Nat.eqb x y then Some t else subst_lookup x s.
-Proof. intros. cbn [List.find fst]. now destruct (Nat.eqb x y). Qed.
+Proof.
+  intros. unfold subst_lookup. cbn [List.find fst].
+  now destruct (Nat.eqb x y).
+Qed.
 
 (** Подстановка на одном листе: при отсутствии записи имя сохраняется. *)
-Notation "'hm_subst_leaf' s x" :=
-  (match subst_lookup x s with Some u => u | None => TVar x end)
-  (at level 10, s at level 9, x at level 9, only parsing).
+Definition hm_subst_leaf (s : hm_subst) (x : nat) : hm_type :=
+  match subst_lookup x s with Some u => u | None => TVar x end.
+Arguments hm_subst_leaf s x /.
 
 (** Инстанцирование заменяет только связанные имена и не выполняет
     рекурсивную замену внутри образов. Свободные имена остаются свободными;
     захвата нет, поскольку результат является монотипом без кванторов. *)
-Notation "'instantiate_type' bound s" :=
-  (hm_type_fold
+Definition instantiate_type (bound : list nat) (s : hm_subst) :
+    hm_type -> hm_type :=
+  hm_type_fold
     (fun '(bs, subst) x =>
       if existsb (Nat.eqb x) bs then hm_subst_leaf subst x else TVar x)
-    TInt TBool TArrow TPair (bound, s))
-  (at level 10, bound at level 9, s at level 9, only parsing).
+    TInt TBool TArrow TPair (bound, s).
+Arguments instantiate_type bound s !t /.
 
 (** Результат применения подстановки к связанным переменным схемы. *)
 Definition instantiate (s : hm_scheme) (theta : hm_subst) : hm_type :=
@@ -174,7 +191,7 @@ Definition instance (s : hm_scheme) (t : hm_type) : Prop :=
 (** При пустом множестве связанных имён инстанцирование тождественно. *)
 Lemma instantiate_type_empty : forall t s, instantiate_type [] s t = t.
 Proof.
-  induction t; intros s; simpl; try reflexivity;
+  induction t; intros s; unfold instantiate_type in *; simpl; try reflexivity;
     rewrite IHt1, IHt2; reflexivity.
 Qed.
 
@@ -187,20 +204,12 @@ Proof.
   - intros ->. exists []. apply instantiate_type_empty.
 Qed.
 
-(** Кванторы обобщения в точности задают разность свободных переменных. *)
-Lemma gen_vars_spec : forall g t x,
-  In x (gen_vars g t) <-> In x (type_fv t) /\ ~ In x (env_fv g).
-Proof.
-  intros g t x. unfold gen_vars.
-  now rewrite nodup_In, filter_In, Bool.negb_true_iff,
-    <- Bool.not_true_iff_false, Utils.existsb_nat_eqb_spec.
-Qed.
-
 (** Пустая подстановка сохраняет любой монотип независимо от кванторов. *)
 Lemma instantiate_type_identity : forall t bound,
   instantiate_type bound [] t = t.
 Proof.
-  induction t; intros bound; simpl; try reflexivity.
+  induction t; intros bound; unfold instantiate_type in *; simpl;
+    try reflexivity.
   - destruct (existsb (Nat.eqb n) bound); reflexivity.
   - rewrite IHt1, IHt2. reflexivity.
   - rewrite IHt1, IHt2. reflexivity.

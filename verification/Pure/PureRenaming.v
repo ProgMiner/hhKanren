@@ -12,18 +12,20 @@ Require Export Renaming Pure.PureFormulas.
     переименование только eigen-имён и переименование обоих свободных
     пространств имён. *)
 
+(** ** Полное переименование формул и окружений *)
+
 (** Полное переименование применяется поточечно к типизированному окружению. *)
 Definition rename_full_env {B} (f : variable -> variable)
     (e : environment B) : environment B :=
-  fun x => rename_full_term f (e x).
+  fun x => rename_eigen_term f (e x).
 
 (** Переименование целей сохраняет типы связанных имён на любой глубине. *)
 Fixpoint rename_full_goal {B} (f : variable -> variable)
     (g : goal B) : goal B :=
   match g with
-  | GAtom p t => GAtom p (rename_full_term f t)
-  | GEq a b => GEq (rename_full_term f a)
-                    (rename_full_term f b)
+  | GAtom p t => GAtom p (rename_eigen_term f t)
+  | GEq a b => GEq (rename_eigen_term f a)
+                    (rename_eigen_term f b)
   | GTrue => GTrue
   | GFalse => GFalse
   | GAnd a b => GAnd (rename_full_goal f a)
@@ -39,9 +41,9 @@ Fixpoint rename_full_goal {B} (f : variable -> variable)
 with rename_full_clause {B} (f : variable -> variable)
     (d : clause B) : clause B :=
   match d with
-  | DAtom p t => DAtom p (rename_full_term f t)
+  | DAtom p t => DAtom p (rename_eigen_term f t)
   | DImplies g p t => DImplies (rename_full_goal f g) p
-                                 (rename_full_term f t)
+                                 (rename_eigen_term f t)
   | DForall a => DForall (rename_full_clause f a)
   | DAnd a b => DAnd (rename_full_clause f a)
                        (rename_full_clause f b)
@@ -61,9 +63,11 @@ Definition rename_full_context (f : variable -> variable)
 (** Расширение окружения коммутирует с полным переименованием поточечно. *)
 Lemma rename_full_extend : forall B (e : environment B) t f x,
     rename_full_env f (extend_environment t e) x =
-    extend_environment (rename_full_term f t)
+    extend_environment (rename_eigen_term f t)
       (rename_full_env f e) x.
 Proof. intros B e t f [x|]; reflexivity. Qed.
+
+(** ** Корректность при сдвиге и допустимом переименовании *)
 
 (** Допустимость окружения сохраняется сдвигом на произвольной глубине. *)
 Lemma rename_shift_environment_wf : forall B (e : environment B) n m l k r,
@@ -80,7 +84,7 @@ Qed.
 Lemma rename_shift_formula_term_wf : forall B (t : term B) n m l k r,
     n <= m -> l <= k -> formula_term_wf (n + r) (l + r) t ->
     formula_term_wf (m + r) (k + r)
-      (rename_full_term (rename_shift_variable n m l k) t).
+      (rename_eigen_term (rename_shift_variable n m l k) t).
 Proof.
   intros B t; induction t as [x|[i j]|x|c|a IH b IH'];
     intros n m l k r N L W; simpl in *; try tauto.
@@ -126,8 +130,9 @@ Lemma rename_full_formula_term_wf : forall B (t : term B) f n m k l,
     n <= m -> k <= l ->
     (forall x, fst x < n -> snd x <= k ->
       fst (f x) < m /\ snd (f x) <= l) ->
-    formula_term_wf n k t -> formula_term_wf m l (rename_full_term f t).
+    formula_term_wf n k t -> formula_term_wf m l (rename_eigen_term f t).
 Proof.
+  unfold formula_term_wf, rename_eigen_term.
   intros B t; induction t as [x|x|x|c|a IH b IH'];
     intros f n m k l N L F W; simpl in *;
     try tauto; try (destruct W; split; simpl; eauto; lia).
@@ -165,15 +170,17 @@ Proof.
   eapply Forall_impl; [|exact D]. intros [B p e] [E P].
   unfold closure_wf, rename_full_closure in *; simpl in *.
   split.
-  - intros x. apply (rename_full_proof_term (e x) f n m k l N L F Level).
+  - intros x. apply (rename_eigen_term_wf (e x) f n m k l N L F Level).
     apply E.
   - eapply (proj2 rename_full_formulas_wf); eauto.
     intros x I J; split; [now apply F|rewrite Level; lia].
 Qed.
+(** ** Соответствие контекстов и неподвижность старых имён *)
+
 (** Окружения соответствуют друг другу поточечно после переименования. *)
 Definition rename_env_rel {B} (f : variable -> variable)
     (e e' : environment B) : Prop :=
-  forall x, e' x = rename_full_term f (e x).
+  forall x, e' x = rename_eigen_term f (e x).
 
 (** Соответствие замыканий сохраняет тип связанных переменных и связывает
     формулу с её переименованием. Окружения сравниваются поточечно, без
@@ -193,12 +200,12 @@ Definition rename_context_rel (f : variable -> variable) (d d' : context) :=
 (** Раскрытие при соответствующих окружениях коммутирует с переименованием. *)
 Lemma rename_instantiate_rel : forall B (t : term B) e e' f,
     rename_env_rel f e e' ->
-    apply_bound_env e' (rename_full_term f t) =
-      rename_full_term f (apply_bound_env e t).
+    apply_bound_env e' (rename_eigen_term f t) =
+      rename_eigen_term f (apply_bound_env e t).
 Proof.
   intros B t; induction t; intros e e' f E; simpl; try reflexivity.
   - apply E.
-  - now rewrite (IHt1 e e' f E), (IHt2 e e' f E).
+  - f_equal; [exact (IHt1 e e' f E)|exact (IHt2 e e' f E)].
 Qed.
 
 (** Соответствие окружений сохраняется при добавлении пары соответствующих
@@ -206,13 +213,14 @@ Qed.
 Lemma rename_env_rel_extend : forall B (e e' : environment B) f t,
     rename_env_rel f e e' ->
     rename_env_rel f (extend_environment t e)
-      (extend_environment (rename_full_term f t) e').
+      (extend_environment (rename_eigen_term f t) e').
 Proof. intros B e e' f t E [x|]; simpl; auto. Qed.
 (** На старой сигнатуре корректный типизированный терм неподвижен. *)
 Lemma rename_shift_old_formula_term : forall B (t : term B) n m l k,
     formula_term_wf n l t ->
-    rename_full_term (rename_shift_variable n m l k) t = t.
+    rename_eigen_term (rename_shift_variable n m l k) t = t.
 Proof.
+  unfold rename_eigen_term.
   intros B t; induction t as [x|[i j]|x|c|a IH b IH'];
     intros n m l k W; simpl in *; try reflexivity.
   - destruct W as [I J]. now rewrite rename_shift_variable_old by assumption.
@@ -247,15 +255,15 @@ Qed.
 Lemma search_env_rel_extend : forall B (e e' : environment B) f t,
     search_env_rel f e e' ->
     search_env_rel f (extend_environment t e)
-      (extend_environment (search_rename_term f t) e').
+      (extend_environment (rename_free_term f t) e').
 Proof. intros B e e' f t E [x|]; simpl; auto. Qed.
 
 (** Цели и программные формулы переименовываются под всеми связующими
     конструкциями. *)
 Fixpoint search_rename_goal {B} f (g : goal B) : goal B :=
   match g with
-  | GAtom p t => GAtom p (search_rename_term f t)
-  | GEq a b => GEq (search_rename_term f a) (search_rename_term f b)
+  | GAtom p t => GAtom p (rename_free_term f t)
+  | GEq a b => GEq (rename_free_term f a) (rename_free_term f b)
   | GTrue => GTrue
   | GFalse => GFalse
   | GAnd a b => GAnd (search_rename_goal f a) (search_rename_goal f b)
@@ -268,9 +276,9 @@ Fixpoint search_rename_goal {B} f (g : goal B) : goal B :=
 (** Программная часть преобразуется совместно с целями. *)
 with search_rename_clause {B} f (d : clause B) : clause B :=
   match d with
-  | DAtom p t => DAtom p (search_rename_term f t)
+  | DAtom p t => DAtom p (rename_free_term f t)
   | DImplies g p t => DImplies (search_rename_goal f g) p
-                                (search_rename_term f t)
+                                (rename_free_term f t)
   | DForall a => DForall (search_rename_clause f a)
   | DAnd a b => DAnd (search_rename_clause f a) (search_rename_clause f b)
   end.

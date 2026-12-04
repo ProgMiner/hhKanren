@@ -18,6 +18,8 @@ Require Import Streams Rule.Search.RuleSearch Unification.Unification
     продолжений; структурное обоснование этой готовности дано в
     [RuleSearchScheduling]. *)
 
+(** ** Независимость нормальных форм и поддержки имён *)
+
 (** Нормальная форма не зависит от выбора доказательства нормализуемости. *)
 Lemma normal_form_witness_independent : forall s
     (S S' : store_normalizes s) t,
@@ -33,6 +35,7 @@ Lemma term_free_norm_witness_independent : forall s
     RulePreparationDerive.term_free_norm s S env t =
     RulePreparationDerive.term_free_norm s S' env t.
 Proof.
+  unfold RulePreparationDerive.term_free_norm, RuleSupport.term_support_by.
   intros s S S' B env t.
   induction t as [x|x|b|c|a IHa b IHb]; simpl.
   - rewrite (normal_form_witness_independent s S S' (LVar x)).
@@ -56,12 +59,15 @@ Theorem normalized_support_witness_independent :
     RulePreparationDerive.clause_free_norm s S env d =
     RulePreparationDerive.clause_free_norm s S' env d).
 Proof.
+  pose proof term_free_norm_witness_independent as Term.
+  unfold RulePreparationDerive.term_free_norm in Term.
+  unfold RulePreparationDerive.goal_free_norm,
+    RulePreparationDerive.clause_free_norm.
   apply RuleFormulas.formula_mutual_ind.
   - intros B p t s S S' env; simpl.
-    apply term_free_norm_witness_independent.
+    apply Term.
   - intros B a b s S S' env; simpl.
-    rewrite (term_free_norm_witness_independent s S S' env a),
-      (term_free_norm_witness_independent s S S' env b).
+    rewrite (Term s S S' B env a), (Term s S S' B env b).
     reflexivity.
   - intros B s S S' env; reflexivity.
   - intros B s S S' env; reflexivity.
@@ -86,10 +92,9 @@ Proof.
       (Hk s S S' env).
     reflexivity.
   - intros B p t s S S' env; simpl.
-    apply term_free_norm_witness_independent.
+    apply Term.
   - intros B g Hg p t s S S' env; simpl.
-    rewrite (Hg s S S' env),
-      (term_free_norm_witness_independent s S S' env t).
+    rewrite (Hg s S S' env), (Term s S S' B env t).
     reflexivity.
   - intros B d Hd s S S' env; simpl.
     rewrite (Hd s S S' (fun x =>
@@ -104,6 +109,7 @@ Lemma rule_norm_term_witness_independent : forall s
     (S S' : store_normalizes s) {B} (t : term B),
     RulePreparation.norm_term s S t = RulePreparation.norm_term s S' t.
 Proof.
+  unfold RulePreparation.norm_term.
   intros s S S' B t.
   induction t as [x|x|b|c|a IHa b IHb].
   - change (@lift_runtime B (normal_form s S (LVar x)) =
@@ -125,12 +131,14 @@ Theorem rule_norm_witness_independent :
       (S S' : store_normalizes s),
     RulePreparation.norm_clause s S d = RulePreparation.norm_clause s S' d).
 Proof.
+  pose proof rule_norm_term_witness_independent as Term.
+  unfold RulePreparation.norm_term in Term.
+  unfold RulePreparation.norm_goal, RulePreparation.norm_clause.
   apply RuleFormulas.formula_mutual_ind.
   - intros B p t s S S'; simpl.
-    rewrite (rule_norm_term_witness_independent s S S' t). reflexivity.
+    rewrite (Term s S S' B t). reflexivity.
   - intros B a b s S S'; simpl.
-    rewrite (rule_norm_term_witness_independent s S S' a),
-      (rule_norm_term_witness_independent s S S' b).
+    rewrite (Term s S S' B a), (Term s S S' B b).
     reflexivity.
   - intros B s S S'; reflexivity.
   - intros B s S S'; reflexivity.
@@ -146,10 +154,9 @@ Proof.
     rewrite (Hq s S S'), (Ha s S S'), (Hd s S S'), (Hk s S S').
     reflexivity.
   - intros B p t s S S'; simpl.
-    rewrite (rule_norm_term_witness_independent s S S' t). reflexivity.
+    rewrite (Term s S S' B t). reflexivity.
   - intros B g Hg p t s S S'; simpl.
-    rewrite (Hg s S S'),
-      (rule_norm_term_witness_independent s S S' t).
+    rewrite (Hg s S S'), (Term s S S' B t).
     reflexivity.
   - intros B d Hd s S S'; simpl. rewrite (Hd s S S'). reflexivity.
   - intros B d Hd e He s S S'; simpl.
@@ -177,6 +184,8 @@ Proof.
   rewrite (closure_free_support_witness_independent s S S' c), IH.
   reflexivity.
 Qed.
+
+(** ** Независимость производной и возобновлённого дерева *)
 
 (** Производная по контексту и нормализованному состоянию — та же формула
     при любом предъявленном свидетеле нормализуемости. *)
@@ -235,6 +244,8 @@ Definition functional_step_relation : Prop :=
   forall t l1 l2 c1 c2, step t l1 c1 -> step t l2 c2 ->
     l1 = l2 /\ c1 = c2.
 
+(** ** Согласованность исполнений и чередование ветвей суммы *)
+
 (** При функциональном шаге два исполнения одной конфигурации
     поэлементно совпадают. Сравниваются метки и переходы, но не равенство
     потенциально бесконечных потоков. *)
@@ -285,6 +296,8 @@ Proof.
   intros left right a b out r Functional A B O.
   apply interleave_in. eapply sum_executes_interleave; eauto.
 Qed.
+
+(** ** Готовность продолжений обычного и [GRule]-произведения *)
 
 (** Условие обслуживания обычного произведения касается только его
     планировщика: каждое достижимое состояние левой query-ветви, выдающее
@@ -338,6 +351,8 @@ Proof.
   eapply Hready; [|exact Hanswer].
   eapply Reaches_step; eauto.
 Qed.
+
+(** ** Доставка наблюдений продолжения обычного произведения *)
 
 (** Справедливость одного ответа произведения: все конечные наблюдения
     исполнения соответствующего continuation сохраняются. Если query
@@ -456,6 +471,8 @@ Proof.
            ++ exact ProductExec.
            ++ reflexivity.
 Qed.
+
+(** ** Доставка наблюдений продолжения [RRuleProduct] *)
 
 (** Справедливость одного ответа query внутри [RRuleProduct]. Конкретная
     производная программная формула — лишь часть фактической continuation-ветви;

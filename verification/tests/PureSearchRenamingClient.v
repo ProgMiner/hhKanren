@@ -15,7 +15,7 @@ Fail Check herbrand_model.
 Require Import Pure.Search.PureSearchFactorization.
 
 Print Assumptions Renaming.search_rename_var_old.
-Print Assumptions Renaming.search_rename_term_injective.
+Print Assumptions Renaming.rename_free_term_injective.
 Print Assumptions Unification.search_clash_rename.
 Print Assumptions search_initial_leaf_rel.
 Print Assumptions SubstitutionWalk.search_walk_rename.

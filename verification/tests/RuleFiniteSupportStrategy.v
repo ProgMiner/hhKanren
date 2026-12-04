@@ -62,13 +62,13 @@ Theorem finite_exact_images_impossible : forall representatives fresh old,
     RulePreparationSymbolicInterface.symbolic_factor old target
       (fun x => LVar x) target /\
     target (0, 0) =
-      support_image (S (finite_nat_max (map support_spine representatives)))
+      support_image (S (List.list_max (map support_spine representatives)))
         fresh /\
     forall t, In t representatives -> target (0, 0) <> t.
 Proof.
   intros representatives fresh old Old.
   exists (support_solution
-    (S (finite_nat_max (map support_spine representatives))) fresh).
+    (S (List.list_max (map support_spine representatives))) fresh).
   split; [apply support_solution_scoped|].
   split.
   - intros x Below. reflexivity.
@@ -77,7 +77,7 @@ Proof.
       destruct (variable_eq_dec (0, 0) (0, 0)); congruence.
     + intros t Member Eq.
       assert (Bound :
-        support_spine t <= finite_nat_max (map support_spine representatives)).
+        support_spine t <= List.list_max (map support_spine representatives)).
       { apply finite_nat_max_member, in_map, Member. }
       unfold support_solution in Eq.
       destruct (variable_eq_dec (0, 0) (0, 0)); [|contradiction].

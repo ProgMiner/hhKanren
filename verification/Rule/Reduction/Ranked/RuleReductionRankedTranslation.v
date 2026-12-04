@@ -16,9 +16,9 @@ Require Export Rule.Reduction.Ranked.RuleReductionRankedSyntax.
 Fixpoint marked_rename_goal {B C} (f : B -> C) (g : marked_goal B)
     : marked_goal C :=
   (match g in marked_goal X return (X -> C) -> marked_goal C with
-  | MGAtom p t => fun f => MGAtom p (RuleGuard.guard_rename_term f t)
-  | MGEq a b => fun f => MGEq (RuleGuard.guard_rename_term f a)
-      (RuleGuard.guard_rename_term f b)
+  | MGAtom p t => fun f => MGAtom p (RuleGuard.rename_binders_term f t)
+  | MGEq a b => fun f => MGEq (RuleGuard.rename_binders_term f a)
+      (RuleGuard.rename_binders_term f b)
   | MGTrue => fun _ => MGTrue
   | MGFalse => fun _ => MGFalse
   | MGAnd tag a b => fun f =>
@@ -34,9 +34,9 @@ Fixpoint marked_rename_goal {B C} (f : B -> C) (g : marked_goal B)
 with marked_rename_clause {B C} (f : B -> C) (d : marked_clause B)
     : marked_clause C :=
   (match d in marked_clause X return (X -> C) -> marked_clause C with
-  | MDAtom p t => fun f => MDAtom p (RuleGuard.guard_rename_term f t)
+  | MDAtom p t => fun f => MDAtom p (RuleGuard.rename_binders_term f t)
   | MDImplies g p t => fun f =>
-      MDImplies (marked_rename_goal f g) p (RuleGuard.guard_rename_term f t)
+      MDImplies (marked_rename_goal f g) p (RuleGuard.rename_binders_term f t)
   | MDForall a => fun f => MDForall
       (marked_rename_clause (option_map f) a)
   | MDAnd a b => fun f =>
@@ -47,10 +47,10 @@ with marked_rename_clause {B C} (f : B -> C) (d : marked_clause B)
 Lemma erase_marked_rename :
   (forall B (g : marked_goal B) C (f : B -> C),
     erase_goal (marked_rename_goal f g) =
-      RuleGuard.guard_rename_goal f (erase_goal g)) /\
+      RuleGuard.rename_binders_goal f (erase_goal g)) /\
   (forall B (d : marked_clause B) C (f : B -> C),
     erase_clause (marked_rename_clause f d) =
-      RuleGuard.guard_rename_clause f (erase_clause d)).
+      RuleGuard.rename_binders_clause f (erase_clause d)).
 Proof.
   apply marked_formula_ind; intros; simpl;
     repeat match goal with

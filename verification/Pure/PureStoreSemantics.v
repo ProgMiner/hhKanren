@@ -32,6 +32,8 @@ Section StoreContextSemantics.
   Local Notation forces_context_components :=
     (PureSemanticsContext.forces_context_components M).
 
+  (** ** Реализация хранилища и наблюдаемые имена *)
+
   (** Лексическая оценка сохраняет реализацию хранилища. *)
   Lemma realizes_environment_valuation : forall B rho (env : environment B) s,
       realizes (environment_valuation rho env) s <-> realizes rho s.
@@ -66,7 +68,11 @@ Section StoreContextSemantics.
     rewrite (L x X), (R x t Lookup); symmetry; exact Eval.
   Qed.
 
-  (** Поднятая оценка обновляет eigen-переменную и нормализует хранилище. *)
+  (** ** Поднятие оценки и устойчивость нижних уровней *)
+
+  (** Сначала меняется значение eigen-переменной, затем значения
+      логических имён вычисляются по нормальной подстановке хранилища
+      уже в обновлённой оценке. Само хранилище не меняется. *)
   Definition lifted_valuation {B} (rho : valuation M B) s
       (N : store_normalizes s) z a : valuation M B :=
     substituted_valuation M (update_eigen rho z a) (normal_substitution s N).
@@ -132,6 +138,8 @@ Section StoreContextSemantics.
         pair M (eval_runtime M rho p) (eval_runtime M rho q)).
       now rewrite IH, IH' by assumption.
   Qed.
+
+  (** ** Перенос согласия на формулы и контекст *)
 
   (** Корректное окружение остаётся согласованным после поднятия. *)
   Lemma lifted_environment_agrees : forall B (rho : valuation M B)
@@ -207,6 +215,8 @@ Section StoreContextSemantics.
         assumption.
     - apply IH; [inversion C; assumption|assumption].
   Qed.
+  (** ** Обобщение по свежей eigen-переменной *)
+
   (** Типизированное обобщение по свежей eigen-переменной использует поднятую
       оценку, сохраняющую хранилище и контекст во всех будущих мирах. *)
   Theorem scoped_fresh_eigen_generalization_typed :

@@ -78,13 +78,13 @@
 <li><a href="Pure.PureSolution.html">PureSolution.v</a> — применение решений к чистым формулам и корректность на расширенной границе.</li>
 <li><a href="Pure.PureFormulaBounds.html">PureFormulaBounds.v</a> — сжатие границ имён в формулах, окружениях и контекстах, согласованное с подстановкой.</li>
 <li><a href="Pure.PureRenaming.html">PureRenaming.v</a> — переименование в чистых формулах.</li>
-<li><a href="Pure.PureGroundCoding.html">PureGroundCoding.v</a> — ground-подстановка и обратимое кодирование целей, окружений и контекстов без обращения к моделям и выводам.</li>
+<li><a href="Pure.PureGroundCoding.html">PureGroundCoding.v</a> — устранение логических имён и обратимое кодирование целей, окружений и контекстов; связанные имена остаются на месте.</li>
 <li><a href="Pure.PureSemanticsCore.html">PureSemanticsCore.v</a> — оценка истинности чистых формул в моделях Крипке.</li>
 <li><a href="Pure.PureSemanticsSupport.html">PureSemanticsSupport.v</a> — зависимость истинности от встречающихся имён и перенос при поточечном согласии оценок.</li>
 <li><a href="Pure.PureSemanticsContext.html">PureSemanticsContext.v</a> — семантика контекстов и окружений.</li>
 <li><a href="Pure.PureSemanticsBounded.html">PureSemanticsBounded.v</a> — перенос истинности при согласии оценок ниже границы.</li>
 <li><a href="Pure.PureSemanticsSolution.html">PureSemanticsSolution.v</a> — истинность после применения решения и общезначимость экземпляра секвенции.</li>
-<li><a href="Pure.PureSemantics.html">PureSemantics.v</a> — семантические результаты для чистого фрагмента.</li>
+<li><a href="Pure.PureSemantics.html">PureSemantics.v</a> — общий импорт перечисленных семантических модулей; новых результатов не вводит.</li>
 <li><a href="Pure.PureStoreSemantics.html">PureStoreSemantics.v</a> — связь хранилищ и семантики чистых формул.</li>
 <li><a href="Pure.PureUnificationSemantics.html">PureUnificationSemantics.v</a> — семантические свойства унификации в чистом фрагменте.</li>
 </ol>
@@ -312,7 +312,7 @@
 <h3>AnswerCoverage — дополнительный результат о Rule-ответах</h3>
 <p>В заданной чистой трассе один ответ представляет все допустимые модели хранилища наблюдённого Rule-ответа ниже исходного счётчика. Потоковая формулировка предполагает обе трассы и явно принимает <a href="Rule.Derived.RuleDerivedUniform.html">локальное равномерное обязательство</a>. Этот результат не нужен для семантической корректности или условной полноты Rule.</p>
 <ol>
-<li><a href="Rule.AnswerCoverage.PureUniformAnswerCoverage.html">PureUniformAnswerCoverage.v</a> — покрытие моделей хранилища по равномерному выводу.</li>
+<li><a href="Rule.AnswerCoverage.RuleAnswerCoverageUniform.html">RuleAnswerCoverageUniform.v</a> — покрытие моделей хранилища по равномерному выводу.</li>
 <li><a href="Rule.AnswerCoverage.RuleAnswerCoverage.html">RuleAnswerCoverage.v</a> — покрытие фактической выдачи, в формулировках через конечную цепочку и заданные трассы.</li>
 </ol>
 </section>

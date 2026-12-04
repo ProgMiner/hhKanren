@@ -35,6 +35,8 @@ Ltac hm_model_refute_constant_head shape spine Back source :=
     модель назначает термы слотам и удовлетворяет всем уравнениям.
     Безусловное существование модели здесь не утверждается. *)
 
+(** ** Наблюдение типов констант и локальных связываний *)
+
 (** Фокус на статическом факте целой константы возвращает в точности
     её тип. Свидетель квантора извлекается из настоящей обратной цепочки;
     подстановки в его образ не производится. *)
@@ -154,6 +156,8 @@ Proof.
     actual key model typ (subst_logical model target) Corresponds Back) as Equal.
   unfold equations_model. constructor; [exact Equal|constructor].
 Qed.
+
+(** ** Граница логических идентификаторов в уравнениях раскладки *)
 
 (** При раскрытии терма логическое имя может прийти только из исходного
     терма либо из значения реально встречающегося связанного имени. *)
@@ -311,7 +315,7 @@ Proof.
     assert (LeftPort : forall y,
       In y (term_logical_support (tarrow (LVar (start, level)) typ)) ->
       fst y < S start).
-    { intros y Used. cbn [tarrow term_fold] in Used.
+    { intros y Used. cbn [tarrow term_logical_support term_fold] in Used.
       destruct Used as [Equal|Used].
       - subst y. simpl. lia.
       - specialize (TargetBound y Used). lia. }
@@ -391,6 +395,8 @@ Proof.
     + specialize (IHLayout1 FirstPort FirstFrames z First). simpl. lia.
     + exact (IHLayout2 SecondPort SecondFrames z Second).
 Qed.
+
+(** ** Построение модели по индукции над раскладкой *)
 
 (** Таблица содержит ровно слоты данного layout в их порядке.
     Каждое значение допустимо на уровне своего слота, а единая модель

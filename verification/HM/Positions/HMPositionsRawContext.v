@@ -37,7 +37,7 @@ Lemma hm_raw_canonical_image_wf :
     forall bound level mu x,
     symbolic_canonical_shape bound mu ->
     PureFormulas.formula_term_wf bound level (@LVar Empty_set x) ->
-    proof_term bound level (mu x).
+    runtime_term_wf bound level (mu x).
 Proof.
   intros bound level mu x [Scope [Ids _]] [Bound Level].
   split.
@@ -59,7 +59,7 @@ Lemma hm_raw_symbolic_prepare_match_wf :
     RulePreparationSymbolic.symbolic_prepare old level alpha env q n a d =
       Some (vs, a', d', matching) ->
     forall x t, StoreImpl.lookup x matching = Some t ->
-      proof_term old level t.
+      runtime_term_wf old level t.
 Proof.
   intros B old level alpha env q n a d vs a' d' matching Canon Env Query Prep.
   assert (QW : RF.goal_wf old level
@@ -72,11 +72,11 @@ Proof.
       apply Env. }
   unfold RulePreparationSymbolic.symbolic_prepare in Prep.
   destruct (RuleMatchingSyntax.match_goal_full closed_environment
-    RP.empty_binder_eq (Terms.symbolic_fresh old level n)
+    RP.empty_binder_eq (Terms.variable_block old level n)
     (RD.sigma_subst_goal alpha
       (RP.close_goal env
         (RuleInstantiation.open_telescope_goal (Cst 0)
-          (map (fun x => LVar x) (Terms.symbolic_fresh old level n)) n a)))
+          (map (fun x => LVar x) (Terms.variable_block old level n)) n a)))
     (RD.sigma_subst_goal alpha (RP.close_goal env q)) StoreImpl.empty)
     as [result|] eqn:Match; try discriminate.
   inversion Prep; subst.
@@ -104,7 +104,7 @@ Proof.
   intros B env old level Env [b|]; simpl.
   - eapply PureFormulas.runtime_wf_mono with (n := old) (k := level);
       [lia|lia|apply Env].
-  - unfold proof_term, ids_below. simpl.
+  - unfold runtime_term_wf, ids_below. simpl.
     split; [intros i [<-|[]]; lia|lia].
 Qed.
 
@@ -118,7 +118,7 @@ Proof.
   intros B env old level Env [b|]; simpl.
   - eapply PureFormulas.runtime_wf_mono with (n := old) (k := level);
       [lia|lia|apply Env].
-  - unfold proof_term, ids_below. simpl.
+  - unfold runtime_term_wf, ids_below. simpl.
     split; [intros i [<-|[]]; lia|lia].
 Qed.
 
@@ -133,7 +133,7 @@ Definition hm_raw_position_wf (p : guided_indexed_position) : Prop :=
   | Guided_indexed_back _ ctx env old level _ _ d _ target =>
       RF.context_wf old level ctx /\
       PureFormulas.environment_wf old level env /\ RF.clause_wf old level d /\
-      proof_term old level target
+      runtime_term_wf old level target
   end.
 
 (** Условие для единственного добавления производной формулы сформулировано
@@ -163,7 +163,7 @@ Lemma hm_raw_symbolic_derived_wf :
       matching (env : environment B) q a d vs ctx,
     symbolic_canonical_shape bound mu ->
     (forall x t, matching x = Some t ->
-      proof_term bound level t) ->
+      runtime_term_wf bound level t) ->
     RF.clause_wf bound level d ->
     RF.clause_wf bound level
       (SG.symbolic_derived mu matching env q a d vs ctx).
@@ -196,24 +196,24 @@ Proof.
   intros B old level alpha env q n a d vs a' d' matching AW DW Prep.
   unfold RulePreparationSymbolic.symbolic_prepare in Prep.
   destruct (RuleMatchingSyntax.match_goal_full closed_environment
-    RP.empty_binder_eq (Terms.symbolic_fresh old level n)
+    RP.empty_binder_eq (Terms.variable_block old level n)
     (RD.sigma_subst_goal alpha
       (RP.close_goal env
         (RuleInstantiation.open_telescope_goal (Cst 0)
-          (map (fun x => LVar x) (Terms.symbolic_fresh old level n)) n a)))
+          (map (fun x => LVar x) (Terms.variable_block old level n)) n a)))
     (RD.sigma_subst_goal alpha (RP.close_goal env q)) StoreImpl.empty)
     as [result|] eqn:Match; try discriminate.
   inversion Prep; subst.
   assert (Len : n <= length
-    (map (fun x => @LVar Empty_set x) (Terms.symbolic_fresh old level n))).
-  { unfold Terms.symbolic_fresh. rewrite !length_map, length_seq. lia. }
-  assert (Fresh : Forall (proof_term (old + n) level)
-    (map (fun x => LVar x) (Terms.symbolic_fresh old level n))).
+    (map (fun x => @LVar Empty_set x) (Terms.variable_block old level n))).
+  { unfold Terms.variable_block. rewrite !length_map, length_seq. lia. }
+  assert (Fresh : Forall (runtime_term_wf (old + n) level)
+    (map (fun x => LVar x) (Terms.variable_block old level n))).
   { apply Forall_forall. intros t InT. apply in_map_iff in InT.
     destruct InT as [x [Equal InX]]. subst t.
-    unfold Terms.symbolic_fresh in InX. apply in_map_iff in InX.
+    unfold Terms.variable_block in InX. apply in_map_iff in InX.
     destruct InX as [i [Equal InI]]. subst x.
-    apply in_seq in InI. unfold proof_term, ids_below.
+    apply in_seq in InI. unfold runtime_term_wf, ids_below.
     simpl. split; [intros j [<-|[]]; lia|lia]. }
   split.
   - eapply RuleInstantiation.open_telescope_goal_wf; eauto

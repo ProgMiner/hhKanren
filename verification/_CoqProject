@@ -114,7 +114,7 @@ Rule/Reduction/Syntactic/RuleReductionSyntacticAnswerDecomposition.v
 Rule/Reduction/Syntactic/RuleReductionSyntacticStreamBridge.v
 Rule/Search/RuleSearchAnswerMultiplicity.v
 Rule/Reduction/Syntactic/RuleReductionSyntacticUniformReduction.v
-Rule/AnswerCoverage/PureUniformAnswerCoverage.v
+Rule/AnswerCoverage/RuleAnswerCoverageUniform.v
 Rule/AnswerCoverage/RuleAnswerCoverage.v
 Rule/Derived/RuleDerivedCut.v
 Rule/Derived/RuleDerivedGeneralization.v

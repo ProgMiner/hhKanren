@@ -44,7 +44,8 @@ Definition answer_cap (c : RS.configuration) (n : nat) : Prop :=
   forall k, answer_prefix c k -> k <= n.
 
 (** Верхняя граница для активного дерева. *)
-Notation tree_cap t n := (answer_cap (RS.RRunning t) n).
+Definition tree_cap (t : RS.search_tree) (n : nat) : Prop :=
+  answer_cap (RS.RRunning t) n.
 
 (** В остановившейся конфигурации новых ответов нет. *)
 Lemma cap_stop : answer_cap RS.RStop 0.

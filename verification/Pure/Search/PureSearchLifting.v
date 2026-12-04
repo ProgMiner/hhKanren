@@ -20,6 +20,8 @@ Require Export Pure.Search.PureSearchPreparation.
     ветвей, а перенос через остаточную подстановку согласует подвыводы,
     между которыми изменилось хранилище. *)
 
+(** ** Последовательная конъюнкция и остаточное решение *)
+
 (** Конечный ответ корректного листа сохраняет корректность состояния и не
     уменьшает счётчик: контракт структурного поиска применяется к достижимому
     шагу, выдавшему этот ответ. *)
@@ -74,6 +76,8 @@ Proof.
       eapply bounded_solution_uniform_same_below; eauto.
     + intros out R. eapply represents_below_same_trans; eauto.
 Qed.
+
+(** ** Выбор замыканий и сопоставление голов *)
 
 (** Справедливый выбор конечного списка не теряет ответ выбранного замыкания:
     на каждом шаге исполнения обе ветви суммы существуют по структурной
@@ -231,6 +235,8 @@ Proof.
   eapply backchain_fact_complete; eassumption.
 Qed.
 
+(** ** Разбор прямого и обратного выводов по высоте *)
+
 (** При нулевой высоте прямой вывод может состоять только из истины или
     синтаксического равенства; зависимый разбор сохраняет тип окружения. *)
 Lemma bounded_uniform_zero_observation : forall h n l d B
@@ -292,7 +298,7 @@ Lemma bounded_uniform_exists_observation : forall h n l d B
     (e : environment B) g, bounded_uniform h n l d B e g ->
     match g in goal C return environment C -> Prop with
     | GExists body => fun e' => forall k, h = S k ->
-        exists w, proof_term n l w /\
+        exists w, runtime_term_wf n l w /\
           bounded_uniform k n l d _ (extend_environment w e') body
     | _ => fun _ => True
     end e.
@@ -377,7 +383,7 @@ Lemma bounded_uniform_back_forall_observation : forall h n l d B
     (e : environment B) c p t, bounded_uniform_back h n l d B e c p t ->
     match c in clause C return environment C -> Prop with
     | DForall body => fun e' => forall k, h = S k ->
-        exists w, proof_term n l w /\
+        exists w, runtime_term_wf n l w /\
           bounded_uniform_back k n l d _ (extend_environment w e') body p t
     | _ => fun _ => True
     end e.
@@ -385,6 +391,8 @@ Proof.
   intros h n l d B e c p t U. destruct U; simpl; auto;
     intros k Eq; inversion Eq; subst; eauto.
 Qed.
+
+(** ** Свежие логические переменные для свидетелей *)
 
 (** Свидетель существования присваивается свежей переменной; поточечный
     перенос и увеличение границы сохраняют высоту вывода тела. *)
@@ -518,6 +526,8 @@ Proof.
     eapply (represents_below_same_trans (next_id s) (S (next_id s)));
       [lia|exact Same|exact Rep].
 Qed.
+
+(** ** Взаимное поднятие выводов в исполнения поиска *)
 
 (** Совместный lifting по числовой высоте: гипотеза индукции относится ко
     всем выводам меньшей высоты, включая заново переименованные и поточечно

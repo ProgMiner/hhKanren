@@ -23,6 +23,8 @@ Proof.
   exists (ready_trace (Running t) F). apply ready_trace_executes.
 Qed.
 
+(** ** Однозначность исполнения и чередование суммы *)
+
 Section Fairness.
 
   (** Исполнения одной конфигурации совпадают поэлементно. *)
@@ -64,6 +66,8 @@ Section Fairness.
   Proof.
     intros. apply interleave_in. eapply sum_executes_interleave; eauto.
   Qed.
+
+  (** ** Конечные наблюдения возобновлённого продолжения *)
 
   (** Если первый шаг левой ветви выдаёт ответ, каждое конечное наблюдение
       возобновлённого типизированного продолжения встречается в произведении. *)

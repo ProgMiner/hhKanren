@@ -19,6 +19,8 @@ Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
     Теперь эти свидетели используются в ранговом обратном выводе для
     фактного кадра и в доказательстве корректности типизации. *)
 
+(** ** Открытие фактной схемы и доступ к кадрам *)
+
 (** Декларативный фактный кадр раскрывается произвольным допустимым
     набором runtime-свидетелей в том же мире. Значения могут содержать
     молодые eigen-имена и не обязаны происходить из scoped-подстановки. *)
@@ -26,7 +28,7 @@ Theorem hm_sem_fact_binding_back :
   forall names nu rho s witness key n level ctx,
   (forall x y, names x = names y -> x = y) ->
   (forall x, In x (scheme_fv s) -> nu x = rho (names x)) ->
-  (forall x, In x (scheme_bound s) -> proof_term n level (witness x)) ->
+  (forall x, In x (scheme_bound s) -> runtime_term_wf n level (witness x)) ->
   exists height,
     ranked_uniform_back height 0 n level ctx Empty_set closed_environment
       (marked_solution_clause rho
@@ -44,7 +46,7 @@ Proof.
   { unfold xs. apply (hm_decl_bound_codes_nodup names decode).
     - intros x X. unfold decode. now apply hm_decl_decode_finite_spec.
     - apply scheme_bound_nodup. }
-  assert (Witnesses : Forall (proof_term n level) ws).
+  assert (Witnesses : Forall (runtime_term_wf n level) ws).
   { unfold ws, xs. apply Forall_forall. intros w W.
     apply in_map_iff in W as [v [<- V]].
     apply in_map_iff in V as [x [<- X]].
@@ -99,8 +101,8 @@ Definition hm_sem_frame_access (nu : nat -> runtime_term) (g : hm_env)
     forall n l later witness,
       bound <= n -> level <= l -> incl ctx later ->
       context_wf n l (erase_context later) ->
-      (forall x, In x (scheme_bound s) -> proof_term n l (witness x)) ->
-      proof_term n l (hm_sem_scheme nu witness s) ->
+      (forall x, In x (scheme_bound s) -> runtime_term_wf n l (witness x)) ->
+      runtime_term_wf n l (hm_sem_scheme nu witness s) ->
       exists height rank,
         ranked_uniform height rank n l later Empty_set closed_environment
           (MGAtom hm_binding
@@ -150,8 +152,8 @@ Lemma hm_sem_frame_access_cons :
   (forall n l later witness,
     bound <= n -> level <= l -> incl ctx later ->
     context_wf n l (erase_context later) ->
-    (forall x, In x (scheme_bound s) -> proof_term n l (witness x)) ->
-    proof_term n l (hm_sem_scheme nu witness s) ->
+    (forall x, In x (scheme_bound s) -> runtime_term_wf n l (witness x)) ->
+    runtime_term_wf n l (hm_sem_scheme nu witness s) ->
     exists height rank,
       ranked_uniform height rank n l later Empty_set closed_environment
         (MGAtom hm_binding
@@ -223,6 +225,8 @@ Proof.
       * intros [].
 Qed.
 
+(** ** Равномерные подвыводы переменной, применения и пары *)
+
 (** Семантический случай переменной использует ровно одно раскрытие
     выбранной схемы и стандартный программный поиск индекса. Предпосылка
     доступа относится к конкретному уже построенному контексту. *)
@@ -236,8 +240,8 @@ Theorem hm_sem_uniform_variable :
   context_wf bound level
     (erase_context
       (local ++ marked_solution_context rho (marked_translate_context hm_context))) ->
-  proof_term bound level (hm_names keys) ->
-  proof_term bound level (hm_sem_type nu t) ->
+  runtime_term_wf bound level (hm_names keys) ->
+  runtime_term_wf bound level (hm_sem_type nu t) ->
   exists height rank,
     ranked_uniform height rank bound level
       (local ++ marked_solution_context rho (marked_translate_context hm_context))
@@ -253,7 +257,7 @@ Proof.
   2: { apply nth_error_None in Key. lia. }
   destruct (hm_sem_instance_witness s t nu bound level Inst TypeWF)
     as [witness [Witness Equal]].
-  assert (OpenedWF : proof_term bound level (hm_sem_scheme nu witness s))
+  assert (OpenedWF : runtime_term_wf bound level (hm_sem_scheme nu witness s))
     by now rewrite Equal.
   destruct (Access i s key At Key bound level
     (local ++ marked_solution_context rho (marked_translate_context hm_context))
@@ -270,8 +274,8 @@ Qed.
     допустимым промежуточным типом. *)
 Lemma hm_sem_uniform_app_rule :
   forall rho local keys bound level f e a b hf rf he re,
-  proof_term bound level (hm_names keys) ->
-  proof_term bound level a -> proof_term bound level b ->
+  runtime_term_wf bound level (hm_names keys) ->
+  runtime_term_wf bound level a -> runtime_term_wf bound level b ->
   ranked_uniform hf rf bound level
     (local ++ marked_solution_context rho (marked_translate_context hm_context))
     Empty_set closed_environment
@@ -323,8 +327,8 @@ Qed.
 (** Программная клауза пары соединяет независимые чистые выводы компонент. *)
 Lemma hm_sem_uniform_pair_rule :
   forall rho local keys bound level e1 e2 a b h1 r1 h2 r2,
-  proof_term bound level (hm_names keys) ->
-  proof_term bound level a -> proof_term bound level b ->
+  runtime_term_wf bound level (hm_names keys) ->
+  runtime_term_wf bound level a -> runtime_term_wf bound level b ->
   ranked_uniform h1 r1 bound level
     (local ++ marked_solution_context rho (marked_translate_context hm_context))
     Empty_set closed_environment
@@ -355,7 +359,7 @@ Proof.
       * eapply RUB_forall with (witness := hm_names keys); [exact Names|].
         eapply RUB_forall with (witness := tpair a b).
         -- unfold tpair. repeat apply hm_synth_con_witness; auto.
-           unfold proof_term, ids_below. simpl. firstorder.
+           unfold runtime_term_wf, ids_below. simpl. firstorder.
         -- eapply RUB_rule.
            ++ rewrite apply_bound_env_runtime.
               cbn [instantiate extend_environment args3 hpair tpair
@@ -382,6 +386,8 @@ Proof.
                      +++ eapply (proj1 hm_cover_ranked_height_monotone);
                            [exact Right|unfold common; apply Nat.le_max_r].
 Qed.
+
+(** ** Охраняемый закон и полиморфное связывание [let] *)
 
 (** Повторное добавление уже присутствующей базы сохраняет корректность
     контекста; используются только принадлежность и корректность элементов. *)
@@ -423,7 +429,7 @@ Lemma hm_sem_guarded_binding :
   forall ctx c saved key value typ h rank bound level,
   In c ctx ->
   hm_lexical_law_at saved key value (marked_env c) (marked_body c) ->
-  proof_term bound level typ ->
+  runtime_term_wf bound level typ ->
   ranked_uniform h rank bound level ctx Empty_set closed_environment
     (MGAtom hm_typeof (args3 value (hm_names saved) typ)) ->
   ranked_uniform (S (S (S h))) rank bound level ctx Empty_set
@@ -454,8 +460,8 @@ Lemma hm_sem_generalized_guarded_access :
   (forall n l later witness,
     bound <= n -> level <= l -> incl ctx later ->
     context_wf n l (erase_context later) ->
-    (forall x, In x (gen_vars g a) -> proof_term n l (witness x)) ->
-    proof_term n l (hm_sem_scheme nu witness (Gen g a)) ->
+    (forall x, In x (gen_vars g a) -> runtime_term_wf n l (witness x)) ->
+    runtime_term_wf n l (hm_sem_scheme nu witness (Gen g a)) ->
     exists h rank,
       ranked_uniform h rank n l later Empty_set closed_environment
         (MGAtom hm_typeof
@@ -487,14 +493,14 @@ Qed.
 Theorem hm_sem_uniform_sound :
   forall g e t, hm_has_type g e t ->
   forall nu keys local rho bound level,
-  (forall x, proof_term bound level (nu x)) ->
+  (forall x, runtime_term_wf bound level (nu x)) ->
   hm_sem_frame_access nu g keys
     (local ++ marked_solution_context rho (marked_translate_context hm_context))
     bound level ->
   context_wf bound level
     (erase_context
       (local ++ marked_solution_context rho (marked_translate_context hm_context))) ->
-  proof_term bound level (hm_names keys) ->
+  runtime_term_wf bound level (hm_names keys) ->
   exists height rank,
     ranked_uniform height rank bound level
       (local ++ marked_solution_context rho (marked_translate_context hm_context))
@@ -529,26 +535,26 @@ Proof.
     set (bval := hm_sem_type nu b).
     set (tail := local ++ marked_solution_context rho
       (marked_translate_context hm_context)).
-    assert (A : proof_term bound level aval).
+    assert (A : runtime_term_wf bound level aval).
     { unfold aval. apply hm_sem_type_wf. auto. }
-    assert (B : proof_term bound level bval).
+    assert (B : runtime_term_wf bound level bval).
     { unfold bval. apply hm_sem_type_wf. auto. }
-    assert (ArrowWF : proof_term bound level (tarrow aval bval)).
+    assert (ArrowWF : runtime_term_wf bound level (tarrow aval bval)).
     { unfold tarrow. repeat apply hm_synth_con_witness; auto.
-      unfold proof_term, ids_below. simpl. firstorder. }
-    assert (BodyWF : proof_term bound level (encode_expr e)).
+      unfold runtime_term_wf, ids_below. simpl. firstorder. }
+    assert (BodyWF : runtime_term_wf bound level (encode_expr e)).
     { apply hm_synth_ground_witness, encode_expr_ground. }
-    assert (KeyWF : proof_term (S bound) (S level) (Terms.EVar key)).
-    { unfold key, proof_term, ids_below. simpl. split.
+    assert (KeyWF : runtime_term_wf (S bound) (S level) (Terms.EVar key)).
+    { unfold key, runtime_term_wf, ids_below. simpl. split.
       - intros i [E|[]]. subst. lia.
       - lia. }
-    assert (NamesLift : proof_term (S bound) (S level) (hm_names keys)).
+    assert (NamesLift : runtime_term_wf (S bound) (S level) (hm_names keys)).
     { eapply (runtime_wf_mono _ bound (S bound) level (S level));
         [lia|lia|exact Names]. }
-    assert (NamesNew : proof_term (S bound) (S level) (hm_names (key :: keys))).
+    assert (NamesNew : runtime_term_wf (S bound) (S level) (hm_names (key :: keys))).
     { cbn [hm_names hcons]. repeat apply hm_synth_con_witness; auto.
-      unfold proof_term, ids_below. simpl. firstorder. }
-    assert (ValidLift : forall x, proof_term (S bound) (S level) (nu x)).
+      unfold runtime_term_wf, ids_below. simpl. firstorder. }
+    assert (ValidLift : forall x, runtime_term_wf (S bound) (S level) (nu x)).
     { intros x. eapply (runtime_wf_mono _ bound (S bound) level (S level));
         [lia|lia|apply Valid]. }
     assert (TailWF : context_wf (S bound) (S level) (erase_context tail)).
@@ -625,8 +631,9 @@ Proof.
            ++ exact Env5WF.
            ++ cbn [erase_goal erase_clause marked_solution_goal
                 marked_solution_clause marked_translate_goal marked_translate_clause
-                goal_wf clause_wf Terms.term_fold binding_fact typeof args3 hcons
-                v0 v1 v2 v3 v4 v5 solution_term]. tauto.
+                 goal_wf clause_wf TermBinders.formula_term_wf Terms.term_fold
+                 binding_fact typeof args3 hcons v0 v1 v2 v3 v4 v5
+                 solution_term]. tauto.
            ++ apply RU_implies.
               eapply hm_ranked_atom_instantiate_transport; [|exact Body].
               rewrite apply_bound_env_runtime.
@@ -637,9 +644,9 @@ Proof.
       as [hf [rf Left]].
     destruct (IHTyp2 nu keys local rho bound level Valid Access WF Names)
       as [he [re Right]].
-    assert (A : proof_term bound level (hm_sem_type nu a)).
+    assert (A : runtime_term_wf bound level (hm_sem_type nu a)).
     { apply hm_sem_type_wf. auto. }
-    assert (B : proof_term bound level (hm_sem_type nu b)).
+    assert (B : runtime_term_wf bound level (hm_sem_type nu b)).
     { apply hm_sem_type_wf. auto. }
     destruct (hm_sem_uniform_app_rule rho local keys bound level f e
       (hm_sem_type nu a) (hm_sem_type nu b) hf rf he re Names A B Left Right)
@@ -649,9 +656,9 @@ Proof.
       as [h1 [r1 Left]].
     destruct (IHTyp2 nu keys local rho bound level Valid Access WF Names)
       as [h2 [r2 Right]].
-    assert (A : proof_term bound level (hm_sem_type nu a)).
+    assert (A : runtime_term_wf bound level (hm_sem_type nu a)).
     { apply hm_sem_type_wf. auto. }
-    assert (B : proof_term bound level (hm_sem_type nu b)).
+    assert (B : runtime_term_wf bound level (hm_sem_type nu b)).
     { apply hm_sem_type_wf. auto. }
     destruct (hm_sem_uniform_pair_rule rho local keys bound level e1 e2
       (hm_sem_type nu a) (hm_sem_type nu b) h1 r1 h2 r2 Names A B Left Right)
@@ -662,28 +669,28 @@ Proof.
     set (result_type := hm_sem_type nu b).
     set (base := marked_solution_context rho (marked_translate_context hm_context)).
     set (tail := local ++ base).
-    assert (ValueWF : proof_term bound level value_type).
+    assert (ValueWF : runtime_term_wf bound level value_type).
     { unfold value_type. apply hm_sem_type_wf. auto. }
-    assert (ResultWF : proof_term bound level result_type).
+    assert (ResultWF : runtime_term_wf bound level result_type).
     { unfold result_type. apply hm_sem_type_wf. auto. }
-    assert (ValueExprWF : proof_term bound level (encode_expr rhs)).
+    assert (ValueExprWF : runtime_term_wf bound level (encode_expr rhs)).
     { apply hm_synth_ground_witness, encode_expr_ground. }
-    assert (BodyExprWF : proof_term bound level (encode_expr body)).
+    assert (BodyExprWF : runtime_term_wf bound level (encode_expr body)).
     { apply hm_synth_ground_witness, encode_expr_ground. }
-    assert (KeyWF : proof_term (S bound) (S level) (Terms.EVar key)).
-    { unfold key, proof_term, ids_below. simpl. split.
+    assert (KeyWF : runtime_term_wf (S bound) (S level) (Terms.EVar key)).
+    { unfold key, runtime_term_wf, ids_below. simpl. split.
       - intros i [E|[]]. subst. lia.
       - lia. }
-    assert (NamesLift : proof_term (S bound) (S level) (hm_names keys)).
+    assert (NamesLift : runtime_term_wf (S bound) (S level) (hm_names keys)).
     { eapply (runtime_wf_mono _ bound (S bound) level (S level));
         [lia|lia|exact Names]. }
-    assert (NamesNew : proof_term (S bound) (S level) (hm_names (key :: keys))).
+    assert (NamesNew : runtime_term_wf (S bound) (S level) (hm_names (key :: keys))).
     { cbn [hm_names hcons]. repeat apply hm_synth_con_witness; auto.
-      unfold proof_term, ids_below. simpl. firstorder. }
-    assert (ValueLift : proof_term (S bound) (S level) value_type).
+      unfold runtime_term_wf, ids_below. simpl. firstorder. }
+    assert (ValueLift : runtime_term_wf (S bound) (S level) value_type).
     { eapply (runtime_wf_mono _ bound (S bound) level (S level));
         [lia|lia|exact ValueWF]. }
-    assert (ValidLift : forall x, proof_term (S bound) (S level) (nu x)).
+    assert (ValidLift : forall x, runtime_term_wf (S bound) (S level) (nu x)).
     { intros x. eapply (runtime_wf_mono _ bound (S bound) level (S level));
         [lia|lia|apply Valid]. }
     assert (TailWF : context_wf (S bound) (S level) (erase_context tail)).
@@ -743,7 +750,7 @@ Proof.
     { apply hm_sem_frame_access_cons; [exact TailAccess|].
       intros n l later witness N L Included LaterWF Witness TypeWF.
       set (nu' := hm_sem_override (gen_vars g a) nu witness).
-      assert (Valid' : forall x, proof_term n l (nu' x)).
+      assert (Valid' : forall x, runtime_term_wf n l (nu' x)).
       { unfold nu'. apply hm_sem_override_wf.
         - intros x. eapply (runtime_wf_mono _ bound n level l);
             [lia|lia|apply Valid].
@@ -761,7 +768,7 @@ Proof.
         - lia.
         - unfold incl. intros c C. apply in_or_app. left.
           apply Included. now right. }
-      assert (OldNames : proof_term n l (hm_names keys)).
+      assert (OldNames : runtime_term_wf n l (hm_names keys)).
       { eapply (runtime_wf_mono _ bound n level l); [lia|lia|exact Names]. }
       destruct (IHTyp1 nu' keys later rho n l Valid' OldAccess ExtendedWF OldNames)
         as [h [r RHS]].
@@ -798,7 +805,8 @@ Proof.
         -- exact Env4WF.
         -- cbn [erase_goal erase_clause marked_solution_goal
              marked_solution_clause marked_translate_goal marked_translate_clause
-             goal_wf clause_wf Terms.term_fold marked_law marked_guard_close
+              goal_wf clause_wf TermBinders.formula_term_wf Terms.term_fold
+              marked_law marked_guard_close
              marked_guard typeof binding_fact args3 hcons
              v0 v1 v2 v3 v4 v5 v6 solution_term]. tauto.
         -- eapply RU_exists with (t := value_type); [exact ValueLift|].

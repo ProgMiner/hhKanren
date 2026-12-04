@@ -31,7 +31,7 @@ Inductive clash : runtime_term -> runtime_term -> Prop :=
     различные eigen-переменные не могут слиться. *)
 Lemma search_clash_rename : forall a b f,
     (forall x y, f x = f y -> x = y) -> clash a b ->
-    clash (search_rename_term f a) (search_rename_term f b).
+    clash (rename_free_term f a) (rename_free_term f b).
 Proof.
   intros a b f Inj C. inversion C; subst; simpl; constructor; eauto.
 Qed.
@@ -84,10 +84,10 @@ with unify_heads :
     unify_work todo (put x u s') result ->
     unify_heads (LVar x) t todo s result
 | Unify_right_failure : forall t x todo s,
-    non_variable t -> lower x t s None ->
+    not_logical_var t -> lower x t s None ->
     unify_heads t (LVar x) todo s None
 | Unify_right_success : forall t x todo s u s' result,
-    non_variable t -> lower x t s (Some (u, s')) ->
+    not_logical_var t -> lower x t s (Some (u, s')) ->
     unify_work todo (put x u s') result ->
     unify_heads t (LVar x) todo s result
 | Unify_pair : forall a b c d todo s result,
@@ -149,7 +149,7 @@ Qed.
 (** Ни одна сторона жёсткого конфликта не является логической переменной;
     это непосредственно следует из разбора конструкторов конфликта. *)
 Lemma clash_non_variable : forall a b,
-    clash a b -> non_variable a /\ non_variable b.
+    clash a b -> not_logical_var a /\ not_logical_var b.
 Proof.
   intros a b H; inversion H; simpl; auto.
 Qed.
@@ -158,7 +158,7 @@ Qed.
     одновременно парами. Обратное направление — перебор форм обоих термов. *)
 Lemma clash_classification : forall a b,
     clash a b <->
-    non_variable a /\ non_variable b /\ a <> b /\
+    not_logical_var a /\ not_logical_var b /\ a <> b /\
     ~ (exists a1 a2 b1 b2, a = Con a1 a2 /\ b = Con b1 b2).
 Proof.
   intros a b; split.

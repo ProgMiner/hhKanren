@@ -68,12 +68,12 @@ Qed.
     [lower] либо отказывает, либо возвращает терм и состояние. В успешном
     случае: [next_id] не убывает, новый терм чист, новое хранилище чисто.
     Единственное место, где появляется новое имя, — [Lower_younger], и это
-    имя имеет идентификатор [next_id s]; по [vs_below] оно не из [vs]. *)
+    имя имеет идентификатор [next_id s]; по [variable_ids_below] оно не из [vs]. *)
 
 Definition lower_absent_prop (vs : list variable)
     (r : runtime_term) (s : state)
     (o : option (runtime_term * state)) : Prop :=
-  vs_below vs (next_id s) ->
+  variable_ids_below vs (next_id s) ->
   rt_absent vs r ->
   store_absent vs (store s) ->
   match o with
@@ -118,8 +118,8 @@ Proof.
     intros a b s0 a' b' s' s'' l IH l0 IH0 B T A.
     assert (Hca := rt_absent_con vs a b T). destruct Hca as [Ta Tb].
     destruct (IH B Ta A) as [N1 [Ua Sa]].
-    assert (B' : vs_below vs (next_id s'))
-      by (apply (vs_below_mono vs (next_id s0) (next_id s')); [exact N1|exact B]).
+    assert (B' : variable_ids_below vs (next_id s'))
+      by (apply (variable_ids_below_mono vs (next_id s0) (next_id s')); [exact N1|exact B]).
     destruct (IH0 B' Tb Sa) as [N2 [Ub Sb]].
     split; [lia|]. split.
     + intros v I O; inversion O as [|? ? O1|? ? O2]; subst.
@@ -131,7 +131,7 @@ Qed.
 (** Следствие для одного шага понижения. *)
 Corollary lower_preserves_absent : forall vs x t s u mid,
     lower x t s (Some (u, mid)) ->
-    vs_below vs (next_id s) ->
+    variable_ids_below vs (next_id s) ->
     rt_absent vs t ->
     store_absent vs (store s) ->
     next_id s <= next_id mid /\ rt_absent vs u /\ store_absent vs (store mid).
@@ -150,7 +150,7 @@ Definition work_absent (vs : list variable) (work : list equation) : Prop :=
 
 Definition unify_absent_prop (vs : list variable)
     (work : list equation) (s : state) (o : option state) : Prop :=
-  vs_below vs (next_id s) ->
+  variable_ids_below vs (next_id s) ->
   work_absent vs work ->
   store_absent vs (store s) ->
   match o with
@@ -161,7 +161,7 @@ Definition unify_absent_prop (vs : list variable)
 Definition heads_absent_prop (vs : list variable)
     (a b : runtime_term) (todo : list equation) (s : state)
     (o : option state) : Prop :=
-  vs_below vs (next_id s) ->
+  variable_ids_below vs (next_id s) ->
   rt_absent vs a ->
   rt_absent vs b ->
   work_absent vs todo ->
@@ -192,7 +192,7 @@ Proof.
   - (* Unify_left_success *)
     intros x t todo s0 u s' result ne l u0 IHp B Tx Tt W A.
     destruct (lower_preserves_absent vs x t s0 u s' l B Tt A) as [N [U S']].
-    apply (IHp (vs_below_mono vs (next_id s0) (next_id (put x u s')) N B) W).
+    apply (IHp (variable_ids_below_mono vs (next_id s0) (next_id (put x u s')) N B) W).
     apply store_absent_set.
     + exact S'.
     + exact (rt_absent_var_inv vs x Tx).
@@ -202,7 +202,7 @@ Proof.
   - (* Unify_right_success *)
     intros t x todo s0 u s' result nv l u0 IHp B Tt Tx W A.
     destruct (lower_preserves_absent vs x t s0 u s' l B Tt A) as [N [U S']].
-    apply (IHp (vs_below_mono vs (next_id s0) (next_id (put x u s')) N B) W).
+    apply (IHp (variable_ids_below_mono vs (next_id s0) (next_id (put x u s')) N B) W).
     apply store_absent_set.
     + exact S'.
     + exact (rt_absent_var_inv vs x Tx).
@@ -220,7 +220,7 @@ Qed.
 (** Успешная унификация не вводит [vs]: итоговое хранилище чисто. *)
 Theorem unify_preserves_absent : forall vs work s out,
     unify work s (Some out) ->
-    vs_below vs (next_id s) ->
+    variable_ids_below vs (next_id s) ->
     work_absent vs work ->
     store_absent vs (store s) ->
     store_absent vs (store out).
@@ -244,7 +244,7 @@ Proof.
   constructor; [split; assumption|constructor].
 Qed.
 
-(** ** Свежесть после подготовки [GRule]
+(** ** Границы выделения имён и отсутствие в старом хранилище
 
     Успешная [prepare] выделяет ровно [n] имён [next_id s], …, [next_id s+n-1]
     и не трогает хранилище. Поэтому:
@@ -302,6 +302,8 @@ Proof.
   exact (store_below_absent (store s) (next_id s) vs FS Above).
 Qed.
 
+(** ** Выделенные имена и хранилище успешной подготовки *)
+
 (** Список [vs] — это ровно результат [allocate_fresh]; удобно зафиксировать
     это равенством, чтобы не раскрывать [prepare] в каждой лемме. *)
 Lemma prepare_vs_eq : forall B level (s : state)
@@ -356,7 +358,7 @@ Lemma prepare_vs_below : forall B level (s : state)
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
     vs (a' : RF.goal B) (d' : RF.clause B) sigma (s' : state),
   RP.prepare level s S env q n a d = Some (vs, a', d', sigma, s') ->
-  vs_below vs (next_id s').
+  variable_ids_below vs (next_id s').
 Proof.
   intros B level s S env q n a d vs a' d' sigma s' P v I.
   destruct (RP.prepare_spec B level s S env q n a d vs a' d' sigma s' P)
@@ -453,19 +455,6 @@ Proof.
   intros vs t; split; intros H v I J.
   - apply (H v I). apply Terms.runtime_support_occurs; exact J.
   - apply (H v I). apply Terms.runtime_support_occurs; exact J.
-Qed.
-
-(** Список логических переменных [lift_runtime] совпадает со списком
-    исходного терма. *)
-Lemma lift_runtime_logical_support : forall B (t : runtime_term),
-    term_logical_support (lift_runtime (B := B) t) = term_logical_support t.
-Proof.
-  intros B t; induction t as [x|x|z|c|a IHa b IHb]; simpl.
-  - reflexivity.
-  - reflexivity.
-  - destruct z.
-  - reflexivity.
-  - rewrite IHa, IHb. reflexivity.
 Qed.
 
 (** ** Инстанциация сохраняет свежесть
@@ -589,6 +578,7 @@ Lemma norm_term_absent : forall s S B (t : term B) vs,
     term_fresh vs t -> store_absent vs s ->
     term_fresh vs (RP.norm_term s S t).
 Proof.
+  unfold RP.norm_term.
   intros s S B t; induction t as [x|x|b|c|a IHa b IHb]; intros vs T A; simpl.
   - unfold term_fresh. rewrite lift_runtime_logical_support.
     assert (Hx : rt_absent vs (LVar x)).
@@ -672,6 +662,7 @@ Lemma tree_map_norm_absent : forall s S x vs,
     tree_absent vs x -> store_absent vs s ->
     tree_absent vs (RP.tree_map_term (RP.norm_term s S) x).
 Proof.
+  unfold tree_absent, RP.tree_map_term, RP.tree_occurs.
   intros s S x; induction x as [p t|a b| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
     intros vs T A.
   - intros v I O. simpl in O.
@@ -707,15 +698,16 @@ Qed.
     входящих в его листья. *)
 
 (** Собирает имена в порядке листьев слева направо, сохраняя повторы. *)
-Notation tree_support :=
-  (@RP.goal_tree_fold Empty_set (list variable)
+Definition tree_support : RP.goal_tree Empty_set -> list variable :=
+  RP.goal_tree_fold
     (fun _ t => term_logical_support t)
     (fun a b => term_logical_support a ++ term_logical_support b)
-    [] [] (@app variable) (@app variable)) (only parsing).
+    [] [] (@app variable) (@app variable).
 
 Lemma tree_support_occurs : forall x v,
     In v (tree_support x) <-> RP.tree_occurs v x.
 Proof.
+  unfold tree_support, RP.tree_occurs.
   intros x; induction x as [p t|a b| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
     intros v; simpl.
   - apply Terms.runtime_support_occurs.
@@ -779,7 +771,7 @@ End Frame.
 
 Lemma step_eq_preserves_absent : forall B (env : environment B)
     (a b : term B) a' b' (s s' : state) vs,
-    vs_below vs (next_id s) ->
+    variable_ids_below vs (next_id s) ->
     store_absent vs (store s) ->
     goal_fresh vs (RF.GEq a b) ->
     env_fresh vs env ->
@@ -800,7 +792,7 @@ Qed.
     унифицируется с целью. *)
 Lemma step_back_atom_preserves_absent : forall B (env : environment B)
     (t : term B) h target (s s' : state) vs,
-    vs_below vs (next_id s) ->
+    variable_ids_below vs (next_id s) ->
     store_absent vs (store s) ->
     term_fresh vs t ->
     env_fresh vs env ->
@@ -820,7 +812,7 @@ Qed.
 (** Обратный вывод по программному правилу: та же унификация головы. *)
 Lemma step_back_implies_preserves_absent : forall B (env : environment B)
     (g : RF.goal B) (t : term B) h target (s s' : state) vs,
-    vs_below vs (next_id s) ->
+    variable_ids_below vs (next_id s) ->
     store_absent vs (store s) ->
     term_fresh vs t ->
     env_fresh vs env ->
@@ -868,7 +860,7 @@ Definition derived_clause_fresh : Prop :=
 (** В листе проверяются цель и данные, в которых она будет решаться. *)
 Definition leaf_fresh (vs : list variable) {B} (ctx : RF.context)
     (env : environment B) (g : RF.goal B) (s : state) : Prop :=
-  vs_below vs (next_id s) /\
+  variable_ids_below vs (next_id s) /\
   store_absent vs (store s) /\
   ctx_fresh vs ctx /\
   env_fresh vs env /\
@@ -879,7 +871,7 @@ Definition prepare_node_fresh (vs : list variable) {B} (ctx : RF.context)
     (env : environment B) (q : RF.goal B) (n : nat)
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
     (k : RF.goal B) (s : state) : Prop :=
-  vs_below vs (next_id s) /\
+  variable_ids_below vs (next_id s) /\
   store_absent vs (store s) /\
   ctx_fresh vs ctx /\
   env_fresh vs env /\
@@ -891,7 +883,7 @@ Definition prepare_node_fresh (vs : list variable) {B} (ctx : RF.context)
 (** При выборе проверяются исходный контекст, остаток и целевой терм. *)
 Definition select_node_fresh (vs : list variable) (ctx rest : RF.context)
     (target : runtime_term) (s : state) : Prop :=
-  vs_below vs (next_id s) /\
+  variable_ids_below vs (next_id s) /\
   store_absent vs (store s) /\
   ctx_fresh vs ctx /\
   ctx_fresh vs rest /\
@@ -902,7 +894,7 @@ Definition select_node_fresh (vs : list variable) (ctx rest : RF.context)
 Definition backchain_node_fresh (vs : list variable) {B} (ctx : RF.context)
     (env : environment B) (d : RF.clause B) (target : runtime_term)
     (s : state) : Prop :=
-  vs_below vs (next_id s) /\
+  variable_ids_below vs (next_id s) /\
   store_absent vs (store s) /\
   ctx_fresh vs ctx /\
   env_fresh vs env /\
@@ -913,7 +905,7 @@ Definition backchain_node_fresh (vs : list variable) {B} (ctx : RF.context)
 
 Lemma runtime_wf_term_fresh : forall vs bound level (t : runtime_term),
     (forall v, In v vs -> bound <= fst v) ->
-    Terms.proof_term bound level t -> term_fresh vs t.
+    Terms.runtime_term_wf bound level t -> term_fresh vs t.
 Proof.
   intros vs bound level t Above [B S] v I J.
   apply (proj1 (Terms.runtime_support_occurs t v)) in J.

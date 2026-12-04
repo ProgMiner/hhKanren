@@ -10,21 +10,24 @@ Require Rule.RuleFormulas.
 
 (** * Структурное расположение слотов фактной схемы
 
-    Этот слой строит единственный результат для фиксированных исходной
-    схемы, окружения, границы и уровня. Раскладка (layout) назначает
+    Этот слой строит единственный результат при заданных исходной схеме,
+    окружении, границе и уровне. Раскладка (layout) назначает
     символические слоты; она не выбирает термы, которыми фактический
     вывод открывает кванторы. Для выражения раскладка дополнительно
     записывает уравнения, а модель — отдельная подстановка, которая
     должна их удовлетворять. Однозначность раскладки схемы сама по себе
     не даёт ни раскладки всего выражения, ни модели, ни главности. *)
 
+(** ** Линейные фактные схемы и интервалы их слотов *)
+
 (** Линейная схема состоит из конечного телескопа [forall] и одного
     атома [binding]. Конъюнкция здесь не принимается: разные её ветви
     могут задавать несравнимые результаты. Это ограничение формы одной
     программной формулы, а не запрет повторных обращений к переменной
     выражения. *)
-Notation hm_layout_linear_fact := (hm_linear_environment_keyed false)
-  (only parsing).
+Definition hm_layout_linear_fact {B} (key : variable)
+    (env : environment B) (c : marked_clause B) : Prop :=
+  hm_linear_environment_keyed false key env c.
 
 (** Перевод предоставленного телескопа даёт линейный факт для любого
     окружения: его eigen-ключ записан непосредственно в голове. *)
@@ -101,7 +104,8 @@ Lemma hm_layout_linear_is_fact :
     forall B (c : marked_clause B) env key,
     hm_layout_linear_fact key env c -> hm_lexical_fact_tree key env c.
 Proof.
-  intros B c. induction c; intros env key Shape;
+  intros B c. unfold hm_layout_linear_fact.
+  induction c; intros env key Shape;
     cbn [hm_linear_environment_keyed hm_lexical_fact_tree] in *; auto;
     try contradiction.
 Qed.
@@ -138,7 +142,8 @@ Lemma hm_layout_linear_fact_total :
     exists stop slots typ,
       hm_layout_fact c env key start level = Some (stop, slots, typ).
 Proof.
-  intros B c. induction c; intros env key start level Shape;
+  intros B c. unfold hm_layout_linear_fact.
+  induction c; intros env key start level Shape;
     cbn [hm_linear_environment_keyed hm_layout_fact] in *; try contradiction.
   - destruct Shape as [P [typ Head]]. subst n.
     destruct (Nat.eq_dec hm_binding hm_binding); [|contradiction].
@@ -201,6 +206,8 @@ Lemma hm_layout_fact_deterministic :
     hm_layout_fact c env key start level = Some a ->
     hm_layout_fact c env key start level = Some b -> a = b.
 Proof. intros B c env key start level a b A B0. congruence. Qed.
+
+(** ** Результаты раскладки и композиция сегментов *)
 
 (** Результат структурного компонента layout: конечные уравнения, все
     выделенные слоты и следующая свободная граница. *)
@@ -291,6 +298,8 @@ Proof.
   unfold hm_layout_segment. simpl. split; [lia|].
   now rewrite IDs.
 Qed.
+
+(** ** Раскладка выражений с точной стоимостью раскрытия *)
 
 (** Структурный layout всех конструкторов ground-языка HM. Это отношение
     строится только по выражению и лексическим кадрам, без успешного
@@ -384,6 +393,8 @@ Inductive hm_layout_cost :
          hm_layout_work := hm_layout_work first ++ hm_layout_work second |}
       (S (Nat.max a b)).
 
+
+(** ** Стирание стоимости и индукция по выражению *)
 
 (** Layout без явной стоимости — экзистенциальное стирание точного
     индекса стоимости; все остальные индексы, включая слоты, сохранены. *)
@@ -623,6 +634,8 @@ Proof.
   { intros s v t n l o k H. exists k. exact H. }
   induction Cost; eauto 10.
 Qed.
+
+(** ** Фактные трассы, дерево ограничений и общий интервал слотов *)
 
 (** Трасса выбранных специализаций порождает соответствующую фактную
     ветвь старой, стирающей слоты, системы ограничений. *)

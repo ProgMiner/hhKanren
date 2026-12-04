@@ -398,10 +398,11 @@ Proof.
       (solution_term beta
         (solution_term mu (args3 v4 (hcons v1 v3) v2))))).
   eapply hm_ranked_atom_instantiate_transport; [|exact Transferred].
-  assert (TermWF : proof_term old level
+  assert (TermWF : runtime_term_wf old level
     (apply_bound_env env (args3 v4 (hcons v1 v3) v2))).
   { eapply instantiate_wf; [|exact EnvWF|reflexivity].
-    cbn [Terms.term_fold args3 hcons v1 v2 v3 v4]. auto. }
+    cbn [TermBinders.formula_term_wf Terms.term_fold
+      args3 hcons v1 v2 v3 v4]. auto. }
   assert (Eq : subst_logical rho (apply_bound_env env (args3 v4 (hcons v1 v3) v2)) =
     subst_logical beta (subst_logical mu (apply_bound_env env (args3 v4 (hcons v1 v3) v2)))).
   { rewrite subst_logical_compose. eapply SU.instance_scoped_agree; eauto. }

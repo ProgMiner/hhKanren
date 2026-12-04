@@ -108,7 +108,7 @@ Lemma guard_empty_cannot_prove :
   ~ uniform 1 0 (RS.translate_context []) Empty_set closed_environment
       (RT.translate_goal guard_goal).
 Proof.
-  intro H. apply herbrand_uniform_atomic_back in H.
+  intro H. apply uniform_atomic_back in H.
   destruct H as [c [InC _]]. inversion InC.
 Qed.
 

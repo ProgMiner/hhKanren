@@ -28,7 +28,7 @@ Module RSF := RuleSearchFreshness.
     инвариант через каждый шаг, откуда следует отсутствие отслеживаемых
     имён в хранилище любого достигнутого ответа. *)
 
-(** ** Корректный инвариант
+(** ** Свежесть активных узлов и сохранённых продолжений
 
     [continuation_fresh] — свежесть сохранённого продолжения обычного
     произведения: контекст, окружение и цель продолжения не содержат [vs]. *)
@@ -79,16 +79,16 @@ Fixpoint tree_fresh_strong (vs : list variable) (t : RS.search_tree)
 
 (** ** Границы идентификаторов состояний узлов
 
-    [tree_states_below] собирает [vs_below] со всех состояний узлов; она
+    [tree_states_below] собирает [variable_ids_below] со всех состояний узлов; она
     следует из сильного инварианта. *)
 
 Fixpoint tree_states_below (vs : list variable) (t : RS.search_tree)
     : Prop :=
   match t with
-  | RS.RLeaf _ _ _ _ s => vs_below vs (next_id s)
-  | RS.RSelect _ _ _ _ _ s => vs_below vs (next_id s)
-  | RS.RBackchain _ _ _ _ _ _ s => vs_below vs (next_id s)
-  | RS.RPrepare _ _ _ _ _ _ _ _ s => vs_below vs (next_id s)
+  | RS.RLeaf _ _ _ _ s => variable_ids_below vs (next_id s)
+  | RS.RSelect _ _ _ _ _ s => variable_ids_below vs (next_id s)
+  | RS.RBackchain _ _ _ _ _ _ s => variable_ids_below vs (next_id s)
+  | RS.RPrepare _ _ _ _ _ _ _ _ s => variable_ids_below vs (next_id s)
   | RS.RSum lhs rhs => tree_states_below vs lhs /\ tree_states_below vs rhs
   | RS.RProduct lhs _ => tree_states_below vs lhs
   | RS.RRuleProduct lhs _ => tree_states_below vs lhs
@@ -122,7 +122,7 @@ Lemma step_answer_below : forall vs t l c,
   RS.step t l c ->
   tree_states_below vs t ->
   (match l with
-   | RS.RAnswer s => vs_below vs (next_id s)
+   | RS.RAnswer s => variable_ids_below vs (next_id s)
    | _ => True
    end).
 Proof.
@@ -131,9 +131,9 @@ Proof.
   - (* Step_true: ответ — то же состояние *)
     exact Below.
   - (* Step_eq_success: унификация монотонна *)
-    exact (vs_below_mono vs _ _ (unify_next_id_mono _ _ _ H1) Below).
+    exact (variable_ids_below_mono vs _ _ (unify_next_id_mono _ _ _ H1) Below).
   - (* Step_back_atom_success: унификация монотонна *)
-    exact (vs_below_mono vs _ _ (unify_next_id_mono _ _ _ H0) Below).
+    exact (variable_ids_below_mono vs _ _ (unify_next_id_mono _ _ _ H0) Below).
   - (* Step_sum_stop *)
     destruct l as [| |s0|]; try exact I.
     destruct Below as [Bl _]. exact (IHStep Bl).
@@ -335,7 +335,7 @@ Proof.
     destruct Fresh as [B1 [B2 [B3 [B4 [B5 B6]]]]].
     cbn in B5. destruct B5 as [Fg Ft].
     split; [|split; [|split; [|split]]].
-    + exact (vs_below_mono vs _ _ (unify_next_id_mono _ _ _ H0) B1).
+    + exact (variable_ids_below_mono vs _ _ (unify_next_id_mono _ _ _ H0) B1).
     + apply (step_back_implies_preserves_absent B env body head h t s s'
         vs B1 B2 Ft B4 B6); assumption.
     + exact B3.

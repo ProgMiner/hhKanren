@@ -29,13 +29,20 @@ Lemma hm_decl_type_solution_support :
   term_logical_support (Terms.subst_logical mu (encode_type names t)) =
     map renamed (type_fv t).
 Proof.
-  intros names renamed mu t. induction t; intros Agree; simpl in *.
-  - rewrite Agree by now left. reflexivity.
+  intros names renamed mu t. induction t; intros Agree;
+    cbn [type_fv encode_type] in *.
+  - cbn [subst_logical]. rewrite Agree by now left. reflexivity.
   - reflexivity.
   - reflexivity.
-  - unfold tarrow. simpl. rewrite IHt1, IHt2, map_app; auto;
+  - change (term_logical_support (subst_logical mu (encode_type names t1)) ++
+      term_logical_support (subst_logical mu (encode_type names t2)) =
+      map renamed (type_fv t1 ++ type_fv t2)).
+    rewrite IHt1, IHt2, map_app; auto;
       intros x X; apply Agree; apply in_or_app; auto.
-  - unfold tpair. simpl. rewrite IHt1, IHt2, map_app; auto;
+  - change (term_logical_support (subst_logical mu (encode_type names t1)) ++
+      term_logical_support (subst_logical mu (encode_type names t2)) =
+      map renamed (type_fv t1 ++ type_fv t2)).
+    rewrite IHt1, IHt2, map_app; auto;
       intros x X; apply Agree; apply in_or_app; auto.
 Qed.
 

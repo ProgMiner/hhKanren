@@ -6,10 +6,13 @@ Require Export Pure.PureSemanticsSupport.
 (** * Семантика лексических контекстов и секвенций
 
     Замыкание хранит программную формулу вместе с окружением связанных
-    переменных. Оценим элементы окружения в текущей модели и получим оценку
-    самой формулы. Так семантика формул распространяется на контекст, а затем
-    на секвенцию: истинность контекста должна влечь истинность цели во всех
-    моделях Крипке, мирах и допустимых оценках. *)
+    переменных. Общая оценка задаёт значения логических и eigen-имён.
+    Для каждой формулы вычисляем по ней термы сохранённого окружения;
+    их значения образуют связанные компоненты оценки этой формулы.
+    Так сначала интерпретируются замыкания и контекст, а затем секвенция
+    с собственным окружением цели. *)
+(** ** Истинность замыканий и контекстов *)
+
 Section ContextSemantics.
   Context (M : kripke_model).
 
@@ -56,7 +59,11 @@ Section ContextProperties.
   Local Notation term_support_agrees := (term_support_agrees M).
   Local Notation formula_support_agrees := (formula_support_agrees M).
 
-  (** Расширение окружения эквивалентно расширению оценки для цели. *)
+  (** ** Расширение лексического окружения *)
+
+  (** Истинность тела цели одинакова при двух способах задать новое
+      связанное имя: сначала расширить окружение термом или сразу
+      расширить оценку значением этого терма. *)
   Lemma environment_cons_goal : forall B w rho (env : environment B) t
       (g : goal (option B)),
       forces_goal M w (environment_valuation rho (extend_environment t env)) g <->
@@ -87,6 +94,8 @@ Section ContextProperties.
       apply (proj2 formula_free_agrees_refl).
     - intros [x|]; reflexivity.
   Qed.
+
+  (** ** Зависимость контекста от наблюдаемых имён *)
 
   (** Истинность контекста зависит только от свободных компонент оценки. *)
   Lemma forces_context_components : forall w rho sigma d,
@@ -149,7 +158,11 @@ Section ContextProperties.
   Qed.
 End ContextProperties.
 
-(** Секвенция общезначима во всех моделях, мирах и допустимых оценках. *)
+(** ** Общезначимость секвенций и использование программы *)
+
+(** Общезначимость секвенции условна: в каждом мире каждой модели
+    любая допустимая оценка, при которой истинен контекст, должна
+    делать истинной цель в её лексическом окружении. *)
 Definition sequent_valid {B} (d : context) (e : environment B) (g : goal B) :=
   forall (M : kripke_model) w (rho : valuation M Empty_set),
     valuation_in M w rho -> forces_context M w rho d ->

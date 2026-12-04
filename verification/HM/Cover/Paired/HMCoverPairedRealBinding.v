@@ -129,7 +129,7 @@ Proof.
   { apply Forall_forall with (x := erase_closure law) in WF; [exact WF|].
     apply erase_context_member_forward. apply in_or_app. right. now left. }
   destruct LawWF as [EnvWF ClauseWF].
-  assert (KeyValid : proof_term n current (EVar key)).
+  assert (KeyValid : runtime_term_wf n current (EVar key)).
   { pose proof (hm_keyed_tree_wf_key _ _ _ _ _ _ EnvWF ClauseWF Keyed)
       as [Bound KeyLevel].
     split; [unfold ids_below; simpl; intros i [E|[]]; subst; exact Bound

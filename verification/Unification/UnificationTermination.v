@@ -66,7 +66,10 @@ Qed.
 Lemma normalized_work_decompose : forall sigma a b c d todo,
     normalized_work_size sigma ((a, c) :: (b, d) :: todo) <
     normalized_work_size sigma ((Con a b, Con c d) :: todo).
-Proof. intros; simpl; lia. Qed.
+Proof.
+  intros. cbn [normalized_work_size subst_logical].
+  rewrite !term_size_pair. lia.
+Qed.
 
 (** Если переименованные новые корни без повторов включены в старые, но один
     старый корень отсутствует в образе, новых корней строго меньше. Добавляем
@@ -666,7 +669,7 @@ Qed.
 
 (** Индексированная история хранилища задаёт корректную трассу на любом терме,
     ограниченном начальным счётчиком. Новый индекс не встречается в терме;
-    после переименования [root_rename_ids_below] из [Terms] сохраняет увеличенную
+    после переименования [rename_logical_var_ids_below] из [Terms] сохраняет увеличенную
     границу, позволяя применить индукцию к остальным шагам. *)
 Theorem alias_indices_trace : forall steps s out,
     alias_store_trace steps s out -> forall n m t,
@@ -678,7 +681,7 @@ Proof.
   - inversion Ind; subst. eapply Alias_trace_cons; [exact H| |].
     + intro O. pose proof (T _ (occurs_id_in_term_ids _ _ O)). lia.
     + eapply (IHalias_store_trace (S (fst fresh)) m); eauto.
-      eapply root_rename_ids_below.
+      eapply rename_logical_var_ids_below.
       * eapply ids_below_mono; [|exact T]. lia.
       * lia.
 Qed.
@@ -1248,7 +1251,7 @@ Proof.
     (normal_substitution_correct (store s) SN) _ _ NA),
     (instance_normal_substitution _ sigma
     (normal_substitution_correct (store s) SN) _ _ NB).
-  right; simpl; lia.
+  right. unfold term_size in *. simpl in *. lia.
 Qed.
 
 (** Перейдём от оценок меры к построению рекурсивных аргументов. Переход
@@ -1384,7 +1387,7 @@ Definition unification_task_right (current : unification_task)
     (t : runtime_term) (E : task_work current = (a, b) :: todo)
     (WA : walk (store (task_state current)) a t)
     (WB : walk (store (task_state current)) b (LVar x))
-    (NV : non_variable t)
+    (NV : not_logical_var t)
     (IH : forall next, unification_task_lt next current ->
       {r : option state | unify_work (task_work next) (task_state next) r}) :
     {r : option state | unify_work (task_work current) (task_state current) r}.
@@ -1448,7 +1451,7 @@ Proof.
       end.
       all: try match goal with
       | WA : walk _ ?aa ?t, WB : walk _ ?bb (LVar ?v) |- _ =>
-          let NV := fresh in assert (NV : non_variable t) by exact I;
+          let NV := fresh in assert (NV : not_logical_var t) by exact I;
           destruct (unification_task_right current aa bb todo v t E WA WB
             NV IH) as [r R]; exists r; now rewrite E in R
       end.

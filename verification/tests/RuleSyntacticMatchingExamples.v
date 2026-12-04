@@ -151,7 +151,8 @@ Proof.
   assert (E : normal_form cstore cstore_normalizes (LVar cx) = Cst 1).
   { apply (proj1 (normal_iff_normal_form cstore cstore_normalizes
       (LVar cx) (Cst 1))). exact cstore_normal_cx. }
-   cbn [Terms.solution_term]. unfold normal_substitution. rewrite E.
+   cbn [RP.norm_term Terms.solution_term]. unfold normal_substitution.
+   rewrite E.
    reflexivity.
 Qed.
 
@@ -235,7 +236,7 @@ Proof.
     { assert (E : normal_form cstore cstore_normalizes (LVar cy) = LVar cy).
       { apply (proj1 (normal_iff_normal_form cstore cstore_normalizes
           (LVar cy) (LVar cy))). exact cstore_normal_cy. }
-       cbn [Terms.solution_term]. unfold normal_substitution.
+       cbn [RP.norm_term Terms.solution_term]. unfold normal_substitution.
       rewrite E. reflexivity. }
     rewrite N1. unfold subst_logical. simpl.
     destruct (variable_eq_dec cy cy) as [E|NE]; [|congruence].

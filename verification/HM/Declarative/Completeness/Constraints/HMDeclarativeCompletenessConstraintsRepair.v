@@ -10,6 +10,8 @@ Require Export HM.Declarative.HMDeclarativeTypeEncoding.
     новую модель тех же типовых уравнений, сохраняющую уже сортированные
     наблюдения. *)
 
+(** ** Сортирующее стирание и наблюдаемые термы *)
+
 Section TypeModelRepair.
   Context (repair : runtime_term -> runtime_term).
   Hypotheses (RepairInt : repair tint = tint)
@@ -130,6 +132,8 @@ Proof.
   - now apply Forall_forall with (x := t) in Obs.
   - now apply Forall_forall with (x := t) in Results.
 Qed.
+
+(** ** Защищённые имена и конечная модель *)
 
 (** Все имена вне конечного защищённого списка заменяются на [tint];
     защищённые имена остаются теми же логическими переменными. *)

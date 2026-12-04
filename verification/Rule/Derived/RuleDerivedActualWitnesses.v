@@ -29,6 +29,8 @@ Require Export Rule.Derived.RuleDerivedTelescope.
     композиция со свидетелями поверх всех образов. Сравнения по принадлежности
     спискам имён не отождествляют сами списки. *)
 
+(** ** Допустимость свидетелей фактической подготовки *)
+
 (** Нормализация конечным корректным хранилищем сохраняет допустимость
     произвольного терма ниже границы, покрывающей счётчик [out]. Это
     относится и к образам сопоставления, и к неразрешённым переменным.
@@ -37,8 +39,8 @@ Require Export Rule.Derived.RuleDerivedTelescope.
 Lemma final_normal_instance_proof_term :
   forall out (Sout : store_normalizes (store out)) bound level t,
     RuleSearch.state_wf out -> next_id out <= bound ->
-    proof_term bound level t ->
-    proof_term bound level
+    runtime_term_wf bound level t ->
+    runtime_term_wf bound level
       (subst_logical (normal_substitution (store out) Sout) t).
 Proof.
   intros out Sout bound level t [Fresh [Norm Scoped]] Bound [Ids Scope].
@@ -63,8 +65,8 @@ Qed.
 Lemma final_normal_witness_proof_term :
   forall out (Sout : store_normalizes (store out)) bound level tau t,
     RuleSearch.state_wf out -> next_id out <= bound ->
-    substitution_wf bound level tau -> proof_term bound level t ->
-    proof_term bound level
+    substitution_wf bound level tau -> runtime_term_wf bound level t ->
+    runtime_term_wf bound level
       (subst_logical tau (subst_logical (normal_substitution (store out) Sout) t)).
 Proof.
   intros out Sout bound level tau t OW Bound TW T.
@@ -84,9 +86,9 @@ Lemma prepared_law_binders_witness_wf :
     RuleSearch.state_wf out -> next_id out <= bound ->
     RuleSearchInvariantsSupport.match_store_wf bound level sigma ->
     substitution_wf bound level tau ->
-    (forall v, In v vs -> proof_term bound level (LVar v)) ->
+    (forall v, In v vs -> runtime_term_wf bound level (LVar v)) ->
     forall i, i < length vs ->
-      proof_term bound level
+      runtime_term_wf bound level
         (subst_logical tau
           (subst_logical (normal_substitution (store out) Sout)
             (match StoreImpl.lookup (nth i vs (0, 0)) sigma with
@@ -143,7 +145,7 @@ Lemma actual_prepare_answer_fresh_proof_term :
       Some (vs, a', d', sigma, prepared) ->
     RuleReductionSyntacticTrace.emits (RuleSearch.RLeaf ctx env level q prepared) mid ->
     next_id mid <= bound -> level <= lev ->
-    forall v, In v vs -> proof_term bound lev (LVar v).
+    forall v, In v vs -> runtime_term_wf bound lev (LVar v).
 Proof.
   intros B ctx env level q n a d k s Sin vs a' d' sigma prepared mid bound lev
     WF Prep Emits Bound Level v V.
@@ -162,7 +164,7 @@ Proof.
   pose proof (RuleSearchFreshness.prepare_vs_level B level s Sin env q n a d
     vs a' d' sigma prepared Prep v V) as VL.
   specialize (Below v V).
-  unfold proof_term, ids_below. simpl.
+  unfold runtime_term_wf, ids_below. simpl.
   split; [intros j [E|[]]; subst; lia|lia].
 Qed.
 
@@ -186,7 +188,7 @@ Theorem actual_prepare_answer_law_witness_wf :
     next_id s <= bound -> next_id mid <= bound -> next_id out <= bound ->
     level <= lev -> substitution_wf bound lev tau ->
     forall i, i < n ->
-      proof_term bound lev
+      runtime_term_wf bound lev
         (subst_logical tau
           (subst_logical (normal_substitution (store out) Sout)
             (match StoreImpl.lookup (nth i vs (0, 0)) sigma with
@@ -215,6 +217,8 @@ Qed.
 
 
 
+(** ** Ограниченное продолжение параллельной подстановки *)
+
 (** Одновременная подстановка раскрытия допустима на допустимом терме:
     закрытые имена заменяются выбранными свидетелями непосредственно,
     остальные — нормальными формами [out]. Это не композиция [tau ∘ rho].
@@ -223,8 +227,8 @@ Qed.
 Lemma parallel_final_witness_instance_wf :
   forall out (Sout : store_normalizes (store out)) bound level xs ws t,
     RuleSearch.state_wf out -> next_id out <= bound ->
-    Forall (proof_term bound level) ws -> proof_term bound level t ->
-    proof_term bound level
+    Forall (runtime_term_wf bound level) ws -> runtime_term_wf bound level t ->
+    runtime_term_wf bound level
       (subst_logical
         (fun x => if in_dec variable_eq_dec x xs
                   then quantified_witness_assignment xs ws x
@@ -234,7 +238,7 @@ Proof.
   induction t as [x|x|b|c|a IHa b IHb]; intro T.
   - simpl. destruct (in_dec variable_eq_dec x xs).
     + apply quantified_witness_assignment_wf. exact WW.
-    + change (proof_term bound level
+    + change (runtime_term_wf bound level
         (subst_logical (normal_substitution (store out) Sout) (LVar x))).
       eapply final_normal_instance_proof_term; eauto.
   - exact T.
@@ -244,9 +248,10 @@ Proof.
     apply ids_below_pair in Ids as [IA IB].
     simpl in Scope. destruct Scope as [SA SB].
     specialize (IHa (conj IA SA)). specialize (IHb (conj IB SB)).
-    destruct IHa as [IA' SA']. destruct IHb as [IB' SB'].
-    simpl. split; [apply ids_below_pair; auto|].
-    cbn [Terms.term_fold]. auto.
+    cbn [subst_logical].
+    split.
+    + apply ids_below_pair. split; [exact (proj1 IHa)|exact (proj1 IHb)].
+    + split; [exact (proj2 IHa)|exact (proj2 IHb)].
 Qed.
 
 
@@ -269,7 +274,7 @@ Definition bounded_parallel_residual (bound level : nat)
 Lemma bounded_parallel_residual_wf :
   forall out (Sout : store_normalizes (store out)) bound level xs ws,
     RuleSearch.state_wf out -> next_id out <= bound ->
-    Forall (proof_term bound level) ws ->
+    Forall (runtime_term_wf bound level) ws ->
     substitution_wf bound level
       (bounded_parallel_residual bound level xs ws out Sout).
 Proof.
@@ -280,12 +285,12 @@ Proof.
   - destruct (Nat.ltb (fst x) bound && Nat.leb (snd x) level)%bool eqn:E.
     + apply Bool.andb_true_iff in E as [Id Lev].
       apply Nat.ltb_lt in Id. apply Nat.leb_le in Lev.
-      change (proof_term bound level
+      change (runtime_term_wf bound level
         (subst_logical (normal_substitution (store out) Sout) (LVar x))).
       eapply final_normal_instance_proof_term; eauto.
-      unfold proof_term, ids_below. simpl.
+      unfold runtime_term_wf, ids_below. simpl.
       split; [intros i [<-|[]]; exact Id|exact Lev].
-    + unfold proof_term, ids_below. simpl.
+    + unfold runtime_term_wf, ids_below. simpl.
       split; [intros i []|exact I].
 Qed.
 
@@ -296,7 +301,7 @@ Qed.
     встречающейся логической переменной вне списка закрытия. *)
 Lemma bounded_parallel_residual_instance :
   forall out (Sout : store_normalizes (store out)) bound level xs ws t,
-    proof_term bound level t ->
+    runtime_term_wf bound level t ->
     subst_logical (bounded_parallel_residual bound level xs ws out Sout) t =
     subst_logical
       (fun x => if in_dec variable_eq_dec x xs
@@ -377,7 +382,7 @@ Theorem uniform_bounded_parallel_residual :
   forall bound level D B (e : environment B) (g : goal B)
     xs ws out (Sout : store_normalizes (store out)),
     RuleSearch.state_wf out -> next_id out <= bound ->
-    Forall (proof_term bound level) ws ->
+    Forall (runtime_term_wf bound level) ws ->
     uniform bound level D B e g ->
     uniform bound level
       (solution_context (bounded_parallel_residual bound level xs ws out Sout) D)
@@ -392,6 +397,8 @@ Proof.
   eapply bounded_parallel_residual_wf; eauto.
 Qed.
 
+
+(** ** Повышение границы вывода и согласие на поддержке *)
 
 (** Корректная секвенция и её uniform-вывод допускают одновременное
     повышение границы и уровня. Свежие eigen-переменные вывода сдвигаются,
@@ -482,6 +489,8 @@ Proof.
 Qed.
 
 
+(** ** Инстанцирование чистой цели и открытие телескопа *)
+
 (** Если [inst_pure e g = Some G], инстанцирование сохраняет и отражает
     uniform-вывод при тех же [n], [l] и [D]. Эта успешность — явная
     предпосылка леммы: [inst_pure] частичен, а [prepare] сопоставляет полный
@@ -501,10 +510,10 @@ Proof.
      B a IHa|B a IHa|B c a IHa];
     intros n l D e G Inst; simpl in Inst; try discriminate.
   - injection Inst as <-. split; intro U.
-    + destruct (herbrand_uniform_atomic_back n l D B e (GAtom p t) U)
+    + destruct (uniform_atomic_back n l D B e (GAtom p t) U)
         as [c [I Back]].
       eapply U_atom; [exact I|]. now rewrite RP.instantiate_closed_env.
-    + destruct (herbrand_uniform_atomic_back n l D Empty_set closed_environment
+    + destruct (uniform_atomic_back n l D Empty_set closed_environment
         (GAtom p (apply_bound_env e t)) U) as [c [I Back]].
       eapply U_atom; [exact I|].
       now rewrite RP.instantiate_closed_env in Back.
@@ -660,8 +669,8 @@ Proof.
   intros B g. induction g as
     [B p t|B a b|B|B|B a IHa b IHb|B a IHa b IHb|
      B a IHa|B a IHa|B c a IHa]; intros C pm w e; simpl; try reflexivity.
-  - now rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
-  - now rewrite !RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+  - now rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term.
+  - now rewrite !RuleReductionSyntacticBridge.apply_bound_env_open_term.
   - now rewrite IHa, IHb.
   - now rewrite IHa, IHb.
 Qed.
@@ -684,7 +693,7 @@ Lemma inst_pure_law_telescope :
 Proof.
   induction n as [|n IH]; intros B g e dflt ts.
   - reflexivity.
-  - cbn [RuleInstantiation.open_layers].
+  - cbn [RuleInstantiation.open_telescope_goal RuleInstantiation.open_layers].
     rewrite IH.
     unfold RuleInstantiation.open_goal.
     rewrite (proj1 pure_open_translate).
@@ -724,6 +733,8 @@ Proof.
 Qed.
 
 
+(** ** Поддержка логических и связанных имён при открытии *)
+
 (** Открытие связанных имён не удаляет логические имена исходной
     формулы даже после произвольной подстановки. Вставляемый runtime-терм
     может добавить новые имена; никаких условий свежести не требуется.
@@ -743,7 +754,7 @@ Proof.
       (solution_term rho (RuleInstantiation.rename_open_term pm w t)))).
   { intros B t. induction t as [y|y|b|c|a IHa b IHb];
       intros C pm w rho x I; simpl in *; try contradiction; try exact I.
-    - now rewrite !RuleSearchFreshness.lift_runtime_logical_support in *.
+    - now rewrite !Terms.lift_runtime_logical_support in *.
     - apply in_app_or in I as [I|I]; apply in_or_app.
       + left. eapply IHa; eauto.
       + right. eapply IHb; eauto.
@@ -838,11 +849,12 @@ Proof.
   induction n as [|n [IHg IHd]]; split; intros.
   - exact H.
   - exact H.
-  - cbn [RuleInstantiation.open_layers].
+  - cbn [RuleInstantiation.open_telescope_goal RuleInstantiation.open_layers].
     apply IHg. unfold RuleInstantiation.open_goal.
     rewrite (proj1 pure_open_translate).
     eapply (proj1 pure_open_solution_support); eauto.
-  - cbn [RuleInstantiation.open_layers].
+  - cbn [RuleInstantiation.open_telescope_clause
+      RuleInstantiation.open_layers].
     apply IHd. unfold RuleInstantiation.open_clause.
     rewrite (proj2 pure_open_translate).
     eapply (proj2 pure_open_solution_support); eauto.
@@ -869,11 +881,12 @@ Proof.
   induction n as [|n [IHg IHd]]; split; intros.
   - exact H.
   - exact H.
-  - cbn [RuleInstantiation.open_layers].
+  - cbn [RuleInstantiation.open_telescope_goal RuleInstantiation.open_layers].
     apply IHg. unfold RuleInstantiation.open_goal.
     rewrite (proj1 pure_open_translate).
     eapply (proj1 pure_open_binder_support); [exact H|reflexivity].
-  - cbn [RuleInstantiation.open_layers].
+  - cbn [RuleInstantiation.open_telescope_clause
+      RuleInstantiation.open_layers].
     apply IHd. unfold RuleInstantiation.open_clause.
     rewrite (proj2 pure_open_translate).
     eapply (proj2 pure_open_binder_support); [exact H|reflexivity].

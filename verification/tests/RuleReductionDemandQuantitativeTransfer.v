@@ -88,7 +88,7 @@ Theorem quantitative_bounded_parallel_residual :
   forall h bound level D B (env : environment B) (g : goal B)
     xs ws out (Sout : store_normalizes (store out)),
   RuleSearch.state_wf out -> next_id out <= bound ->
-  Forall (proof_term bound level) ws ->
+  Forall (runtime_term_wf bound level) ws ->
   bounded_uniform h bound level D B env g ->
   bounded_uniform h bound level
     (solution_context
@@ -110,7 +110,7 @@ Theorem quantitative_bounded_parallel_residual_back :
   forall h bound level D B (env : environment B) (d : clause B) p t
     xs ws out (Sout : store_normalizes (store out)),
   RuleSearch.state_wf out -> next_id out <= bound ->
-  Forall (proof_term bound level) ws ->
+  Forall (runtime_term_wf bound level) ws ->
   bounded_uniform_back h bound level D B env d p t ->
   bounded_uniform_back h bound level
     (solution_context
@@ -170,7 +170,7 @@ Theorem quantitative_raised_parallel_residual :
   n <= m -> l <= k ->
   context_wf n l D -> environment_wf n l env -> goal_wf n l g ->
   RuleSearch.state_wf out -> next_id out <= m ->
-  Forall (proof_term m k) ws ->
+  Forall (runtime_term_wf m k) ws ->
   bounded_uniform h n l D B env g ->
   bounded_uniform h m k
     (solution_context (Actual.bounded_parallel_residual m k xs ws out Sout) D)
@@ -188,7 +188,7 @@ Qed.
 (** * Ограниченное раскрытие связанных имён
 
     Взаимная лемма ниже является количественным вариантом прямого
-    [pure_open_uniform_mutual]. Свидетель проверяется как [proof_term] на
+    [pure_open_uniform_mutual]. Свидетель проверяется как [runtime_term_wf] на
     текущей границе; никакой глобальной ограниченности образов произвольной
     исходной подстановки здесь нет. *)
 
@@ -199,7 +199,7 @@ Qed.
 Theorem quantitative_pure_open_mutual :
   (forall h n l D B (e : environment B) g, bounded_uniform h n l D B e g ->
     forall C (pm : B -> option C) w (e' : environment C) D',
-      proof_term n l w ->
+      runtime_term_wf n l w ->
       context_wf n l D -> environment_wf n l e -> goal_wf n l g ->
       context_wf n l D' -> environment_wf n l e' ->
       RuleDerivedOpening.pure_open_context_rel w D D' ->
@@ -208,7 +208,7 @@ Theorem quantitative_pure_open_mutual :
   (forall h n l D B (e : environment B) d p t,
     bounded_uniform_back h n l D B e d p t ->
     forall C (pm : B -> option C) w (e' : environment C) D',
-      proof_term n l w ->
+      runtime_term_wf n l w ->
       context_wf n l D -> environment_wf n l e -> clause_wf n l d ->
       context_wf n l D' -> environment_wf n l e' ->
       RuleDerivedOpening.pure_open_context_rel w D D' ->
@@ -219,7 +219,7 @@ Proof.
   apply bounded_uniform_mutind; intros.
   - constructor.
   - apply BU_eq.
-    rewrite !RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+    rewrite !RuleReductionSyntacticBridge.apply_bound_env_open_term.
     rewrite <- (apply_bound_env_pointwise B a e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')).
     + rewrite <- (apply_bound_env_pointwise B b e
@@ -267,7 +267,7 @@ Proof.
                closure_clause := RuleDerivedOpening.pure_open_clause pm0 w
                  (closure_clause c);
                closure_env := ec |}); [exact I|].
-    rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+    rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term.
     rewrite <- (apply_bound_env_pointwise B t e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')).
     + pose proof H1 as CW. pose proof H4 as CW'.
@@ -280,12 +280,12 @@ Proof.
       eapply H; eauto; [exact (proj1 CW)|exact (proj2 CW)|exact (proj1 CW')].
     + intros z. exact (H7 z).
   - apply BUB_fact.
-    rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+    rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term.
     rewrite <- (apply_bound_env_pointwise B head e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
     intros z. exact (H6 z).
   - apply BUB_rule.
-    + rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+    + rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term.
       rewrite <- (apply_bound_env_pointwise B head e
         (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
       intros z. exact (H7 z).
@@ -312,7 +312,7 @@ Lemma quantitative_open_many_extract :
   bounded_uniform_back h n l D B e d p t ->
   exists ws opened remaining,
     length ws = count /\
-    Forall (proof_term n l) ws /\
+    Forall (runtime_term_wf n l) ws /\
     RuleDerivedOpening.pure_open_many ws d = Some opened /\
     clause_wf n l opened /\
     h = count + remaining /\
@@ -372,7 +372,7 @@ Theorem quantitative_close_many_back_parallel :
       (RuleTranslation.translate_clause (RulePreparationDerive.close_many xs d)))
     p t ->
   exists ws remaining,
-    length ws = length xs /\ Forall (proof_term n l) ws /\
+    length ws = length xs /\ Forall (runtime_term_wf n l) ws /\
     h = length xs + remaining /\
     bounded_uniform_back remaining n l D B e
       (solution_clause
@@ -449,7 +449,7 @@ Proof.
       assert (EE : environment_wf n l (extend_environment w e)).
       { intros [b|]; simpl; [apply EW|exact W]. }
       assert (AU : bounded_uniform hq n l D (option B) (extend_environment w e)
-        (RuleGuard.guard_rename_goal (@Some B) a)).
+        (RuleGuard.rename_binders_goal (@Some B) a)).
       { rewrite <- (proj1 RuleDerivedTelescope.pure_open_total_rename B a
           (option B) (@Some B) (fun b => Some (Some b)) w); [|reflexivity].
         eapply (proj1 quantitative_pure_open_mutual); eauto.
@@ -464,7 +464,7 @@ Proof.
         with (h := S (hb + hq + 1)).
       * eapply BUB_forall; [exact W|].
         eapply IH; eauto.
-        apply (proj2 (proj1 RuleGuard.guard_rename_formulas_wf B a
+        apply (proj2 (proj1 RuleGuard.rename_binders_formulas_wf B a
           (option B) (@Some B) n l)). exact AW.
       * lia.
   - destruct hb as [|hb].
@@ -494,7 +494,7 @@ Qed.
 Lemma quantitative_back_guard_close :
   forall n B (c : clause (RuleFormulas.binders n B)) bound level D
     (e : environment B) f p t h,
-  (forall i, i < n -> proof_term bound level (f i)) ->
+  (forall i, i < n -> runtime_term_wf bound level (f i)) ->
   bounded_uniform_back h bound level D (RuleFormulas.binders n B)
     (RuleDerivedTelescope.law_binders_environment n f e) c p t ->
   bounded_uniform_back (h + n) bound level D B e
@@ -522,7 +522,7 @@ Theorem quantitative_back_law :
   context_wf bound level D ->
   environment_wf bound level (RuleDerivedTelescope.law_binders_environment n f e) ->
   goal_wf bound level a -> clause_wf bound level d ->
-  (forall i, i < n -> proof_term bound level (f i)) ->
+  (forall i, i < n -> runtime_term_wf bound level (f i)) ->
   bounded_uniform hq bound level D (RuleFormulas.binders n B)
     (RuleDerivedTelescope.law_binders_environment n f e) a ->
   bounded_uniform_back hb bound level D (RuleFormulas.binders n B)
@@ -594,7 +594,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H1 x)).
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + simpl in H2. exact ((proj1 formulas_wf_mono) _ g n (S n) l (S l)
         (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) H2).
@@ -602,7 +602,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e' x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H5 x)).
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + intros [x|] X; simpl.
       * apply H6. simpl. apply outer_binder_support_some. exact X.
@@ -678,7 +678,7 @@ Theorem quantitative_parallel_query_at_base :
   n <= m -> l <= k ->
   context_wf n l D -> environment_wf n l env -> goal_wf n l g ->
   RuleSearch.state_wf out -> next_id out <= m ->
-  Forall (proof_term m k) ws ->
+  Forall (runtime_term_wf m k) ws ->
   bounded_uniform h n l D B env g ->
   RuleDerivedGeneralization.supported_context_rel
     (solution_context residual D) base ->
@@ -927,14 +927,14 @@ Proof.
     + eapply (context_wf_mono D n (S n) l (S l)); [lia|lia|exact H1].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H2].
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + eapply (proj1 formulas_wf_mono _ g1 n (S n) l (S l));
         [lia|lia|exact H3].
     + eapply (context_wf_mono d n (S n) l (S l)); [lia|lia|exact H4].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H5].
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + apply full_env_lift_wf. intros z.
       eapply (formula_term_wf_mono _ _ n (S n) l (S l));
@@ -1167,7 +1167,7 @@ Theorem quantitative_parallel_query_closed_under_law :
   n <= m -> l <= k ->
   context_wf n l D -> environment_wf n l env -> goal_wf n l g ->
   RuleSearch.state_wf out -> next_id out <= m ->
-  Forall (proof_term m k) ws ->
+  Forall (runtime_term_wf m k) ws ->
   bounded_uniform h n l D B env g ->
   RuleDerivedGeneralization.supported_context_rel
     (solution_context residual D) base ->
@@ -1557,7 +1557,7 @@ Theorem quantitative_actual_query_closed_under_law :
   lookup_extends (store mid) (store out) ->
   next_id s <= bound -> next_id mid <= bound -> next_id out <= nb ->
   bound <= nb -> level <= lev ->
-  Forall (proof_term nb lev) ws ->
+  Forall (runtime_term_wf nb lev) ws ->
   bounded_uniform h bound level
     (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
@@ -1790,7 +1790,7 @@ Qed.
     закона и тройной образ посылки корректны на любой общей большей границе
     и уровне. Свежие имена matcher не меняют старые имена исходной посылки
     и окружения; выбранные значения телескопа проверяются по настоящим
-    свидетельствам [proof_term].
+    свидетельствам [runtime_term_wf].
 
     За пределами общей границы используется ограниченное продолжение
     параллельной подстановки. Следовательно, доказательство не предполагает
@@ -1811,7 +1811,7 @@ Theorem quantitative_actual_matched_law_wf :
     (RuleSearch.RLeaf ctx env level q prepared) mid ->
   RuleSearch.state_wf mid -> RuleSearch.state_wf out ->
   next_id s <= bound -> next_id mid <= bound -> next_id out <= bound ->
-  level <= lev -> Forall (proof_term bound lev) ws ->
+  level <= lev -> Forall (runtime_term_wf bound lev) ws ->
   let mu := Matching.match_image vs sigma in
   let theta := normal_substitution (store mid) Smid in
   let rho := normal_substitution (store out) Sout in
@@ -1879,7 +1879,7 @@ Proof.
   assert (MatchW : RuleSearchInvariantsSupport.match_store_wf bound lev sigma).
   { eapply Actual.actual_prepare_match_store_wf; eauto. }
   assert (ValuesW : forall i, i < n ->
-    proof_term bound lev
+    runtime_term_wf bound lev
       (subst_logical parallel
         (subst_logical theta (subst_logical mu
           (nth i (map (fun v => LVar v) vs) (Cst 0)))))).
@@ -1973,7 +1973,7 @@ Theorem quantitative_actual_query_to_law_premise :
   lookup_extends (store mid) (store out) ->
   next_id s <= bound -> next_id mid <= bound -> next_id out <= nb ->
   bound <= nb -> level <= lev ->
-  Forall (proof_term nb lev) ws ->
+  Forall (runtime_term_wf nb lev) ws ->
   bounded_uniform h bound level
     (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
@@ -2291,7 +2291,7 @@ Lemma quantitative_telescope_back_reverse :
   context_wf bound level D ->
   environment_wf bound level e ->
   clause_wf bound level d ->
-  (forall i, i < n -> proof_term bound level (f i)) ->
+  (forall i, i < n -> runtime_term_wf bound level (f i)) ->
   bounded_uniform_back h bound level D B e
     (RuleDerivedTelescope.pure_telescope_open_clause n f d) p t ->
   bounded_uniform_back h bound level D (RuleFormulas.binders n B)
@@ -2300,8 +2300,8 @@ Proof.
   induction n as [|n IH]; intros B d bound level D e f p t h CW EW DW FW Back.
   - exact Back.
   - cbn [RuleDerivedTelescope.pure_telescope_open_clause] in Back.
-    assert (FW0 : proof_term bound level (f 0)) by (apply FW; lia).
-    assert (FT : forall i, i < n -> proof_term bound level (f (S i))).
+    assert (FW0 : runtime_term_wf bound level (f 0)) by (apply FW; lia).
+    assert (FT : forall i, i < n -> runtime_term_wf bound level (f (S i))).
     { intros i I. apply FW. lia. }
     assert (TailW : environment_wf bound level
       (RuleDerivedTelescope.law_binders_environment n (fun i => f (S i)) e)).
@@ -2331,7 +2331,7 @@ Theorem quantitative_opened_conclusion_to_law :
     (e : environment B) f p t hb hq,
   context_wf bound level D -> environment_wf bound level e ->
   goal_wf bound level a -> clause_wf bound level d ->
-  (forall i, i < n -> proof_term bound level (f i)) ->
+  (forall i, i < n -> runtime_term_wf bound level (f i)) ->
   bounded_uniform hq bound level D (RuleFormulas.binders n B)
     (RuleDerivedTelescope.law_binders_environment n f e) a ->
   bounded_uniform_back hb bound level D B e
@@ -2461,7 +2461,7 @@ Theorem quantitative_actual_extract_opened_conclusion :
     (solution_clause rho
       (RuleTranslation.translate_clause (RulePreparationDerive.close_many xs body))) p t ->
   exists ws remaining,
-    length ws = length xs /\ Forall (proof_term bound lev) ws /\
+    length ws = length xs /\ Forall (runtime_term_wf bound lev) ws /\
     h = length xs + remaining /\
     let parallel := fun x => if in_dec variable_eq_dec x xs
       then RuleDerivedWitnesses.quantified_witness_assignment xs ws x else rho x in
@@ -2684,7 +2684,7 @@ Lemma quantitative_law_environment_wf_inverse :
   environment_wf bound level
     (RuleDerivedTelescope.law_binders_environment n f e) ->
   environment_wf bound level e /\
-  (forall i, i < n -> proof_term bound level (f i)).
+  (forall i, i < n -> runtime_term_wf bound level (f i)).
 Proof.
   induction n as [|n IH]; intros B e f bound level W.
   - split; [exact W|]. intros i I. lia.
@@ -2732,7 +2732,7 @@ Theorem quantitative_actual_query_to_solved_law_premise :
   lookup_extends (store mid) (store out) ->
   next_id s <= bound -> next_id mid <= bound -> next_id out <= nb ->
   bound <= nb -> level <= lev ->
-  Forall (proof_term nb lev) ws ->
+  Forall (runtime_term_wf nb lev) ws ->
   bounded_uniform h bound level
     (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
@@ -2812,7 +2812,7 @@ Proof.
       s Sin vs a' d' sigma prepared mid Smid out Sout nb lev
       (quantitative_actual_quantified mid Smid env ctx q a' d' vs sigma) ws
       WF Prep Emits MidW OutW ltac:(lia) ltac:(lia) Bo Level WW)). }
-  assert (ValuesW : forall i, i < n -> proof_term nb lev (values i)).
+  assert (ValuesW : forall i, i < n -> runtime_term_wf nb lev (values i)).
   { exact (proj2 (quantitative_law_environment_wf_inverse n _ _ _ _ _ SW)). }
   assert (LawW : closure_wf nb lev (solution_closure rho law)).
   { apply Forall_forall with (x := solution_closure rho law) in FullW.
@@ -2950,7 +2950,7 @@ Proof.
   set (values := fun i => subst_logical parallel
     (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))))
     in *.
-  assert (ValuesW : forall i, i < n -> proof_term nb lev (values i)).
+  assert (ValuesW : forall i, i < n -> runtime_term_wf nb lev (values i)).
   { pose proof (quantitative_actual_matched_law_wf B ctx env level q n a d k
       s Sin vs a' d' sigma prepared mid Smid out Sout nb lev xs ws WF Prep Emits
       MidW OutW ltac:(lia) ltac:(lia) Bo Level WW) as [EW _].

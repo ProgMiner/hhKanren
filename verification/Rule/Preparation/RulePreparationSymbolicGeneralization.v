@@ -35,23 +35,29 @@ Module RD := RulePreparationDerive.
     и их окружения; для обобщения имеет значение принадлежность имени
     этой поддержке, а не порядок выбора клауз при исполнении. *)
 
+(** ** Поддержка образов при символической подстановке *)
+
 (** Список свободных логических имён образа терма при [theta] и
     лексическом окружении: [LVar] раскрывается подстановкой, [BVar] —
     окружением с последующим применением [theta], [EVar] не добавляет
     логических имён. Порядок и повторы списка сохраняются. *)
-Notation symbolic_term_support theta env :=
-  (RuleSupport.term_support_by theta%function (subst_logical theta%function) env)
-  (only parsing).
+Definition symbolic_term_support (theta : variable -> runtime_term)
+    {B} (env : environment B) : term B -> list variable :=
+  RuleSupport.term_support_by theta (subst_logical theta) env.
 
 (** Взаимный обход списков имён цели и программной формулы охватывает все
     части вложенного [GRule]. При входе под квантор или телескоп новое
     связанное имя получает константу, не вносящую свободных логических
     имён; внешние значения окружения сохраняются. Это приём вычисления
     списка, а не раскрытие квантора в самой формуле. *)
-Notation symbolic_goal_support theta :=
-  (RuleSupport.goal_support_by theta (subst_logical theta)) (only parsing).
-Notation symbolic_clause_support theta :=
-  (RuleSupport.clause_support_by theta (subst_logical theta)) (only parsing).
+Definition symbolic_goal_support (theta : variable -> runtime_term) {B}
+    : environment B -> RF.goal B -> list variable :=
+  RuleSupport.goal_support_by theta (subst_logical theta).
+
+(** Поддержка программной формулы включает тело и голову. *)
+Definition symbolic_clause_support (theta : variable -> runtime_term) {B}
+    : environment B -> RF.clause B -> list variable :=
+  RuleSupport.clause_support_by theta (subst_logical theta).
 
 (** Список логических имён образов программных формул лексического
     контекста после [theta], с конкатенацией списков замыканий. *)
@@ -59,6 +65,8 @@ Definition symbolic_context_support (theta : variable -> runtime_term)
     (ctx : RF.context) : list variable :=
   flat_map (fun c => symbolic_clause_support theta
     (RF.closure_env c) (RF.closure_clause c)) ctx.
+
+(** ** Построение производной и перестановка контекста *)
 
 (** Конкретная символическая производная [C]. Из имён образов открытых
     посылки [a] и заключения [d] исключаются выделенные [vs], получая
@@ -119,6 +127,8 @@ Proof.
   unfold symbolic_derived. now rewrite Minus.
 Qed.
 
+(** ** Специализация на нормальной подстановке хранилища *)
+
 (** Список имён символического терма совпадает со списком реализации, в том
     числе по порядку и кратности. *)
 Lemma symbolic_term_support_normal :
@@ -126,6 +136,7 @@ Lemma symbolic_term_support_normal :
   symbolic_term_support (normal_substitution s S) env t =
   RD.term_free_norm s S env t.
 Proof.
+  unfold symbolic_term_support, RD.term_free_norm, RuleSupport.term_support_by.
   intros B t. induction t; intros s S env; simpl; try reflexivity.
   - now rewrite (instance_normal_substitution s (normal_substitution s S)
       (normal_substitution_correct s S) (env b) (normal_form s S (env b))
@@ -142,8 +153,12 @@ Lemma symbolic_support_normal :
     symbolic_clause_support (normal_substitution s S) env d =
     RD.clause_free_norm s S env d).
 Proof.
+  pose proof symbolic_term_support_normal as Term.
+  unfold symbolic_term_support, RD.term_free_norm in Term.
+  unfold symbolic_goal_support, symbolic_clause_support,
+    RD.goal_free_norm, RD.clause_free_norm.
   apply RF.formula_mutual_ind; intros; simpl;
-    repeat rewrite symbolic_term_support_normal;
+    repeat rewrite Term;
     repeat match goal with
     | H : forall s (S : store_normalizes s) env, _ = _ |- _ =>
         rewrite H

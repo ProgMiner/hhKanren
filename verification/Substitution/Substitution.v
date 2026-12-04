@@ -97,7 +97,7 @@ Lemma search_raw_put : forall n m s s' x t,
     n <= m -> search_raw_state_rel n m s s' ->
     search_raw_state_rel n m (put x t s)
       (put (search_rename_var n m x)
-        (search_rename_term (search_rename_var n m) t) s').
+        (rename_free_term (search_rename_var n m) t) s').
 Proof.
   intros n m s s' x t NM [N [E Stores]].
   unfold search_raw_state_rel; simpl. split; [exact N|]. split; [exact E|].

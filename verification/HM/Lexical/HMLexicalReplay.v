@@ -33,6 +33,8 @@ Notation hm_ranked_eq_rank := ranked_eq_rank (only parsing).
 Notation hm_ranked_eq_rank_valid := ranked_eq_rank_valid (only parsing).
 Notation hm_ranked_eq_replay := ranked_eq_replay (only parsing).
 
+(** ** Перенос прямого вывода по форме цели *)
+
 (** Индукционный шаг конъюнкции: обе непосредственные ветви переносятся
     отдельно, после чего исходная метка и точный ранг восстанавливаются. *)
 Lemma hm_ranked_and_replay_step :
@@ -59,7 +61,7 @@ Lemma hm_ranked_exists_replay_step :
     forall h r n l source target B (env : environment B)
       (body : marked_goal (option B)),
     ranked_uniform h r n l source B env (MGExists body) ->
-    (forall hb w, hb < h -> proof_term n l w ->
+    (forall hb w, hb < h -> runtime_term_wf n l w ->
       ranked_uniform hb r n l source (option B) (extend_environment w env) body ->
       ranked_uniform hb r n l target (option B) (extend_environment w env) body) ->
     ranked_uniform h r n l target B env (MGExists body).
@@ -166,6 +168,8 @@ Proof.
   apply IH. eapply hm_ranked_atom_instantiate_transport; eauto.
 Qed.
 
+(** ** Обратные цепочки по фактам и телескопам правил *)
+
 (** Фактная клауза может содержать телескопы и конъюнкции, но не имеет
     тел правил, вызывающих подцели. *)
 Fixpoint hm_marked_fact_only {B} (c : marked_clause B) : Prop :=
@@ -201,7 +205,7 @@ Proof.
   - contradiction.
   - apply RUB_and_l. apply IHD; tauto.
   - apply RUB_and_r. apply IHD; tauto.
-  - eapply RUB_forall; [exact H|]. now apply IHD.
+  - eapply RUB_forall; [eassumption|]. now apply IHD.
 Qed.
 
 (** Условие для тела сфокусированной клаузы после любого количества
@@ -235,7 +239,7 @@ Proof.
   intros h r n l source B env c p t D.
   induction D; intros P target Shape IH; simpl in Shape; try contradiction.
   - apply RUB_rule; [exact H|]. eapply IH; eauto; lia.
-  - eapply RUB_forall; [exact H|].
+  - eapply RUB_forall; [eassumption|].
     eapply IHD; [apply Shape|].
     intros C e0 g k Less Policy Body.
     eapply IH; eauto; lia.
@@ -293,11 +297,13 @@ Proof.
   intros h r n l source B env c p t D.
   induction D; intros P target Shape IH; simpl in Shape; try contradiction.
   - apply RUB_rule; [exact H|]. eapply IH; eauto; lia.
-  - eapply RUB_forall; [exact H|].
+  - eapply RUB_forall; [eassumption|].
     eapply IHD; [apply Shape|].
     intros C e0 g q head k Less Policy Predicate Head Body.
     eapply IH; eauto; lia.
 Qed.
+
+(** ** Ослабление, перестановка и добавление позднего префикса *)
 
 (** Ослабление помеченных контекстов сохраняет точные замыкания, а не только
     их стирания; второе условие обеспечивает корректность новых формул под
@@ -435,6 +441,8 @@ Proof.
   eapply (proj1 hm_ranked_context_weaken_mutual); [exact D|].
   now apply hm_marked_context_weaken_later.
 Qed.
+
+(** ** Фокус связывания в сохранённой среде *)
 
 (** В расширенном контексте доказательство связывания старого имени
     вынуждено выбрать старое замыкание. Поздние клаузы могут содержать

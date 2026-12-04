@@ -16,6 +16,8 @@ Require Import Rule.Derived.RuleDerivedGeneralization.
     связанное имя под квантором открывается очередным свидетелем, а
     eigen-ключ головы остаётся фиксированным. *)
 
+(** ** Трасса специализаций и её символическое поднятие *)
+
 (** Список содержит только реально выбранные свидетели: конъюнкция
     проходит по одной ветви, универсальный квантор добавляет один терм. *)
 Fixpoint hm_fact_witness_trace {B} (c : marked_clause B) :
@@ -112,6 +114,8 @@ Proof.
       exists u. split; [now apply hm_cf_right|]. split; [now right|exact Value].
 Qed.
 
+(** ** Конечная поддержка фактного замыкания *)
+
 (** Свободные логические переменные только фактных ветвей. Для запретной
     формы с телом правила список не используется. *)
 Fixpoint hm_fact_logical_support {B} (c : marked_clause B) : list variable :=
@@ -199,6 +203,8 @@ Proof.
     apply in_flat_map. exists b. auto.
 Qed.
 
+(** ** Выделение свежих слотов и расширение модели *)
+
 (** Для каждого конкретного свидетеля выделяется новый ID, а уровень
     выбирается достаточно большим именно для этого свидетеля. *)
 Fixpoint hm_fact_allocate (start : nat) (ws : list runtime_term) :
@@ -283,9 +289,8 @@ Proof.
 Qed.
 
 (** Конечная граница списка старых ID, не меньшая заданной границы. *)
-Notation hm_fact_support_ceiling :=
-  (fun (n : nat) (xs : list variable) =>
-    Nat.max n (Utils.finite_nat_max (map fst xs))) (only parsing).
+Definition hm_fact_support_ceiling (n : nat) (xs : list variable) : nat :=
+  Nat.max n (List.list_max (map fst xs)).
 
 (** Выбранная граница совпадает с максимумом свёртки, начинающейся с
     заданной границы, включая случай пустой поддержки. *)
@@ -294,8 +299,9 @@ Lemma hm_fact_support_ceiling_fold : forall xs n,
 Proof.
   induction xs as [|x xs IH]; intros n.
   - apply Nat.max_0_r.
-  - change (Nat.max n (Nat.max (fst x) (Utils.finite_nat_max (map fst xs))) =
+  - change (Nat.max n (Nat.max (fst x) (List.list_max (map fst xs))) =
       Nat.max (fst x) (fold_right Nat.max n (map fst xs))).
+    unfold hm_fact_support_ceiling in IH.
     now rewrite <- IH, !Nat.max_assoc, (Nat.max_comm n (fst x)).
 Qed.
 
@@ -369,6 +375,8 @@ Proof.
                  pose proof (hm_fact_support_ceiling_member support n y Y).
                  unfold start in *. lia.
 Qed.
+
+(** ** Извлечение ограничений из фактической обратной цепочки *)
 
 (** Основной конструктивный шаг: любая выбранная трасса конкретных
     свидетелей поднимается в исходную фактную схему через новые переменные.
@@ -527,6 +535,8 @@ Proof.
   rewrite (subst_logical_same_below old_bound model rho typ Below Same).
   symmetry. exact Value.
 Qed.
+
+(** ** Перенос правой части сохранённого закона *)
 
 (** Точный внешний интерфейс переноса RHS: удаляются только поздние
     связывания со свежими относительно сохранённого стека ключами;

@@ -75,7 +75,7 @@ Lemma lexical_inner_prepare :
 Proof.
   unfold symbolic_prepare, lexical_query, lexical_premise,
     lexical_conclusion, lexical_open_premise, lexical_open_conclusion,
-    lexical_matching, symbolic_fresh.
+    lexical_matching, variable_block.
   cbn. rewrite StoreImpl.lookup_empty. reflexivity.
 Qed.
 

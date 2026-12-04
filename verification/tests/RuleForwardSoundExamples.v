@@ -121,8 +121,9 @@ Lemma norm_term_empty : forall (S : store_normalizes StoreImpl.empty)
     B (t : term B),
   RP.norm_term StoreImpl.empty S t = t.
 Proof.
-   intros S B t. induction t as [x|x|b|c|a IHa b IHb];
-     cbn [Terms.solution_term].
+  unfold RP.norm_term.
+  intros S B t. induction t as [x|x|b|c|a IHa b IHb];
+    cbn [Terms.solution_term].
   - unfold normal_substitution. rewrite normal_form_empty. reflexivity.
   - reflexivity.
   - reflexivity.
@@ -146,11 +147,11 @@ Lemma counter_prepare :
 Proof.
   assert (Ea : RP.allocate_fresh 0 1 counter_state
     = ([(0,0)], counter_state_mid)) by reflexivity.
-  assert (Ea' : RI.open_layers RF.goal (@RI.open_goal) (B := Empty_set) (Cst 0)
+  assert (Ea' : RI.open_telescope_goal (B := Empty_set) (Cst 0)
       [LVar (0,0)] 1 (RF.GAtom 0 (BVar None))
       = RF.GAtom 0 (LVar (0,0))) by reflexivity.
   assert (Ed' :
-    RI.open_layers RF.clause (@RI.open_clause) (B := Empty_set) (Cst 0)
+    RI.open_telescope_clause (B := Empty_set) (Cst 0)
       [LVar (0,0)] 1 (RF.DAtom 5 (BVar None))
       = RF.DAtom 5 (LVar (0,0))) by reflexivity.
   unfold RP.prepare.
@@ -159,9 +160,10 @@ Proof.
   rewrite Ea', Ed'.
   cbn [store].
   unfold RP.match_closed_goals.
-    cbn [RP.close_goal RP.subst_binders_goal Terms.term_fold
-     RuleInstantiation.sigma_subst_goal].
-  rewrite !norm_term_empty.
+  cbn [RP.norm_goal RP.close_goal RP.subst_binders_goal Terms.term_fold
+    TermBinders.subst_binders_term RuleInstantiation.sigma_subst_goal].
+  pose proof norm_term_empty as NormEmpty. unfold RP.norm_term in NormEmpty.
+  rewrite !NormEmpty.
   unfold RuleMatchingSyntax.match_goal_full.
   cbn [RuleMatchingSyntax.build_gpair
     RuleMatchingSyntax.match_gpair RuleMatchingSyntax.reveal_term
@@ -191,10 +193,10 @@ Proof.
     RD.context_free_support,
     counter_state_answer, counter_match_store.
   cbn [flat_map store].
-   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
-      Terms.term_fold].
+  cbn [RD.goal_free_norm RD.clause_free_norm RuleSupport.term_support_by
+    RuleSupport.goal_support_by RuleSupport.clause_support_by Terms.term_fold].
   rewrite normal_form_answer.
-  cbn [Utils.list_minus filter nodup RD.sigma_subst_clause
+  cbn [Utils.list_minus filter nodup RD.sigma_subst_clause RP.norm_clause
         solution_term lift_runtime RuleInstantiation.sigma_subst_clause
         RD.close_many
        term_fold].

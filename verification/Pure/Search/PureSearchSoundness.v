@@ -118,6 +118,8 @@ Section RelationalSemantics.
       tree_denotation (resume k s) out <-> continuation_denotation k s out.
   Proof. reflexivity. Qed.
 
+  (** ** Ответы истины, равенства и обратной цепочки *)
+
   (** Истинная цель выдаёт неизменённое состояние: её семантика тривиальна. *)
   Lemma true_answer_denotation : forall B d (env : environment B) s,
       leaf_denotation d env GTrue s s.
@@ -184,6 +186,8 @@ Section RelationalSemantics.
       rho (apply_bound_env env head) (fun _ => eq_refl) (fun _ => eq_refl)) in Clause.
     now rewrite <- Head.
   Qed.
+
+  (** ** Денотация суммы и последовательного произведения *)
 
   (** Денотация левой ветви влечёт денотацию суммы по определению дизъюнкции. *)
   Lemma sum_denotation_left : forall lhs rhs out,
@@ -339,6 +343,8 @@ Section RelationalSemantics.
       + intros out W [R|L]; [right; exact R|left; now apply P].
       + destruct l; simpl in *; auto.
   Qed.
+
+  (** ** Семантика раскрытия связок и кванторов *)
 
   (** Структурная денотация последовательного решения двух целей влечёт
       денотацию их конъюнкции: реализация передаётся через общий промежуток. *)

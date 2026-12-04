@@ -75,17 +75,20 @@ Proof.
       [|reflexivity].
     exfalso. destruct (Below _ _ E) as [H _]. simpl in H. lia. }
   unfold RP.prepare, RP.match_closed_goals.
-  cbn [RP.allocate_fresh RuleInstantiation.open_layers
+  cbn [RP.allocate_fresh RP.norm_goal RuleInstantiation.open_telescope_goal
+    RuleInstantiation.open_telescope_clause RuleInstantiation.open_layers
      RuleInstantiation.open_goal
     RuleInstantiation.open_clause RuleInstantiation.rename_open_goal
-    RuleInstantiation.rename_open_clause Terms.term_fold
+     RuleInstantiation.rename_open_clause TermBinders.rename_open_term
+     TermBinders.subst_binders_term Terms.term_fold
     ce_a ce_m ce_p ce_t
     RP.close_goal RP.subst_binders_goal RP.subst_binders_clause
     RuleInstantiation.sigma_subst_goal
      RuleInstantiation.sigma_subst_clause Terms.solution_term
     normal_substitution].
   cbv beta iota zeta delta [fst snd hd map lift_runtime
-     Terms.term_fold Terms.solution_term normal_substitution].
+     TermBinders.subst_binders_term Terms.term_fold Terms.solution_term
+     normal_substitution].
   rewrite (ce_normal_fresh _ Sn _ Fresh).
   unfold MS.match_goal_full, MS.build_gpair, MS.match_gpair, MS.env_opening.
   cbn. rewrite StoreImpl.lookup_empty.
@@ -198,12 +201,12 @@ Proof.
   - constructor; [|constructor].
     unfold RF.closure_wf, ce_program_clause, ce_clause, ce_rule, ce_a.
     cbn [RF.closure_env RF.closure_clause RF.goal_wf RF.clause_wf
-      Terms.term_fold].
+       TermBinders.formula_term_wf Terms.term_fold].
     split; [intros []|]. tauto.
   - constructor; [|exact IH].
     unfold RF.closure_wf, ce_fact.
     cbn [RF.closure_env RF.closure_clause RF.clause_wf
-      Terms.term_fold].
+       TermBinders.formula_term_wf Terms.term_fold].
     split; [intros []|exact I].
 Qed.
 
@@ -227,7 +230,8 @@ Proof.
   intros j s W. unfold RS.leaf_wf.
   split; [exact W|]. split; [apply ce_context_wf|]. split.
   - intros [].
-  - cbn [ce_a RF.goal_wf RF.clause_wf Terms.term_fold].
+   - cbn [ce_a RF.goal_wf RF.clause_wf
+       TermBinders.formula_term_wf Terms.term_fold].
     tauto.
 Qed.
 
@@ -366,7 +370,7 @@ Proof.
   unfold RS.leaf_wf. split; [apply ce_initial_wf|].
   split; [apply ce_context_wf|]. split; [intros []|].
   cbn [ce_rule ce_a RF.goal_wf RF.clause_wf
-    Terms.term_fold]. tauto.
+     TermBinders.formula_term_wf Terms.term_fold]. tauto.
 Qed.
 
 (** В любом исполнении именно начальной задачи отсутствуют ответы. *)

@@ -40,7 +40,7 @@ Qed.
 Lemma hm_cover_later_eigen_witness :
     forall young bound current,
     fst young < bound -> snd young <= current ->
-    proof_term bound current (EVar young).
+    runtime_term_wf bound current (EVar young).
 Proof.
   intros young bound current Bound Level. split.
   - unfold ids_below. simpl. intros i [Equal|[]]. subst. exact Bound.
@@ -54,7 +54,7 @@ Lemma hm_cover_witness_vector_bound :
     forall xs (witness : variable -> runtime_term) level base,
     (forall x, In x xs -> scoped_term level (witness x)) ->
     exists bound, base <= bound /\
-      Forall (proof_term bound level) (map witness xs).
+      Forall (runtime_term_wf bound level) (map witness xs).
 Proof.
   induction xs as [|x xs IH]; intros witness level base Scoped.
   - exists base. split; [lia|constructor].
@@ -78,7 +78,7 @@ Theorem hm_cover_actual_quantifier_vector_bound :
       scoped_term level (witness x)) ->
     exists bound, base <= bound /\
       NoDup (hm_cover_quantified mu matching env q a d vs ctx) /\
-      Forall (proof_term bound level)
+      Forall (runtime_term_wf bound level)
         (map witness (hm_cover_quantified mu matching env q a d vs ctx)).
 Proof.
   intros B mu matching env q a d vs ctx witness level base Scoped.
@@ -102,7 +102,7 @@ Fixpoint hm_cover_fact_vector (n level : nat) (p : nat)
       | _ => fun _ => False
       end) env
   | w :: tail =>
-      proof_term n level w /\
+      runtime_term_wf n level w /\
       (match d in marked_clause C return environment C -> Prop with
       | MDForall body => fun e =>
           hm_cover_fact_vector n level p target tail (extend_environment w e) body

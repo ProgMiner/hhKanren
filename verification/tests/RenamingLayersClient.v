@@ -3,8 +3,8 @@ Require Import Renaming.
 
 (** Ранний слой предоставляет операции над именами и термами отдельно. *)
 Check rename_shift_proof_term.
-Check rename_full_term_injective.
-Check rename_full_proof_term.
+Check rename_eigen_term_injective.
+Check rename_eigen_term_wf.
 
 Require Import Pure.PureRenaming.
 

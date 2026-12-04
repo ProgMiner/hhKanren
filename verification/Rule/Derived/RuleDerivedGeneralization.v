@@ -31,6 +31,8 @@ Require Export Rule.Derived.RuleDerivedCut.
     свидетелей требуется только на выбранном списке; значения вне него
     определяются самим продолжением. *)
 
+(** ** Подстановка на выбранном списке логических имён *)
+
 (** Ограниченное продолжение семейства образов на список имён: вне списка
     допустимая логическая переменная сохраняется, а недопустимая заменяется
     константой. *)
@@ -49,9 +51,9 @@ Proof.
 Qed.
 
 (** Остальные допустимые логические переменные продолжаются тождественно:
-    предположение [proof_term] обеспечивает обе проверки границ. *)
+    предположение [runtime_term_wf] обеспечивает обе проверки границ. *)
 Lemma generalization_substitution_other : forall n l xs f x,
-  ~ In x xs -> proof_term n l (LVar x) ->
+  ~ In x xs -> runtime_term_wf n l (LVar x) ->
   generalization_substitution n l xs f x = LVar x.
 Proof.
   intros n l xs f x N W. unfold generalization_substitution.
@@ -66,7 +68,7 @@ Qed.
     включая значения на переменных вне исходной границы. Разбор проверки
     принадлежности и числовых границ даёт три случая определения. *)
 Lemma generalization_substitution_wf : forall n l xs f,
-  (forall x, In x xs -> proof_term n l (f x)) ->
+  (forall x, In x xs -> runtime_term_wf n l (f x)) ->
   substitution_wf n l (generalization_substitution n l xs f).
 Proof.
   intros n l xs f W x. unfold generalization_substitution.
@@ -74,11 +76,13 @@ Proof.
   destruct (Nat.ltb (fst x) n && Nat.leb (snd x) l)%bool eqn:E.
   - apply Bool.andb_true_iff in E as [A B].
     apply Nat.ltb_lt in A. apply Nat.leb_le in B.
-    unfold proof_term, ids_below. simpl.
+    unfold runtime_term_wf, ids_below. simpl.
     split; [intros i [<-|[]]; exact A|exact B].
-  - unfold proof_term, ids_below. simpl.
+  - unfold runtime_term_wf, ids_below. simpl.
     split; [intros i []|constructor].
 Qed.
+
+(** ** Неподвижность вне поддержки подстановки *)
 
 (** Корректный терм, список логических имён которого не пересекается с
     выбранным списком, не изменяется. Связанные переменные подстановка не
@@ -94,7 +98,7 @@ Proof.
   - rewrite generalization_substitution_other.
     + reflexivity.
     + apply Free. left. reflexivity.
-    + unfold proof_term, ids_below. simpl.
+    + unfold runtime_term_wf, ids_below. simpl.
       destruct W as [A D]. split; [intros i [<-|[]]; exact A|exact D].
   - destruct W as [Wa Wb]. rewrite IH, IHb; auto;
       intros x Hx; apply Free; apply in_or_app; auto.
@@ -142,7 +146,7 @@ Qed.
     [subst_logical] получается из соответствующего равенства для [solution_term]. *)
 Lemma generalization_substitution_runtime_fixed :
   forall n l xs f (t : runtime_term),
-    Terms.proof_term n l t ->
+    Terms.runtime_term_wf n l t ->
     (forall x, In x (term_logical_support t) -> ~ In x xs) ->
     subst_logical (generalization_substitution n l xs f) t = t.
 Proof.
@@ -156,6 +160,8 @@ Proof.
   rewrite apply_bound_env_runtime in A.
   rewrite E, apply_bound_env_runtime in A. symmetry. exact A.
 Qed.
+
+(** ** Перенос вывода по поддержке замыканий *)
 
 (** Замыкания совпадают по формуле и по значениям только тех связанных
     имён, которые встречаются в этой формуле. *)
@@ -237,7 +243,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H1 x)).
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + simpl in H2. exact ((proj1 formulas_wf_mono) _ g n (S n) l (S l)
         (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) H2).
@@ -245,7 +251,7 @@ Proof.
     + intros [x|]; simpl.
       * exact (runtime_wf_mono (e' x) n (S n) l (S l)
           (Nat.le_succ_diag_r n) (Nat.le_succ_diag_r l) (H5 x)).
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + intros [x|] X; simpl.
       * apply H6. simpl. apply outer_binder_support_some. exact X.
@@ -348,7 +354,7 @@ Theorem uniform_generalization_transport :
     uniform n l d B e g ->
     context_wf n l d ->
     environment_wf n l e -> goal_wf n l g ->
-    (forall x, In x xs -> proof_term n l (f x)) ->
+    (forall x, In x xs -> runtime_term_wf n l (f x)) ->
     (forall c, In c d ->
       (forall x, In x (clause_logical_support (closure_clause c)) ->
         ~ In x xs) /\
@@ -418,6 +424,8 @@ Qed.
     Следующие утверждения проходят по всему синтаксису Rule, в том числе
     по четырём компонентам вложенного [GRule]. Они связывают конечный
     ответ запроса со свежестью списков имён, вычисляемых самим [derive_ctx]. *)
+
+(** ** Свежесть нормализованного терма, формулы и контекста *)
 
 (** Список имён нормализованного терма не содержит выделенных логических
     переменных, если они отсутствуют в терме, окружении и хранилище.
@@ -546,6 +554,8 @@ Proof.
     (RF.closure_clause c) C s S (RF.closure_env c) E A x X Is).
 Qed.
 
+(** ** Отсутствие имён обобщения в фактическом ответе запроса *)
+
 (** На любом фактическом конечном ответе подготовленного запроса выделенные
     имена отсутствуют в списках имён нормализованных запроса и программы.
     Отсутствие в выходном хранилище выводится из сильного инварианта поиска,
@@ -662,8 +672,9 @@ Lemma term_norm_support_bridge :
       In x (term_logical_support
         (subst_logical (normal_substitution s S) (e b))).
 Proof.
+  unfold RD.term_free_norm, RuleSupport.term_support_by.
   intros s S B e t; induction t as [y|y|b|c|a IHa b IHb]; intros x; simpl.
-  - rewrite RuleSearchFreshness.lift_runtime_logical_support.
+  - rewrite Terms.lift_runtime_logical_support.
     unfold normal_substitution. firstorder.
   - firstorder.
   - split.
@@ -692,15 +703,19 @@ Proof.
 Qed.
 
 
+(** ** Поддержка охранённых формул и закрытых телескопов *)
+
 (** Переименование связанных имён не меняет список логических имён терма,
     а список связанных имён отображает заданной функцией. Здесь равны
     сами списки, включая порядок и повторения. *)
 Lemma guard_rename_term_support : forall B C (f : B -> C) (t : term B),
-  term_logical_support (RuleGuard.guard_rename_term f t) =
+  term_logical_support (RuleGuard.rename_binders_term f t) =
     term_logical_support t /\
-  term_binder_support (RuleGuard.guard_rename_term f t) =
+  term_binder_support (RuleGuard.rename_binders_term f t) =
     map f (term_binder_support t).
 Proof.
+  unfold TermBinders.rename_binders_term, term_logical_support,
+    term_binder_support.
   intros B C f t; induction t; simpl; try (split; reflexivity).
   destruct IHt1, IHt2. rewrite H, H0, H1, H2, map_app. auto.
 Qed.
@@ -709,14 +724,14 @@ Qed.
     взаимно для всех чистых целей и программных формул. *)
 Lemma guard_rename_formulas_support :
   (forall B (g : goal B), forall C (f : B -> C),
-    goal_logical_support (RuleGuard.guard_rename_goal f g) =
+    goal_logical_support (RuleGuard.rename_binders_goal f g) =
       goal_logical_support g /\
-    goal_binder_support (RuleGuard.guard_rename_goal f g) =
+    goal_binder_support (RuleGuard.rename_binders_goal f g) =
       map f (goal_binder_support g)) /\
   (forall B (d : clause B), forall C (f : B -> C),
-    clause_logical_support (RuleGuard.guard_rename_clause f d) =
+    clause_logical_support (RuleGuard.rename_binders_clause f d) =
       clause_logical_support d /\
-    clause_binder_support (RuleGuard.guard_rename_clause f d) =
+    clause_binder_support (RuleGuard.rename_binders_clause f d) =
       map f (clause_binder_support d)).
 Proof.
   apply formula_mutual_ind; intros; simpl.
@@ -820,6 +835,7 @@ Qed.
 Lemma solution_term_binder_support : forall B (t : term B) f,
   term_binder_support (solution_term f t) = term_binder_support t.
 Proof.
+  unfold term_binder_support.
   intros B t; induction t; intros f; simpl; auto.
   - induction (f v); simpl; auto. destruct b. now rewrite IHr1, IHr2.
   - now rewrite IHt1, IHt2.
@@ -835,6 +851,8 @@ Proof.
   apply formula_mutual_ind; intros; simpl; try reflexivity;
     try now rewrite ?H, ?H0, ?solution_term_binder_support.
 Qed.
+
+(** ** Перенос свежести к чистому программному контексту *)
 
 (** Полная связь списков имён нормализованных Rule-формул со списками
     логических и связанных имён их чистого перевода. Случай вложенного [GRule]
@@ -857,9 +875,12 @@ Lemma formula_norm_support_bridge :
       In x (term_logical_support
         (subst_logical (normal_substitution s S) (e b)))).
 Proof.
+  pose proof term_norm_support_bridge as Term.
+  unfold RD.term_free_norm in Term.
+  unfold RD.goal_free_norm, RD.clause_free_norm.
   apply RF.formula_mutual_ind; intros; simpl in *.
-  - apply term_norm_support_bridge.
-  - repeat rewrite in_app_iff. rewrite !term_norm_support_bridge.
+  - apply Term.
+  - repeat rewrite in_app_iff. rewrite !Term.
     repeat rewrite in_app_iff. firstorder.
     all: try (right; eexists; split;
       [apply in_or_app; eauto|eassumption]).
@@ -916,8 +937,8 @@ Proof.
       (exists b, R b /\ V b)).
     { intros P Q R V. firstorder. }
     rewrite Dist, BG. tauto.
-  - apply term_norm_support_bridge.
-  - repeat rewrite in_app_iff. rewrite H, term_norm_support_bridge.
+  - apply Term.
+  - repeat rewrite in_app_iff. rewrite H, Term.
     repeat rewrite in_app_iff. setoid_rewrite in_app_iff.
     clear H. firstorder.
   - simpl. rewrite (H s S (extend_environment (Cst 0) e) x).

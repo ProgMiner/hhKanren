@@ -17,7 +17,7 @@ Print Assumptions bridge_norm_sigma_subst.
 Print Assumptions bridge_translate_norm_goal.
 Print Assumptions bridge_translate_norm_clause.
 Print Assumptions bridge_instantiate_open_term.
-Print Assumptions bridge_instantiate_rename_open_term.
+Print Assumptions apply_bound_env_open_term.
 Print Assumptions bridge_normal_leaf_free.
 Print Assumptions bridge_instance_normal_fixed.
 Print Assumptions bridge_derived_pure_wf.

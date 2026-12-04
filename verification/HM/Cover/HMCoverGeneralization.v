@@ -24,6 +24,8 @@ Module SG := RulePreparationSymbolicGeneralization.
     интуитивным типом. Свободные и закрытые имена затем будут обрабатываться
     соответственно общей подстановкой и индивидуальными свидетелями. *)
 
+(** ** Захваченная поддержка и телескоп обобщения *)
+
 (** Имена, захваченные открытыми посылкой и заключением локального
     закона, за исключением явно выделенного телескопа. *)
 Definition hm_cover_captured {B} (mu : variable -> runtime_term)
@@ -117,6 +119,8 @@ Proof.
   - apply filter_In in Remain as [InVS _]. contradiction.
 Qed.
 
+(** ** Свидетели закрытых имён и свежесть слотов подготовки *)
+
 (** Одновременное назначение отдельных свидетелей закрываемым именам.
     Оно не изменяет [beta] вне вычисленного списка кванторов. *)
 Definition hm_cover_parallel (quantified : list variable)
@@ -139,24 +143,24 @@ Proof.
 Qed.
 
 (** Успешная символическая подготовка возвращает именно телескоп
-    [symbolic_fresh], а не произвольный список имён. *)
+    [variable_block], а не произвольный список имён. *)
 Lemma hm_cover_prepare_fresh_names :
     forall B old level alpha (env : environment B) (q : RF.goal B) n
       (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
       vs a' d' matching,
     symbolic_prepare old level alpha env q n a d =
       Some (vs, a', d', matching) ->
-    vs = symbolic_fresh old level n.
+    vs = variable_block old level n.
 Proof.
   intros B old level alpha env q n a d vs a' d' matching Prepare.
   unfold symbolic_prepare in Prepare.
   destruct (RuleMatchingSyntax.match_goal_full
     closed_environment RulePreparation.empty_binder_eq
-    (symbolic_fresh old level n)
+    (variable_block old level n)
     (RD.sigma_subst_goal alpha
       (RulePreparation.close_goal env
         (RuleInstantiation.open_telescope_goal (Cst 0)
-          (map LVar (symbolic_fresh old level n)) n a)))
+          (map LVar (variable_block old level n)) n a)))
     (RD.sigma_subst_goal alpha (RulePreparation.close_goal env q)) StoreImpl.empty);
     inversion Prepare; reflexivity.
 Qed.
@@ -176,7 +180,7 @@ Proof.
   intros B old level alpha env q a d vs a' d' matching slot Bound Prepare v Member.
   pose proof (hm_cover_prepare_fresh_names B old level alpha env q 1 a d
     vs a' d' matching Prepare) as Names. subst vs.
-  unfold symbolic_fresh in Member. simpl in Member.
+  unfold variable_block in Member. simpl in Member.
   destruct Member as [Equal|[]]. subst v.
   intros Equal. apply (f_equal fst) in Equal. simpl in Equal. lia.
 Qed.

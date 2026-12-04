@@ -60,6 +60,8 @@ Proof.
       congruence.
 Qed.
 
+(** ** Сдвиг границы и перенос свежих имён *)
+
 (** Вставка промежутка перед границей сохраняет все меньшие числа. *)
 Definition rename_shift (n m i : nat) : nat :=
   if i <? n then i else i + (m - n).
@@ -154,19 +156,22 @@ Proof.
     apply Nat.ltb_lt in B || apply Nat.ltb_ge in B; lia.
 Qed.
 
+(** ** Переименование eigen-имён в термах *)
+
 (** Переименование имён eigen-переменных не затрагивает логические и связанные
     переменные; оно определено для произвольного типа связанного имени. *)
-Notation rename_full_term f :=
-  (term_fold (fun x => LVar x) (fun x => EVar (f x))
-    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
-  (only parsing).
+Definition rename_eigen_term {B} (f : variable -> variable) (t : term B)
+    : term B :=
+  term_fold (fun x => LVar x) (fun x => EVar (f x))
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b) t.
+Arguments rename_eigen_term {B} f !t /.
 
 (** Инъективность переименования имён переносится на термы любого типа [B].
     Индукция сравнивает конструкторы; в случае eigen-переменной применяется
     инъективность функции, а в случае пары — предположения индукции. *)
-Lemma rename_full_term_injective : forall B (a b : term B) f,
+Lemma rename_eigen_term_injective : forall B (a b : term B) f,
     (forall x y, f x = f y -> x = y) ->
-    rename_full_term f a = rename_full_term f b -> a = b.
+    rename_eigen_term f a = rename_eigen_term f b -> a = b.
 Proof.
   intros B a; induction a as [x|x|x|c|a IH b IH'];
     intros t f F E; destruct t; simpl in E; try discriminate;
@@ -178,10 +183,10 @@ Qed.
 (** Раскрытие связанных переменных коммутирует с полным переименованием,
     если переименовано и окружение. В индукции случай связанной переменной
     выполняется по определению, а случай пары следует из двух гипотез. *)
-Lemma rename_full_instantiate : forall B (t : term B) e f,
-    apply_bound_env (fun x => rename_full_term f (e x))
-      (rename_full_term f t) =
-    rename_full_term f (apply_bound_env e t).
+Lemma rename_eigen_apply_bound_env : forall B (t : term B) e f,
+    apply_bound_env (fun x => rename_eigen_term f (e x))
+      (rename_eigen_term f t) =
+    rename_eigen_term f (apply_bound_env e t).
 Proof.
   intros B t; induction t; intros; simpl; try reflexivity.
   now rewrite IHt1, IHt2.
@@ -191,9 +196,9 @@ Qed.
     логические переменные сохраняются, имена eigen-переменных сдвигаются по
     обеим осям. *)
 Lemma rename_shift_proof_term : forall t n m l k r,
-    n <= m -> l <= k -> proof_term (n + r) (l + r) t ->
-    proof_term (m + r) (k + r)
-      (rename_full_term (rename_shift_variable n m l k) t).
+    n <= m -> l <= k -> runtime_term_wf (n + r) (l + r) t ->
+    runtime_term_wf (m + r) (k + r)
+      (rename_eigen_term (rename_shift_variable n m l k) t).
 Proof.
   induction t as [x|x|x|c|a IH b IH']; intros n m l k r N L [I S];
     simpl in *.
@@ -215,10 +220,11 @@ Proof.
     apply ids_below_pair; auto.
 Qed.
 (** Переименование, сохраняющее уровни eigen-переменных, не меняет допустимость. *)
-Lemma rename_full_scoped : forall t f l,
+Lemma rename_eigen_term_scoped : forall t f l,
     (forall x, snd (f x) = snd x) ->
-    (scoped_term l (rename_full_term f t) <-> scoped_term l t).
+    (scoped_term l (rename_eigen_term f t) <-> scoped_term l t).
 Proof.
+  unfold scoped_term, term_names_satisfy, rename_eigen_term.
   induction t as [x|x|x|c|a IH b IH']; intros f l F; simpl; try tauto.
   - now rewrite F.
   - rewrite IH, IH' by exact F; tauto.
@@ -227,9 +233,9 @@ Qed.
 (** Ограниченность идентификаторов сохраняется, если образы всех старых имён
     eigen-переменных имеют идентификаторы ниже новой границы; логические имена
     остаются на месте. *)
-Lemma rename_full_ids : forall t f n m,
+Lemma rename_eigen_term_ids_below : forall t f n m,
     n <= m -> (forall x, fst x < n -> fst (f x) < m) -> ids_below n t ->
-    ids_below m (rename_full_term f t).
+    ids_below m (rename_eigen_term f t).
 Proof.
   induction t as [x|x|x|c|a IH b IH']; intros f n m N F T; simpl in *.
   - unfold ids_below in *; simpl in *; intros i [<-|[]].
@@ -243,23 +249,24 @@ Qed.
 
 (** Допустимый свидетель остаётся допустимым после такого переименования и
     увеличения уровня. *)
-Lemma rename_full_proof_term : forall t f n m k l,
+Lemma rename_eigen_term_wf : forall t f n m k l,
     n <= m -> k <= l ->
     (forall x, fst x < n -> fst (f x) < m) ->
     (forall x, snd (f x) = snd x) ->
-    proof_term n k t -> proof_term m l (rename_full_term f t).
+    runtime_term_wf n k t -> runtime_term_wf m l (rename_eigen_term f t).
 Proof.
   intros t f n m k l N L F Level [I S]; split.
-  - eapply rename_full_ids; eauto.
-  - apply rename_full_scoped; auto. eapply scoped_term_mono; eauto.
+  - eapply rename_eigen_term_ids_below; eauto.
+  - apply rename_eigen_term_scoped; auto. eapply scoped_term_mono; eauto.
 Qed.
 (** На старой сигнатуре допустимый runtime-терм неподвижен: в случае
     eigen-переменной обе границы позволяют применить [rename_shift_variable_old],
     а случай пары разбирается по индукции. *)
 Lemma rename_shift_old_runtime : forall t n m l k,
-    proof_term n l t ->
-    rename_full_term (rename_shift_variable n m l k) t = t.
+    runtime_term_wf n l t ->
+    rename_eigen_term (rename_shift_variable n m l k) t = t.
 Proof.
+  unfold rename_eigen_term.
   induction t as [x|[i j]|x|c|a IH b IH']; intros n m l k [I S];
     simpl in *; try reflexivity.
   - unfold ids_below in I; simpl in I.
@@ -272,7 +279,7 @@ Qed.
 
 (** ** Переименование обоих свободных пространств имён
 
-    В отличие от [rename_full_term], этот вариант действует и на
+    В отличие от [rename_eigen_term], этот вариант действует и на
     логические, и на eigen-переменные. Сдвиг [search_rename_var] вставляет
     промежуток лишь по идентификаторам, оставляя уровни неизменными. *)
 
@@ -307,16 +314,17 @@ Proof.
 Qed.
 
 (** Переименование одинаково обрабатывает оба свободных пространства имён. *)
-Notation search_rename_term f :=
-  (term_fold (fun x => LVar (f x)) (fun x => EVar (f x))
-    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
-  (only parsing).
+Definition rename_free_term {B} (f : variable -> variable) (t : term B)
+    : term B :=
+  term_fold (fun x => LVar (f x)) (fun x => EVar (f x))
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b) t.
+Arguments rename_free_term {B} f !t /.
 
 (** Инъективность имён сохраняет синтаксическое различие термов; связанные
     имена не переименовываются и не требуют разрешимого равенства. *)
-Lemma search_rename_term_injective : forall B (a b : term B) f,
+Lemma rename_free_term_injective : forall B (a b : term B) f,
     (forall x y, f x = f y -> x = y) ->
-    search_rename_term f a = search_rename_term f b -> a = b.
+    rename_free_term f a = rename_free_term f b -> a = b.
 Proof.
   intros B a; induction a as [x|x|x|c|a IH b IH'];
     intros t f F E; destruct t; simpl in E; try discriminate;
@@ -327,15 +335,16 @@ Proof.
 Qed.
 
 (** Переименование не превращает жёсткую голову в логическую переменную. *)
-Lemma search_rename_non_variable : forall t f,
-    non_variable t -> non_variable (search_rename_term f t).
+Lemma rename_free_term_not_logical_var : forall t f,
+    not_logical_var t -> not_logical_var (rename_free_term f t).
 Proof. intros [x|x|x|c|a b] f H; simpl in *; auto; destruct x. Qed.
 
 (** При сохранении уровней область видимости терма не меняется. *)
-Lemma search_rename_scoped : forall t f l,
+Lemma rename_free_term_scoped : forall t f l,
     (forall x, snd (f x) = snd x) ->
-    (scoped_term l (search_rename_term f t) <-> scoped_term l t).
+    (scoped_term l (rename_free_term f t) <-> scoped_term l t).
 Proof.
+  unfold scoped_term, term_names_satisfy, rename_free_term.
   induction t as [x|x|x|c|a IH b IH']; intros f l F; simpl;
     try (rewrite F; tauto); try tauto; try destruct x.
   rewrite IH, IH' by exact F. tauto.
@@ -344,8 +353,9 @@ Qed.
 (** Старый типизированный терм неподвижен, в том числе связанные имена. *)
 Lemma search_old_formula_term : forall B (t : term B) n m level,
     TermBinders.formula_term_wf n level t ->
-    search_rename_term (search_rename_var n m) t = t.
+    rename_free_term (search_rename_var n m) t = t.
 Proof.
+  unfold rename_free_term.
   intros B t; induction t; intros bound m level W; simpl in *; try reflexivity.
   - rewrite search_rename_var_old by tauto. reflexivity.
   - rewrite search_rename_var_old by tauto. reflexivity.
@@ -355,8 +365,9 @@ Qed.
 
 (** Старый runtime-терм неподвижен даже без ограничения уровней. *)
 Lemma search_old_runtime : forall t n m,
-    ids_below n t -> search_rename_term (search_rename_var n m) t = t.
+    ids_below n t -> rename_free_term (search_rename_var n m) t = t.
 Proof.
+  unfold rename_free_term.
   induction t as [x|x|x|c|a IH b IH']; intros n m W; simpl in *;
     try reflexivity; try destruct x.
   - rewrite search_rename_var_old; [reflexivity|]. apply W; simpl; auto.
@@ -369,7 +380,7 @@ Qed.
 Lemma search_rename_ids : forall t n m bound,
     n <= m -> ids_below bound t ->
     ids_below (rename_shift n m bound)
-      (search_rename_term (search_rename_var n m) t).
+      (rename_free_term (search_rename_var n m) t).
 Proof.
   induction t as [x|x|x|c|a IH b IH']; intros n m bound NM B; simpl in *.
   - unfold ids_below in *. simpl in *. intros i [<-|[]].
@@ -399,7 +410,7 @@ Fixpoint search_eigens_below n (t : runtime_term) : Prop :=
 Lemma search_instance_precompose : forall t n m q,
     search_eigens_below n t ->
     subst_logical (fun x => q (search_rename_var n m x)) t =
-      subst_logical q (search_rename_term (search_rename_var n m) t).
+      subst_logical q (rename_free_term (search_rename_var n m) t).
 Proof.
   induction t as [x|x|x|c|a IH b IH']; intros n m q E; simpl in *;
     try reflexivity; try destruct x.
@@ -420,14 +431,15 @@ Qed.
 (** Окружения сравниваются поточечно после переименования значений. *)
 Definition search_env_rel {B} (f : variable -> variable)
     (e e' : environment B) : Prop :=
-  forall x, e' x = search_rename_term f (e x).
+  forall x, e' x = rename_free_term f (e x).
 
 (** Инстанцирование коммутирует с переименованием связанных окружений. *)
 Lemma search_instantiate_rel : forall B (t : term B) e e' f,
     search_env_rel f e e' ->
-    apply_bound_env e' (search_rename_term f t) =
-      search_rename_term f (apply_bound_env e t).
+    apply_bound_env e' (rename_free_term f t) =
+      rename_free_term f (apply_bound_env e t).
 Proof.
+  unfold rename_free_term.
   intros B t; induction t; intros e e' f E; simpl; try reflexivity.
   - apply E.
   - now rewrite (IHt1 e e' f E), (IHt2 e e' f E).

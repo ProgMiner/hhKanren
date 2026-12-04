@@ -26,6 +26,8 @@ Require Export Rule.Reduction.Ranked.RuleReductionRankedTranslation.
     Граница вывода может увеличиваться независимо от ранга и высоты.
     Переносы не предполагают локальный контракт полноты поиска. *)
 
+(** ** Поточечный перенос помеченного вывода *)
+
 (** Стирание соответствующих замыканий даёт обычное поточечное соответствие. *)
 Lemma erase_marked_closure_pointwise : forall c c',
   marked_closure_pointwise c c' ->
@@ -162,13 +164,15 @@ Proof.
     constructor. eapply solution_environment_same_below; eauto.
 Qed.
 
+(** ** Сдвиг eigen-имён и увеличение границы *)
+
 (** Переименование свободных eigen-имён сохраняет логические переменные
     и помеченную структуру, включая формулы в динамических замыканиях. *)
 Fixpoint marked_full_rename_goal {B} (f : variable -> variable)
     (g : marked_goal B) : marked_goal B :=
   match g with
-  | MGAtom p t => MGAtom p (rename_full_term f t)
-  | MGEq a b => MGEq (rename_full_term f a) (rename_full_term f b)
+  | MGAtom p t => MGAtom p (rename_eigen_term f t)
+  | MGEq a b => MGEq (rename_eigen_term f a) (rename_eigen_term f b)
   | MGTrue => MGTrue
   | MGFalse => MGFalse
   | MGAnd tag a b =>
@@ -182,9 +186,9 @@ Fixpoint marked_full_rename_goal {B} (f : variable -> variable)
 with marked_full_rename_clause {B} (f : variable -> variable)
     (c : marked_clause B) : marked_clause B :=
   match c with
-  | MDAtom p t => MDAtom p (rename_full_term f t)
+  | MDAtom p t => MDAtom p (rename_eigen_term f t)
   | MDImplies g p t =>
-      MDImplies (marked_full_rename_goal f g) p (rename_full_term f t)
+      MDImplies (marked_full_rename_goal f g) p (rename_eigen_term f t)
   | MDForall a => MDForall (marked_full_rename_clause f a)
   | MDAnd a b =>
       MDAnd (marked_full_rename_clause f a) (marked_full_rename_clause f b)
@@ -262,7 +266,7 @@ Theorem ranked_shift_mutual :
       rename_env_rel (rename_shift_variable n0 m0 l0 k0) e e' ->
       ranked_uniform_back h rank (m0 + depth) (k0 + depth) d' B e'
         (marked_full_rename_clause (rename_shift_variable n0 m0 l0 k0) c)
-        p (rename_full_term (rename_shift_variable n0 m0 l0 k0) t)).
+        p (rename_eigen_term (rename_shift_variable n0 m0 l0 k0) t)).
 Proof.
   apply ranked_uniform_mutind; intros; subst n; subst l; simpl in *.
   - constructor.
@@ -273,7 +277,7 @@ Proof.
   - apply RU_or_l. eapply H; eauto; tauto.
   - apply RU_or_r. eapply H; eauto; tauto.
   - eapply RU_exists with
-      (t := rename_full_term (rename_shift_variable n0 m0 l0 k0) t).
+      (t := rename_eigen_term (rename_shift_variable n0 m0 l0 k0) t).
     + exact (rename_shift_proof_term t n0 m0 l0 k0 depth H2 H3 p).
     + eapply (H n0 m0 l0 k0 depth); eauto.
       all: unfold rename_env_rel in *; intros [x|]; simpl; auto.
@@ -333,7 +337,7 @@ Proof.
   - apply RUB_and_l. eapply H; eauto; tauto.
   - apply RUB_and_r. eapply H; eauto; tauto.
   - eapply RUB_forall with
-      (witness := rename_full_term (rename_shift_variable n0 m0 l0 k0) witness).
+      (witness := rename_eigen_term (rename_shift_variable n0 m0 l0 k0) witness).
     + exact (rename_shift_proof_term witness n0 m0 l0 k0 depth H2 H3 p0).
     + eapply (H n0 m0 l0 k0 depth); eauto.
       all: unfold rename_env_rel in *; intros [x|]; simpl; auto.
@@ -435,6 +439,8 @@ Proof.
     destruct p0 as [Ids Scoped].
     split; [eapply ids_below_mono; eauto|exact Scoped].
 Qed.
+
+(** ** Композиция оценок и поглощение нормальной подстановки *)
 
 (** Поточечно равные решения одинаково действуют на терм без равенства
     функций и без условий ограниченности образов. *)
@@ -584,6 +590,8 @@ Proof.
     now apply marked_instance_absorb_store.
 Qed.
 
+(** ** Перенос вывода ограниченной подстановкой *)
+
 (** Допустимая ограниченная подстановка переносит оба помеченных вывода,
     сохраняя точные высоту и ранг. Она применяется к формулам, окружению,
     контексту и цели обратного вывода согласованно. *)
@@ -699,7 +707,7 @@ Definition marked_scoped_cap (n l : nat) (rho : variable -> runtime_term)
 (** Безопасное продолжение глобально допустимо, если лишь образы конечной
     области допустимы; за пределами этой области [rho] произвольна. *)
 Lemma marked_scoped_cap_wf : forall n l rho,
-  (forall x, fst x < n -> snd x <= l -> proof_term n l (rho x)) ->
+  (forall x, fst x < n -> snd x <= l -> runtime_term_wf n l (rho x)) ->
   substitution_wf n l (marked_scoped_cap n l rho).
 Proof.
   intros n l rho W x. unfold marked_scoped_cap.
@@ -728,14 +736,14 @@ Theorem ranked_substitute_scoped_finite :
     ranked_uniform h rank n l ctx B env g ->
     context_wf n l (erase_context ctx) -> environment_wf n l env ->
     goal_wf n l (erase_goal g) ->
-    (forall x, fst x < n -> snd x <= l -> proof_term n l (rho x)) ->
+    (forall x, fst x < n -> snd x <= l -> runtime_term_wf n l (rho x)) ->
     ranked_uniform h rank n l (marked_solution_context rho ctx) B
       (solution_environment rho env) (marked_solution_goal rho g)) /\
   (forall h rank n l ctx B (env : environment B) c p t rho,
     ranked_uniform_back h rank n l ctx B env c p t ->
     context_wf n l (erase_context ctx) -> environment_wf n l env ->
-    clause_wf n l (erase_clause c) -> Terms.proof_term n l t ->
-    (forall x, fst x < n -> snd x <= l -> proof_term n l (rho x)) ->
+    clause_wf n l (erase_clause c) -> Terms.runtime_term_wf n l t ->
+    (forall x, fst x < n -> snd x <= l -> runtime_term_wf n l (rho x)) ->
     ranked_uniform_back h rank n l (marked_solution_context rho ctx) B
       (solution_environment rho env) (marked_solution_clause rho c) p
       (subst_logical rho t)).
@@ -767,14 +775,16 @@ Proof.
       eapply RuleReductionSyntacticUniformReduction.instance_scoped_agree; eauto.
 Qed.
 
+(** ** Перенос посылок кванторов и их свидетелей *)
+
 (** Подстановка переносит посылку существования вместе с конкретным
     допустимым свидетелем, сохраняя высоту и ранг посылки. *)
 Lemma ranked_substitute_exists_child : forall h rank n l d B
     (env : environment B) (g : marked_goal (option B)) witness rho,
-  proof_term n l witness -> substitution_wf n l rho ->
+  runtime_term_wf n l witness -> substitution_wf n l rho ->
   ranked_uniform h rank n l d (option B)
     (extend_environment witness env) g ->
-  proof_term n l (subst_logical rho witness) /\
+  runtime_term_wf n l (subst_logical rho witness) /\
   ranked_uniform h rank n l (marked_solution_context rho d) (option B)
     (extend_environment (subst_logical rho witness) (solution_environment rho env))
     (marked_solution_goal rho g).
@@ -811,10 +821,10 @@ Qed.
     программной формулы, а цель обратной цепочки инстанцируется согласованно. *)
 Lemma ranked_substitute_back_forall_child : forall h rank n l d B
     (env : environment B) (c : marked_clause (option B)) p target witness rho,
-  proof_term n l witness -> substitution_wf n l rho ->
+  runtime_term_wf n l witness -> substitution_wf n l rho ->
   ranked_uniform_back h rank n l d (option B)
     (extend_environment witness env) c p target ->
-  proof_term n l (subst_logical rho witness) /\
+  runtime_term_wf n l (subst_logical rho witness) /\
   ranked_uniform_back h rank n l (marked_solution_context rho d) (option B)
     (extend_environment (subst_logical rho witness) (solution_environment rho env))
     (marked_solution_clause rho c) p (subst_logical rho target).

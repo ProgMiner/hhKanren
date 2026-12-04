@@ -49,7 +49,7 @@ Section UsePredicate.
         (match c in (RF.clause B1) return (environment B1 -> Prop) with
          | RF.DForall c' =>
              fun e' =>
-               proof_term n l (theta x) /\
+               runtime_term_wf n l (theta x) /\
                mirror (extend_environment (theta x) e') c' qs'
          | _ => fun _ => False
          end) e
@@ -79,7 +79,7 @@ End UsePredicate.
 (** При указанном равенстве [derive_ctx] и гипотезе [mirror] чистый
     образ производной программной формулы даёт обратный вывод цели [p t]
     в заданном чистом контексте [D]. Предикат требует
-    [proof_term n l (θ̂ x)] для каждого слоя и в базе совпадения головы;
+    [runtime_term_wf n l (θ̂ x)] для каждого слоя и в базе совпадения головы;
     для правила требуется также равномерный вывод посылки. Эти условия
     здесь предполагаются, а не выводятся из построения ответа. *)
 Theorem bridge_derived_use : forall (B : Type) (env : environment B)
@@ -314,6 +314,7 @@ Lemma bridge_close_term_shift : forall (m : nat) (x : variable) B
   apply_bound_env e0 u.
 Proof.
   intros m x B e1 e0 u Mark Track.
+  unfold RD.closeTerm.
   induction u as [z|z|b|c|a IHa b0 IHb]; simpl.
   - destruct (variable_eq_dec z x) as [->|N]; simpl.
     + exact (Mark x (or_introl eq_refl) eq_refl).
@@ -414,6 +415,7 @@ Lemma support_closeTerm : forall (x : variable) B (sh : B -> option B)
   In z (term_logical_support (RD.closeTerm x sh ms t)) ->
   z = x \/ In z (term_logical_support t).
 Proof.
+  unfold RD.closeTerm.
   intros x B sh ms t; induction t as [z0|z0|b|c|a IHa b0 IHb]; simpl;
     intros z H.
   - destruct (variable_eq_dec z0 x) as [->|N].
@@ -454,6 +456,7 @@ Lemma support_binder_closeTerm : forall (x : variable) B
   (exists b0, In b0 (term_binder_support t) /\ b = sh b0) \/
   (b = ms O /\ In x (term_logical_support t)).
 Proof.
+  unfold RD.closeTerm.
   intros x B sh ms t; induction t as [z0|z0|b0|c|a IHa b1 IHb]; simpl;
     intros b H.
   - destruct (variable_eq_dec z0 x) as [->|N].

@@ -20,7 +20,7 @@ Lemma hm_ranked_application_focus_observe :
     exists f x names typ w k rl rr,
       target = args3 (happ f x) names typ /\
       k < h /\ r = conjunction_rank false rl rr /\
-      proof_term n level w /\
+      runtime_term_wf n level w /\
       ranked_uniform k rl n level ctx Empty_set closed_environment
         (MGAtom hm_typeof (args3 f names (tarrow w typ))) /\
       ranked_uniform k rr n level ctx Empty_set closed_environment

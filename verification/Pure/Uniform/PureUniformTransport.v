@@ -13,24 +13,14 @@ Require Export Pure.PureSolution Pure.PureRenaming Pure.Uniform.PureUniform.
     равномерного вывода в поиск: перенесённый подвывод должен по-прежнему
     укладываться в границу индукционного предположения. *)
 
-(** Корректность соответствующего контекста сохраняется поточечно. *)
-Lemma lifting_context_rel_wf : forall n l d d',
-    lifting_context_rel d d' -> context_wf n l d -> context_wf n l d'.
-Proof.
-  intros n l d d' [_ Back] W. apply Forall_forall. intros c' I.
-  destruct (Back c' I) as [c [J R]].
-  apply Forall_forall with (x := c) in W; [|exact J].
-  destruct R. unfold closure_wf in *; simpl in *.
-  destruct W as [E C]. split; [|exact C].
-  intros x. rewrite <- H. apply E.
-Qed.
-
 (** Совместная индукция по прямому и обратному равномерным выводам. *)
 Scheme lifting_uniform_ind := Induction for uniform Sort Prop
 with lifting_uniform_back_ind := Induction for uniform_back Sort Prop.
 (** Схема объединяет оба взаимозависимых случая. *)
 Combined Scheme lifting_uniform_mutind from
   lifting_uniform_ind, lifting_uniform_back_ind.
+
+(** ** Высота прямого и обратного вывода *)
 
 (** Прямой и обратный равномерные выводы с числовой верхней границей высоты.
     У каждого непосредственного подвывода граница строго меньше; базовые
@@ -50,7 +40,7 @@ Inductive bounded_uniform : nat -> nat -> nat -> context -> forall B,
 | BU_or_r : forall h n l d B (e : environment B) a b,
     bounded_uniform h n l d B e b -> bounded_uniform (S h) n l d B e (GOr a b)
 | BU_exists : forall h n l d B (e : environment B) g t,
-    proof_term n l t ->
+    forall (p : runtime_term_wf n l t),
     bounded_uniform h n l d (option B) (extend_environment t e) g ->
     bounded_uniform (S h) n l d B e (GExists g)
 | BU_forall : forall h n l d B (e : environment B) g,
@@ -83,7 +73,7 @@ with bounded_uniform_back : nat -> nat -> nat -> context -> forall B,
     bounded_uniform_back h n l d B e b p t ->
     bounded_uniform_back (S h) n l d B e (DAnd a b) p t
 | BUB_forall : forall h n l d B (e : environment B) c p t witness,
-    proof_term n l witness ->
+    forall (p0 : runtime_term_wf n l witness),
     bounded_uniform_back h n l d (option B) (extend_environment witness e) c p t ->
     bounded_uniform_back (S h) n l d B e (DForall c) p t.
 
@@ -109,7 +99,7 @@ Proof.
   - destruct k; [lia|]. apply BU_and; [eapply H|eapply H0]; eauto; lia.
   - destruct k; [lia|]. apply BU_or_l. eapply H; eauto; lia.
   - destruct k; [lia|]. apply BU_or_r. eapply H; eauto; lia.
-  - destruct k; [lia|]. eapply BU_exists; [exact p|]. eapply H; eauto; lia.
+  - destruct k; [lia|]. eapply BU_exists; [eassumption|]. eapply H; eauto; lia.
   - destruct k; [lia|]. apply BU_forall; try assumption. eapply H; eauto; lia.
   - destruct k; [lia|]. apply BU_implies. eapply H; eauto; lia.
   - destruct k; [lia|]. eapply BU_atom; [exact i|]. eapply H; eauto; lia.
@@ -117,7 +107,7 @@ Proof.
   - destruct k; [lia|]. apply BUB_rule; [exact e0|]. eapply H; eauto; lia.
   - destruct k; [lia|]. apply BUB_and_l. eapply H; eauto; lia.
   - destruct k; [lia|]. apply BUB_and_r. eapply H; eauto; lia.
-  - destruct k; [lia|]. eapply BUB_forall; [exact p0|]. eapply H; eauto; lia.
+  - destruct k; [lia|]. eapply BUB_forall; [eassumption|]. eapply H; eauto; lia.
 Qed.
 
 (** Числовая аннотация не меняет логические правила: ограниченный вывод
@@ -159,6 +149,8 @@ Proof.
   - destruct H as [ht A]. exists (S ht). eapply BUB_forall; eauto.
 Qed.
 
+(** ** Поточечная замена окружений и контекстов *)
+
 (** Поточечная замена окружений и соответствующих замыканий сохраняет ту же
     числовую границу обоих выводов; равенство функций не используется. *)
 Lemma bounded_uniform_pointwise_mutual :
@@ -177,7 +169,7 @@ Proof.
   - apply BU_and; [eapply H|eapply H0]; eauto.
   - apply BU_or_l. eapply H; eauto.
   - apply BU_or_r. eapply H; eauto.
-  - eapply BU_exists; [exact p|]. eapply H; eauto.
+  - eapply BU_exists; [eassumption|]. eapply H; eauto.
     intros [x|]; simpl; auto.
   - apply BU_forall.
     + eapply lifting_context_rel_wf; eauto.
@@ -204,7 +196,7 @@ Proof.
     + eapply H; eauto.
   - apply BUB_and_l. eapply H; eauto.
   - apply BUB_and_r. eapply H; eauto.
-  - eapply BUB_forall; [exact p0|]. eapply H; eauto.
+  - eapply BUB_forall; [eassumption|]. eapply H; eauto.
     intros [x|]; simpl; auto.
 Qed.
 
@@ -232,6 +224,8 @@ Proof.
       h n l d B e c p t H d' e' R E).
 Qed.
 
+(** ** Сдвиг eigen-переменных с сохранением высоты *)
+
 (** Локальный сдвиг eigen-переменных сохраняет высоту взаимных выводов.
     На глубине [r] обе границы возросли на [r]; корректность локальной
     секвенции передаётся явно и не предполагается для внешней секвенции. *)
@@ -256,7 +250,7 @@ Lemma bounded_uniform_shift_mutual :
       rename_env_rel (rename_shift_variable n0 m0 l0 k0) e e' ->
       bounded_uniform_back h (m0 + r) (k0 + r) d' B e'
         (rename_full_clause (rename_shift_variable n0 m0 l0 k0) c)
-        p (rename_full_term (rename_shift_variable n0 m0 l0 k0) t)).
+        p (rename_eigen_term (rename_shift_variable n0 m0 l0 k0) t)).
 Proof.
   apply bounded_uniform_mutind; intros; subst n; subst l; simpl in *.
   - constructor.
@@ -267,8 +261,8 @@ Proof.
   - apply BU_or_l. eapply H; eauto; tauto.
   - apply BU_or_r. eapply H; eauto; tauto.
   - eapply BU_exists with
-      (t := rename_full_term (rename_shift_variable n0 m0 l0 k0) t).
-    + exact (rename_shift_proof_term t n0 m0 l0 k0 r H2 H3 p).
+      (t := rename_eigen_term (rename_shift_variable n0 m0 l0 k0) t).
+    + apply (rename_shift_proof_term t n0 m0 l0 k0 r H2 H3). assumption.
     + eapply (H n0 m0 l0 k0 r); eauto using rename_env_rel_extend.
       intros [x|]; simpl; auto.
   - apply BU_forall.
@@ -321,12 +315,19 @@ Proof.
   - apply BUB_and_l. eapply H; eauto; tauto.
   - apply BUB_and_r. eapply H; eauto; tauto.
   - eapply BUB_forall with
-      (witness := rename_full_term
+      (witness := rename_eigen_term
         (rename_shift_variable n0 m0 l0 k0) witness).
-    + exact (rename_shift_proof_term witness n0 m0 l0 k0 r H2 H3 p0).
+    + apply (rename_shift_proof_term witness n0 m0 l0 k0 r H2 H3). assumption.
     + eapply (H n0 m0 l0 k0 r); eauto using rename_env_rel_extend.
       intros [x|]; simpl; auto.
 Qed.
+
+(** ** Перенос между решениями на общей границе
+
+    Контексты преобразованных секвенций соответствуют друг другу при
+    совпадении решений ниже [n]. Это позволяет перенести вывод, сохраняя
+    оценку высоты, если она задана. Ограничения на идентификаторы относятся
+    к исходной секвенции, а не к образам решений. *)
 
 (** Преобразованные ограниченные контексты соответствуют друг другу без
     равенства функциональных окружений и без ограничений на образы решений. *)
@@ -376,12 +377,7 @@ Proof.
   - eapply solution_environment_same_below; eauto.
 Qed.
 
-(** ** Перенос между решениями на общей границе
-
-    Если решения совпадают на ключах с идентификаторами ниже [n],
-    прямой вывод преобразованной секвенции переносится с той же
-    оценкой высоты [h]. Проверки корректности относятся к исходным
-    данным; идентификаторы в образах решений не обязаны быть ниже [n]. *)
+(** Перенос прямого вывода сохраняет также его оценку высоты. *)
 Lemma bounded_solution_uniform_same_below : forall h B (g : goal B) d
     (e : environment B) n l rho q,
     context_wf n l d -> environment_wf n l e -> goal_wf n l g ->
@@ -506,7 +502,7 @@ Proof.
   - apply U_or_l. eapply H; eauto.
   - apply U_or_r. eapply H; eauto.
   - eapply U_exists; [|eapply H; eauto].
-    destruct p as [Ids Scoped]. split; [eapply ids_below_mono; eauto|exact Scoped].
+    eapply runtime_wf_mono; [eassumption|apply le_n|eassumption].
   - apply U_forall.
     + eapply context_wf_mono; [exact H0|apply le_n|exact c].
     + intros x. eapply runtime_wf_mono; [exact H0|apply le_n|apply e0].
@@ -519,7 +515,7 @@ Proof.
   - apply UB_and_l. eapply H; eauto.
   - apply UB_and_r. eapply H; eauto.
   - eapply UB_forall; [|eapply H; eauto].
-    destruct p0 as [Ids Scoped]. split; [eapply ids_below_mono; eauto|exact Scoped].
+    eapply runtime_wf_mono; [eassumption|apply le_n|eassumption].
 Qed.
 
 (** Монотонность с сохранением оценки высоты [h]. При раскрытии всеобщей
@@ -542,7 +538,7 @@ Proof.
   - apply BU_or_l. eapply H; eauto.
   - apply BU_or_r. eapply H; eauto.
   - eapply BU_exists; [|eapply H; eauto].
-    destruct p as [Ids Scoped]. split; [eapply ids_below_mono; eauto|exact Scoped].
+    eapply runtime_wf_mono; [eassumption|apply le_n|eassumption].
   - apply BU_forall.
     + eapply context_wf_mono; [exact H0|apply le_n|exact c].
     + intros x. eapply runtime_wf_mono; [exact H0|apply le_n|apply e0].
@@ -555,5 +551,5 @@ Proof.
   - apply BUB_and_l. eapply H; eauto.
   - apply BUB_and_r. eapply H; eauto.
   - eapply BUB_forall; [|eapply H; eauto].
-    destruct p0 as [Ids Scoped]. split; [eapply ids_below_mono; eauto|exact Scoped].
+    eapply runtime_wf_mono; [eassumption|apply le_n|eassumption].
 Qed.

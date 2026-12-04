@@ -13,21 +13,21 @@ Require Import Terms Kripke Pure.PureFormulas Pure.PureSemanticsCore
 Lemma guard_rename_formulas_semantics (M : kripke_model) :
   (forall B (g : goal B) C (f : B -> C) (rho : valuation M B)
       (sigma : valuation M C),
-      guard_rename_agree M f rho sigma ->
-      forall w, forces_goal M w sigma (guard_rename_goal f g) <->
+      binder_renaming_agrees M f rho sigma ->
+      forall w, forces_goal M w sigma (rename_binders_goal f g) <->
                 forces_goal M w rho g) /\
   (forall B (d : clause B) C (f : B -> C) (rho : valuation M B)
       (sigma : valuation M C),
-      guard_rename_agree M f rho sigma ->
-      forall w, forces_clause M w sigma (guard_rename_clause f d) <->
+      binder_renaming_agrees M f rho sigma ->
+      forall w, forces_clause M w sigma (rename_binders_clause f d) <->
                 forces_clause M w rho d).
 Proof.
   apply formula_mutual_ind;
-    cbn [guard_rename_goal guard_rename_clause forces_goal forces_clause].
+    cbn [rename_binders_goal rename_binders_clause forces_goal forces_clause].
   - intros B p t C f rho sigma AG w.
-    rewrite (guard_rename_term_eval M B C f t rho sigma AG); reflexivity.
+    rewrite (rename_binders_term_eval M B C f t rho sigma AG); reflexivity.
   - intros B t u C f rho sigma AG w.
-    rewrite !(guard_rename_term_eval M B C f _ rho sigma AG); reflexivity.
+    rewrite !(rename_binders_term_eval M B C f _ rho sigma AG); reflexivity.
   - reflexivity.
   - reflexivity.
   - intros B g H g0 H0 C f rho sigma AG w; split.
@@ -68,9 +68,9 @@ Proof.
     + exact (proj2 (H0 C f rho sigma AG v)
         (H' v R (proj1 (H C f rho sigma AG v) D))).
   - intros B p t C f rho sigma AG w.
-    rewrite (guard_rename_term_eval M B C f t rho sigma AG); reflexivity.
+    rewrite (rename_binders_term_eval M B C f t rho sigma AG); reflexivity.
   - intros B g H p t C f rho sigma AG w.
-    rewrite (guard_rename_term_eval M B C f t rho sigma AG); split;
+    rewrite (rename_binders_term_eval M B C f t rho sigma AG); split;
       intros H' v R G.
     + exact (H' v R (proj2 (H C f rho sigma AG v) G)).
     + exact (H' v R (proj1 (H C f rho sigma AG v) G)).
@@ -96,13 +96,13 @@ Qed.
     при расширенной оценке совпадает с истинностью исходной цели. *)
 Lemma guard_rename_goal_some_semantics : forall (M : kripke_model) B
     (a : goal B) (x : individual M) (rho : valuation M B) w,
-    forces_goal M w (extend M x rho) (guard_rename_goal Some a) <->
+    forces_goal M w (extend M x rho) (rename_binders_goal Some a) <->
     forces_goal M w rho a.
 Proof.
   intros M B a x rho w.
   apply (proj1 (guard_rename_formulas_semantics M) B a (option B) (@Some B)
     rho (extend M x rho)).
-  apply guard_rename_agree_some.
+  apply binder_renaming_agrees_some.
 Qed.
 
 (** Семантика результата совпадает с интуиционистской импликацией из условия
@@ -128,12 +128,12 @@ Proof.
        области — монотонностью растущих доменов. *)
     split.
     + intros H v R A u x S Dx.
-      apply (proj1 (IHd (guard_rename_goal Some a) u (extend M x rho))
+      apply (proj1 (IHd (rename_binders_goal Some a) u (extend M x rho))
               (H u x (future_trans M w v u R S) Dx) u (future_refl M u)).
       exact (proj2 (guard_rename_goal_some_semantics M B a x rho u)
               (proj1 (forcing_persistence M) B a v rho u S A)).
     + intros H v x R Dx.
-      apply (proj2 (IHd (guard_rename_goal Some a) v (extend M x rho))).
+      apply (proj2 (IHd (rename_binders_goal Some a) v (extend M x rho))).
       intros u0 S0 A0.
       apply (H u0 (future_trans M w v u0 R S0)).
       * exact (proj1 (guard_rename_goal_some_semantics M B a x rho u0) A0).

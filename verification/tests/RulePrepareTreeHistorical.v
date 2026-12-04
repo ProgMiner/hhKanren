@@ -235,6 +235,7 @@ Lemma match_tree_image : forall bindable x y s s',
   match_tree bindable x y s = Some s' ->
   tree_instance (M.match_image bindable s') x = y.
 Proof.
+  unfold tree_instance, tree_map_term.
   intros bindable x; induction x as
     [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
     intros y s s' H;

@@ -24,8 +24,8 @@ Theorem hm_cover_fact_only_rebound_general :
     ranked_uniform_back h r b l ctx B env d p t ->
     hm_marked_fact_only d ->
     forall n (env' : environment B),
-    proof_term n l t ->
-    (forall x, proof_term n l (env x) -> env' x = env x) ->
+    runtime_term_wf n l t ->
+    (forall x, runtime_term_wf n l (env x) -> env' x = env x) ->
     ranked_uniform_back h r n l ctx B env' d p t.
 Proof.
   intros h r b l ctx B env d p t Back.
@@ -50,7 +50,7 @@ Qed.
 (** Частный случай сохраняет исходное окружение буквально. *)
 Theorem hm_cover_fact_only_rebound :
     forall h r b l ctx B (env : environment B) d p t n,
-    hm_marked_fact_only d -> proof_term n l t ->
+    hm_marked_fact_only d -> runtime_term_wf n l t ->
     ranked_uniform_back h r b l ctx B env d p t ->
     ranked_uniform_back h r n l ctx B env d p t.
 Proof.

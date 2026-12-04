@@ -50,8 +50,8 @@ Notation teleOpt :=
   RuleClosing.teleOpt (only parsing).
 Notation ms_tele :=
   RuleClosing.ms_tele (only parsing).
-Notation closeTerm x sh ms :=
-  (RuleClosing.closeTerm x sh ms) (only parsing).
+Notation closeTerm :=
+  RuleClosing.closeTerm (only parsing).
 Notation closeGen :=
   RuleClosing.closeGen (only parsing).
 Notation closeCen :=
@@ -131,31 +131,36 @@ Notation env_binders :=
 
 (** ** Списки свободных логических переменных образов
 
-    После раскрытия binders формулы над first-order термами состояния;
-    списки свободных логических переменных вычисляются по образам при [θ] ([free(θG)],
-    [free(θL)] шагов 3 и 3-проект). Обход складывает два прохода
-    ориентира ([_map_formula(·, s)] и [_free(·, θ)] в
-    [python/fohh/formula.py]): лист [LVar x] даёт список переменных нормальной
+    Списки свободных логических имён вычисляются по образам при нормальной
+    подстановке [θ]. Обход совмещает нормализацию и сбор имён:
+    лист [LVar x] даёт список переменных нормальной
     формы [θ(x)], лист [BVar b] — список переменных образа лексического
     значения [env b], также нормализованного по [θ];
     под встречными кванторами окружение продолжается безвредной
     константой (связанные имена свободных переменных не дают), а имена
     телескопов вложенных [GRule] связаны этими телескопами и дают пустой
     вклад. Вложенные программные формулы и вложенные [GRule]
-    учитываются целиком, как в [_free]. Списки могут содержать повторы
+    учитываются целиком. Списки могут содержать повторы
     и соединяются конкатенацией; проверка принадлежности не
     зависит от кратности. *)
 (** Конкретная поддержка специализирует общий обход: нормализуются
     сам логический лист и лексическое значение связанного имени. *)
-Notation term_free_norm s S env :=
-  (RuleSupport.term_support_by (fun x => normal_form s S (LVar x))
-    (normal_form s S) env) (only parsing).
-Notation goal_free_norm s S :=
-  (RuleSupport.goal_support_by (fun x => normal_form s S (LVar x))
-    (normal_form s S)) (only parsing).
-Notation clause_free_norm s S :=
-  (RuleSupport.clause_support_by (fun x => normal_form s S (LVar x))
-    (normal_form s S)) (only parsing).
+Definition term_free_norm (s : StoreImpl.t) (S : store_normalizes s)
+    {B} (env : environment B) : term B -> list variable :=
+  RuleSupport.term_support_by (fun x => normal_form s S (LVar x))
+    (normal_form s S) env.
+
+(** Поддержка нормализованной цели в заданном окружении. *)
+Definition goal_free_norm (s : StoreImpl.t) (S : store_normalizes s) {B}
+    : environment B -> RF.goal B -> list variable :=
+  RuleSupport.goal_support_by (fun x => normal_form s S (LVar x))
+    (normal_form s S).
+
+(** Поддержка нормализованной программной формулы в заданном окружении. *)
+Definition clause_free_norm (s : StoreImpl.t) (S : store_normalizes s) {B}
+    : environment B -> RF.clause B -> list variable :=
+  RuleSupport.clause_support_by (fun x => normal_form s S (LVar x))
+    (normal_form s S).
 
 (** Вычитание списков логических имён и его характеристика — специализации
     общих списочных операций на разрешимом равенстве имён. *)
@@ -304,7 +309,7 @@ Qed.
     заданных границе и уровне. *)
 Definition store_wf_invariant (bound level : nat) (s : StoreImpl.t) : Prop :=
   forall x t, StoreImpl.lookup x s = Some t ->
-              Terms.proof_term bound level t.
+              Terms.runtime_term_wf bound level t.
 
 (** Пустое хранилище удовлетворяет инварианту тривиально. *)
 Lemma store_wf_invariant_empty : forall bound level,
@@ -322,7 +327,7 @@ Qed.
 Lemma match_term_preserves_wf : forall bindable (a b : runtime_term)
     (s out : StoreImpl.t) n level,
   M.match_term bindable a b s = Some out ->
-  Terms.proof_term n level b ->
+  Terms.runtime_term_wf n level b ->
   store_wf_invariant n level s ->
   store_wf_invariant n level out.
 Proof.
@@ -363,12 +368,11 @@ Qed.
 
 (** Корректность листьев дерева целей: все его термы-атомы и обе
     стороны равенств корректны на заданных границе и уровне. *)
-Notation tree_wf_leaves :=
-  (fun n l : nat =>
-    @RP.goal_tree_fold Empty_set Prop
-      (fun _ t => Terms.proof_term n l t)
-      (fun a b => Terms.proof_term n l a /\ Terms.proof_term n l b)
-      True True and and) (only parsing).
+Definition tree_wf_leaves (n l : nat) : RP.goal_tree Empty_set -> Prop :=
+  RP.goal_tree_fold
+    (fun _ t => Terms.runtime_term_wf n l t)
+    (fun a b => Terms.runtime_term_wf n l a /\ Terms.runtime_term_wf n l b)
+    True True and and.
 
 (** Полный формульный matcher выдаёт корректные образы для произвольного
     типа внешних имён. Внутренние связующие операторы сохраняются при
@@ -442,7 +446,7 @@ Lemma derive_wf : forall B (s_mid : state)
   store_below bound (store s_mid) ->
   scoped_store (store s_mid) ->
   (forall x t, StoreImpl.lookup x sigma = Some t ->
-                Terms.proof_term bound level t) ->
+                Terms.runtime_term_wf bound level t) ->
   RF.clause_wf bound level d' ->
   RF.clause_wf bound level (derive s_mid S_mid env q a' d' vs sigma prog_support).
 Proof.

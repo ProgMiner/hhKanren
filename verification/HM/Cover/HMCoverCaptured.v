@@ -29,6 +29,7 @@ Module SI := RulePreparationSymbolicInterface.
 Lemma hm_cover_ground_expression_logical_empty :
     forall t, hm_ground_expression t -> term_logical_support t = [].
 Proof.
+  unfold term_logical_support.
   intros t Ground. induction Ground;
     cbn [hint hbool hvar hlam happ hpair hlet term_fold] in *;
     try reflexivity; try now rewrite ?IHGround, ?IHGround1, ?IHGround2.
@@ -41,6 +42,7 @@ Qed.
 Lemma hm_cover_names_logical_empty :
     forall names, term_logical_support (hm_names names) = [].
 Proof.
+  unfold term_logical_support.
   induction names; cbn [hm_names hnil hcons term_fold] in *; auto.
 Qed.
 
@@ -80,11 +82,12 @@ Proof.
   unfold hm_cover_captured in Captured.
   apply RD.list_minus_spec in Captured as [Used Absent].
   unfold typeof, binding_fact, args3 in Used.
-  cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
-    Terms.term_fold] in Used.
+  cbn [SG.symbolic_goal_support SG.symbolic_clause_support
+    RuleSupport.goal_support_by RuleSupport.clause_support_by
+    RuleSupport.term_support_by term_fold] in Used.
   cbv beta in Used.
   rewrite Expr, Names, Key, Fresh in Used.
-  cbn [subst_logical term_fold] in Used.
+  cbn [subst_logical term_logical_support term_fold] in Used.
   rewrite GroundSupport, NamesSupport in Used.
   simpl in Used. destruct Used as [Equal|[Equal|[]]];
     subst x; contradiction.
@@ -109,11 +112,11 @@ Proof.
       destruct run eqn:Match
   end; try discriminate.
   inversion Prepare; subst.
-  cbn [Terms.symbolic_fresh RI.open_layers
+  cbn [Terms.variable_block RI.open_layers
     RI.open_goal RI.open_clause RI.rename_open_goal RI.rename_open_clause
     Terms.term_fold hm_cover_let_premise hm_cover_let_binding
     typeof binding_fact args3 v0 v1 v2 v3 v4 v5 v6].
-  unfold Terms.symbolic_fresh. cbn [seq map lift_runtime].
+  unfold Terms.variable_block. cbn [seq map lift_runtime].
   unfold typeof, binding_fact, args3, v1, v3, v5.
   simpl. now rewrite Nat.add_0_r.
 Qed.
@@ -191,7 +194,7 @@ Proof.
     Prepare Fresh Factor Bound Names Expr Ground Key.
   eapply hm_cover_prepared_let_captured_empty; [exact Prepare| |exact Expr|
     exact Ground| |exact Key].
-  - apply (proj1 Fresh). unfold Terms.symbolic_fresh. simpl.
+  - apply (proj1 Fresh). unfold Terms.variable_block. simpl.
     rewrite Nat.add_0_r. now left.
   - eapply hm_cover_factor_saved_names; eauto.
 Qed.
@@ -206,9 +209,9 @@ Lemma hm_cover_let_query_slot_support :
 Proof.
   intros B env mu slot x Output Used.
   unfold hm_cover_let_query, typeof, args3.
-    cbn [RuleSupport.goal_support_by Terms.term_fold].
+  cbn [SG.symbolic_goal_support RuleSupport.goal_support_by
+    RuleSupport.term_support_by v0 term_fold].
   cbn [apply_bound_env v0] in Output.
-    cbn [v0 Terms.term_fold].
   rewrite Output. simpl.
   apply in_or_app. right. apply in_or_app. now right.
 Qed.

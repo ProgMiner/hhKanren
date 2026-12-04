@@ -57,8 +57,8 @@ Theorem residual_finite_restrict_wf :
   forall xs rho old level,
   scoped_instance rho ->
   let bound := Nat.max old
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs))) in
-  let lev := Nat.max level (finite_nat_max (map snd xs)) in
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs))) in
+  let lev := Nat.max level (List.list_max (map snd xs)) in
   old <= bound /\ level <= lev /\
   substitution_wf bound lev (residual_restrict xs rho) /\
   (forall x, In x xs -> residual_restrict xs rho x = rho x).
@@ -217,16 +217,16 @@ Theorem residual_finite_bounded_uniform :
   (forall b x, In x (term_logical_support (env b)) -> In x xs) ->
   (forall c, In c ctx -> residual_covers_closure xs c) ->
   let bound := Nat.max n
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs))) in
-  let lev := Nat.max l (finite_nat_max (map snd xs)) in
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs))) in
+  let lev := Nat.max l (List.list_max (map snd xs)) in
   bounded_uniform h bound lev (solution_context rho ctx) B
     (solution_environment rho env) (solution_goal rho g).
 Proof.
   intros h n l ctx B env g xs rho Scoped CW EW GW U GoalCovered EnvCovered
     CtxCovered. cbn zeta.
   set (bound := Nat.max n
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs)))).
-  set (lev := Nat.max l (finite_nat_max (map snd xs))).
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs)))).
+  set (lev := Nat.max l (List.list_max (map snd xs))).
   destruct (residual_finite_restrict_wf xs rho n l Scoped)
     as [NB [LB [SubW Agree]]].
   change (n <= bound) in NB. change (l <= lev) in LB.
@@ -314,8 +314,8 @@ Corollary residual_scoped_bounded_uniform :
   bounded_uniform h n l ctx B env g ->
   let xs := residual_sequent_support ctx g n l in
   let bound := Nat.max n
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs))) in
-  let lev := Nat.max l (finite_nat_max (map snd xs)) in
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs))) in
+  let lev := Nat.max l (List.list_max (map snd xs)) in
   bounded_uniform h bound lev (solution_context rho ctx) B
     (solution_environment rho env) (solution_goal rho g).
 Proof.
@@ -332,7 +332,7 @@ Lemma residual_raise_bounded_back :
   forall h n m l k ctx B (env : environment B) d p t,
   n <= m -> l <= k ->
   context_wf n l ctx -> environment_wf n l env -> clause_wf n l d ->
-  proof_term n l t ->
+  runtime_term_wf n l t ->
   bounded_uniform_back h n l ctx B env d p t ->
   bounded_uniform_back h m k ctx B env d p t.
 Proof.
@@ -364,22 +364,22 @@ Theorem residual_finite_bounded_back :
   forall h n l ctx B (env : environment B) d p t xs rho,
   scoped_instance rho ->
   context_wf n l ctx -> environment_wf n l env -> clause_wf n l d ->
-  proof_term n l t -> bounded_uniform_back h n l ctx B env d p t ->
+  runtime_term_wf n l t -> bounded_uniform_back h n l ctx B env d p t ->
   (forall x, In x (clause_logical_support d) -> In x xs) ->
   (forall x, In x (term_logical_support t) -> In x xs) ->
   (forall b x, In x (term_logical_support (env b)) -> In x xs) ->
   (forall c, In c ctx -> residual_covers_closure xs c) ->
   let bound := Nat.max n
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs))) in
-  let lev := Nat.max l (finite_nat_max (map snd xs)) in
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs))) in
+  let lev := Nat.max l (List.list_max (map snd xs)) in
   bounded_uniform_back h bound lev (solution_context rho ctx) B
     (solution_environment rho env) (solution_clause rho d) p (subst_logical rho t).
 Proof.
   intros h n l ctx B env d p t xs rho Scoped CW EW DW TW U
     ClauseCovered TermCovered EnvCovered CtxCovered. cbn zeta.
   set (bound := Nat.max n
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs)))).
-  set (lev := Nat.max l (finite_nat_max (map snd xs))).
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs)))).
+  set (lev := Nat.max l (List.list_max (map snd xs))).
   destruct (residual_finite_restrict_wf xs rho n l Scoped)
     as [NB [LB [SubW Agree]]].
   change (n <= bound) in NB. change (l <= lev) in LB.
@@ -465,11 +465,11 @@ Corollary residual_scoped_bounded_back :
   forall h n l ctx B (env : environment B) d p t rho,
   scoped_instance rho ->
   context_wf n l ctx -> environment_wf n l env -> clause_wf n l d ->
-  proof_term n l t -> bounded_uniform_back h n l ctx B env d p t ->
+  runtime_term_wf n l t -> bounded_uniform_back h n l ctx B env d p t ->
   let xs := residual_back_support ctx d t n l in
   let bound := Nat.max n
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs))) in
-  let lev := Nat.max l (finite_nat_max (map snd xs)) in
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs))) in
+  let lev := Nat.max l (List.list_max (map snd xs)) in
   bounded_uniform_back h bound lev (solution_context rho ctx) B
     (solution_environment rho env) (solution_clause rho d) p (subst_logical rho t).
 Proof.
@@ -495,7 +495,7 @@ Theorem residual_innermost_scoped_back :
     n <= n' /\ l <= l' /\ n' <= bound /\ l' <= lev /\
     context_wf n' l' (prefix ++ derived :: base) /\
     context_wf n' l' (prefix ++ base) /\
-    closure_wf n' l' derived /\ proof_term n' l' target /\
+    closure_wf n' l' derived /\ runtime_term_wf n' l' target /\
     demand_back n' l'
       (innermost_unmarked prefix ++
         (true, derived) :: innermost_unmarked base)
@@ -513,8 +513,8 @@ Proof.
   set (xs := residual_back_support (prefix ++ base)
     (closure_clause derived) target n' l').
   set (bound := Nat.max n'
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs)))).
-  set (lev := Nat.max l' (finite_nat_max (map snd xs))).
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs)))).
+  set (lev := Nat.max l' (List.list_max (map snd xs))).
   pose proof (residual_scoped_bounded_back h n' l' (prefix ++ base)
     (closure_binders derived) (closure_env derived) (closure_clause derived)
     p target rho Scoped Reduced (proj1 DW) (proj2 DW) TW U) as Transport.
@@ -584,7 +584,7 @@ Lemma residual_rectangle_restrict_wf :
   scoped_instance rho ->
   let xs := variable_rectangle n l in
   let bound := Nat.max old
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs))) in
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs))) in
   old <= bound /\ substitution_wf bound l (residual_restrict xs rho).
 Proof.
   intros n l rho old Scoped. cbn zeta. split; [apply Nat.le_max_l|].
@@ -610,7 +610,7 @@ Theorem residual_scoped_sequent_wf_same_level :
   context_wf n l ctx -> environment_wf n l env -> goal_wf n l g ->
   let xs := variable_rectangle n l in
   let bound := Nat.max (Nat.max n old)
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs))) in
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs))) in
   old <= bound /\ n <= bound /\
   context_wf bound l (solution_context rho ctx) /\
   environment_wf bound l (solution_environment rho env) /\
@@ -619,7 +619,7 @@ Proof.
   intros n l old ctx B env g rho Scoped CW EW GW. cbn zeta.
   set (xs := variable_rectangle n l).
   set (bound := Nat.max (Nat.max n old)
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs)))).
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs)))).
   destruct (residual_rectangle_restrict_wf n l rho (Nat.max n old) Scoped)
     as [Bound SubW].
   change (Nat.max n old <= bound) in Bound.
@@ -676,7 +676,7 @@ Theorem residual_continuation_wf_reannotate :
     (solution_environment rho env) (solution_goal rho g) ->
   let xs := variable_rectangle n l in
   let bound := Nat.max (Nat.max n old)
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs))) in
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs))) in
   let dc := solution_closure rho derived in
   let bc := solution_context rho base in
   old <= bound /\
@@ -695,7 +695,7 @@ Proof.
   intros n l old h derived base B env g rho Scoped CW EW GW U. cbn zeta.
   set (xs := variable_rectangle n l).
   set (bound := Nat.max (Nat.max n old)
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs)))).
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs)))).
   destruct (residual_scoped_sequent_wf_same_level n l old
     (derived :: base) B env g rho Scoped CW EW GW)
     as [Old [N [SolCW [SolEW SolGW]]]].
@@ -828,7 +828,7 @@ Proof.
     as Result.
   cbn zeta in Result.
   set (bound := Nat.max (Nat.max (next_id mid) proof_bound)
-    (Datatypes.S (finite_nat_max (flat_map (fun x => term_ids (residual x))
+    (Datatypes.S (List.list_max (flat_map (fun x => term_ids (residual x))
       (variable_rectangle (next_id mid) level))))) in Result.
   destruct Result as [_ [CW [EW [GW [Raised [newcount [Demand Cases]]]]]]].
   exists Smid, residual, bound, newcount.
@@ -1062,7 +1062,7 @@ Theorem residual_continuation_wf_preserve_demand :
     (solution_environment rho env) (solution_goal rho g) count ->
   let xs := variable_rectangle n l in
   let bound := Nat.max (Nat.max n old)
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs))) in
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs))) in
   let dc := solution_closure rho derived in
   let bc := solution_context rho base in
   old <= bound /\
@@ -1078,7 +1078,7 @@ Proof.
   intros n l old count derived base B env g rho Scoped CW EW GW D. cbn zeta.
   set (xs := variable_rectangle n l).
   set (bound := Nat.max (Nat.max n old)
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) xs)))).
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) xs)))).
   destruct (residual_scoped_sequent_wf_same_level n l old
     (derived :: base) B env g rho Scoped CW EW GW)
     as [Old [N [SolCW [SolEW SolGW]]]].
@@ -1201,7 +1201,7 @@ Proof.
     as Result.
   cbn zeta in Result.
   set (bound := Nat.max (Nat.max (next_id mid) old)
-    (Datatypes.S (finite_nat_max (flat_map (fun x => term_ids (residual x))
+    (Datatypes.S (List.list_max (flat_map (fun x => term_ids (residual x))
       (variable_rectangle (next_id mid) level))))) in Result.
   destruct Result as [Old [CW [EW [GW [Raised Cases]]]]].
   exists Smid, residual, old, bound, count.
@@ -1343,8 +1343,8 @@ Theorem residual_parallel_restrict_wf :
   scoped_instance rho -> l <= lev ->
   let support := variable_rectangle n l in
   let bound := Nat.max old
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) support))) in
-  Forall (proof_term bound lev) ws ->
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) support))) in
+  Forall (runtime_term_wf bound lev) ws ->
   let parallel := fun x => if in_dec variable_eq_dec x quantified
     then RuleDerivedWitnesses.quantified_witness_assignment quantified ws x
     else rho x in
@@ -1354,13 +1354,13 @@ Proof.
   intros n l old lev rho quantified ws Scoped Levels. cbn zeta. intro WW.
   set (support := variable_rectangle n l).
   set (bound := Nat.max old
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) support)))).
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) support)))).
   set (parallel := fun x => if in_dec variable_eq_dec x quantified
     then RuleDerivedWitnesses.quantified_witness_assignment quantified ws x
     else rho x).
   destruct (residual_rectangle_restrict_wf n l rho old Scoped) as [_ RW].
   change (substitution_wf bound l (residual_restrict support rho)) in RW.
-  change (Forall (proof_term bound lev) ws) in WW.
+  change (Forall (runtime_term_wf bound lev) ws) in WW.
   split.
   - intro x. unfold residual_restrict.
     destruct (in_dec variable_eq_dec x support) as [InX|NotIn].
@@ -1386,8 +1386,8 @@ Theorem residual_parallel_bounded_uniform :
   bounded_uniform h n l ctx B env g ->
   let support := variable_rectangle n l in
   let bound := Nat.max (Nat.max n old)
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) support))) in
-  Forall (proof_term bound lev) ws ->
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) support))) in
+  Forall (runtime_term_wf bound lev) ws ->
   let parallel := fun x => if in_dec variable_eq_dec x quantified
     then RuleDerivedWitnesses.quantified_witness_assignment quantified ws x
     else rho x in
@@ -1398,11 +1398,11 @@ Proof.
   cbn zeta. intro WW.
   set (support := variable_rectangle n l).
   set (bound := Nat.max (Nat.max n old)
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x)) support)))).
+    (S (List.list_max (flat_map (fun x => term_ids (rho x)) support)))).
   set (parallel := fun x => if in_dec variable_eq_dec x quantified
     then RuleDerivedWitnesses.quantified_witness_assignment quantified ws x
     else rho x).
-  change (Forall (proof_term bound lev) ws) in WW.
+  change (Forall (runtime_term_wf bound lev) ws) in WW.
   destruct (residual_parallel_restrict_wf n l (Nat.max n old) lev rho
     quantified ws Scoped Levels WW) as [SubW Agree].
   change (substitution_wf bound lev (residual_restrict support parallel)) in SubW.
@@ -1564,7 +1564,7 @@ Theorem residual_actual_extract_opened_conclusion :
       (RuleTranslation.translate_clause (RulePreparationDerive.close_many xs body)))
     p t ->
   exists ws remaining,
-    length ws = length xs /\ Forall (proof_term bound lev) ws /\
+    length ws = length xs /\ Forall (runtime_term_wf bound lev) ws /\
     h = length xs + remaining /\
     let parallel := fun x => if in_dec variable_eq_dec x xs
       then RuleDerivedWitnesses.quantified_witness_assignment xs ws x else rho x in
@@ -1601,8 +1601,8 @@ Qed.
     значения произвольной подстановки не ограничиваются. *)
 Lemma residual_parallel_restrict_wf_at :
   forall support quantified ws rho bound lev,
-  (forall x, In x support -> proof_term bound lev (rho x)) ->
-  Forall (proof_term bound lev) ws ->
+  (forall x, In x support -> runtime_term_wf bound lev (rho x)) ->
+  Forall (runtime_term_wf bound lev) ws ->
   let parallel := fun x => if in_dec variable_eq_dec x quantified
     then RuleDerivedWitnesses.quantified_witness_assignment quantified ws x
     else rho x in
@@ -1626,8 +1626,8 @@ Theorem residual_parallel_bounded_uniform_at :
   n <= bound -> l <= lev ->
   context_wf n l ctx -> environment_wf n l env -> goal_wf n l g ->
   bounded_uniform h n l ctx B env g ->
-  (forall x, In x (variable_rectangle n l) -> proof_term bound lev (rho x)) ->
-  Forall (proof_term bound lev) ws ->
+  (forall x, In x (variable_rectangle n l) -> runtime_term_wf bound lev (rho x)) ->
+  Forall (runtime_term_wf bound lev) ws ->
   let parallel := fun x => if in_dec variable_eq_dec x quantified
     then RuleDerivedWitnesses.quantified_witness_assignment quantified ws x
     else rho x in
@@ -1698,8 +1698,8 @@ Theorem residual_parallel_sequent_wf_at :
     rho quantified ws,
   n <= bound -> l <= lev ->
   context_wf n l ctx -> environment_wf n l env -> goal_wf n l g ->
-  (forall x, In x (variable_rectangle n l) -> proof_term bound lev (rho x)) ->
-  Forall (proof_term bound lev) ws ->
+  (forall x, In x (variable_rectangle n l) -> runtime_term_wf bound lev (rho x)) ->
+  Forall (runtime_term_wf bound lev) ws ->
   let parallel := fun x => if in_dec variable_eq_dec x quantified
     then RuleDerivedWitnesses.quantified_witness_assignment quantified ws x
     else rho x in
@@ -1783,8 +1783,8 @@ Theorem residual_actual_query_under_law_at :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   base_bound <= bound -> level <= lev ->
   (forall x, In x (variable_rectangle base_bound level) ->
-    proof_term bound lev (rho x)) ->
-  Forall (proof_term bound lev) ws ->
+    runtime_term_wf bound lev (rho x)) ->
+  Forall (runtime_term_wf bound lev) ws ->
   bounded_uniform h base_bound level
     (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
@@ -1877,10 +1877,10 @@ Theorem residual_actual_law_values_wf_at :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   base_bound <= bound -> level <= lev ->
   (forall x, In x (variable_rectangle base_bound level) ->
-    proof_term bound lev (rho x)) ->
-  Forall (proof_term bound lev) ws ->
+    runtime_term_wf bound lev (rho x)) ->
+  Forall (runtime_term_wf bound lev) ws ->
   forall i, i < n ->
-  proof_term bound lev
+  runtime_term_wf bound lev
     (subst_logical parallel
       (subst_logical (normal_substitution (store mid) Smid)
         (subst_logical (Matching.match_image vs sigma)
@@ -1897,13 +1897,13 @@ Proof.
       vs a' d' sigma prepared Prep) as [L _]. exact L. }
   assert (V : In (nth i vs (0, 0)) vs).
   { apply nth_In. lia. }
-  assert (VW : proof_term base_bound level (LVar (nth i vs (0, 0)))).
+  assert (VW : runtime_term_wf base_bound level (LVar (nth i vs (0, 0)))).
   { eapply RuleDerivedActualWitnesses.actual_prepare_answer_fresh_proof_term;
       eauto; lia. }
   assert (SW : RuleSearchInvariantsSupport.match_store_wf base_bound level sigma).
   { eapply RuleDerivedActualWitnesses.actual_prepare_match_store_wf;
       eauto; lia. }
-  assert (MuW : proof_term base_bound level
+  assert (MuW : runtime_term_wf base_bound level
     (subst_logical (Matching.match_image vs sigma)
       (nth i (map (fun v => LVar v) vs) (Cst 0)))).
   { assert (Nth : nth i (map (fun v => @LVar Empty_set v) vs) (Cst 0) =
@@ -1918,7 +1918,7 @@ Proof.
     destruct (StoreImpl.lookup (nth i vs (0, 0)) sigma) as [t|] eqn:Lookup.
     - eapply SW. exact Lookup.
     - exact VW. }
-  assert (ThetaW : proof_term base_bound level
+  assert (ThetaW : runtime_term_wf base_bound level
     (subst_logical (normal_substitution (store mid) Smid)
       (subst_logical (Matching.match_image vs sigma)
         (nth i (map (fun v => LVar v) vs) (Cst 0))))).
@@ -1926,8 +1926,8 @@ Proof.
   set (t := subst_logical (normal_substitution (store mid) Smid)
     (subst_logical (Matching.match_image vs sigma)
       (nth i (map (fun v => LVar v) vs) (Cst 0)))).
-  change (proof_term base_bound level t) in ThetaW.
-  change (proof_term bound lev (subst_logical parallel t)).
+  change (runtime_term_wf base_bound level t) in ThetaW.
+  change (runtime_term_wf bound lev (subst_logical parallel t)).
   assert (SubW : substitution_wf bound lev
     (residual_restrict (variable_rectangle base_bound level) parallel)).
   { unfold parallel, xs. eapply residual_parallel_restrict_wf_at; eauto. }
@@ -1966,8 +1966,8 @@ Theorem residual_actual_closed_query_under_law_at :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   base_bound <= bound -> level <= lev ->
   (forall x, In x (variable_rectangle base_bound level) ->
-    proof_term bound lev (rho x)) ->
-  Forall (proof_term bound lev) ws ->
+    runtime_term_wf bound lev (rho x)) ->
+  Forall (runtime_term_wf bound lev) ws ->
   bounded_uniform h base_bound level
     (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
@@ -2008,13 +2008,13 @@ Corollary residual_rectangle_images_bounded :
   exists bound,
     old <= bound /\
     (forall x, In x (variable_rectangle n l) ->
-      proof_term bound lev (rho x)).
+      runtime_term_wf bound lev (rho x)).
 Proof.
   intros n l old lev rho Scoped Levels.
   destruct (residual_rectangle_restrict_wf n l rho old Scoped)
     as [Bound SubW].
   exists (Nat.max old
-    (S (finite_nat_max (flat_map (fun x => term_ids (rho x))
+    (S (List.list_max (flat_map (fun x => term_ids (rho x))
       (variable_rectangle n l))))).
   split; [exact Bound|]. intros x InX.
   specialize (SubW x).
@@ -2055,8 +2055,8 @@ Theorem residual_actual_query_and_values_at :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   base_bound <= bound -> level <= lev ->
   (forall x, In x (variable_rectangle base_bound level) ->
-    proof_term bound lev (rho x)) ->
-  Forall (proof_term bound lev) ws ->
+    runtime_term_wf bound lev (rho x)) ->
+  Forall (runtime_term_wf bound lev) ws ->
   bounded_uniform h base_bound level
     (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
@@ -2067,7 +2067,7 @@ Theorem residual_actual_query_and_values_at :
       (solution_environment parallel (solution_environment theta env))
       (solution_goal parallel
         (solution_goal theta (RuleTranslation.translate_goal q)))) /\
-  (forall i, i < n -> proof_term bound lev (values i)).
+  (forall i, i < n -> runtime_term_wf bound lev (values i)).
 Proof.
   intros B ctx env level q n a d k s Sin vs a' d' sigma prepared mid Smid
     rho base_bound bound lev h ws prefix. cbn zeta.
@@ -2114,8 +2114,8 @@ Theorem residual_actual_matched_law_wf_at :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   base_bound <= bound -> level <= lev ->
   (forall x, In x (variable_rectangle base_bound level) ->
-    proof_term bound lev (rho x)) ->
-  Forall (proof_term bound lev) ws ->
+    runtime_term_wf bound lev (rho x)) ->
+  Forall (runtime_term_wf bound lev) ws ->
   context_wf bound lev D ->
   environment_wf bound lev law_env /\ goal_wf bound lev premise.
 Proof.
@@ -2156,7 +2156,7 @@ Proof.
     (solution_environment theta env)
     (solution_goal theta (RuleTranslation.translate_goal q))
     rho xs ws Bound Level CW EW GW Image WW) as [_ [ParallelEnv _]].
-  assert (ValuesW : forall i, i < n -> proof_term bound lev (values i)).
+  assert (ValuesW : forall i, i < n -> runtime_term_wf bound lev (values i)).
   { unfold values, parallel, xs, mu, theta.
     eapply residual_actual_law_values_wf_at; eauto. }
   assert (LawW : closure_wf bound lev
@@ -2225,8 +2225,8 @@ Theorem residual_actual_query_to_solved_law_at :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   base_bound <= bound -> level <= lev ->
   (forall x, In x (variable_rectangle base_bound level) ->
-    proof_term bound lev (rho x)) ->
-  Forall (proof_term bound lev) ws ->
+    runtime_term_wf bound lev (rho x)) ->
+  Forall (runtime_term_wf bound lev) ws ->
   bounded_uniform h base_bound level
     (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
@@ -2317,7 +2317,7 @@ Proof.
     exact (proj1 (residual_actual_parallel_law_formulas B ctx env level q n a d k
       s Sin vs a' d' sigma prepared mid Smid rho ws WF Prep Emits Model)). }
   rewrite PEq in Source.
-  assert (ValuesW : forall i, i < n -> proof_term bound lev (values i)).
+  assert (ValuesW : forall i, i < n -> runtime_term_wf bound lev (values i)).
   { exact (proj2 (quantitative_law_environment_wf_inverse n _ _ _ _ _ SW)). }
   assert (LawW : closure_wf bound lev (solution_closure rho law)).
   { apply Forall_forall with (x := solution_closure rho law) in FullW.
@@ -2381,7 +2381,7 @@ Theorem residual_actual_atomic_step_at :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   base_bound <= bound -> level <= lev ->
   (forall x, In x (variable_rectangle base_bound level) ->
-    proof_term bound lev (rho x)) ->
+    runtime_term_wf bound lev (rho x)) ->
   bounded_uniform hq base_bound level
     (solution_context theta (RuleTranslationContext.translate_context ctx))
     B (solution_environment theta env)
@@ -2447,7 +2447,7 @@ Proof.
   set (values := fun i => subst_logical parallel
     (subst_logical theta (subst_logical mu (nth i (map (fun v => LVar v) vs) (Cst 0)))))
     in *.
-  assert (ValuesW : forall i, i < n -> proof_term bound lev (values i)).
+  assert (ValuesW : forall i, i < n -> runtime_term_wf bound lev (values i)).
   { unfold values, parallel, xs, theta, mu.
     eapply residual_actual_law_values_wf_at; eauto. }
   pose proof (residual_actual_query_to_solved_law_at B ctx env level q n a d k
@@ -2492,7 +2492,7 @@ Theorem residual_actual_atomic_realizer_wf :
   next_id s <= base_bound -> next_id mid <= base_bound ->
   base_bound <= bound -> level <= lev ->
   (forall x, In x (variable_rectangle base_bound level) ->
-    proof_term bound lev (rho x)) ->
+    runtime_term_wf bound lev (rho x)) ->
   clause_wf bound lev (solution_clause rho
     (RuleTranslation.translate_clause
       (RulePreparationDerive.derive_ctx mid Smid env q a' d' vs sigma ctx))) ->
@@ -2520,7 +2520,7 @@ Proof.
   unfold quantitative_atomic_realizer_wf.
   intros hb nb lev' NB NL prefix C e p target FullW Back.
   assert (Image' : forall x, In x (variable_rectangle base_bound level) ->
-    proof_term nb lev' (rho x)).
+    runtime_term_wf nb lev' (rho x)).
   { intros x X. eapply runtime_wf_mono; [exact NB|exact NL|now apply Image]. }
   assert (DerivedW' : clause_wf nb lev' (solution_clause rho
     (RuleTranslation.translate_clause
@@ -2602,7 +2602,7 @@ Proof.
     (RuleTranslation.translate_goal k) rho Scoped PC EW PG) as W.
   cbn zeta in W.
   set (first := Nat.max (Nat.max (next_id mid) base_bound)
-    (Datatypes.S (finite_nat_max (flat_map (fun x => term_ids (rho x))
+    (Datatypes.S (List.list_max (flat_map (fun x => term_ids (rho x))
       (variable_rectangle (next_id mid) level))))) in W.
   destruct W as [First [_ [SolvedCW _]]].
   destruct (residual_rectangle_images_bounded base_bound level first level

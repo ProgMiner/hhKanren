@@ -16,7 +16,7 @@ Module RI := RuleInstantiation.
     Закрытие добавляет вокруг программной формулы один слой [option] (имя нового
     [DForall]) и заменяет вхождения закрываемой логической переменной
     именем этого слоя. Обход — равномерный по типам имен, как
-    [PureBinding.guard_rename_goal]: под каждым квантором отображение имён
+    [PureBinding.rename_binders_goal]: под каждым квантором отображение имён
     поднимается через [Some], под телескопом [GRule] — через [binders_map].
     Дополнительный лист-обработчик заменяет [LVar x] именем нового слоя;
     он одинаков при любом типе имён, поэтому подъёма не требует.
@@ -34,8 +34,8 @@ Fixpoint binders_map {B C} (n : nat) (f : B -> C)
                      end
   end.
 
-(** Выбирает [None] на внешнем слое непустого телескопа и в ядре
-    пустого телескопа. Это вспомогательное имя для операции [peel]. *)
+(** Имя на внешнем слое непустого телескопа и в ядре пустого.
+    Оно заменяет удаляемый внешний слой при раскрытии телескопа. *)
 Definition fresh_nameD {B} (n : nat) : RF.binders n (option B) :=
   match n with
   | O => None
@@ -76,11 +76,9 @@ Fixpoint shTele {B} (n : nat) (sh : B -> option B)
                      end
   end.
 
-(** Поток маркеров: на каждой глубине [k] — имя нового связанного
-    слоя [binders k (option B)] (значение [Some^k None]). Подъём через
-    квантор: [ms ↦ fun k => Some (ms k)]; через телескоп [n] слоёв:
-    [ms ↦ fun k => RF.binders_outer k (teleOpt n (ms O))], где телескопные
-    слои маркера лежат ближе к ядру, чем слои глубины. *)
+(** Поток маркеров задаёт на каждой глубине [k] имя нового связанного
+    слоя в типе [RF.binders k (option B)]. При подъёме под телескоп его
+    собственные слои лежат ближе к ядру, чем слои глубины. *)
 Definition mstream (B : Type) := forall k : nat, RF.binders k (option B).
 
 (** Поднимает поток маркеров под один квантор. *)
@@ -106,17 +104,18 @@ Definition ms_tele {B} (n : nat) (ms : mstream B) : mstream (RF.binders n B) :=
     (сохранение внутренних связанных имён, подъём свободных). Тип
     имён — произвольный [B] (обход индекс-общий, без переносов
     типов). *)
-Notation closeTerm x sh ms :=
-  (term_fold
-    (fun y => if variable_eq_dec y x then BVar ((ms : mstream _) O) else LVar y)
+Definition closeTerm {B} (x : variable) (sh : B -> option B)
+    (ms : mstream B) : term B -> term (option B) :=
+  term_fold
+    (fun y => if variable_eq_dec y x then BVar (ms O) else LVar y)
     (fun y => EVar y) (fun b => BVar (sh b)) (fun c => Cst c)
-    (fun a b => Con a b)) (only parsing).
+    (fun a b => Con a b).
 
 (** Обход целей закрытия: под кванторами поток поднимается [ms_lift];
     под телескопом [GRule] посылка и заключение обходятся потоком
     [ms_tele n ms], дающим маркер у ядра телескопа, а перенос нового
     слоя [option] с позиции сразу за телескопом на его ядро выполняет
-     вычислимое переименование [swapRep n] через общий [rename_open]
+     вычислимое переименование [swapRep n] через [RI.rename_open_goal]
     (отображение нигде не [None], дефолт не используется). *)
 Fixpoint closeGen {B} (x : variable) (sh : B -> option B)
     (ms : mstream B) (g : RF.goal B) : RF.goal (option B) :=
@@ -251,6 +250,7 @@ Lemma closeTerm_wf : forall n l B (x : variable)
   TermBinders.formula_term_wf n l t ->
   TermBinders.formula_term_wf n l (closeTerm x sh ms t).
 Proof.
+  unfold closeTerm, TermBinders.formula_term_wf.
   intros n l B x sh ms t; induction t as [y|y|b|c|a IHa b IHb]; intros W;
     simpl in *; try exact W; try exact I;
     try (destruct W as [Wa Wb]; split; auto);

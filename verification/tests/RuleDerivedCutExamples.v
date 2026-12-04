@@ -27,7 +27,7 @@ Module RT := RuleTranslation.
     же переноса при всех границах и уровнях. Ниже приведён конкретный
     успешный [prepare], его вычисленный [derive_ctx] и конечный вывод запроса,
     для которых эта предпосылка ложна: при нулевой границе необходимый
-    свидетель закона не является [proof_term]. Это не контрпример к
+    свидетель закона не является [runtime_term_wf]. Это не контрпример к
     корректности поиска при его настоящей границе, равной двум. Второй
     пример показывает необходимость корректности префикса при внутреннем
     [U_forall]. Поэтому для фактических свидетелей используется
@@ -78,18 +78,22 @@ Lemma derived_example_prepare :
 Proof.
   unfold RP.prepare, derived_example_initial, derived_example_answer.
   cbn [RP.allocate_fresh fst snd map
+    RuleInstantiation.open_telescope_goal
+    RuleInstantiation.open_telescope_clause
     RuleInstantiation.open_layers
     RuleInstantiation.rename_open_goal RuleInstantiation.rename_open_clause
      Terms.term_fold].
   cbn [RuleInstantiation.open_goal RuleInstantiation.open_clause
-    RuleInstantiation.rename_open_goal RuleInstantiation.rename_open_clause
+     RuleInstantiation.rename_open_goal RuleInstantiation.rename_open_clause
+     TermBinders.rename_open_term TermBinders.subst_binders_term
      Terms.term_fold hd next_id store].
   unfold RP.match_closed_goals.
-    cbn [RP.close_goal RP.subst_binders_goal Terms.term_fold
+    cbn [RP.norm_goal RP.close_goal RP.subst_binders_goal Terms.term_fold
+      TermBinders.subst_binders_term
      RuleInstantiation.sigma_subst_goal Terms.solution_term
      normal_substitution].
-    cbn [lift_runtime Terms.term_fold Terms.solution_term
-     normal_substitution].
+  cbn [lift_runtime TermBinders.subst_binders_term Terms.term_fold
+    Terms.solution_term normal_substitution].
   unfold normal_substitution.
   rewrite !derived_example_normal_form.
   unfold RuleMatchingSyntax.match_goal_full.
@@ -98,7 +102,7 @@ Proof.
   cbn [RuleMatchingSyntax.match_gpair RuleMatchingSyntax.reveal_term].
   destruct (Nat.eq_dec 0 0) as [_|N]; [|contradiction].
   cbn [RuleMatchingSyntax.match_term_full RuleMatchingSyntax.term_to_runtime].
-  rewrite StoreImpl.lookup_empty. reflexivity.
+  rewrite ?StoreImpl.lookup_empty. reflexivity.
 Qed.
 
 (** Результат настоящего [derive_ctx] — факт с той же переменной запроса.
@@ -114,8 +118,9 @@ Proof.
   unfold RD.derive_ctx, RD.derive, store_lookup_instance,
     RD.context_free_support,
     derived_example_context, derived_example_answer.
-   cbn [flat_map store RuleSupport.goal_support_by RuleSupport.clause_support_by
-      Terms.term_fold].
+  cbn [flat_map store RD.goal_free_norm RD.clause_free_norm
+    RuleSupport.goal_support_by RuleSupport.clause_support_by
+    RuleSupport.term_support_by Terms.term_fold].
   rewrite !derived_example_normal_form.
   cbn [term_fold Utils.list_minus filter nodup app].
   rewrite StoreImpl.lookup_set_eq.
@@ -123,11 +128,13 @@ Proof.
   rewrite StoreImpl.lookup_set_eq.
   unfold RD.closure_free_support.
   cbn [RF.closure_env RF.closure_clause].
-    cbn [RuleSupport.clause_support_by Terms.term_fold].
+  cbn [RD.clause_free_norm RuleSupport.clause_support_by
+    RuleSupport.term_support_by Terms.term_fold].
   rewrite !derived_example_normal_form.
   cbn [term_fold Utils.list_minus filter nodup app
     variable_eq_dec in_dec].
-   cbn [RD.close_many Terms.solution_term lift_runtime].
+  cbn [RD.close_many RP.norm_clause RuleInstantiation.sigma_subst_clause
+    Terms.solution_term lift_runtime].
   unfold normal_substitution. rewrite derived_example_normal_form. reflexivity.
 Qed.
 
@@ -189,7 +196,7 @@ Proof.
       (DForall (DImplies (GAtom 0 (BVar None)) 1 (BVar None))) 1
       (apply_bound_env e t)).
     eapply UB_forall with (witness := LVar (0, 0)).
-    + unfold proof_term, ids_below. simpl.
+    + unfold runtime_term_wf, ids_below. simpl.
       split; [intros i [<-|[]]; lia|lia].
     + eapply UB_rule.
       * simpl. exact E.
@@ -247,7 +254,7 @@ Proof.
         end e).
     { intros. destruct H0; simpl; auto. }
     pose proof (Obs _ _ _ _ _ _ _ _ B) as E. simpl in E. subst w.
-    unfold proof_term, ids_below in W. simpl in W.
+    unfold runtime_term_wf, ids_below in W. simpl in W.
     destruct W as [W _]. specialize (W 0 (or_introl eq_refl)). lia.
   - change (uniform_back 0 0 [derived_example_law; derived_example_fact]
       Empty_set closed_environment (DAtom 0 (LVar (0, 0))) 1

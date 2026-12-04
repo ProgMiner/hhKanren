@@ -66,7 +66,7 @@ Theorem hm_cover_fresh_frame_context_disjoint :
     forall ctx old level count mu,
     RF.context_wf old level ctx ->
     guided_fresh_frame old count level mu ->
-    forall v, In v (symbolic_fresh old level count) ->
+    forall v, In v (variable_block old level count) ->
       ~ In v (SG.symbolic_context_support mu ctx).
 Proof.
   intros ctx old level count mu WF [_ Frame] v Fresh Member.
@@ -91,7 +91,7 @@ Corollary hm_cover_parallel_old_context_fixed :
     In x (SG.symbolic_context_support mu ctx) ->
     hm_cover_parallel
       (hm_cover_quantified mu matching env q a d
-        (symbolic_fresh old level count) ctx) beta witness x = beta x.
+        (variable_block old level count) ctx) beta witness x = beta x.
 Proof.
   intros B env ctx old level count mu matching q a d beta witness x WF Frame X.
   eapply hm_cover_parallel_context_fixed; [|exact X].
@@ -155,13 +155,13 @@ Proof.
   assert (Query : SG.symbolic_goal_support mu env (@hm_cover_let_query B) =
       term_logical_support (mu slot)).
   { unfold hm_cover_let_query, typeof, args3.
-      cbn [RuleSupport.goal_support_by Terms.term_fold].
+    cbn [SG.symbolic_goal_support RuleSupport.goal_support_by
+      RuleSupport.term_support_by v5 v3 v0 term_fold].
     cbn [apply_bound_env v5] in Expr.
     cbn [apply_bound_env v3] in Saved.
     cbn [apply_bound_env v0] in Slot.
-      cbn [v5 v3 v0 Terms.term_fold].
     rewrite Expr, Saved, Slot.
-    simpl.
+    cbn [subst_logical].
     rewrite (hm_cover_ground_expression_logical_empty ground Ground),
       hm_cover_names_logical_empty.
     reflexivity. }

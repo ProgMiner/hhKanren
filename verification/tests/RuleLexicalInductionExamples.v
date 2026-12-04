@@ -58,7 +58,7 @@ Proof.
   eapply U_atom.
   - simpl. right. left. reflexivity.
   - simpl. eapply UB_forall with (witness := LVar (0, 0)).
-    + unfold proof_term, ids_below. simpl.
+    + unfold runtime_term_wf, ids_below. simpl.
       split; [intros i [<-|[]]; auto|auto].
     + apply UB_fact. reflexivity.
 Qed.
@@ -108,7 +108,7 @@ Lemma guard_extended_derived_impossible :
 Proof.
   rewrite CP.progress_derived_after.
   intro U.
-  apply herbrand_uniform_atomic_back in U.
+  apply uniform_atomic_back in U.
   destruct U as [c [InC Back]].
   simpl in InC.
   destruct InC as [E|[E|[E|[]]]]; subst c; simpl in Back.
@@ -229,7 +229,7 @@ Proof.
   - eapply U_atom.
     + simpl. right. left. reflexivity.
     + simpl. eapply UB_forall with (witness := LVar (0, 0)).
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; auto|auto].
       * apply UB_fact. reflexivity.
   - apply U_implies. eapply U_atom.

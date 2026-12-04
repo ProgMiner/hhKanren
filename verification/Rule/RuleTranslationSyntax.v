@@ -38,6 +38,53 @@ Definition law {B} (n : nat) (a : PureFormulas.goal (RF.binders n B))
     (d : PureFormulas.clause (RF.binders n B)) : PureFormulas.clause B :=
   guard_close n (RG.pure_guard a d).
 
+(** Каждый добавленный квантор общности не меняет условий корректности:
+    проверка [clause_wf] под [DForall] совпадает с проверкой тела. *)
+Lemma guard_close_wf : forall B n (c : PureFormulas.clause (RF.binders n B))
+    bound level,
+  PureFormulas.clause_wf bound level (guard_close n c) <->
+  PureFormulas.clause_wf bound level c.
+Proof.
+  intros B n. induction n as [|n IHn]; intros c bound level;
+    cbn [guard_close].
+  - reflexivity.
+  - exact (IHn (PureFormulas.DForall c) bound level).
+Qed.
+
+(** Корректность охранённой формулы равносильна корректности обеих частей:
+    в случае [DForall] используется инвариантность корректности от
+    переименования связанных имён из [RuleGuard]. *)
+Lemma pure_guard_wf_iff : forall B (d : PureFormulas.clause B)
+    (a : PureFormulas.goal B) bound level,
+  PureFormulas.clause_wf bound level (RG.pure_guard a d) <->
+  (PureFormulas.goal_wf bound level a /\
+   PureFormulas.clause_wf bound level d).
+Proof.
+  intros B d. induction d as [B0 p t|B0 g p t|B0 body IHbody
+    |B0 d1 IHd1 d2 IHd2]; intros a bound level; cbn [RG.pure_guard
+      PureFormulas.clause_wf PureFormulas.goal_wf].
+  - tauto.
+  - tauto.
+  - rewrite (IHbody (RG.rename_binders_goal Some a) bound level).
+    rewrite (proj1 RG.rename_binders_formulas_wf B0 a (option B0)
+      (@Some B0) bound level).
+    tauto.
+  - rewrite (IHd1 a bound level), (IHd2 a bound level). tauto.
+Qed.
+
+(** Закон корректен ровно тогда, когда корректны посылка и заключение:
+    раскрываем закон и применяем эквивалентности для охраны и кванторов. *)
+Lemma law_wf : forall B n (a : PureFormulas.goal (RF.binders n B))
+    (d : PureFormulas.clause (RF.binders n B)) bound level,
+  PureFormulas.clause_wf bound level (law n a d) <->
+  (PureFormulas.goal_wf bound level a /\
+   PureFormulas.clause_wf bound level d).
+Proof.
+  intros B n a d bound level. unfold law.
+  rewrite (guard_close_wf B n (RG.pure_guard a d) bound level).
+  apply pure_guard_wf_iff.
+Qed.
+
 (** ** Перевод целей и программных формул
 
     Все конструкторы, кроме [GRule], переводятся конструктор в конструктор.
@@ -71,55 +118,6 @@ with translate_clause {B} (d : RF.clause B) : PureFormulas.clause B :=
   | RF.DForall d => PureFormulas.DForall (translate_clause d)
   | RF.DAnd d e => PureFormulas.DAnd (translate_clause d) (translate_clause e)
   end.
-
-(** ** Сохранение корректности формул *)
-
-(** Каждый добавленный квантор общности не меняет условий корректности:
-    проверка [clause_wf] под [DForall] совпадает с проверкой тела. *)
-Lemma guard_close_wf : forall B n (c : PureFormulas.clause (RF.binders n B))
-    bound level,
-  PureFormulas.clause_wf bound level (guard_close n c) <->
-  PureFormulas.clause_wf bound level c.
-Proof.
-  intros B n. induction n as [|n IHn]; intros c bound level;
-    cbn [guard_close].
-  - reflexivity.
-  - exact (IHn (PureFormulas.DForall c) bound level).
-Qed.
-
-(** Корректность охранённой формулы равносильна корректности обеих частей:
-    в случае [DForall] используется инвариантность корректности от
-    переименования связанных имён из [RuleGuard]. *)
-Lemma pure_guard_wf_iff : forall B (d : PureFormulas.clause B)
-    (a : PureFormulas.goal B) bound level,
-  PureFormulas.clause_wf bound level (RG.pure_guard a d) <->
-  (PureFormulas.goal_wf bound level a /\
-   PureFormulas.clause_wf bound level d).
-Proof.
-  intros B d. induction d as [B0 p t|B0 g p t|B0 body IHbody
-    |B0 d1 IHd1 d2 IHd2]; intros a bound level; cbn [RG.pure_guard
-      PureFormulas.clause_wf PureFormulas.goal_wf].
-  - tauto.
-  - tauto.
-  - rewrite (IHbody (RG.guard_rename_goal Some a) bound level).
-    rewrite (proj1 RG.guard_rename_formulas_wf B0 a (option B0)
-      (@Some B0) bound level).
-    tauto.
-  - rewrite (IHd1 a bound level), (IHd2 a bound level). tauto.
-Qed.
-
-(** Закон корректен ровно тогда, когда корректны посылка и заключение:
-    раскрываем закон и применяем эквивалентности для охраны и кванторов. *)
-Lemma law_wf : forall B n (a : PureFormulas.goal (RF.binders n B))
-    (d : PureFormulas.clause (RF.binders n B)) bound level,
-  PureFormulas.clause_wf bound level (law n a d) <->
-  (PureFormulas.goal_wf bound level a /\
-   PureFormulas.clause_wf bound level d).
-Proof.
-  intros B n a d bound level. unfold law.
-  rewrite (guard_close_wf B n (RG.pure_guard a d) bound level).
-  apply pure_guard_wf_iff.
-Qed.
 
 (** Перевод сохраняет корректность в обе стороны: расширенная формула
     корректна тогда и только тогда, когда корректен её образ в чистом

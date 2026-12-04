@@ -48,6 +48,8 @@ Proof.
   eapply Ready; eauto using RS.Reaches_refl, Active_here.
 Qed.
 
+(** ** Переименование помеченных контекстов и обмен eigen-имён *)
+
 (** Полное переименование помеченного замыкания сохраняет его тип связанных
     имён и все метки внутри программной формулы. *)
 Definition ranked_wide_rename_closure f (c : marked_closure) : marked_closure :=
@@ -88,7 +90,7 @@ Theorem ranked_wide_eigen_swap_mutual :
       (ranked_wide_rename_context (RuleReductionSyntacticUniformReduction.eigen_swap a b) d) B
       (rename_full_env (RuleReductionSyntacticUniformReduction.eigen_swap a b) env)
       (marked_full_rename_clause (RuleReductionSyntacticUniformReduction.eigen_swap a b) c) p
-      (rename_full_term (RuleReductionSyntacticUniformReduction.eigen_swap a b) t)).
+      (rename_eigen_term (RuleReductionSyntacticUniformReduction.eigen_swap a b) t)).
 Proof.
   apply ranked_uniform_mutind; intros.
   - apply RU_true.
@@ -104,7 +106,7 @@ Proof.
   - apply RU_or_l. eapply H; eauto.
   - apply RU_or_r. eapply H; eauto.
   - eapply RU_exists with
-      (t := rename_full_term (RuleReductionSyntacticUniformReduction.eigen_swap a b) t).
+      (t := rename_eigen_term (RuleReductionSyntacticUniformReduction.eigen_swap a b) t).
     + eapply RuleReductionSyntacticUniformReduction.swap_runtime_wf; eauto.
     + eapply (proj1 ranked_uniform_pointwise_mutual).
       * eapply H; eauto.
@@ -153,7 +155,7 @@ Proof.
   - apply RUB_and_l. eapply H; eauto.
   - apply RUB_and_r. eapply H; eauto.
   - eapply RUB_forall with
-      (witness := rename_full_term (RuleReductionSyntacticUniformReduction.eigen_swap a b) witness).
+      (witness := rename_eigen_term (RuleReductionSyntacticUniformReduction.eigen_swap a b) witness).
     + eapply RuleReductionSyntacticUniformReduction.swap_runtime_wf; eauto.
     + eapply (proj2 ranked_uniform_pointwise_mutual).
       * eapply H; eauto.
@@ -197,7 +199,7 @@ Proof.
     destruct W as [E C]. unfold ranked_wide_rename_closure. simpl.
     rewrite (proj2 ranked_wide_swap_old_formulas B body n level a b Same Above C).
     constructor. intro x. unfold rename_full_env.
-    change (rename_full_term (RuleReductionSyntacticUniformReduction.eigen_swap a b)
+    change (rename_eigen_term (RuleReductionSyntacticUniformReduction.eigen_swap a b)
       (env x) = env x).
     apply RuleReductionSyntacticUniformReduction.eigen_swap_scoped_fixed with (level := level);
       try assumption. exact (proj2 (E x)). }
@@ -236,7 +238,7 @@ Proof.
       [reflexivity|unfold a; simpl; lia|exact C].
   - intros [x|]; simpl.
     + unfold rename_full_env. simpl.
-      change (rename_full_term (RuleReductionSyntacticUniformReduction.eigen_swap a b)
+      change (rename_eigen_term (RuleReductionSyntacticUniformReduction.eigen_swap a b)
         (env x) = env x).
       apply RuleReductionSyntacticUniformReduction.eigen_swap_scoped_fixed with (level := level);
         [reflexivity|unfold a; simpl; lia|exact (proj2 (E x))].
@@ -245,6 +247,8 @@ Proof.
       unfold RuleReductionSyntacticUniformReduction.eigen_swap.
       destruct (variable_eq_dec a a); [reflexivity|contradiction].
 Qed.
+
+(** ** Ранговый вывод из общезначимости и смена оценки *)
 
 (** Общезначимость экземпляра [open_solution_valid] означает истинность
     преобразованной открытой секвенции во всех моделях Крипке, мирах и

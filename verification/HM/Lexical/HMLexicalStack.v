@@ -27,6 +27,8 @@ Module SG := RulePreparationSymbolicGeneralization.
     Одна лишь форма головы не исключала бы зависимость посылки от
     поздних имён и потому не обосновывала бы удаление поздних клауз. *)
 
+(** ** Фактные схемы и лексическая форма закона [let] *)
+
 (** Полиморфная схема связывания без тела правила. *)
 Fixpoint hm_lexical_fact_tree (key : variable) {B}
     (env : environment B) (c : marked_clause B) : Prop :=
@@ -112,6 +114,8 @@ Proof.
     cbn [hm_lexical_law hm_lexical_law_at]; try firstorder.
 Qed.
 
+(** ** Строгий стек и стек с захваченными подсредами *)
+
 (** Каждый новый ключ свеж, а закон, если он присутствует, захватывает
     именно хвост стека, существовавший до добавления своего ключа. *)
 Inductive hm_lexical_stack : list variable -> marked_context -> Prop :=
@@ -121,6 +125,11 @@ Inductive hm_lexical_stack : list variable -> marked_context -> Prop :=
     (hm_lexical_fact_tree key (marked_env c) (marked_body c) \/
      hm_lexical_law older key (marked_env c) (marked_body c)) ->
     hm_lexical_stack (key :: older) (c :: stack).
+
+(** Ключи упорядоченного стека попарно различны. *)
+Lemma hm_lexical_stack_keys_unique : forall names stack,
+    hm_lexical_stack names stack -> NoDup names.
+Proof. intros names stack H. induction H; constructor; auto. Qed.
 
 (** Обобщённый стек для индукции: закон [let] захватывает произвольный
     список имён, включённый в уже существующий хвост, а не обязательно
@@ -173,12 +182,7 @@ Lemma hm_lexical_incl_push_fact :
     hm_lexical_stack_incl (key :: names) (c :: stack).
 Proof. intros. apply hm_lexical_incl_push; auto. Qed.
 
-(** Поднятый закрытый runtime-терм при раскрытии связующего возвращается
-    без изменений независимо от значения связанного параметра. *)
-Lemma hm_lexical_under_binder_instantiate :
-    forall t w,
-    apply_bound_env (extend_environment w closed_environment) (lift_runtime t) = t.
-Proof. intros; apply apply_bound_env_lift_runtime. Qed.
+(** ** Лексическая форма конкретных программных законов *)
 
 (** Фактический программный закон [let] фиксирует именно переданный RHS. *)
 Lemma hm_let_law_at : forall value older key,
@@ -192,7 +196,7 @@ Proof.
     apply_bound_env extend_environment v0 hm_binding hm_typeof].
   cbn [marked_translate_goal typeof hm_lexical_law_query args3 apply_bound_env v0
     extend_environment].
-  repeat rewrite hm_lexical_under_binder_instantiate.
+  repeat rewrite apply_bound_env_lift_runtime.
   repeat split; reflexivity.
 Qed.
 
@@ -212,7 +216,7 @@ Qed.
     runtime-терм при последующем добавлении нового связанного значения. *)
 Lemma hm_lexical_instantiate_rename_some :
     forall B (t : term B) (env : environment B) w,
-    apply_bound_env (extend_environment w env) (RuleGuard.guard_rename_term Some t) =
+    apply_bound_env (extend_environment w env) (RuleGuard.rename_binders_term Some t) =
       apply_bound_env env t.
 Proof.
   intros B t. induction t; intros env w; simpl; auto.
@@ -230,8 +234,8 @@ Lemma hm_marked_rule_law_lexical :
     hm_lexical_law saved key env
       (marked_law 1
         (MGAtom hm_typeof
-          (args3 (RuleGuard.guard_rename_term Some value)
-            (RuleGuard.guard_rename_term Some names) (BVar None)))
+          (args3 (RuleGuard.rename_binders_term Some value)
+            (RuleGuard.rename_binders_term Some names) (BVar None)))
         (MDAtom hm_binding (Con (BVar (Some b)) (BVar None)))).
 Proof.
   intros B env value names b key saved F Value Ground Names Key.
@@ -252,8 +256,8 @@ Lemma hm_marked_rule_law_lexical_at :
     hm_lexical_law_at saved key F env
       (marked_law 1
         (MGAtom hm_typeof
-          (args3 (RuleGuard.guard_rename_term Some value)
-            (RuleGuard.guard_rename_term Some names) (BVar None)))
+          (args3 (RuleGuard.rename_binders_term Some value)
+            (RuleGuard.rename_binders_term Some names) (BVar None)))
         (MDAtom hm_binding (Con (BVar (Some b)) (BVar None)))).
 Proof.
   intros B env value names b key saved F Value Ground Names Key.
@@ -264,6 +268,8 @@ Proof.
   rewrite !hm_lexical_instantiate_rename_some.
   rewrite Value, Names, Key. repeat split; reflexivity.
 Qed.
+
+(** ** Получение фактного кадра из параметра или производной клаузы *)
 
 (** Синтаксическая схема с ключом в связанном имени замыкания содержит
     только факты, телескопы и конъюнкции. *)
@@ -386,10 +392,7 @@ Proof.
   eapply hm_symbolic_derived_lexical_fact; eauto.
 Qed.
 
-(** Ключи такого стека попарно различны. *)
-Lemma hm_lexical_stack_keys_unique : forall names stack,
-    hm_lexical_stack names stack -> NoDup names.
-Proof. intros names stack H. induction H; constructor; auto. Qed.
+(** ** Жёсткие головы и перенос вывода по отдельному замыканию *)
 
 (** Каждая ветвь фактической схемы имеет объявленный жёсткий ключ. *)
 Lemma hm_lexical_fact_tree_keyed : forall B (c : marked_clause B) env key,
@@ -415,7 +418,7 @@ Proof.
   - contradiction.
   - apply RUB_and_l. apply IHD; tauto.
   - apply RUB_and_r. apply IHD; tauto.
-  - eapply RUB_forall; [exact H|]. apply IHD. apply Shape.
+  - eapply RUB_forall; [eassumption|]. apply IHD. apply Shape.
 Qed.
 
 (** Открытый экземпляр закона имеет требуемую жёсткую голову. *)
@@ -496,7 +499,7 @@ Proof.
   induction D; intros Shape target IH;
     cbn [hm_lexical_law_at] in Shape; try contradiction.
   destruct Shape as [Ground Shape].
-  eapply RUB_forall; [exact H|].
+  eapply RUB_forall; [eassumption|].
   eapply hm_lexical_law_instance_back_replay; [exact D|apply Shape|].
   intros k K ProofSource. eapply IH; [lia|exact ProofSource].
 Qed.
@@ -534,6 +537,8 @@ Proof.
   destruct H as [value [Ground All]].
   intros w. eapply hm_lexical_law_instance_keyed. apply All.
 Qed.
+
+(** ** Соответствие ключей и замыканий в стеке *)
 
 (** В любом упорядоченном стеке каждое замыкание имеет ключ, принадлежащий
     списку имён; никакого предположения о выводимости тела закона нет. *)
@@ -646,6 +651,31 @@ Proof.
   - now apply hm_lexical_fact_tree_keyed.
   - now apply hm_lexical_law_keyed with (older := older).
 Qed.
+
+(** Ранговый вывод поиска в корректном упорядоченном старом стеке можно
+    повторить после удаления произвольных поздних локальных связываний.
+    Это не утверждает пока аналогичного переноса всей цели [typeof]. *)
+Theorem hm_ordered_stack_lookup_replay :
+    forall h r n l rho later names old B (env : environment B) t,
+    hm_lexical_stack names old ->
+    (forall c, In c later ->
+      exists key, hm_environment_keyed_tree key (marked_env c) (marked_body c)) ->
+    ranked_uniform h r n l
+      (later ++ old ++
+        marked_solution_context rho (marked_translate_context hm_context))
+      B env (MGAtom hm_lookup t) ->
+    ranked_uniform h r n l
+      (old ++ marked_solution_context rho (marked_translate_context hm_context))
+      B env (MGAtom hm_lookup t).
+Proof.
+  intros h r n l rho later names old B env t Stack Later D.
+  eapply hm_lexical_lookup_replay; [exact Later| |exact D].
+  intros c Member.
+  destruct (hm_lexical_stack_keyed names old Stack c Member) as [key [_ K]].
+  now exists key.
+Qed.
+
+(** ** Разделение префикса и хвоста, свежесть нового ключа *)
 
 (** Попарная различность конкатенации запрещает любое имя её префикса
     в хвосте. *)
@@ -796,6 +826,8 @@ Proof.
   - symmetry. exact Equal.
 Qed.
 
+(** ** Переходы под связующее λ и при вводе закона [let] *)
+
 (** Инвариант лексической формы при входе в тело лямбды: eigen-параметр
     действительно свеж для полного старого стека, его мономорфный факт
     становится сохраняемым кадром, а удаляемые связывания остаются свежими
@@ -894,6 +926,8 @@ Proof.
     now apply hm_lexical_incl_stack_fresh_eigen with (stack := stack) (l := l).
   - eapply hm_later_fresh_after_forall; eauto.
 Qed.
+
+(** ** Перенос вывода по выбранному кадру стека *)
 
 (** Происхождение любого старого замыкания восстанавливает его ключ,
     точный сохранённый хвост имён и синхронное разбиение лексического
@@ -1036,6 +1070,8 @@ Proof.
     intros value Ground w k Less Body.
     eapply IH; eauto.
 Qed.
+
+(** ** Статический фокус типизации и перенос фактных клауз *)
 
 (** Ни одно замыкание исходной программы после произвольной подстановки
     не выводит локальный предикат [binding]. *)
@@ -1298,6 +1334,8 @@ Proof.
   - apply in_or_app. right. now apply hm_static_solved_closure_member.
   - exact Back.
 Qed.
+
+(** ** Взаимные шаги переноса для [binding] и ветвей переменной *)
 
 (** Полный индукционный случай атома старого связывания. Ветвь статической
     программы исключена, более поздняя клауза исключена свежестью ключа,
@@ -1695,6 +1733,8 @@ Proof.
     eapply hm_ranked_atom_instantiate_transport; [symmetry; exact ArgEq|exact Replayed].
 Qed.
 
+(** ** Перенос вывода по открытой клаузе переменной *)
+
 (** Открытая посылка программного правила переменной: внутри
     существования [None] обозначает найденное имя, а три внешних
     связанных имени обозначают индекс, среду и тип. *)
@@ -1863,6 +1903,8 @@ Proof.
     intros captured Sub F GF w k' rank Smaller Branch.
     eapply IH; [exact Sub|exact GF| |exact Branch]. lia.
 Qed.
+
+(** ** Перенос вывода по открытой клаузе λ *)
 
 (** Открытая посылка λ-клаузы после специализации её внешних кванторов.
     Два существующих типа следуют до eigen-квантора и локального факта. *)
@@ -2058,6 +2100,8 @@ Proof.
       GF' Stack' Included' Later' Branch.
     eapply IH; [lia|exact GF'|exact Stack'|exact Included'|exact Later'|exact Branch].
 Qed.
+
+(** ** Перенос вывода по открытой клаузе [let] *)
 
 (** Открытая посылка [let] после четырёх специализаций. Помеченная
     конъюнкция — точный перевод [GRule]; локальный закон связывает
@@ -2269,6 +2313,8 @@ Proof.
     eapply IH; [lia|exact GF'|exact Stack'|exact Included'|exact Later'|exact Branch].
 Qed.
 
+(** ** Перенос вывода по открытой клаузе применения *)
+
 (** Открытая посылка правила применения, с одним существующим типом
     аргумента и двумя типизирующими подцелями. *)
 Definition hm_open_application_body {B} (fn arg ns result : B) : marked_goal B :=
@@ -2324,28 +2370,6 @@ Proof.
     + simpl. exact EN.
     + intros Closed. eapply IH; eauto; lia.
     + exact Branch.
-Qed.
-(** Ранговый вывод поиска в корректном упорядоченном старом стеке можно
-    повторить после удаления произвольных поздних локальных связываний.
-    Это не утверждает пока аналогичного переноса всей цели [typeof]. *)
-Theorem hm_ordered_stack_lookup_replay :
-    forall h r n l rho later names old B (env : environment B) t,
-    hm_lexical_stack names old ->
-    (forall c, In c later ->
-      exists key, hm_environment_keyed_tree key (marked_env c) (marked_body c)) ->
-    ranked_uniform h r n l
-      (later ++ old ++
-        marked_solution_context rho (marked_translate_context hm_context))
-      B env (MGAtom hm_lookup t) ->
-    ranked_uniform h r n l
-      (old ++ marked_solution_context rho (marked_translate_context hm_context))
-      B env (MGAtom hm_lookup t).
-Proof.
-  intros h r n l rho later names old B env t Stack Later D.
-  eapply hm_lexical_lookup_replay; [exact Later| |exact D].
-  intros c Member.
-  destruct (hm_lexical_stack_keyed names old Stack c Member) as [key [_ K]].
-  now exists key.
 Qed.
 
 (** Открытая форма правила применения после его четырёх специализаций. *)
@@ -2430,6 +2454,8 @@ Proof.
     intros F0 GF0 w k' rank Smaller Branch.
     eapply IH; [exact GF0| |exact Branch]. lia.
 Qed.
+
+(** ** Перенос вывода по открытой клаузе пары *)
 
 (** Открытая посылка правила пары: два типовых свидетеля, равенство
     результата и две типизирующие ветви. *)
@@ -2578,6 +2604,9 @@ Proof.
     intros F0 GF0 w k' rank Smaller Branch.
     eapply IH; [exact GF0| |exact Branch]. lia.
 Qed.
+
+(** ** Взаимная индукция и удаление позднего префикса *)
+
 (** Усиленное полное обязательство взаимной индукции. Сохранённая
     подсреда [saved] включена в полный стек [names], поздние связывания
     свежи относительно всего стека, а законы внутри стека могут

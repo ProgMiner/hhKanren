@@ -78,6 +78,7 @@ Lemma closeTerm_subst : forall B (sh : B -> option B) (ms : mstream B)
     Terms.solution_term (fun y => if variable_eq_dec y x then v else LVar y) t.
 Proof.
   intros B sh ms det Hsh Hms x v t.
+  unfold closeTerm.
   induction t as [y|y|b|c|a IHa b0 IHb]; simpl; auto.
   - destruct (variable_eq_dec y x) as [->|N]; simpl.
     + rewrite Hms. reflexivity.

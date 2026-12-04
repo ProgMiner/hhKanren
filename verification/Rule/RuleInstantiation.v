@@ -98,12 +98,12 @@ with rename_open_clause {B C} (pm : B -> option C) (t : runtime_term)
 Theorem rename_open_wf :
   (forall B (g : RF.goal B), forall C (pm : B -> option C)
       (t : runtime_term) n level,
-    Terms.proof_term n level t ->
+    Terms.runtime_term_wf n level t ->
     RF.goal_wf n level g ->
     RF.goal_wf n level (rename_open_goal pm t g)) /\
   (forall B (d : RF.clause B), forall C (pm : B -> option C)
       (t : runtime_term) n level,
-    Terms.proof_term n level t ->
+    Terms.runtime_term_wf n level t ->
     RF.clause_wf n level d ->
     RF.clause_wf n level (rename_open_clause pm t d)).
 Proof.
@@ -151,7 +151,7 @@ Definition open_clause {B} (t : runtime_term) (d : RF.clause (option B))
 (** Единичное открытие сохраняет корректность цели. *)
 Lemma open_goal_wf : forall B (t : runtime_term) (g : RF.goal (option B))
     n level,
-  Terms.proof_term n level t ->
+  Terms.runtime_term_wf n level t ->
   RF.goal_wf n level g -> RF.goal_wf n level (open_goal t g).
 Proof.
   intros B t g n level RW W.
@@ -161,7 +161,7 @@ Qed.
 (** Единичное открытие сохраняет корректность программной формулы. *)
 Lemma open_clause_wf : forall B (t : runtime_term) (d : RF.clause (option B))
     n level,
-  Terms.proof_term n level t ->
+  Terms.runtime_term_wf n level t ->
   RF.clause_wf n level d -> RF.clause_wf n level (open_clause t d).
 Proof.
   intros B t d n level RW W.
@@ -189,12 +189,16 @@ Fixpoint open_layers (F : Type -> Type)
   end.
 
 (** Телескопическое открытие цели применяет [open_goal] к каждому слою. *)
-Notation open_telescope_goal :=
-  (open_layers RF.goal (@open_goal)) (only parsing).
+Definition open_telescope_goal {B} (dflt : runtime_term)
+    (ts : list runtime_term) (n : nat) (g : RF.goal (RF.binders n B))
+    : RF.goal B :=
+  open_layers RF.goal (@open_goal) dflt ts n g.
 
 (** Телескопическое открытие программной формулы применяет [open_clause]. *)
-Notation open_telescope_clause :=
-  (open_layers RF.clause (@open_clause)) (only parsing).
+Definition open_telescope_clause {B} (dflt : runtime_term)
+    (ts : list runtime_term) (n : nat) (d : RF.clause (RF.binders n B))
+    : RF.clause B :=
+  open_layers RF.clause (@open_clause) dflt ts n d.
 
 (** Пустой телескоп ничего не открывает: формула при пустом наборе слоёв
     возвращается без изменений. *)
@@ -217,15 +221,15 @@ Proof. reflexivity. Qed.
 Lemma open_telescope_goal_wf : forall B (dflt : runtime_term)
     (ts : list runtime_term) n (g : RF.goal (RF.binders n B)) bound level,
   n <= length ts ->
-  Terms.proof_term bound level dflt ->
-  Forall (Terms.proof_term bound level) ts ->
+  Terms.runtime_term_wf bound level dflt ->
+  Forall (Terms.runtime_term_wf bound level) ts ->
   RF.goal_wf bound level g ->
   RF.goal_wf bound level (open_telescope_goal dflt ts n g).
 Proof.
   intros B dflt ts n g bound level Len D F W. revert ts g Len F W.
   induction n as [|n IHn]; intros ts g Len F W.
   - exact W.
-  - cbn [open_layers tl hd]. apply IHn.
+  - cbn [open_telescope_goal open_layers tl hd]. apply IHn.
     + destruct ts as [|t0 ts']; simpl in *; lia.
     + destruct ts as [|t0 ts']; [exact F|].
       exact (Forall_inv_tail F).
@@ -239,15 +243,15 @@ Qed.
 Lemma open_telescope_clause_wf : forall B (dflt : runtime_term)
     (ts : list runtime_term) n (d : RF.clause (RF.binders n B)) bound level,
   n <= length ts ->
-  Terms.proof_term bound level dflt ->
-  Forall (Terms.proof_term bound level) ts ->
+  Terms.runtime_term_wf bound level dflt ->
+  Forall (Terms.runtime_term_wf bound level) ts ->
   RF.clause_wf bound level d ->
   RF.clause_wf bound level (open_telescope_clause dflt ts n d).
 Proof.
   intros B dflt ts n d bound level Len D F W. revert ts d Len F W.
   induction n as [|n IHn]; intros ts d Len F W.
   - exact W.
-  - cbn [open_layers tl hd]. apply IHn.
+  - cbn [open_telescope_clause open_layers tl hd]. apply IHn.
     + destruct ts as [|t0 ts']; simpl in *; lia.
     + destruct ts as [|t0 ts']; [exact F|].
       exact (Forall_inv_tail F).
@@ -640,11 +644,11 @@ with sigma_subst_clause {B} (sigma : variable -> runtime_term)
 Theorem sigma_subst_wf :
   (forall B (g : RF.goal B), forall n l (sig : variable -> runtime_term),
     (forall y, PureFormulas.formula_term_wf n l (@LVar Empty_set y) ->
-                Terms.proof_term n l (sig y)) ->
+                Terms.runtime_term_wf n l (sig y)) ->
     RF.goal_wf n l g -> RF.goal_wf n l (sigma_subst_goal sig g)) /\
   (forall B (d : RF.clause B), forall n l (sig : variable -> runtime_term),
     (forall y, PureFormulas.formula_term_wf n l (@LVar Empty_set y) ->
-                Terms.proof_term n l (sig y)) ->
+                Terms.runtime_term_wf n l (sig y)) ->
     RF.clause_wf n l d -> RF.clause_wf n l (sigma_subst_clause sig d)).
 Proof.
   apply RF.formula_mutual_ind.

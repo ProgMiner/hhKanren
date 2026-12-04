@@ -34,6 +34,8 @@ Module SC := RuleSearchCompletenessSymbolic.
     принципиальность указанной системы и корректность наблюдаемого стека,
     общие для последующей теоремы и не выводятся правилами типизации. *)
 
+(** ** Общие условия замены закона фактической производной *)
+
 Section PairedTyping.
   Context {B : Type} (env : environment (hm_cover_let_binders B)).
   Context (ctx : RF.context) (names : list variable) (actual : marked_context)
@@ -88,6 +90,8 @@ Section PairedTyping.
            (SG.symbolic_derived mu (fun x => StoreImpl.lookup x matching) env
              (@hm_cover_let_query B) a' d' vs ctx));
        marked_env := solution_environment beta env |}.
+
+  (** ** Сохранение типизации и верхней границы ранга в паре контекстов *)
 
   (** Каждая активная среда включена в полный стек, но её порядок не
       отождествляется с порядком стека. Мир и граница сохраняются точно;

@@ -13,10 +13,10 @@ Require Import Substitution.SubstitutionCanonical.
 
 (** Принадлежность выделенному списку задаёт диапазон ID и ровно один уровень. *)
 Lemma hm_symbolic_fresh_shape : forall old level count x,
-    In x (symbolic_fresh old level count) <->
+    In x (variable_block old level count) <->
     old <= fst x < old + count /\ snd x = level.
 Proof.
-  intros old level count [id lev]. unfold symbolic_fresh. split.
+  intros old level count [id lev]. unfold variable_block. split.
   - intros H. apply in_map_iff in H as [i [E I]].
     inversion E; subst. apply in_seq in I. simpl. lia.
   - intros [I E]. simpl in *. subst lev.
@@ -29,7 +29,7 @@ Qed.
     она не запрещает одноимённые eigen-имена или другие уровни. *)
 Lemma hm_guided_frame_iff : forall old count level mu,
     guided_fresh_frame old count level mu <->
-    (forall x, In x (symbolic_fresh old level count) -> mu x = LVar x) /\
+    (forall x, In x (variable_block old level count) -> mu x = LVar x) /\
     (forall x v, fst x < old ->
       old <= fst v < old + count -> snd v = level -> ~ occurs v (mu x)).
 Proof.

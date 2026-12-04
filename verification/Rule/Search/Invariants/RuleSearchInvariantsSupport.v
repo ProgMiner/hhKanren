@@ -46,10 +46,10 @@ Qed.
 
 Notation leaves_wf := RD.tree_wf_leaves (only parsing).
 
-(** ** Связь проверок [formula_term_wf] и [proof_term]
+(** ** Связь проверок [formula_term_wf] и [runtime_term_wf]
 
     Для runtime-термов (тип имён [Empty_set]) проверка корректности
-    формулы совпадает с проверкой [proof_term]; различие только в форме
+    формулы совпадает с проверкой [runtime_term_wf]; различие только в форме
     записи списка идентификаторов. *)
 
 Lemma formula_term_wf_unfolded : forall n level (t : runtime_term),
@@ -90,6 +90,7 @@ Lemma leaves_norm_wf : forall (s : state)
   leaves_wf n level y ->
   leaves_wf n level (RP.tree_map_term (RP.norm_term (store s) S) y).
 Proof.
+  unfold RD.tree_wf_leaves, RP.tree_map_term.
   intros s S n level y; induction y as
     [p t|a b| | |y1 IH1 y2 IH2|y1 IH1 y2 IH2];
     intros SB SS W; simpl in W |- *.

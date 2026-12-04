@@ -9,6 +9,8 @@ Require Import HM.Declarative.HMDeclarativeSyntax
     Здесь собраны определения и общие леммы для переноса типизации,
     подстановок окружений и обобщения. *)
 
+(** ** Замкнутость типизации относительно экземпляров обобщения *)
+
 (** Обобщение сохраняет порядок «быть экземпляром» после повторного
     обобщения в том же окружении. Композиция локальных подстановок не
     затрагивает свободные имена Γ. *)
@@ -47,6 +49,8 @@ Proof.
   rewrite expr_rename_identity, Equal in Result. exact Result.
 Qed.
 
+(** ** Тождественная подстановка и переименование кванторов *)
+
 (** Пустая подстановка не меняет схемы и окружение буквально. *)
 Lemma hm_decl_env_subst_empty : forall g, env_subst [] g = g.
 Proof.
@@ -64,6 +68,7 @@ Lemma hm_decl_subst_lookup_app : forall left right x,
   | None => subst_lookup x right
   end.
 Proof.
+  unfold subst_lookup.
   induction left as [|[y t] rest IH]; intros right x; simpl; [reflexivity|].
   destruct (Nat.eqb x y); simpl; auto.
 Qed.
@@ -81,11 +86,13 @@ Proof.
   - rewrite subst_lookup_freshen.
     destruct (existsb (Nat.eqb n) bound) eqn:E.
     + apply existsb_nat_eqb_spec in E.
-      cbn [hm_type_fold]. rewrite hm_decl_subst_lookup_app.
+       cbn [type_subst hm_type_fold hm_subst_leaf].
+       rewrite hm_decl_subst_lookup_app.
       rewrite (subst_lookup_unfreshen bound avoid local n E). reflexivity.
     + change (type_subst theta (TVar n) =
         type_subst (subst_unfreshen bound avoid local ++ theta) (TVar n)).
-      cbn [hm_type_fold]. rewrite hm_decl_subst_lookup_app.
+       cbn [type_subst hm_type_fold hm_subst_leaf].
+       rewrite hm_decl_subst_lookup_app.
       rewrite subst_unfreshen_avoids by (apply Covered; now left). reflexivity.
   - f_equal; [apply IHbody1|apply IHbody2]; intros x X; apply Covered;
       apply in_or_app; auto.
@@ -125,6 +132,8 @@ Proof.
       apply (IHt2 bound ren local mapped key)];
       intros; eauto using in_or_app.
 Qed.
+
+(** ** Добавление и удаление хвоста окружения *)
 
 (** Добавленные в хвост кадры не меняют индексы существующих переменных.
     Перенос разрешает новые свободные типовые имена в хвосте и вложенные
@@ -189,6 +198,8 @@ Proof.
     + eapply BodyIH with (extra := extra); [exact (proj2 Scope)|].
       exact BodyGeneral.
 Qed.
+
+(** ** Безопасная композиция и факторизация окружения *)
 
 (** Добавление образа имени, отсутствующего в свободных именах окружения,
     не меняет подстановку в схемах и не нарушает её безопасность. *)
@@ -396,6 +407,8 @@ Proof.
   - rewrite <- (hm_decl_factor_env_equal g sigma theta delta SigmaSafe Factor).
     now apply hm_typing_type_subst.
 Qed.
+
+(** ** Сравнение схем и происхождение свободных имён *)
 
 (** Обобщение экземпляра не выходит за схему, свободные имена которой
     принадлежат окружению: внешняя подстановка их не изменяет. *)

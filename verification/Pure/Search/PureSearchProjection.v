@@ -58,6 +58,8 @@ Section RelationalSemantics.
     (PureStoreSemantics.lifted_formula_agrees M).
   Local Notation lifted_context := (PureStoreSemantics.lifted_context M).
 
+  (** ** От проекции к реализации выходного хранилища *)
+
   (** Теорема о проекции. Если проекция выхода истинна при исходной
       оценке, существует одна допустимая оценка, реализующая весь выход
       и согласная с исходной на всех eigen-переменных и наблюдаемых
@@ -97,6 +99,8 @@ Section RelationalSemantics.
     split; [exact E|]. split; [exact A|].
     intro C. destruct (Den w r V R) as [Old Goal]; auto.
   Qed.
+
+  (** ** Перенос корректности на исходную оценку *)
 
   (** Истинность цели в исходной оценке. Наблюдаемые имена должны
       покрывать логические имена цели, использованных ею значений

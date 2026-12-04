@@ -8,24 +8,15 @@ Require Import Terms TermBinders HM.Program.HMProgram HM.Lexical.HMLexical
     Имена типов кодируются логическими переменными FOHH, а не eigen-именами.
     Идентификаторы и уровни задаёт отображение кодирования. Ground-код
     выражения может содержать свободные индексы де Брейна: это не означает
-    типизируемости в пустом окружении. Жёсткие типовые параметры открытого
-    запроса вводятся отдельной интерпретацией в [HMDeclarativeTypeCodec]. *)
+    типизируемости в пустом окружении. Жёсткие параметры открытого запроса
+    требуют отдельного кодирования свободных типовых имён через eigen-имена. *)
+
+(** ** Коды выражений и индексов *)
 
 (** Код индекса использует существующее представление [hm_index]. *)
-Notation encode_expr :=
-  (hm_expr_fold (fun u : unit => u) (fun _ i => hvar (hm_index i))
-    hint hbool hlam happ hpair hlet tt)
-  (only parsing).
-
-(** Отображение имён задаёт и идентификатор, и уровень логической переменной. *)
-Fixpoint encode_type (names : nat -> variable) (t : hm_type) : runtime_term :=
-  match t with
-  | TVar x => LVar (names x)
-  | TInt => tint
-  | TBool => tbool
-  | TArrow a b => tarrow (encode_type names a) (encode_type names b)
-  | TPair a b => tpair (encode_type names a) (encode_type names b)
-  end.
+Definition encode_expr : hm_expr -> runtime_term :=
+  hm_expr_fold (fun u : unit => u) (fun _ i => hvar (hm_index i))
+    hint hbool hlam happ hpair hlet tt.
 
 (** Все семь форм выражений дают ground-код, даже при свободных индексах. *)
 Lemma encode_expr_ground : forall e, hm_ground_expression (encode_expr e).
@@ -43,7 +34,7 @@ Qed.
 Lemma encode_expr_ground_complete : forall r,
     hm_ground_expression r -> exists e, encode_expr e = r.
 Proof.
-  intros r H; induction H.
+  intros r H; induction H; unfold encode_expr in *.
   - exists EInt; reflexivity.
   - exists EBool; reflexivity.
   - exists (HMDeclarativeSyntax.EVar i); reflexivity.
@@ -80,6 +71,18 @@ Proof.
   - injection H as H1 H2. f_equal; auto.
   - injection H as H1 H2. f_equal; auto.
 Qed.
+
+(** ** Коды монотипов и вхождения имён *)
+
+(** Отображение имён задаёт и идентификатор, и уровень логической переменной. *)
+Fixpoint encode_type (names : nat -> variable) (t : hm_type) : runtime_term :=
+  match t with
+  | TVar x => LVar (names x)
+  | TInt => tint
+  | TBool => tbool
+  | TArrow a b => tarrow (encode_type names a) (encode_type names b)
+  | TPair a b => tpair (encode_type names a) (encode_type names b)
+  end.
 
 (** Код любого монотипа сортирован при любой политике eigen-имён. *)
 Lemma encode_type_sorted : forall rigid names t,
@@ -131,6 +134,8 @@ Proof.
       * apply Occurs_right, Occurs_left, IHt1; assumption.
       * apply Occurs_right, Occurs_right, IHt2; assumption.
 Qed.
+
+(** ** Перевод конечных подстановок *)
 
 (** Конкретная подстановка FOHH использует частичное декодирование.
     Она меняет только распознанные связанные имена, для которых задан
@@ -211,6 +216,8 @@ Proof.
   rewrite <- (encode_type_instance_agree names t bound s rho A).
   now apply subst_logical_scoped.
 Qed.
+
+(** ** Поддержка схем и кванторы обобщения *)
 
 (** Обобщаемые имена — в точности вхождения в коде типа, отсутствующие
     в свободных переменных контекста; сравнение производится как множеств,

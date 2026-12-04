@@ -329,6 +329,7 @@ Theorem symbolic_formula_support_frame_absent :
     symbolic_support_absent protected (SG.symbolic_clause_support initial env d) ->
     symbolic_support_absent protected (SG.symbolic_clause_support answer env d)).
 Proof.
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros; simpl in *;
     repeat rewrite symbolic_support_absent_app in *;
     try solve [eauto 8 using symbolic_term_support_frame_absent];
@@ -368,8 +369,9 @@ Theorem symbolic_formula_support_canonical_below :
   (forall B (d : RF.clause B) env old level alpha,
     RF.clause_wf old level d -> environment_wf old level env ->
     symbolic_canonical_shape old alpha ->
-    Forall (fun v => fst v < old) (SG.symbolic_clause_support alpha env d)).
+     Forall (fun v => fst v < old) (SG.symbolic_clause_support alpha env d)).
 Proof.
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros; simpl in *;
     repeat match goal with H : _ /\ _ |- _ => destruct H end;
     repeat rewrite Forall_app;
@@ -409,8 +411,9 @@ Theorem symbolic_formula_support_scoped :
   (forall B (d : RF.clause B) env old level alpha,
     RF.clause_wf old level d -> environment_wf old level env ->
     scoped_instance alpha ->
-    Forall (fun v => snd v <= level) (SG.symbolic_clause_support alpha env d)).
+     Forall (fun v => snd v <= level) (SG.symbolic_clause_support alpha env d)).
 Proof.
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros; simpl in *;
     repeat match goal with H : _ /\ _ |- _ => destruct H end;
     repeat rewrite Forall_app;
@@ -494,7 +497,7 @@ Theorem symbolic_prepared_actual_quantified_witnesses :
       base + length ys <= bound /\
       ws = map (fun x =>
         subst_logical (symbolic_open_eigen_assignment ys base (S level)) (rho x)) xs /\
-      length ws = length xs /\ Forall (proof_term bound (S level)) ws /\
+      length ws = length xs /\ Forall (runtime_term_wf bound (S level)) ws /\
       forall x, In x xs ->
         RuleDerivedWitnesses.quantified_witness_assignment xs ws x =
         subst_logical (symbolic_open_eigen_assignment ys base (S level)) (rho x).
@@ -995,7 +998,7 @@ Proof.
   { intros B t sigma x H.
     destruct (RuleSyntacticReductionAlternative.support_solution_term
       sigma B t x H) as [z [Z I]].
-    rewrite RuleSearchFreshness.lift_runtime_logical_support in I.
+    rewrite Terms.lift_runtime_logical_support in I.
     now exists z. }
   apply PF.formula_mutual_ind; intros; simpl in *;
     try setoid_rewrite in_app_iff;
@@ -1336,9 +1339,10 @@ Proof.
     SG.symbolic_term_support theta source t).
   { intros B C pm witness env source theta t Same.
     rewrite !symbolic_term_support_instantiated.
-    rewrite Bridge.bridge_instantiate_rename_open_term.
+    rewrite Bridge.apply_bound_env_open_term.
     f_equal. f_equal.
     apply apply_bound_env_pointwise. intro b. symmetry. apply Same. }
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros; simpl in *;
     try solve [f_equal; eauto using T];
     try solve [eauto using T].
@@ -1416,6 +1420,7 @@ Theorem symbolic_support_open_telescope :
     SG.symbolic_clause_support theta
       (symbolic_telescope_environment n dflt ts env) d).
 Proof.
+  unfold RI.open_telescope_goal, RI.open_telescope_clause.
   induction n as [|n [IHg IHd]]; split; intros; simpl.
   - reflexivity.
   - reflexivity.
@@ -1487,8 +1492,10 @@ Proof.
       In x (term_logical_support (subst_logical theta (base b)))) ->
     In x (SG.symbolic_term_support theta env t) ->
     In x (SG.symbolic_term_support theta base t)).
-  { intros B t. induction t; intros theta env base x H X; simpl in *; auto.
+  { unfold SG.symbolic_term_support, RuleSupport.term_support_by.
+    intros B t. induction t; intros theta env base x H X; simpl in *; auto.
     apply in_app_or in X. apply in_or_app. destruct X; eauto. }
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros; simpl in *;
     repeat match goal with
     | J : In _ (_ ++ _) |- _ => apply in_app_or in J; destruct J
@@ -1574,6 +1581,7 @@ Lemma symbolic_term_support_norm_model :
     SG.symbolic_term_support alpha env (RP.norm_term s Sin t) =
     SG.symbolic_term_support alpha env t.
 Proof.
+  unfold RP.norm_term.
   intros B t. induction t as [x|x|b|c|a IHa d IHd];
     intros env s Sin alpha Model; simpl; try reflexivity.
   - rewrite symbolic_term_support_instantiated, apply_bound_env_lift_runtime.
@@ -1584,7 +1592,8 @@ Proof.
     symmetry.
     exact (normal_instance s (LVar x) (normal_substitution s Sin x) alpha
       (normal_form_correct s Sin (LVar x)) Model).
-  - now rewrite IHa, IHd.
+  - unfold SG.symbolic_term_support, RuleSupport.term_support_by in *.
+    simpl. now rewrite IHa, IHd.
 Qed.
 
 (** Модель входного store поглощает нормализацию во всех поддержках
@@ -1600,6 +1609,8 @@ Theorem symbolic_formula_support_norm_model :
     SG.symbolic_clause_support alpha env (RP.norm_clause s Sin d) =
     SG.symbolic_clause_support alpha env d).
 Proof.
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support,
+    RP.norm_goal, RP.norm_clause.
   apply RF.formula_mutual_ind; intros; simpl;
     try solve [f_equal; eauto using symbolic_term_support_norm_model];
     try solve [eauto using symbolic_term_support_norm_model].
@@ -1739,6 +1750,7 @@ Proof.
     rewrite DE.full_env_instantiate_term.
     f_equal. f_equal. apply apply_bound_env_pointwise.
     intro b. symmetry. apply Same. }
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros; simpl in *;
     try solve [f_equal; eauto using T];
     try solve [eauto using T].
@@ -1821,12 +1833,14 @@ Proof.
   assert (T : forall B (t : term B) theta env x,
     In x (term_logical_support (solution_term theta t)) ->
     In x (SG.symbolic_term_support theta env t)).
-  { intros B t. induction t; intros theta env x X; simpl in *.
-    - now rewrite RuleSearchFreshness.lift_runtime_logical_support in X.
+  { unfold SG.symbolic_term_support, RuleSupport.term_support_by.
+    intros B t. induction t; intros theta env x X; simpl in *.
+    - now rewrite Terms.lift_runtime_logical_support in X.
     - contradiction.
     - contradiction.
     - contradiction.
-    - apply in_app_or in X. apply in_or_app. destruct X; eauto. }
+     - apply in_app_or in X. apply in_or_app. destruct X; eauto. }
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros; simpl in *;
     repeat match goal with
     | J : In _ (_ ++ _) |- _ => apply in_app_or in J; destruct J
@@ -1863,7 +1877,7 @@ Proof.
     In x (term_logical_support (theta z)) ->
     In x (term_logical_support (solution_term theta t))).
   { intros B t. induction t; intros theta z x Z X; simpl in *.
-    - destruct Z as [E|[]]. subst. now rewrite RuleSearchFreshness.lift_runtime_logical_support.
+    - destruct Z as [E|[]]. subst. now rewrite Terms.lift_runtime_logical_support.
     - contradiction.
     - contradiction.
     - contradiction.
@@ -1895,7 +1909,7 @@ Qed.
 Lemma symbolic_open_eigen_assignment_list_wf :
   forall ys base level bound,
     base + length ys <= bound ->
-    Forall (proof_term bound level)
+    Forall (runtime_term_wf bound level)
       (map (symbolic_open_eigen_assignment ys base level) ys).
 Proof.
   intros ys base level bound Bound.

@@ -32,26 +32,72 @@ Proof.
     inversion H; subst; f_equal; lia.
 Qed.
 
+(** ** Устранение логических имён подстановкой константы *)
+
 (** Термы без свободных логических переменных; связанные и eigen-переменные
     разрешены. Это условие не требует замкнутости терма. *)
-Notation herbrand_no_logical :=
-  (@Terms.term_fold _ Prop (fun _ => False) (fun _ => True)
-    (fun _ => True) (fun _ => True) and)
-  (only parsing).
+Definition no_logical_vars {B} (t : term B) : Prop :=
+  term_fold (fun _ => False) (fun _ => True)
+    (fun _ => True) (fun _ => True) and t.
+Arguments no_logical_vars {B} !t /.
 
 (** Одновременная подстановка одной и той же константы вместо каждой
     логической переменной не затрагивает связанные и eigen-переменные. *)
-Notation herbrand_ground_term :=
-  (Terms.term_fold (fun _ => Cst 0) (fun x => EVar x)
-    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
-  (only parsing).
+Definition logical_vars_to_zero {B} (t : term B) : term B :=
+  term_fold (fun _ => Cst 0) (fun x => EVar x)
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b) t.
+Arguments logical_vars_to_zero {B} !t /.
+
+(** Подстановка не создаёт свободных логических имён. *)
+Lemma logical_vars_to_zero_no_logical : forall B (t : term B),
+    no_logical_vars (logical_vars_to_zero t).
+Proof.
+  intros B t; induction t; simpl; auto.
+Qed.
+
+(** Неподвижный относительно ground-подстановки терм не содержит
+    свободных логических имён. *)
+Lemma logical_vars_to_zero_fixed_no_logical : forall B (t : term B),
+    logical_vars_to_zero t = t -> no_logical_vars t.
+Proof.
+  intros B t E. rewrite <- E. apply logical_vars_to_zero_no_logical.
+Qed.
+
+(** Раскрытие связанных имён коммутирует с одновременной подстановкой:
+    окружение также преобразуется поточечно. *)
+Lemma logical_vars_to_zero_apply_bound_env : forall B (t : term B) e,
+    apply_bound_env (fun x => logical_vars_to_zero (e x))
+      (logical_vars_to_zero t) = logical_vars_to_zero (apply_bound_env e t).
+Proof.
+  intros B t; induction t; intros e; simpl; try reflexivity.
+  now rewrite IHt1, IHt2.
+Qed.
+
+(** Подстановка сохраняет ограничения идентификаторов и уровней свидетеля:
+    логическое имя удаляется, а все остальные имена остаются прежними. *)
+Lemma logical_vars_to_zero_wf : forall t n l,
+    runtime_term_wf n l t -> runtime_term_wf n l (logical_vars_to_zero t).
+Proof.
+  induction t as [x|x|x|c|a IH b IH']; intros n l [I S]; simpl in *.
+  - split; [unfold ids_below; simpl; intuition|constructor].
+  - split; assumption.
+  - destruct x.
+  - split; assumption.
+  - apply ids_below_pair in I as [A B]. destruct S as [C D].
+    destruct (IH n l (conj A C)) as [A' C'].
+    destruct (IH' n l (conj B D)) as [B' D'].
+    split; [apply ids_below_pair; auto|simpl; auto].
+Qed.
+
+(** ** Обратимое кодирование двух пространств имён *)
 
 (** Ground-кодирование двух пространств свободных имён eigen-переменными;
     функции выбираются отдельно, поэтому совпадения контролируются явно. *)
-Notation open_encode_term :=
-  (fun fl fe => Terms.term_fold (fun x => EVar (fl x)) (fun x => EVar (fe x))
-    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
-  (only parsing).
+Definition open_encode_term {B} (fl fe : variable -> variable)
+    (t : term B) : term B :=
+  term_fold (fun x => EVar (fl x)) (fun x => EVar (fe x))
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b) t.
+Arguments open_encode_term {B} fl fe !t /.
 
 (** Eigen-имя с уровнем не выше [level] декодируется по чётности
     идентификатора. У имени более высокого уровня, введённого при спуске
@@ -65,57 +111,19 @@ Definition open_decode_eigen n level (x : variable) : runtime_term :=
 (** Декодирование сохраняет конструкторы и связанные переменные; логические
     переменные в произвольных внутренних свидетелях заменяются константой.
     Кодированные термы не содержат таких переменных. *)
-Notation open_decode_term :=
-  (fun n level => Terms.term_fold (fun _ => Cst 0)
+Definition open_decode_term {B} (n level : nat) (t : term B) : term B :=
+  term_fold (fun _ => Cst 0)
     (fun x => lift_runtime (open_decode_eigen n level x))
-    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
-  (only parsing).
-
-(** Подстановка не создаёт свободных логических имён. *)
-Lemma herbrand_ground_no_logical : forall B (t : term B),
-    herbrand_no_logical (herbrand_ground_term t).
-Proof.
-  intros B t; induction t; simpl; auto.
-Qed.
-
-(** Неподвижный относительно ground-подстановки терм не содержит
-    свободных логических имён. *)
-Lemma herbrand_ground_fixed_no_logical : forall B (t : term B),
-    herbrand_ground_term t = t -> herbrand_no_logical t.
-Proof.
-  intros B t E. rewrite <- E. apply herbrand_ground_no_logical.
-Qed.
-
-(** Раскрытие связанных имён коммутирует с одновременной подстановкой:
-    окружение также преобразуется поточечно. *)
-Lemma herbrand_ground_instantiate : forall B (t : term B) e,
-    apply_bound_env (fun x => herbrand_ground_term (e x))
-      (herbrand_ground_term t) = herbrand_ground_term (apply_bound_env e t).
-Proof.
-  intros B t; induction t; intros e; simpl; try reflexivity.
-  now rewrite IHt1, IHt2.
-Qed.
-
-(** Подстановка сохраняет ограничения идентификаторов и уровней свидетеля:
-    логическое имя удаляется, а все остальные имена остаются прежними. *)
-Lemma herbrand_ground_proof_term : forall t n l,
-    proof_term n l t -> proof_term n l (herbrand_ground_term t).
-Proof.
-  induction t as [x|x|x|c|a IH b IH']; intros n l [I S]; simpl in *.
-  - split; [unfold ids_below; simpl; intuition|constructor].
-  - split; assumption.
-  - destruct x.
-  - split; assumption.
-  - apply ids_below_pair in I as [A B]. destruct S as [C D].
-    destruct (IH n l (conj A C)) as [A' C'].
-    destruct (IH' n l (conj B D)) as [B' D'].
-    split; [apply ids_below_pair; auto|simpl; auto].
-Qed.
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b) t.
+Arguments open_decode_term {B} n level !t /.
 
 (** Кодированный терм не содержит логических переменных. *)
 Lemma open_encode_term_ground : forall B (t : term B) fl fe,
-    herbrand_no_logical (open_encode_term fl fe t).
-Proof. intros B t; induction t; simpl; auto. Qed.
+    no_logical_vars (open_encode_term fl fe t).
+Proof.
+  unfold no_logical_vars, open_encode_term.
+  intros B t; induction t; simpl; auto.
+Qed.
 
 (** На исходных допустимых именах обратное преобразование различает два
     пространства имён и не меняет уровни. *)
@@ -150,6 +158,7 @@ Lemma open_decode_lift_runtime : forall B t n level,
     open_decode_term n level (@lift_runtime B t) =
     lift_runtime (open_decode_term n level t).
 Proof.
+  unfold open_decode_term.
   intros B t; induction t as [x|x|x|c|a IH b IH']; intros n level;
     simpl; try reflexivity.
   - unfold open_decode_eigen.
@@ -190,8 +199,8 @@ Qed.
     ground-, так и неграундовые свидетели; в последних допустимые логические
     переменные заменяются константой. *)
 Lemma open_decode_proof_term : forall t n level depth,
-    proof_term (2 * n + depth) (level + depth) t ->
-    proof_term (n + depth) (level + depth) (open_decode_term n level t).
+    runtime_term_wf (2 * n + depth) (level + depth) t ->
+    runtime_term_wf (n + depth) (level + depth) (open_decode_term n level t).
 Proof.
   induction t as [x|[i k]|x|c|a IH b IH'];
     intros n level depth [Ids Scope]; simpl in *.
@@ -217,6 +226,7 @@ Lemma open_encode_term_wf : forall B (t : term B) n level,
     formula_term_wf (2 * n) level
       (open_encode_term open_code_logical open_code_eigen t).
 Proof.
+  unfold open_encode_term, formula_term_wf.
   intros B t; induction t; intros bound level W; simpl in *; try tauto.
   - unfold open_code_logical; simpl. destruct W; split; lia.
   - unfold open_code_eigen; simpl. destruct W; split; lia.
@@ -229,12 +239,14 @@ Lemma open_decode_formula_term_wf : forall B (t : term B) n level depth,
     formula_term_wf (2 * n + depth) (level + depth) t ->
     formula_term_wf (n + depth) (level + depth) (open_decode_term n level t).
 Proof.
+  unfold open_decode_term, formula_term_wf.
   intros B t; induction t as [x|x|x|c|a IH b IH'];
     intros n level depth W; simpl in *; try exact I.
   - apply lift_runtime_wf.
     pose proof (formula_term_wf_to_runtime (EVar x) _ _ W) as P.
     pose proof (open_decode_proof_term (EVar x) n level depth P) as Q.
-    cbn [Terms.term_fold] in Q. now rewrite lift_runtime_runtime in Q.
+    cbn [open_decode_term Terms.term_fold] in Q.
+    now rewrite lift_runtime_runtime in Q.
   - destruct W as [A B0]. split; [apply IH|apply IH']; auto.
 Qed.
 
@@ -245,6 +257,7 @@ Lemma open_decode_encode_term : forall B (t : term B) n level bound,
     open_decode_term n level
       (open_encode_term open_code_logical open_code_eigen t) = t.
 Proof.
+  unfold open_decode_term, open_encode_term, formula_term_wf.
   intros B t; induction t; intros count level bound W; simpl in *;
     try reflexivity.
   - now rewrite (proj1 (open_decode_code_names count level v (proj2 W))).

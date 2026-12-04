@@ -28,6 +28,8 @@ Module FI := RuleMatchingSyntaxFullInvariant.
     нужна корректность узла: она обеспечивает, что выделенные имена
     отсутствуют в нормализованном запросе и входном хранилище. *)
 
+(** ** Границы имён нормализованного запроса *)
+
 (** Все образы корректного окружения проходят формульную проверку. *)
 Lemma runtime_env_formula_wf : forall B bound level (env : environment B),
   PF.environment_wf bound level env ->
@@ -43,7 +45,8 @@ Lemma term_occurs_wf_bound : forall B (t : term B) bound level x,
   PF.formula_term_wf bound level t -> TS.occurs_syntax x t -> fst x < bound.
 Proof.
   intros B t; induction t; intros bound level x W O;
-    cbn [Terms.term_fold TS.occurs_syntax] in *; try contradiction.
+    cbn [TermBinders.formula_term_wf Terms.term_fold TS.occurs_syntax] in *;
+    try contradiction.
   - subst. tauto.
   - destruct W, O; eauto.
 Qed.
@@ -84,6 +87,8 @@ Proof.
     eapply (proj1 FI.subst_binders_formulas_wf B q Empty_set env); eauto.
     apply runtime_env_formula_wf. exact Env.
 Qed.
+
+(** ** Свежесть выделенных имён для запроса и хранилища *)
 
 (** Все выделенные подготовкой имена свежи одновременно для текущего
     хранилища и для нормализованного раскрытого запроса. *)
@@ -138,6 +143,8 @@ Proof.
   rewrite Forall_forall in Bounds. specialize (Bounds x InX). lia.
 Qed.
 
+(** ** Декларативная задача фактической подготовки *)
+
 (** Образец, который фактическая подготовка сопоставляет с запросом:
     сначала телескоп открывается выделенными именами, затем закрываются
     внешние имена и применяется нормализация текущего хранилища. *)
@@ -172,6 +179,8 @@ Proof.
   intros g. apply (proj1 RP.reveal_formulas_none Empty_set g).
   intros b; destruct b.
 Qed.
+
+(** ** Успех подготовки и минимальность носителя *)
 
 (** Полнота фактической [prepare]: если существует допустимая runtime
     подстановка, то подготовка успешно возвращает открытые компоненты,

@@ -214,7 +214,7 @@ Proof.
     { destruct (RP.prepare_spec B level s Sin env q n a d vs a' d' sigma
         prepared Prep) as [E _]. exact E. }
     assert (ParallelWitnessW : forall i, i < n ->
-      proof_term nb ll
+      runtime_term_wf nb ll
         (subst_logical
           (fun x => if in_dec variable_eq_dec x quantified
                     then quantified_witness_assignment quantified ws x
@@ -861,7 +861,7 @@ Proof.
         - intros b. unfold solution_environment.
           pose proof (OriginalEnvironmentMatch b) as E.
           unfold solution_environment in E. rewrite E.
-          change (proof_term nb ll
+          change (runtime_term_wf nb ll
             (subst_logical parallel
               (subst_logical (normal_substitution (store mid) Smid) (env b)))).
           unfold parallel, rho.

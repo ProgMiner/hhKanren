@@ -175,7 +175,7 @@ Lemma scoped_atom_empty : forall bound level,
   ~ uniform bound level [] Empty_set closed_environment (PF.GAtom 0 (Cst 0)).
 Proof.
   intros bound level U.
-  apply herbrand_uniform_atomic_back in U.
+  apply uniform_atomic_back in U.
   simpl in U. destruct U as [c [H _]]. inversion H.
 Qed.
 

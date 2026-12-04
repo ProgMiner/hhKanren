@@ -28,6 +28,8 @@ Module PP := RuleMatchingSyntaxProjectionProof.
     Это спецификация синтаксического matching, не унификации и не семантики
     разрешимости целей. *)
 
+(** ** Допустимые подстановки и решения сопоставления *)
+
 (** Подстановка фиксирует все переменные вне разрешённого множества и
     согласуется с видимыми входными записями разрешённых переменных. *)
 Definition admissible (xs : list variable) (s : StoreImpl.t)
@@ -64,6 +66,8 @@ Proof.
   - destruct O as [O|O]; [left; eapply IHa|right; eapply IHb];
       eassumption.
 Qed.
+
+(** ** Форма формулы и построение зависимой пары *)
 
 (** Форма формулы хранит все конструкторы, номера предикатов и длины
     телескопов, но не содержит термов и типов связанных имён. *)
@@ -216,6 +220,8 @@ Proof.
     exact Shapes.
 Qed.
 
+(** ** Однослойные представления и свежесть целевой формулы *)
+
 (** Однослойное представление целей с параметром, а не индексом [B].
     Оно позволяет разбирать равенство конструкторов через обычные проекции. *)
 Inductive goal_layer (B : Type) : Type :=
@@ -317,6 +323,8 @@ Proof.
   specialize (Alloc x InX). specialize (Bound x Occ). lia.
 Qed.
 
+(** ** Полнота и новые ключи термового сопоставления *)
+
 (** Термовое сопоставление не меняет ключ, отсутствующий в образце.
     В частности, новые записи не появляются из правой стороны. *)
 Lemma match_term_full_absent : forall B (beq : S.eq_dec B) xs
@@ -401,7 +409,9 @@ Proof.
   - tauto.
   - tauto.
   - tauto.
-  - rewrite in_app_iff, <- IHa, <- IHb. tauto.
+  - change (TS.occurs_syntax x a \/ TS.occurs_syntax x b <->
+      In x (term_logical_support a ++ term_logical_support b)).
+    rewrite in_app_iff, <- IHa, <- IHb. tauto.
 Qed.
 
 (** Точный домен одного термового шага: при пустом исходном ключе новая
@@ -427,6 +437,8 @@ Proof.
   - intros [InX Occ].
     eapply TS.match_term_full_occurs_bound; eauto.
 Qed.
+
+(** ** Композиция доменов при обходе зависимых пар *)
 
 (** Точное описание добавленных ключей для одного этапа обхода. *)
 Definition domain_step (xs : list variable) (occ : variable -> Prop)
@@ -527,6 +539,8 @@ Proof.
   all: repeat first [solve [eauto using domain_step_term] |
                      eapply domain_step_compose].
 Qed.
+
+(** ** Сохранение хранилища и звуковость формульного сопоставления *)
 
 (** Звуковость термового шага сохраняется при дальнейшем расширении
     результата: все разрешённые вхождения уже имеют записи. *)
@@ -649,6 +663,8 @@ Proof.
         beq xs s out out Match (fun _ _ H => H)) as Sound.
       now rewrite Left, Right in Sound.
 Qed.
+
+(** ** Воспроизведение сопоставления по допустимому решению *)
 
 (** Успех обхода уже построенной пары по произвольному решению, с
     сохранением согласованности накопленных записей. *)
@@ -774,6 +790,8 @@ Proof.
       Rigid StoreAgree PairEq) as [out [Run _]].
     exists out. unfold S.match_clause_full. now rewrite Build.
 Qed.
+
+(** ** Точный домен и роль свежести имён *)
 
 (** Точный новый видимый домен: это пересечение разрешённых имён с
     логическими переменными раскрытого образца, за вычетом старого домена.
@@ -922,6 +940,8 @@ Proof.
   destruct (proj1 Domain (ex_intro _ t New)) as [InX Occ].
   eapply fresh_clause_solution_necessary; eauto.
 Qed.
+
+(** ** Сопоставление логических констант *)
 
 (** Истина сопоставляется с истиной, не меняя хранилище. *)
 Lemma match_true : forall B (env : environment B) beq xs s,

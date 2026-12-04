@@ -10,6 +10,8 @@ Require Pure.Uniform.PureUniformTransport.
     всеобщности. Перед переносом уточним, какие проверки следуют из формы
     вывода, а какие остаются отдельными предпосылками. *)
 
+(** ** Границы формул и атомарного аргумента *)
+
 (** Наличие вывода само по себе не гарантирует корректность всей цели:
     невыбранная правая альтернатива может содержать недопустимую eigen-переменную.
     Поэтому корректность исходной формулы необходимо передавать отдельно,
@@ -31,7 +33,7 @@ Qed.
 Lemma uniform_back_target_wf : forall n l d B (e : environment B)
     c p t,
     uniform_back n l d B e c p t -> environment_wf n l e ->
-    clause_wf n l c -> proof_term n l t.
+    clause_wf n l c -> runtime_term_wf n l t.
 Proof.
   intros n l d B e c p t H; induction H; intros E W; simpl in W.
   - eapply instantiate_wf; eauto.
@@ -47,7 +49,7 @@ Qed.
 Lemma uniform_atomic_target_wf : forall n l d B (e : environment B) g,
     uniform n l d B e g -> context_wf n l d ->
     (match g in goal B' return environment B' -> Prop with
-    | GAtom _ t => fun e' => proof_term n l (apply_bound_env e' t)
+    | GAtom _ t => fun e' => runtime_term_wf n l (apply_bound_env e' t)
     | _ => fun _ => True
     end) e.
 Proof.
@@ -55,6 +57,8 @@ Proof.
   apply Forall_forall with (x := c) in W; [|assumption].
   destruct W as [E C]. eapply uniform_back_target_wf; eauto.
 Qed.
+(** ** Совместный сдвиг прямого и обратного выводов *)
+
 (** Взаимная схема индукции учитывает переходы между правым и обратным выводом. *)
 Scheme uniform_renaming_ind := Induction for uniform Sort Prop
 with uniform_back_renaming_ind := Induction for uniform_back Sort Prop.
@@ -89,7 +93,7 @@ Lemma uniform_shift_mutual :
       rename_env_rel (rename_shift_variable n0 m0 l0 k0) e e' ->
       uniform_back (m0 + r) (k0 + r) d' B e'
         (rename_full_clause (rename_shift_variable n0 m0 l0 k0) c)
-        p (rename_full_term (rename_shift_variable n0 m0 l0 k0) t)).
+        p (rename_eigen_term (rename_shift_variable n0 m0 l0 k0) t)).
 Proof.
   split.
   - intros n l d B e g U n0 m0 l0 k0 r d' e' N L NM LK D E G D' R S.

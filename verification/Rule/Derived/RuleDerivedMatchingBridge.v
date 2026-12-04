@@ -52,7 +52,7 @@ Lemma full_env_law_telescope :
 Proof.
   induction n as [|n IH]; intros B g e dflt ts.
   - reflexivity.
-  - cbn [RuleInstantiation.open_layers].
+  - cbn [RuleInstantiation.open_telescope_goal RuleInstantiation.open_layers].
     rewrite IH.
     unfold RuleInstantiation.open_goal.
     rewrite (proj1 pure_open_translate), (proj1 full_env_close_open).

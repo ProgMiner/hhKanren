@@ -29,7 +29,7 @@ Require Export Pure.Uniform.PureUniformStructural.
     и уровни не выше [l]; это условие накладывается на каждый образ. *)
 Definition substitution_wf (n l : nat) (rho : variable -> runtime_term)
     : Prop :=
-  forall x, proof_term n l (rho x).
+  forall x, runtime_term_wf n l (rho x).
 
 (** Подстановка сохраняет ограниченность идентификаторов: переменные
     заменяются образами с идентификаторами ниже границы, собственные
@@ -63,8 +63,8 @@ Qed.
 
 (** Допустимый runtime-терм остаётся допустимым после подстановки. *)
 Lemma instance_proof_term : forall n l rho (t : runtime_term),
-    proof_term n l t -> substitution_wf n l rho ->
-    proof_term n l (subst_logical rho t).
+    runtime_term_wf n l t -> substitution_wf n l rho ->
+    runtime_term_wf n l (subst_logical rho t).
 Proof.
   intros n l rho t [I S] W. split.
   - apply (instance_ids_below n l rho t); assumption.
@@ -281,7 +281,7 @@ Qed.
 
 Lemma uniform_back_forall_intro : forall n l d B (e : environment B)
     (cl : clause (option B)) p t witness,
-    proof_term n l witness ->
+    runtime_term_wf n l witness ->
     uniform_back n l d (option B) (extend_environment witness e) cl p t ->
     uniform_back n l d B e (DForall cl) p t.
 Proof. intros; eapply UB_forall; eauto. Qed.
@@ -295,7 +295,7 @@ Lemma uniform_back_forall_observation : forall n l d B (e : environment B)
     (g : clause B) p t,
     uniform_back n l d B e g p t ->
     match g in clause C return environment C -> Prop with
-    | DForall a => fun e0 => exists witness, proof_term n l witness /\
+    | DForall a => fun e0 => exists witness, runtime_term_wf n l witness /\
         uniform_back n l d _ (extend_environment witness e0) a p t
     | _ => fun _ => True
     end e.
@@ -305,7 +305,7 @@ Proof. intros n l d B e g p t U. destruct U; simpl; eauto. Qed.
 Lemma uniform_back_forall_elim : forall n l d B (e : environment B)
     (cl : clause (option B)) p t,
     uniform_back n l d B e (DForall cl) p t ->
-    exists witness, proof_term n l witness /\
+    exists witness, runtime_term_wf n l witness /\
       uniform_back n l d (option B) (extend_environment witness e) cl p t.
 Proof.
   intros n l d B e cl p t U.

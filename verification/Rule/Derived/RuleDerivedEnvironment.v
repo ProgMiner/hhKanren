@@ -44,6 +44,7 @@ Lemma full_env_instantiate_term : forall B C (f : B -> term C)
   apply_bound_env e (RP.subst_binders_term f t) =
   apply_bound_env (fun b => apply_bound_env e (f b)) t.
 Proof.
+  unfold TermBinders.subst_binders_term.
   intros B C f e t; induction t; simpl; try reflexivity.
   now rewrite IHt1, IHt2.
 Qed.
@@ -52,9 +53,10 @@ Qed.
     структурно, без равенства самих функций переименования. *)
 Lemma full_env_rename_term_compose : forall B C E (f : C -> E)
     (g : B -> C) (t : term B),
-  RuleGuard.guard_rename_term f (RuleGuard.guard_rename_term g t) =
-  RuleGuard.guard_rename_term (fun b => f (g b)) t.
+  RuleGuard.rename_binders_term f (RuleGuard.rename_binders_term g t) =
+  RuleGuard.rename_binders_term (fun b => f (g b)) t.
 Proof.
+  unfold TermBinders.rename_binders_term.
   intros B C E f g t; induction t; simpl; try reflexivity.
   now rewrite IHt1, IHt2.
 Qed.
@@ -64,11 +66,12 @@ Qed.
 Lemma full_env_rename_term_natural :
   forall B C D E (u : B -> C) (v : D -> E)
     (f : C -> term E) (h : B -> term D),
-  (forall b, f (u b) = RuleGuard.guard_rename_term v (h b)) ->
+  (forall b, f (u b) = RuleGuard.rename_binders_term v (h b)) ->
   forall t,
-    RP.subst_binders_term f (RuleGuard.guard_rename_term u t) =
-    RuleGuard.guard_rename_term v (RP.subst_binders_term h t).
+    RP.subst_binders_term f (RuleGuard.rename_binders_term u t) =
+    RuleGuard.rename_binders_term v (RP.subst_binders_term h t).
 Proof.
+  unfold TermBinders.subst_binders_term, TermBinders.rename_binders_term.
   intros B C D E u v f h Agree t; induction t; simpl; try reflexivity.
   - apply Agree.
   - now rewrite IHt1, IHt2.
@@ -79,10 +82,10 @@ Qed.
 Lemma full_env_rename_lift_natural :
   forall B C D E (u : B -> C) (v : D -> E)
     (f : C -> term E) (h : B -> term D),
-  (forall b, f (u b) = RuleGuard.guard_rename_term v (h b)) ->
+  (forall b, f (u b) = RuleGuard.rename_binders_term v (h b)) ->
   forall b,
     RP.lift_term_env f (option_map u b) =
-    RuleGuard.guard_rename_term (option_map v)
+    RuleGuard.rename_binders_term (option_map v)
       (RP.lift_term_env h b).
 Proof.
   intros B C D E u v f h Agree [b|]; simpl; [|reflexivity].
@@ -94,14 +97,14 @@ Qed.
 Lemma full_env_rename_formulas_natural :
   (forall B (g : goal B), forall C D E (u : B -> C) (v : D -> E)
       (f : C -> term E) (h : B -> term D),
-    (forall b, f (u b) = RuleGuard.guard_rename_term v (h b)) ->
-    full_env_goal f (RuleGuard.guard_rename_goal u g) =
-    RuleGuard.guard_rename_goal v (full_env_goal h g)) /\
+    (forall b, f (u b) = RuleGuard.rename_binders_term v (h b)) ->
+    full_env_goal f (RuleGuard.rename_binders_goal u g) =
+    RuleGuard.rename_binders_goal v (full_env_goal h g)) /\
   (forall B (d : clause B), forall C D E (u : B -> C) (v : D -> E)
       (f : C -> term E) (h : B -> term D),
-    (forall b, f (u b) = RuleGuard.guard_rename_term v (h b)) ->
-    full_env_clause f (RuleGuard.guard_rename_clause u d) =
-    RuleGuard.guard_rename_clause v (full_env_clause h d)).
+    (forall b, f (u b) = RuleGuard.rename_binders_term v (h b)) ->
+    full_env_clause f (RuleGuard.rename_binders_clause u d) =
+    RuleGuard.rename_binders_clause v (full_env_clause h d)).
 Proof.
   apply formula_mutual_ind; intros; simpl;
     try reflexivity;
@@ -111,8 +114,8 @@ Qed.
 
 (** Подстановка коммутирует со сдвигом охраны под программным квантором. *)
 Corollary full_env_guard_shift : forall B C (f : B -> term C) (g : goal B),
-  full_env_goal (RP.lift_term_env f) (RuleGuard.guard_rename_goal Some g) =
-  RuleGuard.guard_rename_goal Some (full_env_goal f g).
+  full_env_goal (RP.lift_term_env f) (RuleGuard.rename_binders_goal Some g) =
+  RuleGuard.rename_binders_goal Some (full_env_goal f g).
 Proof.
   intros B C f g.
   apply (proj1 full_env_rename_formulas_natural).
@@ -163,6 +166,7 @@ Lemma full_env_term_wf : forall B C (f : B -> term C) n l,
   forall t, formula_term_wf n l t ->
     formula_term_wf n l (RP.subst_binders_term f t).
 Proof.
+  unfold TermBinders.subst_binders_term, TermBinders.formula_term_wf.
   intros B C f n l F t; induction t; simpl; intros W; auto.
   destruct W; split; auto.
 Qed.
@@ -173,7 +177,7 @@ Lemma full_env_lift_wf : forall B C (f : B -> term C) n l,
   forall b, formula_term_wf n l (RP.lift_term_env f b).
 Proof.
   intros B C f n l F [b|]; simpl; auto.
-  apply (proj2 (RuleGuard.guard_rename_term_wf _ _ (f b) (@Some C) n l)).
+  apply (proj2 (RuleGuard.rename_binders_term_wf _ _ (f b) (@Some C) n l)).
   apply F.
 Qed.
 
@@ -198,6 +202,7 @@ Lemma full_env_lift_instantiate : forall B C (f : B -> term C)
   extend_environment w (fun x => apply_bound_env e (f x)) b.
 Proof.
   intros B C f e w [b|]; simpl; [|reflexivity].
+  unfold TermBinders.rename_binders_term.
   induction (f b); simpl; try reflexivity.
   now rewrite IHt1, IHt2.
 Qed.
@@ -207,6 +212,7 @@ Lemma full_env_identity_term : forall B (f : B -> term B),
   (forall b, f b = BVar b) ->
   forall t, RP.subst_binders_term f t = t.
 Proof.
+  unfold TermBinders.subst_binders_term.
   intros B f F t; induction t; simpl; try reflexivity.
   - apply F.
   - now rewrite IHt1, IHt2.
@@ -218,6 +224,7 @@ Lemma full_env_term_pointwise : forall B C (f h : B -> term C),
   (forall b, f b = h b) ->
   forall t, RP.subst_binders_term f t = RP.subst_binders_term h t.
 Proof.
+  unfold TermBinders.subst_binders_term.
   intros B C f h Eq t; induction t; simpl; try reflexivity.
   - apply Eq.
   - now rewrite IHt1, IHt2.
@@ -241,6 +248,7 @@ Lemma full_env_subst_lift_runtime : forall B C (f : B -> term C)
     (t : runtime_term),
   RP.subst_binders_term f (lift_runtime t) = lift_runtime t.
 Proof.
+  unfold TermBinders.subst_binders_term.
   intros B C f t; induction t as [x|x|b|c|a IHa d IHd]; simpl;
     try reflexivity.
   - destruct b.
@@ -255,6 +263,7 @@ Lemma full_env_solution_term : forall B C (f h : B -> term C) rho,
     RP.subst_binders_term f (solution_term rho t) =
     solution_term rho (RP.subst_binders_term h t).
 Proof.
+  unfold TermBinders.subst_binders_term.
   intros B C f h rho Agree t.
   induction t as [x|x|b|c|a IHa d IHd]; simpl; try reflexivity.
   - apply full_env_subst_lift_runtime.
@@ -270,7 +279,7 @@ Lemma full_env_solution_lift : forall B C (f h : B -> term C) rho,
 Proof.
   intros B C f h rho Agree [b|]; simpl; [|reflexivity].
   rewrite Agree.
-  symmetry. apply RuleReductionSyntacticBridge.bridge_solution_guard_rename_term.
+  symmetry. apply RuleReductionSyntacticBridge.solution_rename_binders_term.
 Qed.
 
 (** Коммутация распространяется на произвольные цели и программные
@@ -301,9 +310,11 @@ Lemma full_env_open_term : forall B C D (pm : B -> option C) w
     RP.subst_binders_term f (RuleInstantiation.rename_open_term pm w t) =
     RP.subst_binders_term h t.
 Proof.
+  unfold TermBinders.rename_open_term, TermBinders.subst_binders_term.
   intros B C D pm w f h Agree t.
   induction t as [x|x|b|c|a IHa d IHd]; simpl; try reflexivity.
-  - rewrite Agree. destruct (pm b); simpl; auto using full_env_subst_lift_runtime.
+  - rewrite Agree. destruct (pm b); [reflexivity|].
+    apply full_env_subst_lift_runtime.
   - now rewrite IHa, IHd.
 Qed.
 
@@ -320,7 +331,7 @@ Lemma full_env_open_lift : forall B C D (pm : B -> option C) w
 Proof.
   intros B C D pm w f h Agree [b|]; simpl; [|reflexivity].
   rewrite Agree. destruct (pm b); simpl; [reflexivity|].
-  apply RuleReductionSyntacticBridge.bridge_guard_rename_lift.
+  apply RuleReductionSyntacticBridge.rename_binders_lift_runtime.
 Qed.
 
 (** Композиция раскрытий формулируется взаимно для всех чистых целей и

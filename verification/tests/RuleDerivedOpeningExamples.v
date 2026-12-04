@@ -74,7 +74,7 @@ Proof.
       * simpl. auto.
       * apply UB_fact. reflexivity.
     + intro U.
-      destruct (herbrand_uniform_atomic_back 0 0 [] unit _
+      destruct (uniform_atomic_back 0 0 [] unit _
         (GAtom 0 (Cst 0)) U) as [c [I _]].
       inversion I.
 Qed.

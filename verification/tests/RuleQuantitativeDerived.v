@@ -178,7 +178,7 @@ Lemma quant_atom_bad_context : forall n l,
       (PF.GAtom 0 (Cst 0)).
 Proof.
   intros n l U.
-  apply herbrand_uniform_atomic_back in U.
+  apply uniform_atomic_back in U.
   destruct U as [c [Member Back]].
   simpl in Member. destruct Member as [Eq|[Eq|[]]]; subst c.
   - pose proof (PureSearchLifting.uniform_back_fact_observation

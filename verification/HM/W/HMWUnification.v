@@ -10,15 +10,17 @@ Require Utils.
 (** * Операционный унификатор алгоритма W
 
     Внутренний код [hm_w_encode] размещает листья на уровне ноль
-    и различает их по списку жёстких имён. Это не внешний код Кантора
-    [hm_open_eigen_encode_type], используемый при сравнении с FOHH.
+    и различает их по списку жёстких имён. Здесь не используется
+    кодирование жёстких параметров экземпляра открытого запроса FOHH.
     [unify] начинает с пустого хранилища; результат — таблица нормальных
     форм гибких имён входа, декодированных обратно в монотипы. *)
 
+(** ** Кодирование системы уравнений и начальное состояние *)
+
 (** Список имён, для которых считываются нормальные формы. *)
-Local Notation "'hm_w_work_flex' p work" :=
-  (Utils.list_minus Nat.eq_dec (hm_equations_fv work) p)
-  (at level 10, p at level 9, work at level 9, only parsing).
+Definition hm_w_work_flex (p : list nat) (work : list (hm_type * hm_type)) :
+    list nat :=
+  Utils.list_minus Nat.eq_dec (hm_equations_fv work) p.
 
 (** Вычитание даёт тот же список, что и булев фильтр: сохраняются
     порядок и кратность имён, а не только их принадлежность списку. *)
@@ -26,7 +28,8 @@ Lemma hm_w_work_flex_filter : forall p work,
   hm_w_work_flex p work =
     filter (fun x => negb (existsb (Nat.eqb x) p)) (hm_equations_fv work).
 Proof.
-  intros p work. unfold Utils.list_minus. apply filter_ext. intro x.
+  intros p work. unfold hm_w_work_flex, Utils.list_minus.
+  apply filter_ext. intro x.
   destruct (in_dec Nat.eq_dec x p) as [InP|NotInP];
     destruct (existsb (Nat.eqb x) p) eqn:E; try reflexivity.
   - apply existsb_nat_eqb_spec in InP. congruence.
@@ -86,23 +89,15 @@ Proof.
     apply (hm_equations_fv_member work a b W), in_or_app; auto.
 Qed.
 
-(** Чтение результата не назначает значений за пределами гибких имён. *)
-Definition hm_w_readback p work (sigma : variable -> runtime_term) :
-    hm_subst :=
-  subst_assign (hm_w_work_flex p work)
-    (fun x => hm_w_decode (sigma (x, 0))) [].
+(** Гибкое имя начальной системы лежит ниже счётчика. *)
+Lemma hm_w_flex_below : forall p work x,
+  In x (hm_w_work_flex p work) -> x < next_id (hm_w_unify_start work).
+Proof.
+  intros p work x X. apply hm_w_work_flex_spec in X as [X _].
+  simpl. apply open_ids_bound_member, X.
+Qed.
 
-(** Для успешного шага нужны вывод реальной унификации и его нормальные
-    формы; ответ вычисляется из этих форм, а не выбирается среди моделей. *)
-Definition hm_w_solve p work (theta : hm_subst) : Prop :=
-  exists out,
-    unify (hm_w_encode_work p work) (hm_w_unify_start work) (Some out) /\
-    exists N : store_normalizes (store out),
-      theta = hm_w_readback p work (normal_substitution (store out) N).
-
-(** В алгоритме W требуется частный случай из одного уравнения. *)
-Definition hm_w_unify p a b theta : Prop :=
-  hm_w_solve p [(a,b)] theta.
+(** ** Решения HM и перевод моделей в термы *)
 
 (** Подстановка решает систему HM одновременной заменой переменных. *)
 Definition hm_w_equations (work : list (hm_type * hm_type)) theta : Prop :=
@@ -139,6 +134,14 @@ Proof.
   now rewrite !Commutes, Model.
 Qed.
 
+(** ** Чтение нормальных форм на гибких именах *)
+
+(** Чтение результата не назначает значений за пределами гибких имён. *)
+Definition hm_w_readback p work (sigma : variable -> runtime_term) :
+    hm_subst :=
+  subst_assign (hm_w_work_flex p work)
+    (fun x => hm_w_decode (sigma (x, 0))) [].
+
 (** За пределами списка чтения подстановка тождественна даже на уровне
     поиска записи: результат поиска равен [None]. *)
 Lemma hm_w_readback_outside : forall p work sigma x,
@@ -163,7 +166,7 @@ Qed.
 Lemma hm_w_readback_fixed : forall p work sigma,
   hm_subst_fixes p (hm_w_readback p work sigma).
 Proof.
-  intros p work sigma x X. cbn [hm_type_fold].
+  intros p work sigma x X. cbn [type_subst hm_type_fold hm_subst_leaf].
   rewrite hm_w_readback_outside; [reflexivity|].
   rewrite hm_w_work_flex_spec. tauto.
 Qed.
@@ -204,13 +207,19 @@ Proof.
     intros x X; apply (hm_equations_fv_member work a b W), in_or_app; auto.
 Qed.
 
-(** Гибкое имя начальной системы лежит ниже счётчика. *)
-Lemma hm_w_flex_below : forall p work x,
-  In x (hm_w_work_flex p work) -> x < next_id (hm_w_unify_start work).
-Proof.
-  intros p work x X. apply hm_w_work_flex_spec in X as [X _].
-  simpl. apply open_ids_bound_member, X.
-Qed.
+(** ** Операционное решение: общность, полнота и однозначность *)
+
+(** Для успешного шага нужны вывод реальной унификации и его нормальные
+    формы; ответ вычисляется из этих форм, а не выбирается среди моделей. *)
+Definition hm_w_solve p work (theta : hm_subst) : Prop :=
+  exists out,
+    unify (hm_w_encode_work p work) (hm_w_unify_start work) (Some out) /\
+    exists N : store_normalizes (store out),
+      theta = hm_w_readback p work (normal_substitution (store out) N).
+
+(** В алгоритме W требуется частный случай из одного уравнения. *)
+Definition hm_w_unify p a b theta : Prop :=
+  hm_w_solve p [(a,b)] theta.
 
 (** Успешный шаг решает систему, фиксирует жёсткие имена и имеет
     конечную поддержку. Любой другой решатель с теми же жёсткими именами
@@ -271,7 +280,8 @@ Proof.
   - intros x t Lookup.
     destruct (in_dec Nat.eq_dec x xs) as [X|X].
     + split; [exact X|].
-      specialize (Support x X). cbn [hm_type_fold] in Support.
+      specialize (Support x X).
+      cbn [type_subst hm_type_fold hm_subst_leaf] in Support.
       now rewrite Lookup in Support.
     + unfold principal in Lookup.
       rewrite hm_w_readback_outside in Lookup by exact X. discriminate.
@@ -301,7 +311,7 @@ Proof.
         exfalso. apply NotXs, hm_w_work_flex_spec. split; [eapply Support|];
           eassumption.
     + assert (Identity : type_subst principal (TVar x) = TVar x).
-      { unfold principal. cbn [hm_type_fold].
+      { unfold principal. cbn [type_subst hm_type_fold hm_subst_leaf].
         now rewrite hm_w_readback_outside. }
       rewrite Identity. unfold residual. rewrite type_subst_assign_var.
       destruct (in_dec Nat.eq_dec x xs); intuition.
@@ -342,6 +352,8 @@ Proof.
   eapply normal_deterministic; apply normal_substitution_correct.
 Qed.
 
+(** ** Специализация на одном уравнении: законы решателя W *)
+
 (** Успешный шаг W уравнивает два входных типа. *)
 Corollary hm_w_unify_sound : forall p a b theta,
   hm_w_unify p a b theta -> type_subst theta a = type_subst theta b.
@@ -377,7 +389,7 @@ Corollary hm_w_unify_support : forall p a b theta,
   forall x y, In y (type_fv (type_subst theta (TVar x))) ->
     y = x \/ In y (type_fv a ++ type_fv b).
 Proof.
-  intros p a b theta U x y. cbn [hm_type_fold].
+  intros p a b theta U x y. cbn [type_subst hm_type_fold hm_subst_leaf].
   destruct (subst_lookup x theta) as [t|] eqn:Lookup.
   - intros Y. right. apply (proj2 (hm_w_unify_lookup _ _ _ _ U _ _ Lookup)).
     exact Y.
@@ -389,7 +401,7 @@ Corollary hm_w_unify_outside : forall p a b theta,
   hm_w_unify p a b theta -> forall x, ~ In x (type_fv a ++ type_fv b) ->
   type_subst theta (TVar x) = TVar x.
 Proof.
-  intros p a b theta U x X. cbn [hm_type_fold].
+  intros p a b theta U x X. cbn [type_subst hm_type_fold hm_subst_leaf].
   destruct (subst_lookup x theta) as [t|] eqn:Lookup; [|reflexivity].
   apply hm_w_unify_lookup with (x := x) (t := t) in U; tauto.
 Qed.
@@ -440,6 +452,8 @@ Proof.
   - exact hm_w_unify_complete.
   - exact hm_w_unify_deterministic.
 Qed.
+
+(** ** Вычислимый решатель и смысл отказа *)
 
 (** Сертифицированный вычислитель унификации термов реализует правила
     [unify], включая понижение [Lower]. Это не поиск целей [Rule].

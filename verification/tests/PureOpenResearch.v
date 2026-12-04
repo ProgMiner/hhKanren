@@ -179,7 +179,7 @@ Qed.
 (** Без замены внутренних логических имён прежний перенос свидетелей был бы
     неверен: допустимое имя с ID 3 не помещается в границу 2. *)
 Lemma open_naive_witness_counterexample :
-    proof_term 4 0 (LVar (3, 0)) /\ ~ proof_term 2 0 (LVar (3, 0)).
+    runtime_term_wf 4 0 (LVar (3, 0)) /\ ~ runtime_term_wf 2 0 (LVar (3, 0)).
 Proof.
   split.
   - split; [unfold ids_below; simpl; intros i [<-|[]]; lia|simpl; lia].
@@ -609,7 +609,7 @@ Qed.
     логической переменной, обязательно сам равен единственному доступному
     логическому имени [(0,0)]. Подстановка не меняет конструкторы терма. *)
 Lemma open_one_placeholder_preimage : forall t residual x,
-    proof_term 1 0 t -> subst_logical residual t = LVar x -> t = LVar (0, 0).
+    runtime_term_wf 1 0 t -> subst_logical residual t = LVar x -> t = LVar (0, 0).
 Proof.
   intros t residual x [Ids Scope] Eq.
   destruct t as [[i l]|y|b|c|a b]; simpl in Eq; try discriminate.

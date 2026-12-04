@@ -49,33 +49,35 @@ Fixpoint hm_cover_leaf_index (x : hm_cover_leaf) (xs : list hm_cover_leaf)
 
 (** Закодированными становятся только выбранные листья; остальные имена и
     исходные константы сохраняются. Значения констант начинаются с [base]. *)
-Notation hm_cover_encode base xs :=
-  (@Terms.term_fold Empty_set runtime_term
-    (fun leaf_name => match hm_cover_leaf_index (hm_cover_logical leaf_name) xs
-      with Some i => Cst (base + i) | None => LVar leaf_name end)
-    (fun leaf_name => match hm_cover_leaf_index (hm_cover_eigen leaf_name) xs
-      with Some i => Cst (base + i) | None => EVar leaf_name end)
+Definition hm_cover_encode (base : nat) (xs : list hm_cover_leaf) :
+    runtime_term -> runtime_term :=
+  @Terms.term_fold Empty_set runtime_term
+    (fun v => match hm_cover_leaf_index (hm_cover_logical v) xs with
+      | Some i => Cst (base + i) | None => LVar v end)
+    (fun v => match hm_cover_leaf_index (hm_cover_eigen v) xs with
+      | Some i => Cst (base + i) | None => EVar v end)
     (fun empty_name => match empty_name with end)
-    (fun c => Cst c) (fun a b => Con a b)) (only parsing).
+    (fun c => Cst c) (fun a b => Con a b).
 
 (** Декодирование распознаёт только выделенный интервал констант. *)
-Notation hm_cover_decode base xs :=
-  (@Terms.term_fold Empty_set runtime_term
+Definition hm_cover_decode (base : nat) (xs : list hm_cover_leaf) :
+    runtime_term -> runtime_term :=
+  @Terms.term_fold Empty_set runtime_term
     (fun leaf_name => LVar leaf_name) (fun leaf_name => EVar leaf_name)
     (fun empty_name => match empty_name with end)
     (fun c => if base <=? c then
         match nth_error xs (c - base) with
         | Some x => hm_cover_leaf_term x | None => Cst c end
       else Cst c)
-    (fun a b => Con a b)) (only parsing).
+    (fun a b => Con a b).
 
 (** Список кодируемых листьев учитывает обе ветви любого [Con]. *)
-Notation hm_cover_term_leaves :=
-  (@Terms.term_fold Empty_set (list hm_cover_leaf)
+Definition hm_cover_term_leaves : runtime_term -> list hm_cover_leaf :=
+  @Terms.term_fold Empty_set (list hm_cover_leaf)
     (fun leaf_name => [hm_cover_logical leaf_name])
     (fun leaf_name => [hm_cover_eigen leaf_name])
     (fun empty_name => match empty_name with end) (fun _ => [])
-    (fun xs ys => xs ++ ys)) (only parsing).
+    (fun xs ys => xs ++ ys).
 
 (** Найденное положение действительно указывает на искомый лист. *)
 Lemma hm_cover_leaf_index_sound :
@@ -118,7 +120,8 @@ Theorem hm_cover_decode_encode :
       c < base \/ base + length xs <= c) ->
     hm_cover_decode base xs (hm_cover_encode base xs t) = t.
 Proof.
-  induction t as [x|x|x|c|a IHa b IHb]; intros base xs Fresh; simpl in *.
+  induction t as [x|x|x|c|a IHa b IHb]; intros base xs Fresh;
+    unfold hm_cover_decode, hm_cover_encode in *; simpl in *.
   - destruct (hm_cover_leaf_index (hm_cover_logical x) xs) eqn:Index;
       simpl; [|reflexivity].
     assert (Test : (base <=? base + n) = true) by (apply Nat.leb_le; lia).
@@ -170,7 +173,7 @@ Theorem hm_cover_encode_scoped_identity :
     hm_cover_encode base xs t = t.
 Proof.
   induction t as [x|x|x|c|a IHa b IHb];
-    intros level base xs Scoped Young; simpl in *.
+    intros level base xs Scoped Young; unfold hm_cover_encode in *; simpl in *.
   - assert (Absent : ~ In (hm_cover_logical x) xs).
     { intros Used. apply Forall_forall with (x := hm_cover_logical x) in Young;
         [simpl in Young; lia|exact Used]. }
@@ -192,7 +195,8 @@ Theorem hm_cover_encode_scoped :
       level < hm_cover_leaf_level x -> In x xs) ->
     scoped_term level (hm_cover_encode base xs t).
 Proof.
-  induction t as [x|x|x|c|a IHa b IHb]; intros level base xs Covers; simpl in *.
+  induction t as [x|x|x|c|a IHa b IHb]; intros level base xs Covers;
+    unfold hm_cover_encode, hm_cover_term_leaves in *; simpl in *.
   - destruct (hm_cover_leaf_index (hm_cover_logical x) xs) eqn:Index;
       simpl; [exact I|].
     destruct (le_gt_dec (snd x) level); [assumption|].
@@ -224,7 +228,8 @@ Lemma hm_cover_encode_instance :
       subst_logical (fun x => hm_cover_encode base xs (model x)) t.
 Proof.
   induction t as [x|x|x|c|a IHa b IHb];
-    intros base xs model Protected; simpl.
+    intros base xs model Protected;
+    unfold hm_cover_encode, hm_cover_term_leaves in *; simpl.
   - reflexivity.
   - assert (Absent : ~ In (hm_cover_eigen x) xs).
     { apply Protected. simpl. now left. }

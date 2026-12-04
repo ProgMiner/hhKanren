@@ -36,10 +36,12 @@ Module RP := RulePreparation.
     входными хранилищами. Жёсткость означает отсутствие логических
     имён; eigen-имена не запрещаются. *)
 
+(** ** Поддержка жёсткого заполнения и неизменность телескопа *)
+
 (** Ограничение подстановки заранее выбранным конечным списком имён. *)
-Notation "'open_context_ground_on' xs rho" :=
-  (HMCoverGeneralization.hm_cover_parallel xs symbolic_identity rho)
-  (at level 10, xs at level 9, rho at level 9, only parsing).
+Definition open_context_ground_on (xs : list variable)
+    (rho : variable -> runtime_term) : variable -> runtime_term :=
+  hm_cover_parallel xs symbolic_identity rho.
 
 (** Если образ терма жёсткий, образ каждого его логического листа также
     жёсткий. Жёсткие термы здесь могут содержать eigen-имена. *)
@@ -66,7 +68,7 @@ Lemma open_context_ground_on_term : forall t rho,
     subst_logical rho t.
 Proof.
   intros t rho. apply hm_fact_instance_support. intros x Member.
-  unfold hm_cover_parallel.
+  unfold open_context_ground_on, hm_cover_parallel.
   destruct (in_dec variable_eq_dec x (term_logical_support t)); tauto.
 Qed.
 
@@ -81,7 +83,7 @@ Proof.
   intros holes rho xs Ground. induction xs as [|x xs IH]; [reflexivity|].
   unfold Utils.list_minus in *.
   cbn [flat_map filter]. rewrite IH.
-  unfold hm_cover_parallel at 1.
+  unfold open_context_ground_on, hm_cover_parallel at 1.
   destruct (in_dec variable_eq_dec x holes) as [InX|NotX]; simpl.
   - now rewrite Ground.
   - reflexivity.
@@ -174,6 +176,8 @@ Proof.
   - eapply open_context_prepared_let_environment_captured; eauto.
 Qed.
 
+(** ** Коммутация жёсткой специализации с закрытием телескопа *)
+
 (** Закрытие логического имени, которого нет в runtime-терме, не меняет
     терм: оно только меняет тип его неиспользуемых связанных имён. *)
 Local Lemma open_context_close_lift_avoids :
@@ -181,6 +185,7 @@ Local Lemma open_context_close_lift_avoids :
     ~ In x (term_logical_support t) ->
     RD.closeTerm x sh ms (lift_runtime t) = lift_runtime t.
 Proof.
+  unfold RuleClosing.closeTerm, term_logical_support.
   intros t. induction t as [y|y|[]|c|a IHa b IHb];
     intros B x sh ms Avoid; simpl in *; try reflexivity.
   - destruct (variable_eq_dec y x); [subst y; tauto|reflexivity].
@@ -197,12 +202,22 @@ Local Lemma open_context_close_term_ground :
     solution_term sigma (RD.closeTerm x sh ms t).
 Proof.
   intros B t. induction t as [y|y|b|c|a IHa b IHb];
-    intros x sh ms sigma Ground Fixed; simpl; try reflexivity.
-  - destruct (variable_eq_dec y x) as [->|Ne]; simpl.
-    + rewrite Fixed. simpl.
+    intros x sh ms sigma Ground Fixed;
+    cbn [solution_term RuleClosing.closeTerm term_fold]; try reflexivity.
+  - change (RD.closeTerm x sh ms (lift_runtime (sigma y)) =
+      solution_term sigma
+        (if variable_eq_dec y x then BVar (ms 0) else LVar y)).
+    destruct (variable_eq_dec y x) as [->|Ne].
+    + rewrite Fixed.
+      change ((if variable_eq_dec x x then BVar (ms 0) else LVar x) =
+        BVar (ms 0)).
       destruct (variable_eq_dec x x); congruence.
-    + destruct (Ground y) as [Same|Closed].
-      * rewrite Same. simpl.
+    + change (RD.closeTerm x sh ms (lift_runtime (sigma y)) =
+        lift_runtime (sigma y)).
+      destruct (Ground y) as [Same|Closed].
+      * rewrite Same.
+        change ((if variable_eq_dec y x then BVar (ms 0) else LVar y) =
+          LVar y).
         destruct (variable_eq_dec y x); [contradiction|reflexivity].
       * apply open_context_close_lift_avoids. rewrite Closed. tauto.
   - f_equal; auto.
@@ -294,13 +309,14 @@ Proof.
   eapply eq_trans; [apply f_equal; exact TypeEq|].
   apply open_context_close_many_ground.
   - exact I.
-  - intros x. unfold ground, hm_cover_parallel.
+  - intros x. unfold ground, open_context_ground_on, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x (term_logical_support ns))
       as [InX|NotX]; [right|now left].
     apply (open_context_ground_image_support ns rho); [|exact InX].
     unfold ns.
     rewrite Names. apply hm_cover_names_logical_empty.
-  - intros x Quantified. unfold ground, hm_cover_parallel.
+  - intros x Quantified.
+    unfold ground, open_context_ground_on, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x (term_logical_support ns))
       as [InX|NotX]; [|reflexivity].
     exfalso. apply (hm_cover_captured_not_quantified
@@ -309,6 +325,8 @@ Proof.
       [now apply Captured|exact Quantified].
 Qed.
 
+
+(** ** Каноничность и уточнение после заполнения среды *)
 
 (** Подстановка не меняет терм без логических листьев. *)
 Local Lemma open_context_ground_fixed : forall t rho,
@@ -363,7 +381,7 @@ Lemma open_context_ground_on_absorbed : forall holes rho,
     (forall x, In x holes -> term_logical_support (rho x) = []) ->
     guided_absorbs rho (open_context_ground_on holes rho).
 Proof.
-  intros holes rho Ground x. unfold hm_cover_parallel.
+  intros holes rho Ground x. unfold open_context_ground_on, hm_cover_parallel.
   destruct (in_dec variable_eq_dec x holes) as [InX|NotX]; [|reflexivity].
   apply open_context_ground_fixed, Ground; exact InX.
 Qed.
@@ -402,11 +420,11 @@ Proof.
   { intros x X. apply CurrentBelow. eapply occurs_id_in_term_ids.
     now apply (proj1 (Terms.runtime_support_occurs _ _)). }
   assert (GroundScoped : scoped_instance ground).
-  { intros x. unfold ground, hm_cover_parallel.
+  { intros x. unfold ground, open_context_ground_on, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x holes);
       [apply Scoped|apply scoped_identity]. }
   assert (GroundBelow : forall x, fst x < old -> ids_below old (ground x)).
-  { intros x Old. unfold ground, hm_cover_parallel.
+  { intros x Old. unfold ground, open_context_ground_on, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x holes) as [InX|NotX].
     - eapply (open_context_instance_leaf_below current rho); [|exact InX].
       now rewrite Image.
@@ -418,7 +436,7 @@ Proof.
     + intros x Old. apply open_context_instance_below; auto.
     + split.
       * intros x New. rewrite Fresh by exact New. simpl.
-        unfold ground, hm_cover_parallel.
+        unfold ground, open_context_ground_on, hm_cover_parallel.
         destruct (in_dec variable_eq_dec x holes) as [InX|NotX]; [|reflexivity].
         pose proof (HoleBelow x InX). lia.
       * intros x. rewrite <- (subst_logical_identity (subst_logical ground (theta x)))
@@ -428,7 +446,8 @@ Proof.
         unfold ground in Member. rewrite open_context_support_minus in Member
           by exact Ground. apply RD.list_minus_spec in Member as [InY Keep].
         rewrite (open_context_instance_fixed_leaf _ _ (Idem x) y InY).
-        simpl. unfold ground, hm_cover_parallel, symbolic_identity.
+        simpl. unfold ground, open_context_ground_on, hm_cover_parallel,
+          symbolic_identity.
         destruct (in_dec variable_eq_dec y holes); congruence.
   - split.
     + intros x. rewrite <- subst_logical_compose, Idem. reflexivity.
@@ -461,7 +480,8 @@ Lemma open_context_ground_on_absorbed_by : forall t rho sigma,
     guided_absorbs sigma
       (open_context_ground_on (term_logical_support t) rho).
 Proof.
-  intros t rho sigma Ground Same x. unfold hm_cover_parallel.
+  intros t rho sigma Ground Same x.
+  unfold open_context_ground_on, hm_cover_parallel.
   destruct (in_dec variable_eq_dec x (term_logical_support t)) as [X|X];
     [|reflexivity].
   rewrite open_context_ground_fixed; [|eapply open_context_ground_image_support;
@@ -524,6 +544,8 @@ Proof.
 Qed.
 
 
+(** ** Сохранение данных подготовки и решённой производной *)
+
 (** Подготовка буквального [let] при любом каноническом входе с
     неподвижным типовым слотом: первые два поля совпадают буквально,
     поэтому даже открытая среда не попадает в хранилище matcher. *)
@@ -569,7 +591,7 @@ Proof.
     Store.StoreImpl.empty =
     Some (Store.StoreImpl.set (old, level) (LVar slot) Store.StoreImpl.empty))
     in Match.
-  unfold RulePreparationSymbolic.symbolic_prepare. cbn [Terms.symbolic_fresh seq map].
+  unfold RulePreparationSymbolic.symbolic_prepare. cbn [Terms.variable_block seq map].
   rewrite Nat.add_0_r, Pattern, Target, Match. reflexivity.
 Qed.
 
@@ -663,6 +685,8 @@ Proof.
 Qed.
 
 
+(** ** Перенос рангового вывода и сохранение свежих слотов *)
+
 (** Композиция подстановок в замыканиях сравнивается поточечно по
     значениям связанных имён, не по равенству функций окружения. *)
 Local Lemma open_context_marked_context_compose : forall ctx rho sigma,
@@ -712,8 +736,8 @@ Proof.
   set (cur := subst_logical theta ns).
   set (ground := open_context_ground_on (term_logical_support cur) sigma).
   assert (ProofTerm : forall x, fst x < n -> snd x <= l ->
-    proof_term n l (ground x)).
-  { intros x Old Level. unfold ground, hm_cover_parallel.
+    runtime_term_wf n l (ground x)).
+  { intros x Old Level. unfold ground, open_context_ground_on, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x (term_logical_support cur)) as [X|X].
     - split.
       + apply (open_context_instance_leaf_below cur sigma n);
@@ -736,7 +760,7 @@ Lemma open_context_frame_avoids_term :
     forall old count level mu ns x,
     guided_fresh_frame old count level mu ->
     ids_below old ns ->
-    In x (symbolic_fresh old level count) ->
+    In x (variable_block old level count) ->
     ~ In x (term_logical_support (subst_logical mu ns)).
 Proof.
   intros old count level mu ns x [_ Away] IDs Fresh Member.
@@ -768,7 +792,7 @@ Proof.
     now rewrite Image. }
   split.
   - intros x Fresh. rewrite ((proj1 Frame) x Fresh). simpl.
-    unfold hm_cover_parallel.
+    unfold open_context_ground_on, hm_cover_parallel.
     destruct (in_dec variable_eq_dec x holes) as [X|_]; [|reflexivity].
     exfalso. eapply open_context_frame_avoids_term; eauto.
   - intros x v Old Fresh Occurs.

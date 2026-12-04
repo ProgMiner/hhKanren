@@ -62,19 +62,22 @@ Lemma env_tele_head_two_correct : forall (x1 x2 : variable) (b : nat),
   = Con (LVar x1) (Con (LVar x2) (Cst 100)).
 Proof.
   intros x1 x2 b Ne.
-  cbn [tele_head env_tele Terms.term_fold sh_iter ms_iter binders_opt_back
+  cbn [tele_head env_tele RD.closeTerm Terms.term_fold sh_iter ms_iter
+    binders_opt_back
     apply_bound_env length].
   destruct (variable_eq_dec x1 x2) as [E1a|E1a]; try congruence.
   destruct (variable_eq_dec x2 x1) as [E1b|E1b]; try congruence.
   destruct (variable_eq_dec x1 x1) as [_|E1c]; try congruence.
   destruct (variable_eq_dec x2 x2) as [_|E1d]; try congruence.
-  cbn [tele_head env_tele Terms.term_fold sh_iter ms_iter binders_opt_back
+  cbn [tele_head env_tele RD.closeTerm Terms.term_fold sh_iter ms_iter
+    binders_opt_back
     apply_bound_env length].
   destruct (variable_eq_dec x1 x2) as [E2a|E2a]; try congruence.
   destruct (variable_eq_dec x2 x1) as [E2b|E2b]; try congruence.
   destruct (variable_eq_dec x1 x1) as [_|E2c]; try congruence.
   destruct (variable_eq_dec x2 x2) as [_|E2d]; try congruence.
-  cbn [tele_head env_tele Terms.term_fold sh_iter ms_iter binders_opt_back
+  cbn [tele_head env_tele RD.closeTerm Terms.term_fold sh_iter ms_iter
+    binders_opt_back
     apply_bound_env length].
   destruct (variable_eq_dec x1 x2) as [E3a|E3a]; try congruence.
   destruct (variable_eq_dec x2 x1) as [E3b|E3b]; try congruence.

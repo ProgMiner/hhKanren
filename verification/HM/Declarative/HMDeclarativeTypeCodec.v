@@ -258,6 +258,8 @@ Proof.
   rewrite <- (Code (scheme_body s) Agree). exact Equal.
 Qed.
 
+(** ** Сортирующее исправление с сохранением жёстких листьев *)
+
 (** Временное кодирование листьев для сортировки образов типовой модели.
     Применяется только к образам в уравнениях layout, а не к формулам
     программы или лексическим ключам. *)
@@ -377,7 +379,7 @@ Definition hm_w_rigid_query_env (gamma : hm_env) (level : nat) : Prop :=
     имена уже кодируются как eigen-параметры, никаких дополнительных
     требований к ним нет: внешний порт можно открыть на этом уровне. *)
 Definition hm_w_parameter_level (gamma : hm_env) : nat :=
-  finite_nat_max (map (fun x => snd (Cantor.of_nat x)) (env_fv gamma)).
+  List.list_max (map (fun x => snd (Cantor.of_nat x)) (env_fv gamma)).
 
 (** Граница включает уровень каждого жёсткого параметра. *)
 Lemma hm_w_rigid_query_env_at_level : forall gamma level,
@@ -416,6 +418,8 @@ Proof.
   - intros x X. apply Gen_fv_spec in X as [_ X].
     destruct (R x X) as [v [-> _]]. reflexivity.
 Qed.
+
+(** ** Компактная переиндексация и восстановление имён *)
 
 (** Переиндексация только гибких имён типа: они получают различные ID
     на нулевом уровне, вне исходной границы. Параметры Γ не меняются. *)
@@ -605,6 +609,8 @@ Proof.
     auto; destruct (existsb (Nat.eqb n) p); simpl; lia.
 Qed.
 
+(** ** Допустимые листья и границы кодирования *)
+
 (** Гибкие листья соответствуют незакреплённым именам входного списка. *)
 Definition hm_w_flex p xs (v : variable) : Prop :=
   snd v = 0 /\ In (fst v) xs /\ ~ In (fst v) p.
@@ -616,7 +622,7 @@ Definition hm_w_rigid p xs (v : variable) : Prop :=
 (** Код использует только допустимые имена, перечисленные в [xs]. *)
 Lemma hm_w_encode_local : forall p xs t,
   incl (type_fv t) xs ->
-  term_leaves_in (hm_w_flex p xs) (hm_w_rigid p xs) (hm_w_encode p t).
+  term_names_satisfy (hm_w_flex p xs) (hm_w_rigid p xs) (hm_w_encode p t).
 Proof.
   induction t; intros S; cbn [hm_w_encode hm_type_fold] in *;
     unfold hm_w_atom, tarrow, tpair; simpl; auto.
@@ -634,7 +640,7 @@ Qed.
 
 (** Декодирование допустимого терма не вводит посторонних имён. *)
 Lemma hm_w_decode_local : forall p xs t,
-  term_leaves_in (hm_w_flex p xs) (hm_w_rigid p xs) t ->
+  term_names_satisfy (hm_w_flex p xs) (hm_w_rigid p xs) t ->
   incl (type_fv (hm_w_decode t)) xs.
 Proof.
   intros p xs. fix IH 1. intros t T.
@@ -673,6 +679,8 @@ Proof.
     apply ids_below_pair. split; [apply IHt1|apply IHt2];
       intros x X; apply B, in_or_app; auto.
 Qed.
+
+(** ** Перенос подстановок и отражение сортировки на нулевом уровне *)
 
 (** Применение runtime-подстановки к коду сводится к образам гибких имён.
     Жёсткие имена фиксированы обеими подстановками. *)
@@ -736,7 +744,7 @@ Qed.
     вычисленного монотипа совпадает с открытой сортировкой. Уровень и
     полярность уже входят в инвариант допустимости. *)
 Lemma hm_w_encode_decode_repair : forall p xs t,
-  term_leaves_in (hm_w_flex p xs) (hm_w_rigid p xs) t ->
+  term_names_satisfy (hm_w_flex p xs) (hm_w_rigid p xs) t ->
   hm_w_encode p (hm_w_decode t) = open_context_repair_type t.
 Proof.
   intros p xs. fix IH 1. intros t T.
@@ -766,7 +774,7 @@ Qed.
     стирание, его жёсткая форма уже является типовым кодом. Допустимость
     листьев обеспечивает точность восстановления их конструкторов. *)
 Lemma hm_w_repair_reflect : forall p xs t rho,
-  term_leaves_in (hm_w_flex p xs) (hm_w_rigid p xs) t ->
+  term_names_satisfy (hm_w_flex p xs) (hm_w_rigid p xs) t ->
   Terms.subst_logical rho t = hm_w_encode p (hm_w_decode t) ->
   hm_w_encode p (hm_w_decode t) = t.
 Proof.

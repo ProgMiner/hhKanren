@@ -18,7 +18,7 @@ Require Export Pure.Uniform.PureUniform.
 (** Общезначимость замкнутой цели влечёт конечный равномерный вывод:
     достаточно применить отражение в пустом мире модели Эрбрана. *)
 Theorem pure_closed_logical_completeness : forall g,
-    closed_goal g -> valid_closed g ->
+    closed_goal g -> binder_closed_goal_valid g ->
     uniform 0 0 [] Empty_set closed_environment g.
 Proof.
   intros g Closed Valid.
@@ -38,12 +38,12 @@ Proof.
 Qed.
 
 (** Истина общезначима независимо от структуры модели. *)
-Lemma valid_closed_true : valid_closed GTrue.
+Lemma valid_closed_true : binder_closed_goal_valid GTrue.
 Proof. intros M w rho V; exact I. Qed.
 
 (** Рефлексивное равенство общезначимо даже в несвободной алгебре. *)
 Lemma valid_closed_refl : forall t : runtime_term,
-    valid_closed (GEq t t).
+    binder_closed_goal_valid (GEq t t).
 Proof. intros t M w rho V; reflexivity. Qed.
 
 (** Конструкторы равномерного вывода непосредственно дают выводы для истины

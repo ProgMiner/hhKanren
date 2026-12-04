@@ -79,7 +79,7 @@ Lemma hm_cover_paired_exists_step :
     forall h r n l source target B (env : environment B)
       (body : marked_goal (option B)),
     ranked_uniform h r n l source B env (MGExists body) ->
-    (forall hb w, hb < h -> proof_term n l w ->
+    (forall hb w, hb < h -> runtime_term_wf n l w ->
       ranked_uniform hb r n l source (option B) (extend_environment w env) body ->
       exists ht rt, rt <= r /\
         ranked_uniform ht rt n l target (option B)

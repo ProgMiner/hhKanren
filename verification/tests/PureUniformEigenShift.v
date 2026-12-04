@@ -49,8 +49,9 @@ Qed.
     идентификаторы никак не ограничены. *)
 Lemma lifting_rename_scoped_old : forall t n m level,
     scoped_term level t ->
-    rename_full_term (lifting_eigen_shift n m level) t = t.
+    rename_eigen_term (lifting_eigen_shift n m level) t = t.
 Proof.
+  unfold rename_eigen_term.
   induction t as [x|x|x|c|a IH b IH']; intros n m level S;
     simpl in *; try reflexivity.
   - rewrite lifting_eigen_shift_old; [reflexivity|exact S].
@@ -60,9 +61,9 @@ Qed.
 (** Любой допустимый свидетель на данной глубине остаётся допустимым после
     переименования; логические переменные не сдвигаются, уровни сохраняются. *)
 Lemma lifting_rename_proof_term : forall t n m level depth,
-    n <= m -> proof_term (n + depth) (level + depth) t ->
-    proof_term (m + depth) (level + depth)
-      (rename_full_term (lifting_eigen_shift n m level) t).
+    n <= m -> runtime_term_wf (n + depth) (level + depth) t ->
+    runtime_term_wf (m + depth) (level + depth)
+      (rename_eigen_term (lifting_eigen_shift n m level) t).
 Proof.
   induction t as [x|[i j]|x|c|a IH b IH'];
     intros n m level depth Bound [Ids Scoped]; simpl in *.

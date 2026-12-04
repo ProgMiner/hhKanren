@@ -92,7 +92,7 @@ Proof.
   intros bound level ctx B env H.
   apply uniform_implies_observation in H.
   cbn [ci_a RT.translate_goal] in H.
-  apply herbrand_uniform_atomic_back in H.
+  apply uniform_atomic_back in H.
   simpl in H.
   destruct H as [c [[E|Member] Back]].
   - subst c. apply test_uniform_back_head in Back.

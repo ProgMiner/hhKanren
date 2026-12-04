@@ -17,13 +17,7 @@ Require Export Pure.Search.PureSearchRenaming.
     из активности, неизменности связей старых ключей выше исходного
     уровня и соблюдения областей видимости. *)
 
-(** Дополнительный контракт обратного переноса моделей: он охватывает все
-    уровни старых идентификаторов и сохраняет буквальные значения, включая
-    eigen-переменные. Этот контракт не следует из [search_state_rel] вообще. *)
-Definition search_model_back n (s s' : state) : Prop :=
-  forall q, scoped_instance q -> store_model q (store s') ->
-    exists q', scoped_instance q' /\ store_model q' (store s) /\
-      same_below n q q'.
+(** ** Старые нормальные формы и защита зависимостей *)
 
 (** Локальный инвариант зависимостей: после полной нормализации любой
     логической переменной со старым идентификатором могут встретиться только
@@ -31,6 +25,30 @@ Definition search_model_back n (s s' : state) : Prop :=
     Он ничего не утверждает о других связях и свежих логических переменных. *)
 Definition search_old_normal_eigens n (st : StoreImpl.t) : Prop :=
   forall x u, fst x < n -> normal st (LVar x) u -> search_eigens_below n u.
+
+(** Начальное ограниченное хранилище удовлетворяет локальному инварианту:
+    нормализация не выводит старую переменную за границу его записей. *)
+Lemma search_old_normal_eigens_initial : forall n st,
+    store_below n st -> search_old_normal_eigens n st.
+Proof.
+  intros n st Bound x u X N. apply search_ids_imply_old_eigens.
+  eapply normal_ids_below; [exact N|exact Bound|].
+  unfold ids_below; simpl; intros i [<-|[]]; exact X.
+Qed.
+
+(** Если старые логические переменные свободны, локальный инвариант
+    выполняется даже при произвольных новых eigen-переменных в остальных
+    записях хранилища. *)
+Lemma search_old_normal_eigens_free : forall n st,
+    (forall x, fst x < n -> StoreImpl.lookup x st = None) ->
+    search_old_normal_eigens n st.
+Proof.
+  intros n st Free x u X N.
+  assert (E : u = LVar x).
+  { eapply normal_deterministic; [exact N|].
+    apply Normal_variable, Walk_free, Free, X. }
+  subst u. exact I.
+Qed.
 
 (** Защищённое имя либо имеет старый идентификатор, либо лежит не выше
     исходного уровня. В частности, новое имя высокого уровня не защищено. *)
@@ -162,6 +180,8 @@ Proof.
     destruct (H0 S Pb) as [S' Pb']. auto.
 Qed.
 
+(** ** Активные связи и заморозка старых ключей *)
+
 (** Активная логическая переменная либо новая, либо не выше исходного уровня.
     Старые переменные высоких уровней при этом не считаются активными. *)
 Definition search_active_var n level (x : variable) : Prop :=
@@ -291,6 +311,8 @@ Proof.
   intros n level a b c AB BC x X L. rewrite (BC x X L). apply AB; assumption.
 Qed.
 
+(** ** Сохранение активности при понижении и унификации *)
+
 (** Успешное понижение сохраняет активность, замораживает старые высокие
     ключи и не опускает счётчик ниже исходной границы. *)
 Definition search_lower_active_result n level (s : state)
@@ -385,6 +407,8 @@ Proof.
   - apply H; auto. unfold search_active_work in *.
     constructor; [simpl; tauto|]. constructor; [simpl; tauto|exact H4].
 Qed.
+
+(** ** Активность формул, окружений и контекстов *)
 
 (** Активность типизированного терма не ограничивает связанное имя: его
     runtime-значение проверяется отдельно в лексическом окружении. *)
@@ -481,6 +505,8 @@ Lemma search_active_environment_extend : forall B (e : environment B) t n level,
     search_active_environment n level e -> search_active_term n level t ->
     search_active_environment n level (extend_environment t e).
 Proof. intros B e t n level E T [x|]; simpl; auto. Qed.
+
+(** ** Инвариант поиска от исходного листа до ответа *)
 
 (** Обе выделяемые переменные активны, если текущий уровень не ниже исходного;
     для eigen-переменной используется строгий рост уровня при всеобщности. *)
@@ -658,29 +684,40 @@ Proof.
   - apply IHR. exact (proj1 (search_active_step _ _ _ H n level initial Active)).
 Qed.
 
-(** Начальное ограниченное хранилище удовлетворяет локальному инварианту:
-    нормализация не выводит старую переменную за границу его записей. *)
-Lemma search_old_normal_eigens_initial : forall n st,
-    store_below n st -> search_old_normal_eigens n st.
+(** Любой ответ корректного исходного листа удовлетворяет локальному
+    инварианту старых зависимостей. Активность и заморозка сохраняются вдоль
+    поиска; корректность области видимости ответа следует из структурного
+    инварианта. Вместе они защищают все старые нормальные формы. *)
+Theorem search_reachable_old_normal_eigens : forall B d (e : environment B)
+    level g s tree out next,
+    leaf_wf d e level g s ->
+    tree_reaches (Leaf d e level g s) tree -> step tree (Answer out) next ->
+    search_old_normal_eigens (next_id s) (store out).
 Proof.
-  intros n st Bound x u X N. apply search_ids_imply_old_eigens.
-  eapply normal_ids_below; [exact N|exact Bound|].
-  unfold ids_below; simpl; intros i [<-|[]]; exact X.
+  intros B d e level g s tree out next W Reach Step.
+  pose proof (search_initial_active_tree B d e level g s W) as Start.
+  pose proof (search_active_reaches _ _ Reach _ _ _ Start) as Active.
+  pose proof (proj2 (search_active_step _ _ _ Step (next_id s) level
+    (store s) Active)) as OutActive.
+  pose proof (leaf_structural_initial d e level g s W) as Struct.
+  pose proof (structural_answer_contract _ _ Struct tree out next Reach Step)
+    as [OutWF _].
+  destruct W as [[Fresh [Norm Scoped]] _].
+  destruct OutWF as [_ [_ OutScoped]].
+  destruct OutActive as [Bound [Store Frozen]].
+  apply search_protected_store_old_normal with (level := level).
+  eapply search_active_frozen_protected; eauto.
 Qed.
 
-(** Если старые логические переменные свободны, локальный инвариант
-    выполняется даже при произвольных новых eigen-переменных в остальных
-    записях хранилища. *)
-Lemma search_old_normal_eigens_free : forall n st,
-    (forall x, fst x < n -> StoreImpl.lookup x st = None) ->
-    search_old_normal_eigens n st.
-Proof.
-  intros n st Free x u X N.
-  assert (E : u = LVar x).
-  { eapply normal_deterministic; [exact N|].
-    apply Normal_variable, Walk_free, Free, X. }
-  subst u. exact I.
-Qed.
+(** ** Обратный перенос моделей хранилища *)
+
+(** Дополнительный контракт обратного переноса моделей: он охватывает все
+    уровни старых идентификаторов и сохраняет буквальные значения, включая
+    eigen-переменные. Этот контракт не следует из [search_state_rel] вообще. *)
+Definition search_model_back n (s s' : state) : Prop :=
+  forall q, scoped_instance q -> store_model q (store s') ->
+    exists q', scoped_instance q' /\ store_model q' (store s) /\
+      same_below n q q'.
 
 (** Локальный инвариант достаточен для обратного переноса всех допустимых
     моделей. Для новых ключей остаток сначала нормализует исходное хранилище,
@@ -716,34 +753,9 @@ Proof.
         (store s') Stores) as N'.
       pose proof (normal_instance _ _ _ q N' Model) as Eq.
       change (q (search_rename_var n m x) =
-        subst_logical q (search_rename_term (search_rename_var n m) (sigma x))) in Eq.
+        subst_logical q (rename_free_term (search_rename_var n m) (sigma x))) in Eq.
       rewrite (search_instance_precompose (sigma x) n m q (Old x _ X N)).
       exact Eq.
-Qed.
-
-(** Любой ответ корректного исходного листа удовлетворяет локальному
-    инварианту старых зависимостей. Активность и заморозка сохраняются вдоль
-    поиска; корректность области видимости ответа следует из структурного
-    инварианта. Вместе они защищают все старые нормальные формы. *)
-Theorem search_reachable_old_normal_eigens : forall B d (e : environment B)
-    level g s tree out next,
-    leaf_wf d e level g s ->
-    tree_reaches (Leaf d e level g s) tree -> step tree (Answer out) next ->
-    search_old_normal_eigens (next_id s) (store out).
-Proof.
-  intros B d e level g s tree out next W Reach Step.
-  pose proof (search_initial_active_tree B d e level g s W) as Start.
-  pose proof (search_active_reaches _ _ Reach _ _ _ Start) as Active.
-  pose proof (proj2 (search_active_step _ _ _ Step (next_id s) level
-    (store s) Active)) as OutActive.
-  pose proof (leaf_structural_initial d e level g s W) as Struct.
-  pose proof (structural_answer_contract _ _ Struct tree out next Reach Step)
-    as [OutWF _].
-  destruct W as [[Fresh [Norm Scoped]] _].
-  destruct OutWF as [_ [_ OutScoped]].
-  destruct OutActive as [Bound [Store Frozen]].
-  apply search_protected_store_old_normal with (level := level).
-  eapply search_active_frozen_protected; eauto.
 Qed.
 
 (** Достаточный, но намеренно сильный инвариант: во всех видимых значениях
@@ -771,6 +783,8 @@ Proof.
       apply Model. now rewrite Forward, L.
     + intros x X. now rewrite search_rename_var_old by exact X.
 Qed.
+
+(** ** Факторизация ответа при поднятии счётчика *)
 
 (** Перенос представления по контракту [search_model_back]. Согласие
     остаточных подстановок на старых ключах восстанавливает то же решение;

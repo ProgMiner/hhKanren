@@ -29,6 +29,8 @@ Module DT := RuleDerivedTelescope.
     связанные имена, в том числе под телескопами вложенных [GRule].
     Каждое замыкание хранит собственный тип имён и собственное окружение. *)
 
+(** ** Подстановка в контекст и добавление производной *)
+
 (** Поэлементная подстановка в расширенное замыкание одновременно изменяет
     формулу и его лексическое окружение, сохраняя тип связанных имён. *)
 Definition symbolic_solution_closure (rho : variable -> runtime_term)
@@ -125,6 +127,8 @@ Proof.
 Qed.
 
 
+(** ** Коммутация подстановки с открытием телескопа *)
+
 (** Согласование подстановки логических имён и раскрытия связанных имён
     сохраняется под любым числом слоёв телескопа. *)
 Lemma symbolic_solution_binders_env :
@@ -188,7 +192,7 @@ Lemma symbolic_open_telescope_solution :
 Proof.
   split; intros n; induction n as [|n IH]; intros B f ts rho Fix;
     [reflexivity| |reflexivity|];
-    cbn [RI.open_layers];
+    cbn [RI.open_telescope_goal RI.open_telescope_clause RI.open_layers];
     rewrite <- IH by (intros y Y; apply Fix;
       destruct ts; simpl in *; auto);
     unfold RI.open_goal, RI.open_clause;
@@ -197,6 +201,8 @@ Proof.
     destruct ts as [|t ts]; simpl in *; try reflexivity;
     rewrite (Fix t (or_introl eq_refl)); reflexivity.
 Qed.
+
+(** ** Подготовка под оценкой и пустое хранилище *)
 
 (** Подготовка после предварительной подстановки эквивалентна подготовке
     исходной формулы с композицией [initial ∘ alpha], если [alpha] фиксирует
@@ -208,7 +214,7 @@ Theorem symbolic_prepare_after_solution :
   forall B old level (initial alpha : variable -> runtime_term)
     (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B)),
-    (forall x, In x (Terms.symbolic_fresh old level n) -> alpha x = LVar x) ->
+    (forall x, In x (Terms.variable_block old level n) -> alpha x = LVar x) ->
     RulePreparationSymbolic.symbolic_prepare old level initial (solution_environment alpha env)
       (RD.sigma_subst_goal alpha q) n (RD.sigma_subst_goal alpha a)
       (RD.sigma_subst_clause alpha d) =
@@ -221,7 +227,7 @@ Theorem symbolic_prepare_after_solution :
     end.
 Proof.
   intros B old level initial alpha env q n a d Fix.
-  set (vs := Terms.symbolic_fresh old level n) in *.
+  set (vs := Terms.variable_block old level n) in *.
   set (ts := map (fun x => @LVar Empty_set x) vs).
   assert (Fixed : forall t, In t ts -> subst_logical alpha t = t).
   { intros t InT. unfold ts in InT.
@@ -268,7 +274,7 @@ Qed.
 Theorem symbolic_prepare_instantiated_identity :
   forall B old level alpha (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B)),
-    (forall x, In x (Terms.symbolic_fresh old level n) -> alpha x = LVar x) ->
+    (forall x, In x (Terms.variable_block old level n) -> alpha x = LVar x) ->
     RulePreparationSymbolic.symbolic_prepare old level symbolic_identity
       (solution_environment alpha env) (RD.sigma_subst_goal alpha q) n
       (RD.sigma_subst_goal alpha a) (RD.sigma_subst_clause alpha d) =
@@ -359,7 +365,7 @@ Lemma symbolic_continuation_nested_prepare :
     old level (nested_q : RF.goal B) n
     (nested_a : RF.goal (RF.binders n B))
     (nested_d : RF.clause (RF.binders n B)) nested_k,
-    (forall x, In x (Terms.symbolic_fresh old level n) -> alpha x = LVar x) ->
+    (forall x, In x (Terms.variable_block old level n) -> alpha x = LVar x) ->
     let v := symbolic_continuation_after alpha matching ctx env q a d vs
       (RF.GRule nested_q n nested_a nested_d nested_k) in
     RulePreparationSymbolic.symbolic_prepare old level symbolic_identity (view_proof_env B v)
@@ -392,7 +398,7 @@ Definition symbolic_prepare_evaluated {B} (old level : nat)
     (initial : variable -> runtime_term) (evaluated : environment B)
     (q : RF.goal B) n (a : RF.goal (RF.binders n B))
     (d : RF.clause (RF.binders n B)) :=
-  let vs := Terms.symbolic_fresh old level n in
+  let vs := Terms.variable_block old level n in
   let ts := map (fun x => LVar x) vs in
   let a' := RI.open_telescope_goal (Cst 0) ts n a in
   let d' := RI.open_telescope_clause (Cst 0) ts n d in

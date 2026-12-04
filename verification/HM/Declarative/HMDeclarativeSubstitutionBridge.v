@@ -23,6 +23,8 @@ Module RD := RulePreparationDerive.
     представленного Γ; допустимость её образов в конкретном мире —
     отдельное условие. *)
 
+(** ** Конечное декодирование и реализация экземпляра [Gen] *)
+
 (** Поиск обратного имени только на конечном наборе; вне него результат
     не используется и может быть неопределён. *)
 Definition hm_decl_decode_finite (names : nat -> variable)
@@ -89,6 +91,8 @@ Proof.
     apply IH. intros y Y. apply F. now right.
 Qed.
 
+(** ** Типовые свидетели и раскрытие кадра схемы *)
+
 (** Если связанное имя не встречается в теле, достаточно константы;
     остальные свидетели вычисляются из экземпляра под общей оценкой. *)
 Definition hm_decl_local_witness names (decode : variable -> option nat)
@@ -124,9 +128,9 @@ Qed.
 Lemma hm_decl_instance_image_proof_term :
   forall t names bound theta rho n level x,
   In x (type_fv t) ->
-  proof_term n level
+  runtime_term_wf n level
     (Terms.subst_logical rho (encode_type names (instantiate_type bound theta t))) ->
-  proof_term n level
+  runtime_term_wf n level
     (Terms.subst_logical rho
       (encode_type names (instantiate_type bound theta (TVar x)))).
 Proof.
@@ -135,17 +139,17 @@ Proof.
   - contradiction.
   - contradiction.
   - apply in_app_iff in Occ. simpl in Valid.
-    unfold tarrow, proof_term in Valid. simpl in Valid.
+    unfold tarrow, runtime_term_wf in Valid. simpl in Valid.
     rewrite !ids_below_pair in Valid.
     destruct Occ as [Occ|Occ].
-    + eapply IHt1; [exact Occ|]. unfold proof_term. tauto.
-    + eapply IHt2; [exact Occ|]. unfold proof_term. tauto.
+    + eapply IHt1; [exact Occ|]. unfold runtime_term_wf. tauto.
+    + eapply IHt2; [exact Occ|]. unfold runtime_term_wf. tauto.
   - apply in_app_iff in Occ. simpl in Valid.
-    unfold tpair, proof_term in Valid. simpl in Valid.
+    unfold tpair, runtime_term_wf in Valid. simpl in Valid.
     rewrite !ids_below_pair in Valid.
     destruct Occ as [Occ|Occ].
-    + eapply IHt1; [exact Occ|]. unfold proof_term. tauto.
-    + eapply IHt2; [exact Occ|]. unfold proof_term. tauto.
+    + eapply IHt1; [exact Occ|]. unfold runtime_term_wf. tauto.
+    + eapply IHt2; [exact Occ|]. unfold runtime_term_wf. tauto.
 Qed.
 
 (** Конечный вектор экземпляра сохраняет текущую границу мира. Подстановка
@@ -155,10 +159,10 @@ Theorem hm_decl_instance_witness_vector :
   (forall x, In x (scheme_bound s ++ type_fv (scheme_body s)) ->
     decode (names x) = Some x) ->
   instance s t ->
-  proof_term n level (Terms.subst_logical rho (encode_type names t)) ->
+  runtime_term_wf n level (Terms.subst_logical rho (encode_type names t)) ->
   exists ws,
     length ws = length (scheme_bound s) /\
-    Forall (proof_term n level) ws /\
+    Forall (runtime_term_wf n level) ws /\
     Terms.subst_logical
       (fun v =>
         if in_dec variable_eq_dec v (map names (scheme_bound s)) then
@@ -185,7 +189,7 @@ Proof.
       * apply (hm_decl_instance_image_proof_term body names bound theta rho
           n level x Occurs).
         unfold body, bound. unfold instantiate in E. now rewrite E.
-      * unfold proof_term, ids_below. simpl. split; [intros; inversion H|auto].
+      * unfold runtime_term_wf, ids_below. simpl. split; [intros; inversion H|auto].
     + unfold instantiate in E.
       change (instantiate_type bound theta body = t) in E.
       assert (Code :
@@ -241,10 +245,10 @@ Theorem hm_decl_instance_binding_back :
   (forall x, In x (scheme_bound s ++ type_fv (scheme_body s)) ->
     decode (names x) = Some x) ->
   instance s t ->
-  proof_term n level (Terms.subst_logical rho (encode_type names t)) ->
+  runtime_term_wf n level (Terms.subst_logical rho (encode_type names t)) ->
   exists ws,
     length ws = length (scheme_bound s) /\
-    Forall (proof_term n level) ws /\
+    Forall (runtime_term_wf n level) ws /\
     ranked_uniform_back (length ws) 0 n level ctx Empty_set closed_environment
       (marked_solution_clause rho
         (marked_translate_clause
@@ -280,10 +284,10 @@ Corollary hm_decl_instance_witness_vector_injective :
   forall names s t rho n level,
   (forall x y, names x = names y -> x = y) ->
   instance s t ->
-  proof_term n level (Terms.subst_logical rho (encode_type names t)) ->
+  runtime_term_wf n level (Terms.subst_logical rho (encode_type names t)) ->
   exists ws,
     length ws = length (scheme_bound s) /\
-    Forall (proof_term n level) ws /\
+    Forall (runtime_term_wf n level) ws /\
     Terms.subst_logical
       (fun v =>
         if in_dec variable_eq_dec v (map names (scheme_bound s)) then
@@ -308,10 +312,10 @@ Corollary hm_decl_instance_binding_back_injective :
   forall names s t rho n level ctx key,
   (forall x y, names x = names y -> x = y) ->
   instance s t ->
-  proof_term n level (Terms.subst_logical rho (encode_type names t)) ->
+  runtime_term_wf n level (Terms.subst_logical rho (encode_type names t)) ->
   exists ws,
     length ws = length (scheme_bound s) /\
-    Forall (proof_term n level) ws /\
+    Forall (runtime_term_wf n level) ws /\
     ranked_uniform_back (length ws) 0 n level ctx Empty_set closed_environment
       (marked_solution_clause rho
         (marked_translate_clause
@@ -329,6 +333,8 @@ Proof.
   - exact Inst.
   - exact Valid.
 Qed.
+
+(** ** Точный список кванторов и код обобщённого кадра *)
 
 (** Удаление повторов коммутирует с инъективным кодированием, сохраняя
     именно порядок, выбранный стандартной функцией [nodup]. *)
@@ -442,6 +448,8 @@ Proof.
     now apply (hm_decl_context_support_renamed names renamed mu g keys ctx).
 Qed.
 
+(** ** Неподвижность старого контекста при открытии обобщения *)
+
 (** Локальные свидетели перекрывают только явно закрытые имена; все
     остальные имена читаются из старой оценки. Это одновременная
     подстановка, не применяемая повторно к самим свидетелям. *)
@@ -499,7 +507,7 @@ Theorem hm_decl_Gen_open_back_preserves_context :
   (forall x y, names x = names y -> x = y) ->
   hm_decl_context_representation names g keys local ->
   length ws = length (gen_vars g t) ->
-  Forall (proof_term n level) ws ->
+  Forall (runtime_term_wf n level) ws ->
   let xs := map names (gen_vars g t) in
   let opened := hm_decl_open_assignment xs ws rho in
   (forall x, In x (env_fv g) -> opened (names x) = rho (names x)) /\
@@ -538,10 +546,10 @@ Theorem hm_decl_Gen_instance_back_context :
   (forall x y, names x = names y -> x = y) ->
   hm_decl_context_representation names g keys local ->
   instance (Gen g t) u ->
-  proof_term n level (Terms.subst_logical rho (encode_type names u)) ->
+  runtime_term_wf n level (Terms.subst_logical rho (encode_type names u)) ->
   exists ws,
     length ws = length (gen_vars g t) /\
-    Forall (proof_term n level) ws /\
+    Forall (runtime_term_wf n level) ws /\
     (forall x, In x (env_fv g) ->
       hm_decl_open_assignment (map names (gen_vars g t)) ws rho (names x) =
         rho (names x)) /\

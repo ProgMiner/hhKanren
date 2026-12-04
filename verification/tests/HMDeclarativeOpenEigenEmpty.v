@@ -55,6 +55,7 @@ Local Lemma hm_open_eigen_abstract_formula_term_wf : forall B (t : term B)
   base <= n -> formula_term_wf n l t ->
   formula_term_wf (base + n) l (hm_open_eigen_abstract base t).
 Proof.
+  unfold TermBinders.formula_term_wf.
   intros B t. induction t as [ [i j]|[i j]|x|c|a IHa b IHb];
     intros base n l Base W; simpl in *; try exact I.
   all: try (destruct (i <? base) eqn:C; simpl;
@@ -64,8 +65,8 @@ Qed.
 
 (** То же для термов, выбранных как свидетели. *)
 Local Lemma hm_open_eigen_abstract_proof_term : forall base n l t,
-  base <= n -> proof_term n l t ->
-  proof_term (base + n) l (hm_open_eigen_abstract base t).
+  base <= n -> runtime_term_wf n l t ->
+  runtime_term_wf (base + n) l (hm_open_eigen_abstract base t).
 Proof.
   intros base n l t Base W. apply open_runtime_formula_wf_reverse.
   apply hm_open_eigen_abstract_formula_term_wf; [exact Base|].
@@ -243,6 +244,7 @@ Proof.
   assert (Index : forall i, hm_open_eigen_abstract base (hm_index i) =
     hm_index i).
   { induction i; simpl; [reflexivity|now rewrite IHi]. }
+  unfold encode_expr.
   induction E; simpl; now rewrite ?Index, ?IHE, ?IHE1, ?IHE2.
 Qed.
 

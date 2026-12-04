@@ -1,24 +1,22 @@
 From Stdlib Require Import List Arith Lia.
 Require Import Terms TermBinders.
 
-(** * Перенос термов в меньшую сигнатуру
+(** * Ограничение идентификаторов и уровней в термах
 
-    Чтобы ограничить идентификаторы в образах подстановки, сохраняем
-    eigen-имена ниже старой границы, а прочие свободные имена заменяем
-    константой. При переносе под кванторы нужно дополнительно сохранить
-    новые eigen-имена: они получают соответствующие идентификаторы
-    в меньшей сигнатуре. Это синтаксическое преобразование, а не переход
-    между мирами модели Крипке. От него следует отличать отсечение
-    недопустимых листьев в отдельно взятом свидетеле: там сохраняются
-    все листья, удовлетворяющие ограничениям идентификаторов и уровней. *)
+    Сжатие сохраняет eigen-имена ниже старой границы и заменяет прочие
+    свободные имена константой. Вариант с глубиной дополнительно переносит
+    непрерывный диапазон eigen-идентификаторов в такой же диапазон у целевой
+    границы. Отсечение, напротив, ничего не переименовывает: оно сохраняет
+    листья в заданных границах идентификаторов и уровней, а остальные
+    заменяет константой. *)
 
 (** Все логические переменные и новые eigen-переменные отображаются в
     константу; прежние eigen-переменные и структура пар сохраняются. *)
-Notation small_world_term :=
-  (fun old => @Terms.term_fold Empty_set runtime_term
+Definition small_world_term (old : nat) (t : runtime_term) : runtime_term :=
+  @term_fold Empty_set runtime_term
     (fun _ => Cst 0) (fun x => if lt_dec (fst x) old then EVar x else Cst 0)
-    (fun x => match x with end) (fun c => Cst c) (fun a b => Con a b))
-  (only parsing).
+    (fun x => match x with end) (fun c => Cst c) (fun a b => Con a b) t.
+Arguments small_world_term old !t /.
 
 (** Образ любого терма имеет идентификаторы строго ниже старой границы,
     независимо от величины идентификаторов исходного терма. *)
@@ -39,6 +37,7 @@ Qed.
 Lemma small_world_scoped : forall old t level,
   scoped_term level t -> scoped_term level (small_world_term old t).
 Proof.
+  unfold scoped_term, term_names_satisfy, small_world_term.
   intros old t. induction t as [x|x|x|c|a IHa b IHb]; intros level W; simpl in *.
   - exact I.
   - destruct (lt_dec (fst x) old); [exact W|exact I].
@@ -71,6 +70,7 @@ Lemma small_world_instance_old : forall old rho t,
   small_world_term old (subst_logical rho t) =
   subst_logical (small_world_solution old rho) t.
 Proof.
+  unfold small_world_solution, small_world_term.
   intros old rho t. induction t as [x|x|x|c|a IHa b IHb]; intro Bound; simpl.
   - reflexivity.
   - destruct (lt_dec (fst x) old) as [H|H]; [reflexivity|].
@@ -84,8 +84,8 @@ Qed.
 (** Инстанцирование старого корректного runtime-терма сжатым решением
     сохраняет и старую границу, и исходный уровень. *)
 Lemma small_world_instance_wf : forall old level rho t,
-  scoped_instance rho -> proof_term old level t ->
-  proof_term old level (subst_logical (small_world_solution old rho) t).
+  scoped_instance rho -> runtime_term_wf old level t ->
+  runtime_term_wf old level (subst_logical (small_world_solution old rho) t).
 Proof.
   intros old level rho t Scoped [Ids Levels].
   rewrite <- (small_world_instance_old old rho t Ids).
@@ -126,11 +126,12 @@ Definition small_world_depth_eigen old source depth (x : variable) :
 
 (** Отображение действует гомоморфно на runtime-термы; логические имена
     по-прежнему сжимаются в константу. *)
-Notation small_world_depth_term :=
-  (fun old source depth => @Terms.term_fold Empty_set runtime_term
+Definition small_world_depth_term (old source depth : nat)
+    (t : runtime_term) : runtime_term :=
+  @term_fold Empty_set runtime_term
     (fun _ => Cst 0) (fun x => small_world_depth_eigen old source depth x)
-    (fun x => match x with end) (fun c => Cst c) (fun a b => Con a b))
-  (only parsing).
+    (fun x => match x with end) (fun c => Cst c) (fun a b => Con a b) t.
+Arguments small_world_depth_term old source depth !t /.
 
 (** Любое отображённое eigen-имя лежит ниже целевой границы текущей глубины. *)
 Lemma small_world_depth_eigen_ids : forall old source depth x,
@@ -177,6 +178,7 @@ Lemma small_world_depth_scoped : forall old source depth t level,
   scoped_term level t ->
   scoped_term level (small_world_depth_term old source depth t).
 Proof.
+  unfold scoped_term, term_names_satisfy, small_world_depth_term.
   intros old source depth t.
   induction t as [x|x|x|c|a IHa b IHb]; intros level W; simpl in *.
   - exact I.
@@ -189,8 +191,8 @@ Qed.
 (** Допустимый свидетель исходного вывода отображается в допустимый
     свидетель при соответствующей целевой границе и том же уровне. *)
 Lemma small_world_depth_proof_term : forall old source depth level t,
-  proof_term (source + depth) level t ->
-  proof_term (old + depth) level (small_world_depth_term old source depth t).
+  runtime_term_wf (source + depth) level t ->
+  runtime_term_wf (old + depth) level (small_world_depth_term old source depth t).
 Proof.
   intros old source depth level t [_ Scoped]. split.
   - apply small_world_depth_ids.
@@ -218,6 +220,7 @@ Lemma small_world_depth_term_stable : forall old source depth t,
   small_world_depth_term old source (S depth) t =
   small_world_depth_term old source depth t.
 Proof.
+  unfold small_world_depth_term.
   intros old source depth t.
   induction t as [x|x|x|c|a IHa b IHb]; intro Bound; simpl; try reflexivity.
   - apply small_world_depth_eigen_stable. apply Bound. simpl; auto.
@@ -244,6 +247,7 @@ Qed.
 Lemma small_world_depth_zero : forall old source t,
   small_world_depth_term old source 0 t = small_world_term old t.
 Proof.
+  unfold small_world_depth_term, small_world_term.
   intros old source t. induction t as [x|x|x|c|a IHa b IHb]; simpl;
     try reflexivity.
   - unfold small_world_depth_eigen. destruct (lt_dec (fst x) old); [reflexivity|].
@@ -254,11 +258,12 @@ Qed.
 
 (** Отображение терма формулы сохраняет связанные имена буквально; свободное
     eigen-имя может перейти как в имя, так и в константу. *)
-Notation small_world_depth_formula_term :=
-  (fun old source depth => Terms.term_fold (fun _ => Cst 0)
+Definition small_world_depth_formula_term {B} (old source depth : nat)
+    (t : term B) : term B :=
+  term_fold (fun _ => Cst 0)
     (fun x => lift_runtime (small_world_depth_eigen old source depth x))
-    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b))
-  (only parsing).
+    (fun b => BVar b) (fun c => Cst c) (fun a b => Con a b) t.
+Arguments small_world_depth_formula_term {B} old source depth !t /.
 
 (** Окружение отображается поточечно; его тип связанных имён не меняется. *)
 Definition small_world_depth_environment {B} old source depth
@@ -272,6 +277,8 @@ Lemma small_world_depth_instantiate : forall B (t : term B)
     (small_world_depth_formula_term old source depth t) =
   small_world_depth_term old source depth (apply_bound_env env t).
 Proof.
+  unfold small_world_depth_formula_term, small_world_depth_term,
+    small_world_depth_environment.
   intros B t. induction t as [x|x|x|c|a IHa b IHb];
     intros env old source depth; simpl; try reflexivity.
   - apply apply_bound_env_lift_runtime.
@@ -286,6 +293,7 @@ Lemma small_world_depth_formula_term_wf : forall B (t : term B)
   formula_term_wf (old + depth) level
     (small_world_depth_formula_term old source depth t).
 Proof.
+  unfold small_world_depth_formula_term, formula_term_wf.
   intros B t. induction t as [x|x|x|c|a IHa b IHb];
     intros old source depth n level W; simpl in *; try exact I.
   - apply lift_runtime_formula_wf.
@@ -302,6 +310,7 @@ Lemma small_world_depth_formula_term_stable : forall B (t : term B)
   small_world_depth_formula_term old source (S depth) t =
   small_world_depth_formula_term old source depth t.
 Proof.
+  unfold small_world_depth_formula_term.
   intros B t. induction t as [x|x|x|c|a IHa b IHb];
     intros old source depth level W; simpl in *; try reflexivity.
   - now rewrite small_world_depth_eigen_stable by exact (proj1 W).
@@ -314,6 +323,7 @@ Lemma small_world_depth_lift_runtime : forall B old source depth t,
   small_world_depth_formula_term old source depth (@lift_runtime B t) =
   lift_runtime (small_world_depth_term old source depth t).
 Proof.
+  unfold small_world_depth_formula_term, small_world_depth_term.
   intros B old source depth t.
   induction t as [x|x|x|c|a IHa b IHb]; simpl; try reflexivity.
   - destruct x.
@@ -334,40 +344,43 @@ Proof.
     destruct (lt_dec (fst x) old); [reflexivity|].
     exfalso. apply n. exact (proj1 W).
   - destruct W as [A B0].
-    now rewrite (IHa old source level rho A), (IHb old source level rho B0).
+     f_equal.
+     + exact (IHa old source level rho A).
+     + exact (IHb old source level rho B0).
 Qed.
 
-(** ** Ограничение свидетеля по идентификаторам и уровням *)
+(** ** Ограничение терма по идентификаторам и уровням *)
 
 (** Недопустимые листья заменяются константой; допустимые сохраняются. *)
-Notation bound_term :=
-  (fun n l => @Terms.term_fold Empty_set runtime_term
+Definition bound_term (n l : nat) (t : runtime_term) : runtime_term :=
+  @term_fold Empty_set runtime_term
     (fun x => if lt_dec (fst x) n then
       if le_dec (snd x) l then LVar x else Cst 0 else Cst 0)
     (fun x => if lt_dec (fst x) n then
       if le_dec (snd x) l then EVar x else Cst 0 else Cst 0)
-    (fun x => match x with end) (fun c => Cst c) (fun a b => Con a b))
-  (only parsing).
+    (fun x => match x with end) (fun c => Cst c) (fun a b => Con a b) t.
+Arguments bound_term n l !t /.
 
 (** Очистка всегда даёт допустимый свидетель. *)
 Lemma bound_term_valid :
-    forall n l t, proof_term n l (bound_term n l t).
+    forall n l t, runtime_term_wf n l (bound_term n l t).
 Proof.
   intros n l t; induction t as [x|x|x|c|a IHa b IHb]; simpl.
   - destruct (lt_dec (fst x) n); [destruct (le_dec (snd x) l)|];
-      unfold proof_term, ids_below; simpl; intuition; subst; lia.
+      unfold runtime_term_wf, ids_below; simpl; intuition; subst; lia.
   - destruct (lt_dec (fst x) n); [destruct (le_dec (snd x) l)|];
-      unfold proof_term, ids_below; simpl; intuition; subst; lia.
+      unfold runtime_term_wf, ids_below; simpl; intuition; subst; lia.
   - destruct x.
-  - unfold proof_term, ids_below; simpl; intuition.
+  - unfold runtime_term_wf, ids_below; simpl; intuition.
   - destruct IHa as [A SA], IHb as [B SB].
     split; [apply ids_below_pair; auto|simpl; auto].
 Qed.
 
 (** Допустимый свидетель очистка не меняет. *)
 Lemma bound_term_fixed :
-    forall n l t, proof_term n l t -> bound_term n l t = t.
+    forall n l t, runtime_term_wf n l t -> bound_term n l t = t.
 Proof.
+  unfold bound_term.
   intros n l t; induction t as [x|x|x|c|a IHa b IHb]; intros [IDs Scope];
     simpl in *.
   - assert (fst x < n) by (apply IDs; now left).
@@ -387,8 +400,8 @@ Qed.
     допустимых прочитанных значениях. *)
 Lemma instantiate_valid_agree :
     forall B (head : term B) n l (env env' : environment B),
-    proof_term n l (apply_bound_env env head) ->
-    (forall x, proof_term n l (env x) -> env' x = env x) ->
+    runtime_term_wf n l (apply_bound_env env head) ->
+    (forall x, runtime_term_wf n l (env x) -> env' x = env x) ->
     apply_bound_env env' head = apply_bound_env env head.
 Proof.
   intros B head; induction head as [x|x|x|c|a IHa b IHb];

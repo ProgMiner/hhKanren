@@ -94,7 +94,7 @@ Lemma concrete_symbolic_match :
 Proof.
   unfold symbolic_prepare, concrete_query, concrete_premise,
     concrete_bound_conclusion, concrete_open_premise, concrete_conclusion,
-    symbolic_fresh.
+    variable_block.
   cbn.
   rewrite StoreImpl.lookup_empty. reflexivity.
 Qed.
@@ -152,9 +152,9 @@ Lemma concrete_rule_translation :
 Proof. reflexivity. Qed.
 
 (** Терму запроса разрешено быть свидетелем на границе семь и уровне ноль. *)
-Lemma concrete_term_wf : proof_term 7 0 concrete_term.
+Lemma concrete_term_wf : runtime_term_wf 7 0 concrete_term.
 Proof.
-  unfold concrete_term, proof_term, ids_below.
+  unfold concrete_term, runtime_term_wf, ids_below.
   simpl. split; [intros i H; intuition subst; lia|repeat split; lia].
 Qed.
 

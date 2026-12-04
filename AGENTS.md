@@ -13,11 +13,14 @@ Directory layout:
 - No need to formalize the python code directly.
 - All definitions/lemmas must be coqdoc-ed in Russian to form a coupled book/paper
 - Place intrinsic laws next to the definition they describe. Put genuine
-  bridges in the earliest layer that can see both objects without a cycle.
-- Keep library-only helpers in `verification/Utils.v`, with no project imports.
+  bridges in the earliest layer that can see both objects without a cycle
+- Keep library-only helpers in `verification/Utils.v`, with no project imports
 - Keep corollaries that specialize a general induction principle to expose
-  a concrete statement as an interface; do not treat them as redundant aliases.
+  a concrete statement as an interface; do not treat them as redundant aliases
 - Partial statements are forbidden - to go incrementally, just place "admit" in unfinished parts
+- Filenames must be prefixed with the full path concatenation:
+  e.g. `Unification/UnificationCompleteness.v`;
+  the rule isn't necessary under `tests` and `extraction`
 
 ## Rocq readability and size
 
@@ -25,6 +28,11 @@ Directory layout:
   extraction, and proof interface. A low reference count alone is not a reason
   to remove a named contract. Share an argument only when it has the same
   hypotheses and conclusion in each use.
+- Use a transparent `Definition` for a named operation or predicate, including
+  specializations of shared traversals. Do not replace these definitions with
+  `Notation` just to reduce the declaration count.
+- Introduce technical terms before relying on them. Name definitions and laws
+  for what they say or compute, not for a later proof or the first client.
 - Use Russian coqdoc to explain the purpose of a statement, the role of its
   assumptions, or the proof idea. Do not narrate individual tactics or repeat
   a theorem's statement in several places.

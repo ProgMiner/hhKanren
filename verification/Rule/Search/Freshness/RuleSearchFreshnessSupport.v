@@ -515,7 +515,7 @@ Qed.
 (** ** Свежесть результата [prepare] относительно внешних [vs]
 
     Выделенные имена лежат не ниже [next_id s], поэтому при
-    [vs_below vs (next_id s)] они не входят во внешние [vs]. Открытые формы
+    [variable_ids_below vs (next_id s)] они не входят во внешние [vs]. Открытые формы
     получаются заменой связанных переменных на [LVar] этих имён, значит,
     свежесть исходных [a], [d] переходит на [a'], [d']. *)
 
@@ -525,7 +525,7 @@ Lemma prepare_allocated_disjoint : forall B level (s : state)
     (d : RF.clause (RF.binders n B)) vs (a' : RF.goal B)
     (d' : RF.clause B) sigma (s' : state) (outer : list variable),
   RP.prepare level s S env q n a d = Some (vs, a', d', sigma, s') ->
-  vs_below outer (next_id s) ->
+  variable_ids_below outer (next_id s) ->
   (forall v, In v vs -> ~ In v outer).
 Proof.
   intros B level s S env q n a d vs a' d' sigma s' outer P Below v I InV.
@@ -542,7 +542,7 @@ Lemma prepare_opened_fresh : forall B level (s : state)
     (d : RF.clause (RF.binders n B)) vs (a' : RF.goal B)
     (d' : RF.clause B) sigma (s' : state) (outer : list variable),
   RP.prepare level s S env q n a d = Some (vs, a', d', sigma, s') ->
-  vs_below outer (next_id s) ->
+  variable_ids_below outer (next_id s) ->
   goal_fresh outer a ->
   clause_fresh outer d ->
   goal_fresh outer a' /\ clause_fresh outer d'.
@@ -580,7 +580,7 @@ Lemma term_good_fresh : forall B (t : term B) vs,
   term_fresh vs t.
 Proof.
   intros B t; induction t; intros vs; unfold term_fresh in *;
-    cbn [FI.term_good term_fold] in *.
+    cbn [FI.term_good term_fold] in *; simpl in *.
   - firstorder congruence.
   - firstorder.
   - firstorder.
@@ -612,7 +612,7 @@ Lemma prepare_match_store_absent : forall B level (s : state)
     (d' : RF.clause B) sigma (s' : state) (outer : list variable),
   RP.prepare level s S env q n a d = Some (vs, a', d', sigma, s') ->
   store_absent outer (store s) ->
-  vs_below outer (next_id s) ->
+  variable_ids_below outer (next_id s) ->
   goal_fresh outer q ->
   goal_fresh outer a' ->
   clause_fresh outer d' ->
@@ -730,7 +730,7 @@ Proof.
   exact (proj1 MM work s (Some out) UW out eq_refl).
 Qed.
 
-(** ** Доказательство [derived_clause_fresh]
+(** ** Свежесть после построения и закрытия производной
 
     Производная программная формула по [RulePreparationDerive.derive_structure] есть
     [close_many quantified (norm_clause (sigma_subst_clause σX d'))].

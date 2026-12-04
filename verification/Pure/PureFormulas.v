@@ -3,8 +3,15 @@ Import ListNotations.
 Require Import Terms.
 Require TermBinders Utils.
 
-(** Обозначения для корректности термов и свойств открытия из термового
-    слоя. *)
+(** * Синтаксис чистого фрагмента
+
+    Цели и программные формулы строятся над термами. Параметр [B]
+    задаёт тип внешних связанных имён [BVar]; логические переменные
+    [LVar] и eigen-переменные [EVar] принадлежат отдельным классам имён.
+    Грамматика не задаёт ни истинность, ни порядок решения целей. *)
+
+(** Сокращения повторно предоставляют проверку термов и её законы из
+    термового слоя; отдельной проверки на уровне формул здесь нет. *)
 Notation formula_term_wf bound level :=
   (TermBinders.formula_term_wf bound level) (only parsing).
 Notation formula_term_wf_lift_runtime :=
@@ -20,36 +27,28 @@ Notation runtime_wf_mono :=
 Notation open_rectangle_instance_wf :=
   Terms.open_rectangle_instance_wf (only parsing).
 
-(** * Синтаксис чистого фрагмента
-
-    Запрос задаётся целью, программа — списком замыканий программных
-    формул. Тип [B] задаёт имена связанных переменных [BVar]; логические
-    переменные [LVar] и eigen-переменные [EVar] остаются свободными.
-    Сначала зададим грамматику и допустимость имён, не выбирая ни
-    семантику, ни порядок решения целей. *)
-
 (** Цели и программные формулы [clause] определяются одновременно:
     импликация цели содержит программную формулу, а тело правила — цель.
-    Квантор добавляет связанное имя [None], прежние имена обозначаются
-    через [Some]. *)
+    В теле квантора [None] обозначает новое связанное имя, а [Some b] —
+    прежнее имя [b]. *)
 Inductive goal : Type -> Type :=
 (** Атом предиката с одним термовым аргументом. *)
 | GAtom : forall {B}, nat -> term B -> goal B
-(** Унифицируемое равенство двух термов. *)
+(** Равенство двух термов. *)
 | GEq : forall {B}, term B -> term B -> goal B
-(** Успех без дополнительных условий. *)
+(** Истина. *)
 | GTrue : forall {B}, goal B
-(** Неуспешная цель. *)
+(** Ложь. *)
 | GFalse : forall {B}, goal B
-(** Последовательная конъюнкция целей. *)
+(** Конъюнкция целей. *)
 | GAnd : forall {B}, goal B -> goal B -> goal B
-(** Альтернативы поиска. *)
+(** Дизъюнкция целей. *)
 | GOr : forall {B}, goal B -> goal B -> goal B
 (** Существование связывает новое имя [None]. *)
 | GExists : forall {B}, goal (option B) -> goal B
 (** Всеобщая цель связывает новое имя [None]. *)
 | GForall : forall {B}, goal (option B) -> goal B
-(** Временное добавление программной формулы при решении цели. *)
+(** Импликация с программной формулой в посылке и целью в заключении. *)
 | GImplies : forall {B}, clause B -> goal B -> goal B
 (** Программная формула: факт, правило с телом-целью, всеобщность или
     конъюнкция программных формул. *)
@@ -60,7 +59,7 @@ with clause : Type -> Type :=
 | DImplies : forall {B}, goal B -> nat -> term B -> clause B
 (** Всеобщая программная формула со связанным именем [None]. *)
 | DForall : forall {B}, clause (option B) -> clause B
-(** Обе программные формулы доступны для обратного вывода. *)
+(** Конъюнкция программных формул. *)
 | DAnd : forall {B}, clause B -> clause B -> clause B.
 
 (** Взаимная корректность цели и программы требует корректности всех их
@@ -98,6 +97,8 @@ Scheme goal_mutual_ind := Induction for goal Sort Prop
 with clause_mutual_ind := Induction for clause Sort Prop.
 (** Объединённый принцип выдаёт оба утверждения как одну конъюнкцию. *)
 Combined Scheme formula_mutual_ind from goal_mutual_ind, clause_mutual_ind.
+
+(** ** Используемые связанные и логические имена *)
 
 (** Используя список связанных имён терма из [Terms], взаимно собираем встречающиеся
     внешние связанные имена цели и программной формулы. Под квантором
@@ -142,7 +143,11 @@ with clause_logical_support {B} (d : clause B) : list variable :=
   | DAnd a b => clause_logical_support a ++ clause_logical_support b
   end.
 
-(** Замыкание сохраняет программную формулу и лексическое окружение связанных имён. *)
+(** ** Лексические окружения, замыкания и контексты *)
+
+(** Формула сама не хранит значения внешних связанных имён. Чтобы
+    использовать программную формулу вне места её записи, сохраняем
+    формулу вместе с окружением этих имён. *)
 Record closure := {
   (** Тип связанных имён замыкания. *)
   closure_binders : Type;
@@ -154,20 +159,6 @@ Record closure := {
 
 (** Контекст — список доступных программных замыканий. *)
 Definition context := list closure.
-
-(** Замыкания с одной формулой соответствуют при поточечном равенстве
-    окружений, не требующем равенства функций. *)
-Inductive lifting_closure_rel : closure -> closure -> Prop :=
-| lifting_closure_rel_intro : forall B (c : clause B) (e e' : environment B),
-    (forall x, e x = e' x) ->
-    lifting_closure_rel
-      {| closure_binders := B; closure_clause := c; closure_env := e |}
-      {| closure_binders := B; closure_clause := c; closure_env := e' |}.
-
-(** Каждое замыкание каждого из двух контекстов представлено в другом. *)
-Definition lifting_context_rel (d d' : context) : Prop :=
-  (forall c, In c d -> exists c', In c' d' /\ lifting_closure_rel c c') /\
-  (forall c', In c' d' -> exists c, In c d /\ lifting_closure_rel c c').
 
 (** Новое связанное имя отображается в данный runtime-терм, а прежние
     разрешаются в старом окружении. *)
@@ -187,7 +178,7 @@ Qed.
 
 (** Каждый образ связанного имени окружения является корректным термом. *)
 Definition environment_wf {B} bound level (env : environment B) :=
-  forall x, proof_term bound level (env x).
+  forall x, runtime_term_wf bound level (env x).
 
 (** Замыкание корректно, когда корректны его окружение и программная формула. *)
 Definition closure_wf bound level (c : closure) :=
@@ -197,6 +188,48 @@ Definition closure_wf bound level (c : closure) :=
 (** Контекст корректен, когда корректно каждое его замыкание. *)
 Definition context_wf bound level (d : context) :=
   Forall (closure_wf bound level) d.
+
+(** ** Соответствие контекстов при замене окружений *)
+
+(** Замыкания с одной формулой соответствуют при поточечном равенстве
+    окружений, не требующем равенства функций. *)
+Inductive lifting_closure_rel : closure -> closure -> Prop :=
+| lifting_closure_rel_intro : forall B (c : clause B) (e e' : environment B),
+    (forall x, e x = e' x) ->
+    lifting_closure_rel
+      {| closure_binders := B; closure_clause := c; closure_env := e |}
+      {| closure_binders := B; closure_clause := c; closure_env := e' |}.
+
+(** Каждому замыканию из любого из двух контекстов соответствует
+    замыкание из другого. Порядок и кратность вхождений не учитываются. *)
+Definition lifting_context_rel (d d' : context) : Prop :=
+  (forall c, In c d -> exists c', In c' d' /\ lifting_closure_rel c c') /\
+  (forall c', In c' d' -> exists c, In c d /\ lifting_closure_rel c c').
+
+(** Замыкания сопоставляются сами себе при неизменных окружениях. *)
+Lemma lifting_context_rel_refl : forall d : context,
+    lifting_context_rel d d.
+Proof.
+  intros d. split.
+  - intros [B q e] I.
+    exists {| closure_binders := B; closure_clause := q; closure_env := e |}.
+    split; [exact I|]. constructor. intros x; reflexivity.
+  - intros [B q e] I.
+    exists {| closure_binders := B; closure_clause := q; closure_env := e |}.
+    split; [exact I|]. constructor. intros x; reflexivity.
+Qed.
+
+(** Корректность соответствующего контекста сохраняется поточечно. *)
+Lemma lifting_context_rel_wf : forall n l d d',
+    lifting_context_rel d d' -> context_wf n l d -> context_wf n l d'.
+Proof.
+  intros n l d d' [_ Back] W. apply Forall_forall. intros c' I.
+  destruct (Back c' I) as [c [J R]].
+  apply Forall_forall with (x := c) in W; [|exact J].
+  destruct R. unfold closure_wf in *; simpl in *.
+  destruct W as [E C]. split; [|exact C].
+  intros x. rewrite <- H. apply E.
+Qed.
 
 (** ** Граница для подстановки в окружениях *)
 
@@ -214,8 +247,8 @@ Qed.
 
 (** ** Монотонность условий корректности *)
 
-(** Корректность целей и программных формул также монотонна по границе и уровню.
-    Взаимная индукция сводит термы к предыдущей лемме. *)
+(** Корректность целей и программных формул монотонна по границе и
+    уровню благодаря монотонности проверки составляющих термов. *)
 Lemma formulas_wf_mono :
   (forall B (g : goal B) n m k l, n <= m -> k <= l ->
     goal_wf n k g -> goal_wf m l g) /\
@@ -247,12 +280,14 @@ Proof.
   exact (closure_wf_mono c n m k l N L W).
 Qed.
 
+(** ** Раскрытие термов и наблюдаемые имена контекста *)
+
 (** Инстанцирование корректного терма в корректном окружении даёт корректный
     runtime-терм. Индукция использует окружение для связанных переменных. *)
 Lemma instantiate_wf : forall {B} (t : term B) env n level u,
     formula_term_wf n level t ->
     environment_wf n level env -> apply_bound_env env t = u ->
-    proof_term n level u.
+    runtime_term_wf n level u.
 Proof.
   intros B t; induction t as [x|x|i|c|a IHa b IHb];
     intros env n level u W E I; simpl in *.

@@ -60,8 +60,9 @@ Notation subst_binders_formulas_wf :=
     и eigen-имён. *)
 Lemma rename_term_good : forall B C (t : term B) (f : B -> C) L E,
   term_good L E t ->
-  term_good L E (RuleGuard.guard_rename_term f t).
+  term_good L E (RuleGuard.rename_binders_term f t).
 Proof.
+  unfold TermBinders.rename_binders_term.
   intros B C t; induction t; intros f L E H; simpl in *; auto.
   destruct H. split; auto.
 Qed.
@@ -88,6 +89,7 @@ Lemma subst_binders_term_good : forall B C (env : B -> term C) t L E,
   (forall b, term_good L E (env b)) -> term_good L E t ->
   term_good L E (RulePreparation.subst_binders_term env t).
 Proof.
+  unfold TermBinders.subst_binders_term.
   intros B C env t; induction t; intros L E Env H; simpl in *; eauto.
   destruct H. split; eauto.
 Qed.
@@ -129,6 +131,8 @@ Proof.
     intuition eauto using subst_binders_term_good, lift_term_env_good,
       binders_term_env_good.
 Qed.
+
+(** ** Сохранение инварианта хранилища при сопоставлении *)
 
 (** Пустое раскрытие остаётся пустым под квантором. *)
 Lemma option_opening_none : forall B (op : S.opening B),
@@ -241,6 +245,8 @@ Proof.
   - now rewrite Right.
 Qed.
 
+(** ** Границы идентификаторов и уровней *)
+
 (** Формульная проверка совпадает с общим инвариантом идентификаторов
     и уровней, независимо от типа связанных имён. *)
 Lemma term_good_wf : forall B (t : term B) n level,
@@ -271,7 +277,7 @@ Qed.
 (** Runtime-проверка совпадает с проверкой формульного терма. *)
 Lemma runtime_formula_wf : forall n level (t : runtime_term),
   PureFormulas.formula_term_wf n level t <->
-  Terms.proof_term n level t.
+  Terms.runtime_term_wf n level t.
 Proof.
   intros n level t; induction t as [x|x|b|c|a IHa b IHb];
     simpl.

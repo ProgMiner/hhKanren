@@ -10,6 +10,8 @@ Require Import Terms HM.Program.HMProgram.
     результатов, допускающих декларативное декодирование; сортированность
     произвольных ответов не утверждается. *)
 
+(** ** Типовой сорт и его сохранение подстановкой *)
+
 (** Внутреннее описание кодов не зависит от внешнего синтаксиса HM. *)
 Inductive hm_type_code (rigid : variable -> Prop) : runtime_term -> Prop :=
 | HTC_var : forall x, hm_type_code rigid (LVar x)
@@ -97,6 +99,8 @@ Proof.
   intros; split; [eapply hm_type_code_instance_reflect |
                   eapply hm_type_code_instance]; eauto.
 Qed.
+
+(** ** Стирание нетиповых подтермов *)
 
 (** Логические переменные и типовые конструкторы сохраняются; все остальные
     атомы и неверно сформированные конструкторы заменяются на [tint]. *)

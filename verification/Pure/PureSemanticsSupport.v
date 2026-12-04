@@ -37,11 +37,14 @@ with clause_free_agrees (M : kripke_model) {B C} (rho sigma : valuation M C)
                 clause_free_agrees M rho sigma e
   end.
 
+(** ** Истинность при согласии на используемых именах *)
+
 Section SupportSemantics.
   Context (M : kripke_model).
 
-  (** Та же устойчивость справедлива для целей и программ; взаимная индукция
-      сводит атомы и головы правил к предыдущей лемме о термах. *)
+  (** Расширение оценки связанным именем не меняет ни одной свободной
+      компоненты. Закон [term_free_agrees_extend] переносит это
+      наблюдение с термов на цели и программные формулы. *)
   Lemma formula_free_agrees_extend :
     (forall B (g : goal B) C (rho sigma : valuation M C) x,
        goal_free_agrees M rho sigma g ->
@@ -202,11 +205,13 @@ Section SupportSemantics.
   Qed.
 End SupportSemantics.
 
+(** ** Кванторы и значения runtime-термов *)
+
 Section InstantiationSemantics.
   Context (M : kripke_model).
 
   (** Допустимая оценка позволяет специализировать всеобщую цель значением
-      runtime-терма: оно принадлежит области по предыдущей лемме. *)
+      runtime-терма: оно принадлежит области по [eval_runtime_in_domain]. *)
   Lemma forces_forall_goal_runtime : forall B w (rho : valuation M B) g t,
       valuation_in M w rho -> forces_goal M w rho (GForall g) ->
       forces_goal M w (extend M (eval_runtime M rho t) rho) g.
@@ -237,6 +242,8 @@ Section InstantiationSemantics.
   Qed.
 
 End InstantiationSemantics.
+
+(** ** Согласие на свободных компонентах оценки *)
 
 Section FreeSupportProperties.
   Context (M : kripke_model).

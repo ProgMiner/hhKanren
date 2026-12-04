@@ -52,7 +52,7 @@ Proof.
   intros B env old level alpha q a d vs a' d' matching expr names typ.
   cbn zeta. intros Pattern Target ExprFresh NamesFresh Prepare.
   unfold RulePreparationSymbolic.symbolic_prepare in Prepare.
-  cbn [Terms.symbolic_fresh seq map] in Prepare.
+  cbn [Terms.variable_block seq map] in Prepare.
   rewrite Nat.add_0_r in Prepare.
   rewrite Pattern, Target in Prepare.
   pose proof (hm_matching_typeof_goal_fresh_parameter expr names typ

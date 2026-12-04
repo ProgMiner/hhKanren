@@ -81,7 +81,7 @@ Proof.
   assert (RawEnv : environment_wf m level env).
   { intros x. eapply (runtime_wf_mono _ old m level level);
       [exact Bound|lia|apply Env]. }
-  assert (SlotWF : proof_term m level (mu slot)).
+  assert (SlotWF : runtime_term_wf m level (mu slot)).
   { destruct Canon as [Scoped [Ids _]]. split.
     - now apply Ids.
     - rewrite <- SlotLevel. apply Scoped. }

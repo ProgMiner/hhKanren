@@ -58,6 +58,7 @@ Lemma symbolic_instance_support_flat_map :
     flat_map (fun x => term_logical_support (sigma x))
       (term_logical_support t).
 Proof.
+  unfold term_logical_support.
   induction t as [x|x|x|c|a IHa b IHb]; intros sigma; simpl;
     try reflexivity.
   - now rewrite app_nil_r.
@@ -75,6 +76,7 @@ Lemma symbolic_term_support_compose :
     flat_map (fun x => term_logical_support (residual x))
       (SG.symbolic_term_support alpha env t).
 Proof.
+  unfold SG.symbolic_term_support, RuleSupport.term_support_by.
   intros B t. induction t as [x|x|x|c|a IHa b IHb];
     intros env alpha residual; simpl.
   - apply symbolic_instance_support_flat_map.
@@ -102,10 +104,13 @@ Theorem symbolic_formula_support_compose :
     flat_map (fun x => term_logical_support (residual x))
       (SG.symbolic_clause_support alpha env d)).
 Proof.
+  pose proof symbolic_term_support_compose as Term.
+  unfold SG.symbolic_term_support in Term.
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros; simpl;
-    try rewrite symbolic_term_support_compose;
+    try rewrite Term;
     repeat rewrite flat_map_app;
-    try solve [f_equal; eauto using symbolic_term_support_compose];
+    try solve [f_equal; eauto using Term];
     try reflexivity.
   now rewrite H, H0, H1, H2.
 Qed.
@@ -131,6 +136,7 @@ Lemma symbolic_term_support_instantiated :
     SG.symbolic_term_support alpha env t =
     term_logical_support (subst_logical alpha (apply_bound_env env t)).
 Proof.
+  unfold SG.symbolic_term_support, RuleSupport.term_support_by.
   intros B t. induction t as [x|x|x|c|a IHa b IHb];
     intros env alpha; simpl; try reflexivity.
   now rewrite IHa, IHb.
@@ -161,7 +167,7 @@ Lemma symbolic_dummy_environment_wf :
       (fun x : option B => match x with None => Cst 0 | Some y => env y end).
 Proof.
   intros B env old level W [x|]; [apply W|].
-  unfold proof_term, ids_below. simpl. split; [intros i []|exact I].
+  unfold runtime_term_wf, ids_below. simpl. split; [intros i []|exact I].
 Qed.
 
 (** Итерация фиктивных имён телескопа сохраняет корректность окружения для
@@ -189,6 +195,7 @@ Theorem symbolic_formula_support_same_below :
     same_below old alpha gamma ->
     SG.symbolic_clause_support alpha env d = SG.symbolic_clause_support gamma env d).
 Proof.
+  unfold SG.symbolic_goal_support, SG.symbolic_clause_support.
   apply RF.formula_mutual_ind; intros; simpl in *;
     repeat match goal with H : _ /\ _ |- _ => destruct H end;
     try reflexivity;
@@ -212,6 +219,7 @@ Lemma symbolic_context_support_same_below :
     RF.context_wf old level ctx -> same_below old alpha gamma ->
     SG.symbolic_context_support alpha ctx = SG.symbolic_context_support gamma ctx.
 Proof.
+  unfold SG.symbolic_context_support.
   intros ctx old level alpha gamma W Same.
   induction W as [|c ctx CW Rest IH]; simpl; [reflexivity|].
   destruct CW as [Env Clause].

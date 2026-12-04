@@ -123,10 +123,11 @@ Proof.
     (solution_goal rho (RuleTranslation.translate_goal (hm_query e t)))).
   { unfold bound. apply (proj1 open_rectangle_solution_formulas_wf);
       assumption. }
-  assert (TypeWF : proof_term bound level
+  assert (TypeWF : runtime_term_wf bound level
     (Terms.subst_logical theta (encode_type names T))).
   { cbn [hm_query typeof RuleTranslation.translate_goal solution_goal args3
-      solution_term goal_wf Terms.term_fold hnil] in SolvedGoal.
+      solution_term goal_wf TermBinders.formula_term_wf Terms.term_fold hnil]
+      in SolvedGoal.
     rewrite !solution_term_runtime, TypeEq in SolvedGoal.
     apply open_runtime_formula_wf_reverse. tauto. }
   assert (ThetaCtxWF : context_wf bound level
@@ -145,7 +146,7 @@ Proof.
     (hm_decl_context_representation_nil names) Theta)
     as [height [rank D]].
   - exact ThetaCtxWF.
-  - unfold hm_names, hnil, proof_term, ids_below; simpl; firstorder.
+  - unfold hm_names, hnil, runtime_term_wf, ids_below; simpl; firstorder.
   - now apply (proj1 (hm_decl_type_proof_term names theta T bound level)).
   - apply ranked_open_valid with (n := bound) (level := level)
       (h := height) (rank := rank).
@@ -227,6 +228,7 @@ Proof.
   apply Hole. rewrite Expr. clear Expr.
   assert (Index : forall i, term_logical_support (hm_index i) = []).
   { induction i; simpl; [reflexivity|exact IHi]. }
+  unfold encode_expr, term_logical_support in *.
   induction E; simpl; now rewrite ?Index, ?IHE, ?IHE1, ?IHE2.
 Qed.
 

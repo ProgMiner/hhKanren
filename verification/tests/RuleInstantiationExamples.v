@@ -44,7 +44,8 @@ Example open_telescope_two_layers : forall t0 t1 : runtime_term,
   RF.GEq (lift_runtime t0) (lift_runtime t1).
 Proof.
   intros t0 t1.
-  cbn [open_layers tl hd open_goal rename_open_goal Terms.term_fold].
+  change (RF.GEq (B := nat) (rename_open_term (fun b => b) t1 (lift_runtime t0))
+    (lift_runtime t1) = RF.GEq (lift_runtime t0) (lift_runtime t1)).
   now rewrite rename_open_term_lift_runtime.
 Qed.
 

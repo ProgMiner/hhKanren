@@ -54,7 +54,7 @@ Qed.
     Сравниваются полные пары имя–уровень; раздельность следует уже из ID. *)
 Lemma symbolic_framed_nested_allocation :
   forall protected s level count initial,
-    Terms.vs_below protected (next_id s) ->
+    Terms.variable_ids_below protected (next_id s) ->
     symbolic_canonical_shape (next_id s) initial ->
     (forall v w, In v protected ->
       In w (fst (RP.allocate_fresh level count s)) -> v <> w) /\
@@ -156,7 +156,7 @@ Theorem symbolic_derived_prepared_store_frame_fresh :
     symbolic_canonical_shape (next_id s) initial ->
     same_below (next_id s) initial (normal_substitution (store s) Sin) ->
     Store.store_absent protected (store s) ->
-    Terms.vs_below protected (next_id s) ->
+    Terms.variable_ids_below protected (next_id s) ->
     RuleSearchFreshness.goal_fresh protected q ->
     RuleSearchFreshness.goal_fresh protected a ->
     RuleSearchFreshness.clause_fresh protected d ->
@@ -207,7 +207,7 @@ Lemma symbolic_prepare_outer_frame_fresh :
     (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
     vs a' d' matching protected,
-    Terms.vs_below protected old ->
+    Terms.variable_ids_below protected old ->
     RuleSearchFreshness.clause_fresh protected d ->
     RuleSearchFreshness.goal_fresh protected
       (RD.sigma_subst_goal initial (RP.close_goal env q)) ->
@@ -220,11 +220,11 @@ Proof.
     Below D Query Prep.
   unfold RulePreparationSymbolic.symbolic_prepare in Prep.
   destruct (RuleMatchingSyntax.match_goal_full closed_environment
-    RP.empty_binder_eq (Terms.symbolic_fresh old level n)
+    RP.empty_binder_eq (Terms.variable_block old level n)
     (RD.sigma_subst_goal initial
       (RP.close_goal env
         (RI.open_telescope_goal (Cst 0)
-          (map (fun x => LVar x) (Terms.symbolic_fresh old level n)) n a)))
+          (map (fun x => LVar x) (Terms.variable_block old level n)) n a)))
     (RD.sigma_subst_goal initial (RP.close_goal env q)) StoreImpl.empty)
     as [sigma|] eqn:Match; try discriminate.
   inversion Prep; subst vs a' d' matching.
@@ -235,7 +235,7 @@ Proof.
       apply in_map_iff in T. destruct T as [w [E W]]. subst t.
       intros v V Occ. inversion Occ; subst v.
       specialize (Below w V).
-      unfold Terms.symbolic_fresh in W.
+      unfold Terms.variable_block in W.
       apply in_map_iff in W. destruct W as [i [E I]].
       subst w. simpl in Below. lia.
     + exact D.
@@ -264,7 +264,7 @@ Theorem symbolic_derived_store_free_prepared_frame_fresh :
     (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
     ctx vs a' d' matching protected answer,
-    Terms.vs_below protected old ->
+    Terms.variable_ids_below protected old ->
     RuleSearchFreshness.clause_fresh protected d ->
     RuleSearchFreshness.goal_fresh protected
       (RD.sigma_subst_goal initial (RP.close_goal env q)) ->
@@ -324,7 +324,7 @@ Corollary symbolic_derived_source_frame_fresh :
     (env : environment B) (q : RF.goal B) n
     (a : RF.goal (RF.binders n B)) (d : RF.clause (RF.binders n B))
     ctx vs a' d' matching protected answer,
-    Terms.vs_below protected old ->
+    Terms.variable_ids_below protected old ->
     RuleSearchFreshness.goal_fresh protected q ->
     RuleSearchFreshness.clause_fresh protected d ->
     RuleSearchFreshness.env_fresh protected env ->
@@ -476,7 +476,7 @@ Proof.
     { split.
       - intros w _. apply StoreImpl.lookup_empty.
       - intros z t H. rewrite StoreImpl.lookup_empty in H. discriminate. }
-    assert (Below : Terms.vs_below [v] old).
+    assert (Below : Terms.variable_ids_below [v] old).
     { intros w [E|[]]. subst w. exact Old. }
     assert (Work : RuleSearchFreshness.work_absent [v]
       [(subst_logical alpha a, subst_logical alpha b)]).
@@ -553,7 +553,7 @@ Theorem symbolic_select_store_free_framed_mgu :
   forall old alpha a b protected target,
     symbolic_canonical_shape old alpha ->
     ids_below old a -> ids_below old b ->
-    Terms.vs_below protected old ->
+    Terms.variable_ids_below protected old ->
     (forall v, In v protected -> alpha v = LVar v) ->
     Terms.rt_absent protected (subst_logical alpha a) ->
     Terms.rt_absent protected (subst_logical alpha b) ->

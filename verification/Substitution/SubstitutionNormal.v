@@ -28,19 +28,19 @@ Inductive normal (s : StoreImpl.t) : runtime_term -> runtime_term -> Prop :=
 (** Полная нормализация не вводит посторонних листьев. *)
 Lemma normal_leaves_in : forall L R s t u,
   normal s t u -> store_leaves_in L R s ->
-  term_leaves_in L R t -> term_leaves_in L R u.
+  term_names_satisfy L R t -> term_names_satisfy L R u.
 Proof.
   intros L R s t u N S. induction N; intros T;
     try solve [eapply walk_leaves_in; eauto].
   pose proof (walk_leaves_in _ _ _ _ _ H S T) as [A B].
-  simpl. auto.
+  unfold term_names_satisfy in *. simpl. auto.
 Qed.
 
 (** Нормализация переименованного терма следует из нормализации исходного;
     индукция отдельно обходит обе компоненты пары. *)
 Lemma search_normal_rename : forall st a b,
     normal st a b -> forall f st', search_store_rel f st st' ->
-    normal st' (search_rename_term f a) (search_rename_term f b).
+    normal st' (rename_free_term f a) (rename_free_term f b).
 Proof.
   intros st a b N; induction N; intros f st' R; simpl.
   - apply Normal_variable.
@@ -154,6 +154,8 @@ Proof.
     eauto using normal, Walk_bound.
 Qed.
 
+(** ** Обновление хранилища и нормализуемость *)
+
 (** Новая нормальная форма получается подстановкой [u] вместо [x] в старую.
     Индукция по нормализации использует перенос [walk] и нормальность свободного
     терма [u] относительно расширенного хранилища. *)
@@ -238,6 +240,8 @@ Proof.
   intros x t Lookup. rewrite StoreImpl.lookup_empty in Lookup. discriminate.
 Qed.
 
+(** ** Корректность исходного состояния и поднятие счётчика *)
+
 (** Состояние поиска имеет свежий счётчик и нормализуемое хранилище,
     допустимое по уровням своих ключей. Условие общее для обоих поисков. *)
 Definition search_state_wf (s : state) : Prop :=
@@ -311,6 +315,8 @@ Proof.
   intros n m s s' level NM [N [E _]].
   unfold search_rename_var; simpl. now rewrite E.
 Qed.
+
+(** ** Вычисление с сертификатом нормальной формы *)
 
 (** Условие на хранилище проверяет только переменные с записью, но этого
     достаточно и для произвольной переменной: если поиск не нашёл связи,
@@ -445,6 +451,8 @@ Proof.
   - intro E. rewrite <- E. apply normal_form_correct.
 Qed.
 
+(** ** Каноническая подстановка и её модели *)
+
 (** [normalizes_variables s sigma] говорит не просто о выполнении связей
     хранилища: каждый образ [sigma x] должен быть именно нормальной формой
     переменной [LVar x] относительно [s]. В частности, свободная переменная
@@ -480,6 +488,7 @@ Proof.
   intros s t u N; induction N; intros S k T;
     try solve [eapply walk_preserves_scope; eauto].
   pose proof (walk_preserves_scope _ _ _ H S k T) as P.
+  unfold scoped_term, term_names_satisfy in *.
   simpl in P |- *; destruct P; split; eauto.
 Qed.
 
@@ -682,7 +691,7 @@ Qed.
 (** При тех же условиях любые нормальные формы одного терма до и после
     добавления связи имеют одинаковый размер: предыдущая лемма строит новую
     форму переименованием, [normal_deterministic] отождествляет её с данной,
-    а [root_rename_size] сохраняет размер. *)
+    а [rename_logical_var_size] сохраняет размер. *)
 Corollary normal_root_rename_size : forall s old fresh t u v,
     old <> fresh -> StoreImpl.lookup old s = None -> StoreImpl.lookup fresh s = None ->
     normal s t u -> normal (StoreImpl.set old (LVar fresh) s) t v ->
@@ -691,7 +700,7 @@ Proof.
   intros s old fresh t u v Ne Old Fresh N N'.
   pose proof (normal_root_rename _ _ _ _ _ Ne Old Fresh N) as R.
   pose proof (normal_deterministic _ _ _ _ R N') as E.
-  rewrite <- E, root_rename_size; reflexivity.
+  rewrite <- E, rename_logical_var_size; reflexivity.
 Qed.
 
 (** ** Представление решения нормальными формами

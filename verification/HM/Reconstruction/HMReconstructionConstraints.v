@@ -33,7 +33,7 @@ Lemma hm_reconstruction_slot_witnesses :
     forall slots pi minimum world,
     scoped_instance pi ->
     exists bound, minimum <= bound /\
-      forall x, In x slots -> snd x <= world -> proof_term bound world (pi x).
+      forall x, In x slots -> snd x <= world -> runtime_term_wf bound world (pi x).
 Proof.
   intros slots pi minimum world Scoped.
   exists (Nat.max minimum (open_solution_bound slots pi)). split.
@@ -125,7 +125,7 @@ Qed.
 Lemma hm_reconstruction_int_fact :
     forall B (env : environment B) (arg : term B) pi local
       names bound level,
-    proof_term bound level (hm_names names) ->
+    runtime_term_wf bound level (hm_names names) ->
     apply_bound_env env arg = args3 hint (hm_names names) tint ->
     ranked_uniform 2 0 bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))
@@ -148,7 +148,7 @@ Qed.
 Lemma hm_reconstruction_bool_fact :
     forall B (env : environment B) (arg : term B) pi local
       names bound level,
-    proof_term bound level (hm_names names) ->
+    runtime_term_wf bound level (hm_names names) ->
     apply_bound_env env arg = args3 hbool (hm_names names) tbool ->
     ranked_uniform 2 0 bound level
       (local ++ marked_solution_context pi (marked_translate_context hm_context))

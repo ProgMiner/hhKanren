@@ -28,8 +28,9 @@ Fixpoint hm_linear_environment_keyed (allow_body : bool) (key : variable)
   end) env.
 
 (** Сфокусированное обращение допускает и факт, и правило с телом. *)
-Notation hm_environment_keyed := (hm_linear_environment_keyed true)
-  (only parsing).
+Definition hm_environment_keyed {B} (key : variable)
+    (env : environment B) (c : marked_clause B) : Prop :=
+  hm_linear_environment_keyed true key env c.
 
 (** Ранговый обратный вывод действительно использует тот ключ, который
     содержится в окружении замыкания, а не обязательно в исходном AST. *)
@@ -51,7 +52,10 @@ Lemma hm_environment_mono_keyed : forall B (env : environment B) b key t,
     env b = EVar key ->
     hm_environment_keyed key env
       (MDAtom hm_binding (Con (BVar b) t)).
-Proof. intros. simpl. split; [reflexivity|]. eexists. now rewrite H. Qed.
+Proof.
+  intros. unfold hm_environment_keyed. simpl.
+  split; [reflexivity|]. eexists. now rewrite H.
+Qed.
 
 (** Закон [let] под квантором использует старое имя через [Some b]; его
     тело и типовая часть полностью произвольны. *)
@@ -63,7 +67,7 @@ Lemma hm_environment_let_law_keyed :
       (MDForall
         (MDImplies g hm_binding (Con (BVar (Some b)) t))).
 Proof.
-  intros B env b key g t H w. simpl.
+  intros B env b key g t H w. unfold hm_environment_keyed. simpl.
   split; [reflexivity|]. eexists. now rewrite H.
 Qed.
 

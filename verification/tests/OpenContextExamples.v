@@ -266,7 +266,7 @@ Local Ltac sample_unify :=
 
 (** Локальные проверки границ в конкретных состояниях этой ветви. *)
 Local Ltac sample_runtime_wf :=
-  unfold proof_term, ids_below; simpl; split;
+  unfold runtime_term_wf, ids_below; simpl; split;
   [ intros ? H; repeat destruct H as [H|H]; try contradiction; subst; lia
   | intuition lia ].
 

@@ -24,7 +24,7 @@ Lemma hm_ranked_lambda_focus_observe :
         target /\
       h3 < h /\ h3 = S h4 /\ h4 = S h5 /\
       r = conjunction_rank false re rf /\
-      proof_term n level w1 /\ proof_term n level w2 /\
+      runtime_term_wf n level w1 /\ runtime_term_wf n level w2 /\
       env result = tarrow w1 w2 /\
       context_wf n level (erase_context ctx) /\
       environment_wf n level

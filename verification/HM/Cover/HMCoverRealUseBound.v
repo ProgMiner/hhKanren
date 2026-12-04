@@ -48,7 +48,7 @@ Theorem hm_cover_real_use_at_source_bound :
       (later ++ actual ++
         marked_solution_context source (marked_translate_context hm_context))
       C law_env law p target ->
-    proof_term n current (EVar key) ->
+    runtime_term_wf n current (EVar key) ->
     hm_layout_wellscoped frames value ->
     hm_layout_expr frames value (LVar slot) start old_level layout ->
     old_level <= current -> snd slot = old_level ->
@@ -100,7 +100,7 @@ Proof.
     Layout Level SlotLevel SlotStart SlotFresh Frames Scoped Canon Abs Observed
     ObservedWF Linear ExprBound RhoExpr Prepare Matcher Fresh AlphaFactor NamesBound
     Names MuExpr Key Slot ContextWF FactorBound FactorRho FactorGamma Principal.
-  assert (Target : proof_term n current target).
+  assert (Target : runtime_term_wf n current target).
   { destruct (hm_cover_fixed_law_rhs_replay h r n current source later names
       actual C law_env law key value p target Stack Later Law Back)
       as (witness & hb & Ground & Witness & Height & Pred & Head & RHS).

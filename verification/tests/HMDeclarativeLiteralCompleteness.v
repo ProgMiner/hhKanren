@@ -66,7 +66,7 @@ Proof.
   { eapply hm_observed_clean_layout_scope;
       [apply scoped_identity|exact Observed|exact Lexical|exact Linear|
        apply encode_expr_ground|exact Focused]. }
-  set (start := S (Utils.finite_nat_max
+  set (start := S (List.list_max
     (term_ids (encode_type names t) ++
      map fst (hm_observed_frames_support frames) ++
      map (fun x => fst (names x)) (env_fv g)))).

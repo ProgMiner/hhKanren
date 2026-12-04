@@ -158,7 +158,7 @@ Definition innermost_selected_wf
   exists prefix n l p target,
     old <= n /\ level <= l /\
     context_wf n l (prefix ++ derived :: base) /\
-    closure_wf n l derived /\ proof_term n l target /\
+    closure_wf n l derived /\ runtime_term_wf n l target /\
     demand_back n l
       (innermost_unmarked prefix ++
         (true, derived) :: innermost_unmarked base)
@@ -198,14 +198,14 @@ Proof.
   - eapply H; eauto; simpl in *; tauto.
   - eapply H; eauto; simpl in *; tauto.
   - eapply H; eauto.
-    intros [x|]; simpl; [apply H3|exact p].
+    intros [x|]; simpl; [apply H3|assumption].
   - eapply H; eauto; try lia.
     + eapply (context_wf_mono (demand_erase ctx) n (S n) l (S l));
         [lia|lia|exact H2].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono (e x) n (S n) l (S l));
           [lia|lia|apply H3].
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + simpl in H4.
       eapply (proj1 formulas_wf_mono _ g n (S n) l (S l));
@@ -241,7 +241,7 @@ Proof.
   - eapply H; eauto; simpl in *; tauto.
   - eapply H; eauto; simpl in *; tauto.
   - eapply H; eauto.
-    intros [x|]; simpl; [apply H3|exact p0].
+    intros [x|]; simpl; [apply H3|assumption].
 Qed.
 
 (** Корректное внутреннее обращение сохраняет корректность после удаления
@@ -253,7 +253,7 @@ Lemma innermost_selected_wf_bounded :
     old <= n /\ level <= l /\
     context_wf n l (prefix ++ derived :: base) /\
     context_wf n l (prefix ++ base) /\
-    closure_wf n l derived /\ proof_term n l target /\
+    closure_wf n l derived /\ runtime_term_wf n l target /\
     demand_back n l
       (innermost_unmarked prefix ++
         (true, derived) :: innermost_unmarked base)
@@ -297,7 +297,7 @@ Corollary innermost_positive_continuation_wf :
     n <= n' /\ l <= l' /\
     context_wf n' l' (prefix ++ derived :: base) /\
     context_wf n' l' (prefix ++ base) /\
-    closure_wf n' l' derived /\ proof_term n' l' target /\
+    closure_wf n' l' derived /\ runtime_term_wf n' l' target /\
     demand_back n' l'
       (innermost_unmarked prefix ++
         (true, derived) :: innermost_unmarked base)

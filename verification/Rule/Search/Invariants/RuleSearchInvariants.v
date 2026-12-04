@@ -23,6 +23,8 @@ Module RD := RulePreparationDerive.
     инварианта на каждом живом шаге ниже даёт будущую готовность, но не
     завершение и не существование ответа. *)
 
+(** ** Корректность продолжений и структура дерева *)
+
 (** Корректность обычного продолжения при заданной нижней границе счётчика. *)
 Definition continuation_wf (bound : nat) (k : continuation) : Prop :=
   RF.context_wf bound (rcont_level k) (rcont_context k) /\
@@ -109,6 +111,8 @@ Fixpoint tree_structural (bound : nat) (tree : search_tree) : Prop :=
         rule_continuation_wf inner k
   end.
 
+(** ** Рост границ, расширение окружения и унификация *)
+
 (** Корректность контекста монотонна по счётчику и уровню. *)
 Lemma context_wf_mono : forall ctx n m level level',
     n <= m -> level <= level' -> RF.context_wf n level ctx ->
@@ -148,7 +152,7 @@ Proof.
     + lia.
     + lia.
     + exact (W x).
-  - unfold proof_term, ids_below. simpl.
+  - unfold runtime_term_wf, ids_below. simpl.
     split; [intros i [<-|[]]; lia|simpl; lia].
   - eapply PureFormulas.runtime_wf_mono with
       (n := next_id s) (m := S (next_id s))
@@ -156,7 +160,7 @@ Proof.
     + lia.
     + lia.
     + exact (W x).
-  - unfold proof_term, ids_below. simpl.
+  - unfold runtime_term_wf, ids_below. simpl.
     split; [intros i [<-|[]]; lia|simpl; lia].
 Qed.
 
@@ -181,6 +185,8 @@ Proof.
   { constructor; [simpl; split; assumption|constructor]. }
   eapply unify_state_wf; eauto.
 Qed.
+
+(** ** Корректность узлов после раскрытия формулы *)
 
 (** Раскрытие локальной импликации сохраняет корректность листа. *)
 Lemma implies_leaf_wf : forall B ctx (env : environment B) level d g s,
@@ -409,6 +415,8 @@ Proof.
   split; simpl; split; assumption.
 Qed.
 
+(** ** Ослабление инварианта и локальная готовность *)
+
 (** Обычное продолжение остаётся корректным при увеличении границы;
     сохранённый уровень при этом не меняется. *)
 Lemma continuation_wf_mono : forall k n m,
@@ -518,6 +526,8 @@ Lemma leaf_structural_initial : forall B ctx (env : environment B)
     leaf_wf ctx env level g s ->
     tree_structural (next_id s) (RLeaf ctx env level g s).
 Proof. intros; simpl; split; auto. Qed.
+
+(** ** Возобновление продолжений и успешная подготовка *)
 
 (** Правильное продолжение даёт структурно корректный возобновлённый лист. *)
 Lemma structural_resume : forall k bound s,
@@ -678,6 +688,8 @@ Proof.
         -- exact Query.
   - exact RuleWf.
 Qed.
+
+(** ** Сохранение структуры шага и безопасность ответов *)
 
 (** Ответ безопасен, когда его состояние корректно и его счётчик не ниже
     проверяемой границы. *)
@@ -964,6 +976,8 @@ Proof.
   intros t l' next' bound' Atomic Struct Step'.
   eapply structural_atomic_step; eauto.
 Qed.
+
+(** ** Будущая готовность из сохранения структуры *)
 
 (** Сохранение структурного инварианта на живых шагах гарантирует локальную
     готовность всех конечных продолжений. *)

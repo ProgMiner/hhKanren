@@ -46,7 +46,8 @@ Lemma hm_decl_decode_instance_type : forall names t delta base xs,
     Terms.subst_logical (fun x => hm_cover_decode base xs (delta x))
       (encode_type names t).
 Proof.
-  intros names t. induction t; intros delta base xs Fresh; simpl.
+  intros names t. induction t; intros delta base xs Fresh;
+    unfold hm_cover_decode in *; simpl.
   - reflexivity.
   - unfold tint. simpl. destruct (base <=? 11) eqn:E; [apply Nat.leb_le in E; lia|reflexivity].
   - unfold tbool. simpl. destruct (base <=? 12) eqn:E; [apply Nat.leb_le in E; lia|reflexivity].

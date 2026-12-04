@@ -41,8 +41,8 @@ Module MS := MatchingSoundness.
     [allocate_fresh level n s] выделяет [n] переменных с идентификаторами
     [next_id s], [next_id s + 1], …, [next_id s + n - 1] при заданном уровне;
     хранилище сохраняется, счётчик увеличивается ровно на [n]. Порядок
-    слоёв типа имён совпадает с порядком выделения: голова списка открывает
-    внешний слой типа, что согласовано с [RuleTranslation.binders_valuation]. *)
+     слоёв типа имён совпадает с порядком выделения: первая переменная
+     открывает внешний слой, остальные — последующие слои. *)
 Fixpoint allocate_fresh (level : nat) (n : nat) (s : state)
     : list variable * state :=
   match n with
@@ -99,14 +99,14 @@ Qed.
 (** Символическая аллокация совпадает с реальной для любого store:
     используются только счётчик, длина и уровень. *)
 Lemma symbolic_fresh_allocate : forall s level count,
-  symbolic_fresh (next_id s) level count =
+  variable_block (next_id s) level count =
   fst (allocate_fresh level count s).
 Proof.
   intros s level count.
   apply (@nth_ext variable _ _ (next_id s + 0, level) (0, 0)).
-  - unfold symbolic_fresh. rewrite length_map, length_seq.
+  - unfold variable_block. rewrite length_map, length_seq.
     symmetry. apply allocate_fresh_length.
-  - intros i I. unfold symbolic_fresh in *.
+  - intros i I. unfold variable_block in *.
     rewrite length_map, length_seq in I.
     change (nth i (map (fun j => (next_id s + j, level)) (seq 0 count))
       ((fun j => (next_id s + j, level)) 0) =
@@ -151,14 +151,14 @@ Qed.
     относительно новой границы [next_id s + n] и уровня [level]:
     идентификатор ниже границы, уровень не превосходит заданного. *)
 Lemma allocate_fresh_wf : forall level n s,
-  Forall (fun v => Terms.proof_term (next_id s + n) level (LVar v))
+  Forall (fun v => Terms.runtime_term_wf (next_id s + n) level (LVar v))
     (fst (allocate_fresh level n s)).
 Proof.
   intros level n s.
   apply Forall_impl with
     (P := fun v => next_id s <= fst v < next_id s + n /\ snd v = level).
   - intros v [B E]. destruct B as [B1 B2].
-    unfold proof_term; simpl. split.
+    unfold runtime_term_wf; simpl. split.
     + intros i [<-|[]]. lia.
     + rewrite E. exact (Nat.le_refl level).
   - exact (allocate_fresh_bounds level n s).
@@ -189,27 +189,30 @@ Qed.
     логическая переменная заменяется её нормальной формой относительно
     текущего хранилища (вычисляемой [normal_form] без fuel по предъявленному
     доказательству [store_normalizes]), eigen-переменные, связанные имена
-    и константы сохраняются, пары нормализуются по компонентам. Обозначения
+     и константы сохраняются, пары нормализуются по компонентам. Операции
     специализируют общие обходы подстановки: кванторы и все компоненты
     [GRule] сохраняют свою структуру. *)
-Notation norm_term s S :=
-  (Terms.solution_term (normal_substitution s S)) (only parsing).
+Definition norm_term (s : StoreImpl.t) (S : store_normalizes s) {B}
+    : term B -> term B :=
+  Terms.solution_term (normal_substitution s S).
 
-(** На целях и программных формулах используется общий обход подстановки:
-    он сохраняет кванторы, телескопы и все части вложенного [GRule]. *)
-Notation norm_goal s S :=
-  (RuleInstantiation.sigma_subst_goal (normal_substitution s S))
-  (only parsing).
-Notation norm_clause s S :=
-  (RuleInstantiation.sigma_subst_clause (normal_substitution s S))
-  (only parsing).
+(** На целях нормализация специализирует общий обход подстановки. *)
+Definition norm_goal (s : StoreImpl.t) (S : store_normalizes s) {B}
+    : RF.goal B -> RF.goal B :=
+  RI.sigma_subst_goal (normal_substitution s S).
+
+(** На программных формулах та же нормальная подстановка действует и
+    в головах, и в телах. *)
+Definition norm_clause (s : StoreImpl.t) (S : store_normalizes s) {B}
+    : RF.clause B -> RF.clause B :=
+  RI.sigma_subst_clause (normal_substitution s S).
 
 (** Нормальная форма логического листа сохраняет границу идентификаторов
     и уровень благодаря ограниченности и охваченности хранилища. *)
 Local Lemma norm_logical_leaf_wf : forall s S n l x,
   store_below n s -> scoped_store s ->
   PureFormulas.formula_term_wf n l (@LVar Empty_set x) ->
-  Terms.proof_term n l (normal_substitution s S x).
+  Terms.runtime_term_wf n l (normal_substitution s S x).
 Proof.
   intros s S n l x SB SS [Id Level].
   pose proof (normal_substitution_correct s S x) as Normal.
@@ -265,6 +268,7 @@ Section Norm.
     subst_logical rho (apply_bound_env env (norm_term s S t)) =
     subst_logical rho (apply_bound_env env t).
   Proof.
+    unfold norm_term.
     intros B env rho t M; induction t as [x|x|b|c|a IHa b IHb]; simpl.
     - rewrite apply_bound_env_lift_runtime. symmetry.
       exact (normal_instance _ _ _ _ (normal_form_correct s S (LVar x)) M).
@@ -300,6 +304,8 @@ Section Norm.
 
 End Norm.
 
+(** ** Закрытие и нормализация входов сопоставителя *)
+
 (** Подстановка окружения начинается с замены связанных листьев терма. *)
 Notation lift_term_env :=
   TermBinders.lift_term_env (only parsing).
@@ -329,6 +335,79 @@ Definition match_closed_goals {B} (s : StoreImpl.t)
   RuleMatchingSyntax.match_goal_full closed_environment empty_binder_eq vs
     (norm_goal s S (close_goal env pattern))
     (norm_goal s S (close_goal env target)) StoreImpl.empty.
+
+(** Домен результата формульного сопоставления ограничен разрешёнными
+    переменными; точная характеристика домена доказана для полного matcher. *)
+Lemma match_closed_goals_domain : forall B s (S : store_normalizes s)
+    (env : environment B) vs (a q : RF.goal B) sigma,
+  match_closed_goals s S env vs a q = Some sigma ->
+  forall x t, StoreImpl.lookup x sigma = Some t -> In x vs.
+Proof.
+  intros B s S env vs a q sigma H x t L.
+  unfold match_closed_goals in H.
+  pose proof (proj1 RuleMatchingSyntaxFullSpec.matching_full_exact_new_domain
+    Empty_set closed_environment empty_binder_eq vs
+    (norm_goal s S (close_goal env a)) (norm_goal s S (close_goal env q))
+    StoreImpl.empty sigma H x (StoreImpl.lookup_empty x)) as D.
+  exact (proj1 (proj1 D (ex_intro _ t L))).
+Qed.
+
+(** Если раскрытие не заменяет имён, оно тождественно на термах. *)
+Lemma reveal_term_none : forall B (op : RuleMatchingSyntax.opening B),
+  (forall b, op b = None) ->
+  forall t, RuleMatchingSyntax.reveal_term op t = t.
+Proof.
+  intros B op H t; induction t as [x|x|b|c|a IHa d IHd]; simpl;
+    try reflexivity.
+  - now rewrite H.
+  - now rewrite IHa, IHd.
+Qed.
+
+(** Поднятие пустого раскрытия через телескоп остаётся пустым. *)
+Lemma binders_opening_none : forall B (op : RuleMatchingSyntax.opening B) n,
+  (forall b, op b = None) ->
+  forall b, RuleMatchingSyntax.binders_opening op n b = None.
+Proof.
+  intros B op n; induction n as [|n IH]; intros H b; simpl.
+  - apply H.
+  - destruct b as [b|]; simpl; auto.
+Qed.
+
+(** Пустое раскрытие тождественно на всех целях и программных формулах,
+    включая имена, введённые кванторами и телескопами. *)
+Lemma reveal_formulas_none :
+  (forall B (g : RF.goal B) op,
+    (forall b, op b = None) ->
+    RuleMatchingSyntaxFormulas.reveal_goal op g = g) /\
+  (forall B (d : RF.clause B) op,
+    (forall b, op b = None) ->
+    RuleMatchingSyntaxFormulas.reveal_clause op d = d).
+Proof.
+  apply RF.formula_mutual_ind; intros;
+    cbn [RuleMatchingSyntaxFormulas.reveal_goal
+      RuleMatchingSyntaxFormulas.reveal_clause];
+    f_equal; eauto using reveal_term_none, binders_opening_none.
+  all: try solve [eauto using reveal_term_none, binders_opening_none].
+  all: apply H; intros [b|]; simpl; auto.
+Qed.
+
+(** Синтаксическая звуковость полного обхода после закрытия и нормализации. *)
+Lemma match_closed_goals_image : forall B s (S : store_normalizes s)
+    (env : environment B) vs (a q : RF.goal B) sigma,
+  match_closed_goals s S env vs a q = Some sigma ->
+  RuleMatchingSyntaxFormulas.sigma_subst_goal (M.match_image vs sigma)
+    (norm_goal s S (close_goal env a)) = norm_goal s S (close_goal env q).
+Proof.
+  intros B s S env vs a q sigma H.
+  unfold match_closed_goals in H.
+  pose proof (proj1 RuleMatchingSyntaxFullSpec.matching_full_sound
+    Empty_set closed_environment empty_binder_eq vs
+    (norm_goal s S (close_goal env a)) (norm_goal s S (close_goal env q))
+    StoreImpl.empty sigma H) as [_ E].
+  rewrite !(proj1 reveal_formulas_none Empty_set _ _
+    (fun b => match b with end)) in E.
+  exact E.
+Qed.
 
 (** ** Представление бескванторного фрагмента
 
@@ -376,7 +455,7 @@ Fixpoint goal_tree_fold {B A : Type}
     поддерживаемого фрагмента; кванторы, импликации и вложенные [GRule]
     отклоняются.
     Сопоставление
-    с индексом проводится в зависимом стиле, как [PureBinding.guard_rename_goal]. *)
+    с индексом проводится в зависимом стиле, как [PureBinding.rename_binders_goal]. *)
 Fixpoint inst_tree {B} (env : environment B) (g : RF.goal B)
     : option (goal_tree Empty_set) :=
   (match g in RF.goal B0
@@ -476,22 +555,23 @@ Qed.
 
 (** Замена листьев дерева термов функцией: используется для нормализации
     вычисленной [normal_form] по текущему хранилищу. *)
-Notation tree_map_term :=
-  (fun f : runtime_term -> runtime_term =>
-    @goal_tree_fold Empty_set (goal_tree Empty_set)
-      (fun p t => GTAtom p (f t)) (fun a b => GTEq (f a) (f b))
-      GTTrue GTFalse GTAnd GTOr) (only parsing).
+Definition tree_map_term (f : runtime_term -> runtime_term)
+    : goal_tree Empty_set -> goal_tree Empty_set :=
+  goal_tree_fold
+    (fun p t => GTAtom p (f t)) (fun a b => GTEq (f a) (f b))
+    GTTrue GTFalse GTAnd GTOr.
 
 (** Вхождения логических переменных в дерево: листья-термы и рекурсия
     по конъюнкциям и дизъюнкциям. *)
-Notation tree_occurs :=
-  (fun v : variable =>
-    @goal_tree_fold Empty_set Prop
-      (fun _ t => occurs v t) (fun a b => occurs v a \/ occurs v b)
-      False False or or) (only parsing).
+Definition tree_occurs (v : variable) : goal_tree Empty_set -> Prop :=
+  goal_tree_fold
+    (fun _ t => occurs v t) (fun a b => occurs v a \/ occurs v b)
+    False False or or.
 
 (** Применение [subst_logical] к листьям использует общий обход дерева. *)
-Notation tree_instance := (fun f => tree_map_term (subst_logical f)) (only parsing).
+Definition tree_instance (f : variable -> runtime_term)
+    : goal_tree Empty_set -> goal_tree Empty_set :=
+  tree_map_term (subst_logical f).
 
 (** Применения подстановок, совпадающих на вхождениях дерева, дают
     одинаковые образы дерева. Индукция по дереву; листья —
@@ -500,6 +580,7 @@ Lemma tree_instance_agree : forall f g x,
   (forall v, tree_occurs v x -> f v = g v) ->
   tree_instance f x = tree_instance g x.
 Proof.
+  unfold tree_instance, tree_map_term, tree_occurs.
   intros f g x; induction x as
     [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2]; intros A; simpl.
   - f_equal. apply MS.instance_occurs_agree. intros v O. exact (A v O).
@@ -564,79 +645,6 @@ Definition prepare_rule {B} (level : nat) (s : state)
    | RF.GRule q n a d _ => fun s0 S0 e0 => prepare level s0 S0 e0 q n a d
    | _ => fun _ _ _ => None
     end) s S env.
-
-(** Домен результата формульного сопоставления ограничен разрешёнными
-    переменными; точная характеристика домена доказана для полного matcher. *)
-Lemma match_closed_goals_domain : forall B s (S : store_normalizes s)
-    (env : environment B) vs (a q : RF.goal B) sigma,
-  match_closed_goals s S env vs a q = Some sigma ->
-  forall x t, StoreImpl.lookup x sigma = Some t -> In x vs.
-Proof.
-  intros B s S env vs a q sigma H x t L.
-  unfold match_closed_goals in H.
-  pose proof (proj1 RuleMatchingSyntaxFullSpec.matching_full_exact_new_domain
-    Empty_set closed_environment empty_binder_eq vs
-    (norm_goal s S (close_goal env a)) (norm_goal s S (close_goal env q))
-    StoreImpl.empty sigma H x (StoreImpl.lookup_empty x)) as D.
-  exact (proj1 (proj1 D (ex_intro _ t L))).
-Qed.
-
-(** Если раскрытие не заменяет имён, оно тождественно на термах. *)
-Lemma reveal_term_none : forall B (op : RuleMatchingSyntax.opening B),
-  (forall b, op b = None) ->
-  forall t, RuleMatchingSyntax.reveal_term op t = t.
-Proof.
-  intros B op H t; induction t as [x|x|b|c|a IHa d IHd]; simpl;
-    try reflexivity.
-  - now rewrite H.
-  - now rewrite IHa, IHd.
-Qed.
-
-(** Поднятие пустого раскрытия через телескоп остаётся пустым. *)
-Lemma binders_opening_none : forall B (op : RuleMatchingSyntax.opening B) n,
-  (forall b, op b = None) ->
-  forall b, RuleMatchingSyntax.binders_opening op n b = None.
-Proof.
-  intros B op n; induction n as [|n IH]; intros H b; simpl.
-  - apply H.
-  - destruct b as [b|]; simpl; auto.
-Qed.
-
-(** Пустое раскрытие тождественно на всех целях и программных формулах,
-    включая имена, введённые кванторами и телескопами. *)
-Lemma reveal_formulas_none :
-  (forall B (g : RF.goal B) op,
-    (forall b, op b = None) ->
-    RuleMatchingSyntaxFormulas.reveal_goal op g = g) /\
-  (forall B (d : RF.clause B) op,
-    (forall b, op b = None) ->
-    RuleMatchingSyntaxFormulas.reveal_clause op d = d).
-Proof.
-  apply RF.formula_mutual_ind; intros;
-    cbn [RuleMatchingSyntaxFormulas.reveal_goal
-      RuleMatchingSyntaxFormulas.reveal_clause];
-    f_equal; eauto using reveal_term_none, binders_opening_none.
-  all: try solve [eauto using reveal_term_none, binders_opening_none].
-  all: apply H; intros [b|]; simpl; auto.
-Qed.
-
-(** Синтаксическая звуковость полного обхода после закрытия и нормализации. *)
-Lemma match_closed_goals_image : forall B s (S : store_normalizes s)
-    (env : environment B) vs (a q : RF.goal B) sigma,
-  match_closed_goals s S env vs a q = Some sigma ->
-  RuleMatchingSyntaxFormulas.sigma_subst_goal (M.match_image vs sigma)
-    (norm_goal s S (close_goal env a)) = norm_goal s S (close_goal env q).
-Proof.
-  intros B s S env vs a q sigma H.
-  unfold match_closed_goals in H.
-  pose proof (proj1 RuleMatchingSyntaxFullSpec.matching_full_sound
-    Empty_set closed_environment empty_binder_eq vs
-    (norm_goal s S (close_goal env a)) (norm_goal s S (close_goal env q))
-    StoreImpl.empty sigma H) as [_ E].
-  rewrite !(proj1 reveal_formulas_none Empty_set _ _
-    (fun b => match b with end)) in E.
-  exact E.
-Qed.
 
 (** Обёртка на конструкции [GRule] совпадает с подготовкой компонентов. *)
 Lemma prepare_rule_grule : forall B (level : nat) (s : state)
@@ -735,7 +743,7 @@ Proof.
   pose proof (allocate_fresh_length level n s) as L.
   pose proof (allocate_fresh_wf level n s) as W.
   rewrite Ea in L, W. simpl in L, W.
-  assert (Fwts : Forall (Terms.proof_term (next_id s + n) level)
+  assert (Fwts : Forall (Terms.runtime_term_wf (next_id s + n) level)
       (map (fun v => LVar v) vs)).
   { rewrite Forall_map. exact W. }
   split.

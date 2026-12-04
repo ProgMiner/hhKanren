@@ -26,7 +26,7 @@ Definition symbolic_prepare {B} (old level : nat)
     (initial : variable -> runtime_term) (env : environment B)
     (q : RF.goal B) n (a : RF.goal (RF.binders n B))
     (d : RF.clause (RF.binders n B)) :=
-  let vs := symbolic_fresh old level n in
+  let vs := variable_block old level n in
   let ts := map (fun x => LVar x) vs in
   let a' := RI.open_telescope_goal (Cst 0) ts n a in
   let d' := RI.open_telescope_clause (Cst 0) ts n d in
@@ -55,11 +55,13 @@ Proof.
   destruct (RP.allocate_fresh level n s) as [xs st] eqn:A.
   simpl in *.
   unfold RP.match_closed_goals in H.
+  unfold RP.norm_goal in H.
   destruct (MS.match_goal_full closed_environment RP.empty_binder_eq xs
-    (RP.norm_goal (store s) S
+    (RI.sigma_subst_goal (normal_substitution (store s) S)
       (RP.close_goal env (RI.open_telescope_goal (Cst 0)
         (map (fun x => LVar x) xs) n a)))
-    (RP.norm_goal (store s) S (RP.close_goal env q)) StoreImpl.empty)
+    (RI.sigma_subst_goal (normal_substitution (store s) S)
+      (RP.close_goal env q)) StoreImpl.empty)
     eqn:M; try discriminate.
   inversion H; subst. reflexivity.
 Qed.

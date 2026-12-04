@@ -15,6 +15,8 @@ Definition open_solution_valid {B} (d : context) (e : environment B)
   sequent_valid (solution_context rho d) (solution_environment rho e)
     (solution_goal rho g).
 
+(** ** Переоценка и подстановка в формулах и контекстах *)
+
 Section SubstitutionForcing.
   Context (M : kripke_model).
 
@@ -154,6 +156,8 @@ Section SubstitutionForcing.
       + exact (proj2 (IH sigma) Hr).
   Qed.
 End SubstitutionForcing.
+
+(** ** От общезначимого экземпляра к исходной цели *)
 
 (** Общезначимый экземпляр секвенции обосновывает исходную цель в любой
     допустимой оценке, значения которой решение сохраняет. Это относится

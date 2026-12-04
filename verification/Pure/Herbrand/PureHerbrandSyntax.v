@@ -45,13 +45,13 @@ Qed.
 
 (** Вложение терма Эрбрана не содержит логических имён. *)
 Lemma herbrand_runtime_no_logical : forall t,
-    herbrand_no_logical (herbrand_runtime t).
+    no_logical_vars (herbrand_runtime t).
 Proof. induction t; simpl; auto. Qed.
 
 (** Каждый runtime-терм без логических имён представим термом Эрбрана.
     Выбор представителя конструктивен и не требует разрешимости равенства. *)
 Lemma herbrand_no_logical_representable : forall t : runtime_term,
-    herbrand_no_logical t -> exists h, herbrand_runtime h = t.
+    no_logical_vars t -> exists h, herbrand_runtime h = t.
 Proof.
   induction t as [x|x|x|c|a IH b IH']; simpl; intros H.
   - contradiction.

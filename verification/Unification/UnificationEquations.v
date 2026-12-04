@@ -13,13 +13,13 @@ Definition equation := (runtime_term * runtime_term)%type.
 
 (** Обе стороны каждого уравнения используют лишь допустимые листья. *)
 Definition equations_leaves_in L R (work : list equation) : Prop :=
-  Forall (fun ab => term_leaves_in L R (fst ab) /\
-                    term_leaves_in L R (snd ab)) work.
+  Forall (fun ab => term_names_satisfy L R (fst ab) /\
+                    term_names_satisfy L R (snd ab)) work.
 
 (** Список уравнений переименовывается по обеим сторонам, сохраняя порядок. *)
 Definition search_rename_work n m (work : list equation) : list equation :=
-  map (fun ab => (search_rename_term (search_rename_var n m) (fst ab),
-                  search_rename_term (search_rename_var n m) (snd ab))) work.
+  map (fun ab => (rename_free_term (search_rename_var n m) (fst ab),
+                  rename_free_term (search_rename_var n m) (snd ab))) work.
 
 (** Подстановка решает систему, если синтаксически равны её образы левой
     и правой стороны каждого уравнения. Допустимость по уровням и

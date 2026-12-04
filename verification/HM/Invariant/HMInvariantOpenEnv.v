@@ -53,6 +53,8 @@ Module RT := RuleTranslation.
     могут различаться. Протокол замыкает доказательство полноты
     в [HMProgramCompleteness]. *)
 
+(** ** Границы ключей и перенос решённого контекста *)
+
 (** Если сырые кадры корректны до выделения слота, все ключи их
     лексического списка также лежат до этого слота. *)
 Local Lemma hm_open_env_names_bounded :
@@ -149,6 +151,8 @@ Proof.
   - intros x. unfold solution_environment.
     rewrite !subst_logical_compose. now apply symbolic_runtime_instance_pointwise.
 Qed.
+
+(** ** Локальное направление буквального правила *)
 
 (** У буквального правила направляющий запрос сохраняет целевое чтение
     имён, а продолжение строится с реальным, неспециализированным [mu]. *)
@@ -336,7 +340,7 @@ Proof.
   assert (FreshMuNames : ~ In (old, level)
     (term_logical_support (subst_logical mu ns))).
   { eapply open_context_frame_avoids_term; [exact MuFresh|exact NsOld|].
-    unfold Terms.symbolic_fresh. simpl. rewrite Nat.add_0_r. now left. }
+    unfold Terms.variable_block. simpl. rewrite Nat.add_0_r. now left. }
   pose proof (open_context_prepared_let_ground_names_solved_derived B env
     old level alpha vs a' d' matching slot mu gamma delta ctx names
     Prepare Matcher FreshMuNames MuImage) as SameDerived.
@@ -409,6 +413,8 @@ Proof.
   apply open_context_ground_image_support.
   now rewrite MuImage.
 Qed.
+
+(** ** Направляющий протокол для семейства позиций *)
 
 (** Семейство хранит сырой путь от исходного атома и целевое чтение
     каждой выбранной позиции. Сырой путь нужен для синтаксических

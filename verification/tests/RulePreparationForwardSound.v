@@ -68,6 +68,7 @@ Section Semantics.
     SubstitutionSemantics.realizes M rho s ->
     eval M rho (RP.norm_term s S t) = eval M rho t.
   Proof.
+    unfold RP.norm_term.
     intros s S B t. induction t as [x|x|b|c|a IHa b IHb];
        intros rho R; cbn [Terms.solution_term]; try reflexivity.
     - rewrite eval_lift_runtime. unfold normal_substitution.
@@ -92,13 +93,16 @@ Section Semantics.
       (RT.rule_forces_clause M w rho (RP.norm_clause s S d) <->
        RT.rule_forces_clause M w rho d)).
   Proof.
+    pose proof norm_term_eval as NormTerm.
+    unfold RP.norm_term in NormTerm.
+    unfold RP.norm_goal, RP.norm_clause.
     apply RF.formula_mutual_ind.
     - intros B p u s S w rho R.
        cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal].
-      now rewrite (norm_term_eval s S B u rho R).
+      now rewrite (NormTerm s S B u rho R).
     - intros B a b s S w rho R.
        cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal].
-      now rewrite !(norm_term_eval s S B _ rho R).
+      now rewrite !(NormTerm s S B _ rho R).
      - intros B s S w rho R.
        cbn [RuleInstantiation.sigma_subst_goal RT.rule_forces_goal]. tauto.
      - intros B s S w rho R.
@@ -166,10 +170,10 @@ Section Semantics.
               (realizes_binders B n f rho s R)) A))).
     - intros B p u s S w rho R.
        cbn [RuleInstantiation.sigma_subst_clause RT.rule_forces_clause].
-      now rewrite (norm_term_eval s S B u rho R).
+      now rewrite (NormTerm s S B u rho R).
     - intros B g IHg p u s S w rho R.
        cbn [RuleInstantiation.sigma_subst_clause RT.rule_forces_clause].
-      rewrite (norm_term_eval s S B u rho R). split; intros H v F G.
+      rewrite (NormTerm s S B u rho R). split; intros H v F G.
       + exact (H v F (proj2 (IHg s S v rho R) G)).
       + exact (H v F (proj1 (IHg s S v rho R) G)).
     - intros B d IHd s S w rho R.

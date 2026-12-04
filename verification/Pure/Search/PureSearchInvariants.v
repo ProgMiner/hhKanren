@@ -7,13 +7,16 @@ Require Import Terms Pure.PureFormulas Streams Substitution.SubstitutionNormal
 
 (** * Инварианты чистого поиска
 
-    После определения LTS отделим локальную корректность узла от свойства
-    всего дерева. [tree_structural] сохраняется каждым шагом и обеспечивает
-    корректность достигнутых ответов и нижнюю границу их счётчиков. Отсюда
-    следует будущая готовность, используемая при построении исполнения; ни
-    инвариант, ни готовность сами по себе не обещают появления ответа. *)
+    Сначала проверим данные отдельных узлов и сохранённых продолжений.
+    Затем свяжем локальные проверки с инвариантом всего дерева: каждый
+    достигнутый ответ корректен и его счётчик не меньше указанной
+    границы, а каждое достигнутое дерево проходит локальные проверки.
+    Эти свойства не требуют, чтобы ответы вообще появились. *)
 
-(** Чистый поиск использует общий инвариант состояния. *)
+(** ** Корректность узлов и продолжений *)
+
+(** Сокращение для общего инварианта состояния [search_state_wf];
+    дополнительных условий чистый поиск на само состояние не налагает. *)
 Notation state_wf := search_state_wf (only parsing).
 
 (** Корректность листа объединяет инвариант состояния и корректность контекста,
@@ -29,19 +32,21 @@ Definition backchain_wf {B} d (env : environment B) level
   state_wf s /\ context_wf (next_id s) level d /\
   environment_wf (next_id s) level env /\
   clause_wf (next_id s) level clause /\
-  Terms.proof_term (next_id s) level target.
+  Terms.runtime_term_wf (next_id s) level target.
 (** При выборе правила корректны состояние, полный и оставшийся контексты,
     а также аргумент искомого атома. *)
 Definition select_wf d remaining level target s :=
   state_wf s /\ context_wf (next_id s) level d /\
   context_wf (next_id s) level remaining /\
-  Terms.proof_term (next_id s) level target.
+  Terms.runtime_term_wf (next_id s) level target.
 (** Продолжение корректно при границе, если его сохранённые контекст,
     окружение и цель корректны на сохранённом уровне. *)
 Definition continuation_wf bound (k : continuation) :=
   context_wf bound (cont_level k) (cont_context k) /\
   environment_wf bound (cont_level k) (cont_env k) /\
   goal_wf bound (cont_level k) (cont_goal k).
+
+(** ** Корректность данных после раскрытия узла *)
 
 (** Добавление свежей логической переменной либо eigen-переменной нового
     уровня сохраняет корректность окружения при увеличенном счётчике. Случаи

@@ -404,7 +404,7 @@ Lemma dependency_scc_query_minimal : forall bound level reduced,
       (RuleTranslation.translate_goal dependency_scc_query).
 Proof.
   intros bound level [|c tail] Short U.
-  - apply herbrand_uniform_atomic_back in U.
+  - apply uniform_atomic_back in U.
     destruct U as [c [Member _]]. inversion Member.
   - unfold dependency_scc_program in Short. simpl in Short. lia.
 Qed.
@@ -424,7 +424,7 @@ Proof.
     [|c tail] Subset Query Law Derived.
   - cbn [solution_context RuleTranslationContext.translate_context
       dependency_scc_query RuleTranslation.translate_goal solution_goal] in Query.
-    apply herbrand_uniform_atomic_back in Query.
+    apply uniform_atomic_back in Query.
     destruct Query as [chosen [Member _]]. inversion Member.
   - unfold dependency_scc_program. simpl. lia.
 Qed.
@@ -542,7 +542,7 @@ Proof.
   - unfold dependency_duplicate_query_fact,
       RuleTranslationContext.translate_closure. simpl.
     eapply DOB_forall with (witness := LVar (0, 0)).
-    + unfold proof_term, ids_below. simpl.
+    + unfold runtime_term_wf, ids_below. simpl.
       split; [intros i [<-|[]]; auto|auto].
     + apply DOB_fact. reflexivity.
 Qed.
@@ -728,7 +728,7 @@ Proof.
   intros c D.
   pose proof (derived_zero_demand_elimination 0 0 c [] Empty_set
     closed_environment (PF.GAtom 1 (Cst 0)) D) as U.
-  apply herbrand_uniform_atomic_back in U.
+  apply uniform_atomic_back in U.
   destruct U as [chosen [Member _]]. inversion Member.
 Qed.
 
@@ -917,7 +917,7 @@ Lemma dependency_selected_rule_forced : forall bound level,
     Empty_set closed_environment (RuleTranslation.translate_goal dependency_scc_rule).
 Proof.
   intros bound level U.
-  apply herbrand_uniform_atomic_back in U.
+  apply uniform_atomic_back in U.
   destruct U as [chosen [Member Back]].
   unfold dependency_scc_program, RuleTranslationContext.translate_context in Member.
   simpl in Member. destruct Member as [Eq|[]]. subst chosen.
@@ -1143,8 +1143,9 @@ Lemma dependency_long_empty_norm_term :
   forall (S : store_normalizes StoreImpl.empty) B (t : term B),
   DGRP.norm_term StoreImpl.empty S t = t.
 Proof.
-   intros S B t. induction t as [x|x|b|c|a IHa b IHb];
-     cbn [Terms.solution_term].
+  unfold DGRP.norm_term.
+  intros S B t. induction t as [x|x|b|c|a IHa b IHb];
+    cbn [Terms.solution_term].
   - unfold normal_substitution.
     rewrite dependency_long_empty_normal_form. reflexivity.
   - reflexivity.
@@ -1166,12 +1167,12 @@ Proof.
   assert (Alloc : DGRP.allocate_fresh 0 1 dependency_rank_state =
     ([(0, 0)], dependency_long_prepared_state)) by reflexivity.
   assert (OpenA :
-    RuleInstantiation.open_layers RF.goal (@RuleInstantiation.open_goal)
+    RuleInstantiation.open_telescope_goal
       (B := Empty_set) (Cst 0)
     [LVar (0, 0)] 1 DGLex.lexical_premise = DGLex.lexical_open_premise)
     by reflexivity.
   assert (OpenD :
-    RuleInstantiation.open_layers RF.clause (@RuleInstantiation.open_clause)
+    RuleInstantiation.open_telescope_clause
       (B := Empty_set) (Cst 0)
     [LVar (0, 0)] 1 DGLex.lexical_conclusion = DGLex.lexical_open_conclusion)
     by reflexivity.
@@ -1180,9 +1181,11 @@ Proof.
     DGLex.lexical_query, DGLex.lexical_open_premise,
     DGLex.lexical_open_conclusion, DGLex.lexical_matching in *.
   cbn [store]. unfold DGRP.match_closed_goals.
-     cbn [DGRP.close_goal DGRP.subst_binders_goal Terms.term_fold
-     RuleInstantiation.sigma_subst_goal].
-  rewrite !dependency_long_empty_norm_term.
+  cbn [DGRP.norm_goal DGRP.close_goal DGRP.subst_binders_goal
+    TermBinders.subst_binders_term Terms.term_fold
+    RuleInstantiation.sigma_subst_goal].
+  pose proof dependency_long_empty_norm_term as NormEmpty.
+  unfold DGRP.norm_term in NormEmpty. rewrite !NormEmpty.
   unfold RuleMatchingSyntax.match_goal_full.
   cbn [RuleMatchingSyntax.build_gpair
     RuleMatchingSyntax.match_gpair RuleMatchingSyntax.reveal_term
@@ -1234,7 +1237,7 @@ Lemma dependency_long_right_impossible_all_bounds : forall bound level,
     Empty_set closed_environment (PF.GAtom 1 (Cst 1)).
 Proof.
   intros bound level U.
-  apply herbrand_uniform_atomic_back in U.
+  apply uniform_atomic_back in U.
   destruct U as [c [Member Back]].
   simpl in Member. destruct Member as [Eq|[Eq|[Eq|[]]]]; subst c.
   - pose proof (uniform_back_fact_observation _ _ _ _ _ _ _ _ Back) as Obs.
@@ -1751,7 +1754,7 @@ Theorem dependency_min_no_strict_context :
     (RuleTranslation.translate_goal dependency_min_query).
 Proof.
   intros [|c ctx] Short U.
-  - apply herbrand_uniform_atomic_back in U.
+  - apply uniform_atomic_back in U.
     destruct U as [c [Member _]]. inversion Member.
   - unfold dependency_min_program in Short. simpl in Short. lia.
 Qed.

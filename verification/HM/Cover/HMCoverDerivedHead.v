@@ -38,7 +38,7 @@ Proof.
   - symmetry. change (hm_cover_decode base xs (Cst c) = Cst c).
     apply hm_cover_decode_avoids_constants.
     intros k Used. apply Fresh. exact Used.
-  - f_equal.
+  - unfold hm_cover_decode in *. simpl. f_equal.
     + apply IHa.
       * intros x Used. apply Agree. apply in_or_app. now left.
       * intros c Used. apply Fresh. apply in_or_app. now left.

@@ -53,7 +53,7 @@ Qed.
 Lemma hm_finite_terms_bounded : forall values,
     exists bound, forall t, In t values -> ids_below bound t.
 Proof.
-  intros values. exists (S (finite_nat_max (flat_map term_ids values))).
+  intros values. exists (S (List.list_max (flat_map term_ids values))).
   intros t Member i InTerm.
   assert (I : In i (flat_map term_ids values)).
   { apply in_flat_map. exists t. auto. }

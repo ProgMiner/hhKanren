@@ -13,6 +13,8 @@ Section Stream.
 
   Context {A : Type}.
 
+  (** ** Потоки и поэлементное равенство *)
+
   (** Поток может быть пустым или состоять из головы и потенциально
       бесконечного хвоста. *)
   CoInductive stream : Type :=
@@ -32,7 +34,7 @@ Section Stream.
         s = helper s.
   Proof. destruct s; reflexivity. Qed.
 
-(** Для бесконечных потоков сравниваем наблюдения по одному: пустые потоки
+  (** Для бесконечных потоков сравниваем наблюдения по одному: пустые потоки
       эквивалентны, а у непустых должны совпасть головы и коиндуктивно —
       хвосты. Это отношение наблюдательной эквивалентности; здесь не требуется
       отождествлять его с равенством потоков в Rocq. *)
@@ -54,6 +56,8 @@ Section Stream.
     { constructor. }
     { constructor. reflexivity. auto. }
   Qed.
+
+  (** ** Конечные наблюдения и конечные потоки *)
 
   (** Элемент принадлежит потоку, если он находится в голове либо на конечной
       глубине в хвосте. *)
@@ -90,6 +94,19 @@ Section Stream.
                        finite (Cons h t).
 
   #[local] Hint Constructors finite : core.
+
+  (** Поэлементное равенство сохраняет конечность. *)
+  Lemma equal_streams_finite
+        (s1 s2 : stream)
+        (EQS : equal_streams s1 s2)
+        (FIN_1 : finite s1) :
+        finite s2.
+  Proof.
+    revert EQS. revert s2.
+    induction FIN_1; intros; inversion EQS; subst; auto.
+  Qed.
+
+  (** ** Чередование: наблюдения и завершение *)
 
   (** Чтобы одна бесконечная ветвь не заслонила другую, чередование выдаёт
       голову первого потока и меняет входы местами. Когда первый поток пуст,
@@ -168,19 +185,6 @@ Section Stream.
     intros. split.
     { apply interleave_in_1. auto. }
     { apply interleave_in_2. auto. }
-  Qed.
-
-  (** После характеристики элементов исследуем завершение чередования.
-      Поэлементное равенство сохраняет конечность: индукция по конечному потоку
-      одновременно раскрывает равный ему поток. *)
-  Lemma equal_streams_finite
-        (s1 s2 : stream)
-        (EQS : equal_streams s1 s2)
-        (FIN_1 : finite s1) :
-        finite s2.
-  Proof.
-    revert EQS. revert s2.
-    induction FIN_1; intros; inversion EQS; subst; auto.
   Qed.
 
   (** Если результат чередования конечен, оба входа конечны: индукция по

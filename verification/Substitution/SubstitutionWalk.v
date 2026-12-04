@@ -67,7 +67,7 @@ Qed.
 (** Разыменование использует только допустимые видимые записи. *)
 Lemma walk_leaves_in : forall L R s t u,
   walk s t u -> store_leaves_in L R s ->
-  term_leaves_in L R t -> term_leaves_in L R u.
+  term_names_satisfy L R t -> term_names_satisfy L R u.
 Proof.
   intros L R s t u W S. induction W; auto.
   intros _. apply IHW. exact (proj2 (S _ _ H)).
@@ -77,7 +77,7 @@ Qed.
     нужны ни нормализуемость, ни завершение произвольного [walk]. *)
 Lemma search_walk_rename : forall st a b,
     walk st a b -> forall f st', search_store_rel f st st' ->
-    walk st' (search_rename_term f a) (search_rename_term f b).
+    walk st' (rename_free_term f a) (rename_free_term f b).
 Proof.
   intros st a b W; induction W; intros f st' [F Range]; simpl.
   - apply Walk_free. now rewrite F, H.
@@ -132,6 +132,8 @@ Proof.
   end.
 Qed.
 
+(** ** Разыменование в модели хранилища *)
+
 (** Модель хранилища отождествляет терм с его разыменованной головой;
     при переходе по записи используется уравнение модели и индукция. *)
 Lemma walk_instance : forall s t u rho,
@@ -178,6 +180,8 @@ Proof.
   eapply scoped_term_mono; [exact T|].
   now apply S with (x := x).
 Qed.
+
+(** ** Ограниченное вычисление головы *)
 
 (** Теперь, имея свойства отношения, можно потребовать от вычисления головы
     сертификат именно этого отношения. Предпосылка [walkable] не обещает
@@ -277,6 +281,8 @@ Qed.
 Theorem walk_bounded_sound : forall s t u,
     walk_bounded s t = Some u -> walk s t u.
 Proof. unfold walk_bounded; eauto using walk_steps_sound. Qed.
+
+(** ** Достаточный запас и сертификат разыменования *)
 
 (** След содержит пройденные логические переменные с записями без повторов;
     все они входят в ключи хранилища. Длина следа плюс единица — минимальный

@@ -20,6 +20,8 @@ Require Import Rule.Reduction.Ranked.RuleReductionRankedUniform
     окружения сравниваются; список eigen-имён лексического стека служит
     другой цели — позиционному выбору кадра. *)
 
+(** ** Соответствие замыканий и перенос фактного вывода *)
+
 (** Замыкания имеют один и тот же тип связанных имён и буквально одну
     формулу; значения окружений сравниваются только на её поддержке. *)
 Inductive hm_observed_closure : marked_closure -> marked_closure -> Prop :=
@@ -68,7 +70,7 @@ Proof.
     intros z Member. apply Agree. simpl. apply in_or_app. now left.
   - apply RUB_and_r. apply IHBack; [tauto|].
     intros z Member. apply Agree. simpl. apply in_or_app. now right.
-  - eapply RUB_forall; [exact H|].
+  - eapply RUB_forall; [eassumption|].
     apply IHBack; [exact Shape|].
     intros [z|] Member; simpl; auto.
     apply Agree. simpl. now apply Utils.outer_binder_support_some.
@@ -108,6 +110,8 @@ Proof.
   destruct Observed as [B d e e' Agree]. simpl in *.
   eapply hm_fact_back_environment_observe; eauto.
 Qed.
+
+(** ** Наблюдательный стек и замена модели на поддержке кадров *)
 
 (** Наблюдательный стек оставляет фактические клаузы неизменными при
     изменении модели. Законы хранят конкретный RHS и старый хвост имён. *)
@@ -298,6 +302,8 @@ Proof.
       destruct (variable_eq_dec slot slot); [reflexivity|contradiction].
 Qed.
 
+(** ** Выбор кадра и восстановление хвоста закона *)
+
 (** Наблюдательное соответствие отдельного кадра; у закона [older]
     означает точный список имён, сохранённый до его введения. *)
 Definition hm_observed_frame (model : variable -> runtime_term)
@@ -441,6 +447,8 @@ Proof.
     + now rewrite Frames.
     + now rewrite Old.
 Qed.
+
+(** ** Структурная связность связываний и переменных *)
 
 (** Индукционный шаг [binding] для наблюдательного стека. Параметр
     [source] фиксирует фактический программный контекст чистого вывода,
@@ -650,6 +658,8 @@ Proof.
   exact (IH h' r' names' frames' old' value' typ' ltac:(lia)
     Stack' Lexical' Linear' Ground' Branch).
 Qed.
+
+(** ** Структурная связность при входе в λ и [let] *)
 
 (** Индукционный шаг открытого тела λ при фиксированном фактическом
     контексте. Новая модель отличается от старой лишь конечной таблицей
@@ -990,6 +1000,8 @@ Proof.
       exact BodyGround|reflexivity|reflexivity|exact Names| |exact Body].
   intros h' Smaller. apply IH. lia.
 Qed.
+
+(** ** Модель линейного факта без изменения фактического стека *)
 
 (** Поддержка любого фактного кадра входит в общую поддержку чтения
     содержащего его списка кадров. *)

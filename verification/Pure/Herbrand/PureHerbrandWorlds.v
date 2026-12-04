@@ -18,6 +18,8 @@ Record herbrand_world : Type := {
   hw_context_ground : herbrand_ground_context hw_context
 }.
 
+(** ** Расширение контекста и сигнатуры мира *)
+
 (** Будущий мир расширяет обе границы и сохраняет все замыкания контекста. *)
 Definition herbrand_future (w v : herbrand_world) : Prop :=
   hw_bound w <= hw_bound v /\ hw_level w <= hw_level v /\
@@ -81,7 +83,7 @@ Qed.
 Lemma herbrand_fresh_signature : forall w,
     exists v, herbrand_future w v /\ hw_bound v = S (hw_bound w) /\
       hw_level v = S (hw_level w) /\ hw_context v = hw_context w /\
-      proof_term (hw_bound v) (hw_level v)
+      runtime_term_wf (hw_bound v) (hw_level v)
         (EVar (hw_bound w, S (hw_level w))).
 Proof.
   intros w.
@@ -92,10 +94,12 @@ Proof.
     [unfold ids_below; simpl; intros i [<-|[]]; lia|simpl; lia].
 Qed.
 
+(** ** Области термов и их монотонность *)
+
 (** Область содержит в точности термы, чьи параметры допустимы относительно
     границы идентификаторов и уровня данного мира. *)
 Definition herbrand_domain (w : herbrand_world) (t : herbrand_term) : Prop :=
-  proof_term (hw_bound w) (hw_level w) (herbrand_runtime t).
+  runtime_term_wf (hw_bound w) (hw_level w) (herbrand_runtime t).
 
 (** Любая константа доступна в каждом мире. *)
 Lemma herbrand_constant_in : forall w c, herbrand_domain w (HConst c).

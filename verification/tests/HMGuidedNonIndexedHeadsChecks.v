@@ -121,7 +121,7 @@ Qed.
 (** Свежая пара [(1,0)] отсутствует в старых образах, хотя пара [(1,1)]
     там встречается. Актуальная рамка это корректно допускает. *)
 Example hm_guided_other_level_frame :
-    (forall x, In x (symbolic_fresh 1 0 1) ->
+    (forall x, In x (variable_block 1 0 1) ->
       hm_guided_other_level x = LVar x) /\
     guided_fresh_frame 1 1 0 hm_guided_other_level.
 Proof.

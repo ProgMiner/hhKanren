@@ -174,7 +174,7 @@ Theorem symbolic_quantified_eigen_witnesses_bounded :
       minimum <= bound /\ base + length ys <= bound /\
       ws = map (fun x =>
         subst_logical (symbolic_open_eigen_assignment ys base level) (rho x)) xs /\
-      length ws = length xs /\ Forall (proof_term bound level) ws /\
+      length ws = length xs /\ Forall (runtime_term_wf bound level) ws /\
       forall x, In x xs ->
         RuleDerivedWitnesses.quantified_witness_assignment xs ws x =
         subst_logical (symbolic_open_eigen_assignment ys base level) (rho x).
@@ -212,7 +212,7 @@ Corollary symbolic_quantified_eigen_witnesses_fresh :
       base + length ys <= bound /\
       ws = map (fun x =>
         subst_logical (symbolic_open_eigen_assignment ys base level) (rho x)) xs /\
-      length ws = length xs /\ Forall (proof_term bound level) ws /\
+      length ws = length xs /\ Forall (runtime_term_wf bound level) ws /\
       forall x, In x xs ->
         RuleDerivedWitnesses.quantified_witness_assignment xs ws x =
         subst_logical (symbolic_open_eigen_assignment ys base level) (rho x).

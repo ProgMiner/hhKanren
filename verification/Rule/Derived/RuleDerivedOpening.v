@@ -44,8 +44,8 @@ Notation pure_open_many :=
   PureBinding.pure_open_many (only parsing).
 
 (** Термовое открытие заменяет выбранный связанный лист свидетелем. *)
-Notation pure_open_rename_term :=
-  TermBinders.pure_open_rename_term (only parsing).
+Notation open_renamed_binders_term :=
+  TermBinders.open_renamed_binders_term (only parsing).
 
 (** В переводе Rule открытие проходит через охрану и телескоп закона. *)
 Notation pure_open_guard_close :=
@@ -54,6 +54,8 @@ Notation pure_open_law :=
   RuleTranslationOpening.pure_open_law (only parsing).
 Notation pure_open_translate :=
   RuleTranslationOpening.pure_open_translate (only parsing).
+
+(** ** Согласованные контексты и прямой перенос вывода *)
 
 (** Замыкание и результат открытия его формулы согласованы поточечно:
     каждое старое имя читается из нового окружения либо заменяется [w].
@@ -83,7 +85,7 @@ Definition pure_open_context_rel (w : runtime_term) (D D' : context) : Prop :=
 Lemma pure_open_uniform_mutual :
   (forall n l D B (e : environment B) g, uniform n l D B e g ->
     forall (C : Type) (pm : B -> option C) w (e' : environment C) D',
-      proof_term n l w ->
+      runtime_term_wf n l w ->
       context_wf n l D -> environment_wf n l e -> goal_wf n l g ->
       context_wf n l D' -> environment_wf n l e' ->
       pure_open_context_rel w D D' ->
@@ -92,7 +94,7 @@ Lemma pure_open_uniform_mutual :
   (forall n l D B (e : environment B) d p t,
     uniform_back n l D B e d p t ->
     forall (C : Type) (pm : B -> option C) w (e' : environment C) D',
-      proof_term n l w ->
+      runtime_term_wf n l w ->
       context_wf n l D -> environment_wf n l e -> clause_wf n l d ->
       context_wf n l D' -> environment_wf n l e' ->
       pure_open_context_rel w D D' ->
@@ -102,7 +104,7 @@ Proof.
   apply uniform_renaming_mutind; intros.
   - apply U_true.
   - apply U_eq.
-    rewrite !RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+    rewrite !RuleReductionSyntacticBridge.apply_bound_env_open_term.
     rewrite <- (apply_bound_env_pointwise B a e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')).
     + rewrite <- (apply_bound_env_pointwise B b e
@@ -153,7 +155,7 @@ Proof.
       (c := {| closure_binders := C0;
                closure_clause := pure_open_clause pm0 w (closure_clause c);
                closure_env := ec |}); [exact I|].
-    rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+    rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term.
     rewrite <- (apply_bound_env_pointwise B t e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')).
     + pose proof H1 as CW. pose proof H4 as CW'.
@@ -165,12 +167,12 @@ Proof.
       eapply H; eauto; [exact (proj1 CW)|exact (proj2 CW)|exact (proj1 CW')].
     + intros z. exact (H7 z).
   - apply UB_fact.
-    rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+    rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term.
     rewrite <- (apply_bound_env_pointwise B h e
       (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
     intros z. exact (H6 z).
   - apply UB_rule.
-    + rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+    + rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term.
       rewrite <- (apply_bound_env_pointwise B h e
         (RuleReductionSyntacticBridge.env_of_pmap pm w e')); [exact e0|].
       intros z. exact (H7 z).
@@ -186,6 +188,8 @@ Proof.
       [rewrite H7; destruct (pm z)|]; reflexivity).
 Qed.
 
+
+(** ** Двустороннее соответствие и восстановление исходного вывода *)
 
 (** Обратное соответствие контекстов сохраняет представителей в обоих
     направлениях. Оно необходимо при выборе программной формулы в раскрытом контексте. *)
@@ -206,7 +210,7 @@ Lemma pure_open_uniform_reverse_mutual :
     forall B (g : goal B) (pm : B -> option C) w
       (e : environment B) D,
       g' = pure_open_goal pm w g ->
-      proof_term n l w ->
+      runtime_term_wf n l w ->
       context_wf n l D -> environment_wf n l e -> goal_wf n l g ->
       context_wf n l D' -> environment_wf n l e' ->
       pure_open_context_birel w D D' ->
@@ -217,7 +221,7 @@ Lemma pure_open_uniform_reverse_mutual :
     forall B (d : clause B) (pm : B -> option C) w
       (e : environment B) D,
       d' = pure_open_clause pm w d ->
-      proof_term n l w ->
+      runtime_term_wf n l w ->
       context_wf n l D -> environment_wf n l e -> clause_wf n l d ->
       context_wf n l D' -> environment_wf n l e' ->
       pure_open_context_birel w D D' ->
@@ -236,7 +240,7 @@ Proof.
         (match z in goal T return term T -> term T with
          | GEq _ x => fun _ => x | _ => fun x => x end) b) H). }
     rewrite Ea, Eb in e0. apply U_eq.
-    rewrite !RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term in e0.
+    rewrite !RuleReductionSyntacticBridge.apply_bound_env_open_term in e0.
     rewrite <- (apply_bound_env_pointwise B0 t e1
       (RuleReductionSyntacticBridge.env_of_pmap pm w e)) in e0.
     2: { intros z. exact (H7 z). }
@@ -289,14 +293,14 @@ Proof.
     + eapply (context_wf_mono D n (S n) l (S l)); [lia|lia|exact H2].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H3].
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + eapply (proj1 formulas_wf_mono _ g1 n (S n) l (S l));
         [lia|lia|exact H4].
     + eapply (context_wf_mono d n (S n) l (S l)); [lia|lia|exact H5].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H6].
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + intros [x|]; simpl; [rewrite H8; destruct (pm x)|]; reflexivity.
   - (* U_implies *) destruct g0; simpl in H0; try discriminate.
@@ -352,7 +356,7 @@ Proof.
     destruct Wc as [Ew Cw].
     eapply U_atom with (c := c0); [exact Ic|].
     assert (Inst : apply_bound_env e t = apply_bound_env e0 t0).
-    { rewrite Et, RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term.
+    { rewrite Et, RuleReductionSyntacticBridge.apply_bound_env_open_term.
       symmetry. apply apply_bound_env_pointwise.
       intros z. exact (H8 z). }
     rewrite <- Inst.
@@ -367,7 +371,7 @@ Proof.
         (match z in clause T return term T -> term T with
          | DAtom _ x => fun _ => x | _ => fun x => x end) h) H). }
     subst n0. rewrite Eh in e0. apply UB_fact.
-    rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term in e0.
+    rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term in e0.
     rewrite <- (apply_bound_env_pointwise B0 t0 e1
       (RuleReductionSyntacticBridge.env_of_pmap pm w e)) in e0.
     + exact e0.
@@ -385,7 +389,7 @@ Proof.
         (match z in clause T return goal T -> goal T with
          | DImplies x _ _ => fun _ => x | _ => fun x => x end) g) H0). }
     subst n0. rewrite Eh in e0. apply UB_rule.
-    + rewrite RuleReductionSyntacticBridge.bridge_instantiate_rename_open_term in e0.
+    + rewrite RuleReductionSyntacticBridge.apply_bound_env_open_term in e0.
       rewrite <- (apply_bound_env_pointwise B0 t0 e1
         (RuleReductionSyntacticBridge.env_of_pmap pm w e)) in e0.
       * exact e0.
@@ -429,6 +433,8 @@ Proof.
 Qed.
 
 
+(** ** Обратные цепочки при открытии слоя и телескопа *)
+
 (** Открытие одного слоя обратной цепочки произвольным допустимым
     свидетелем должно давать цепочку исходной программной формулы с подстановкой этого
     свидетеля вместо закрытого имени. Формулировка включает все программные
@@ -439,7 +445,7 @@ Lemma close_body_back_open :
   forall B (d : RF.clause B) n l D (e : environment B)
     (x : variable) (w : runtime_term) p t,
     context_wf n l D -> environment_wf n l e ->
-    RF.clause_wf n l d -> proof_term n l w ->
+    RF.clause_wf n l d -> runtime_term_wf n l w ->
     uniform_back n l D (option B) (extend_environment w e)
       (RT.translate_clause (RD.close_body x d)) p t ->
     uniform_back n l D B e
@@ -471,7 +477,7 @@ Qed.
 Lemma backchain_open_many_transport :
   forall ws n l D B (e : environment B) (d : clause B) p t,
     context_wf n l D -> environment_wf n l e -> clause_wf n l d ->
-    Forall (proof_term n l) ws ->
+    Forall (runtime_term_wf n l) ws ->
     backchain_open_many n l D p t ws e d ->
     exists opened, pure_open_many ws d = Some opened /\
       clause_wf n l opened /\ uniform_back n l D B e opened p t.

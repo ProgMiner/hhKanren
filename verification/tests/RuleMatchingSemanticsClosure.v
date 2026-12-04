@@ -97,7 +97,7 @@ Lemma close_many_atom : forall x,
 Proof.
   intros x.
   unfold RD.close_many, RD.close_body, RD.closeCen.
-  cbn [fold_right Terms.term_fold].
+  cbn [fold_right RD.closeTerm Terms.term_fold].
   destruct (variable_eq_dec x x) as [E|E].
   - reflexivity.
   - exfalso. exact (E eq_refl).

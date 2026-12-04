@@ -29,6 +29,8 @@ Require Export Rule.Derived.RuleDerivedOpening.
     Затем [uniform_back_law] собирает цепочку исходного закона из вывода
     посылки и цепочки заключения при допустимых свидетелях. *)
 
+(** ** Поглощение промежуточной нормализации *)
+
 (** Нормализация промежуточного хранилища поглощается нормализацией
     расширяющего конечного хранилища даже после последующей произвольной
     подстановки свидетелей. Равенство поточечное: порядок «[mid], затем
@@ -154,6 +156,8 @@ Proof.
 Qed.
 
 
+(** ** Остаточная подстановка в теле производной *)
+
 (** Открытое тело [derive_ctx] после нормализации [mid] и сопоставления
     [sigma] имеет тот же образ при конечной нормализации [out] и последующей
     подстановке свидетелей, что исходное заключение после [sigma]. Порядок
@@ -229,7 +233,7 @@ Theorem derive_mid_opened_matching :
   uniform_back bound lev D B (solution_environment theta env) derived p t ->
   exists ws opened,
     length ws = length quantified /\
-    Forall (proof_term bound lev) ws /\
+    Forall (runtime_term_wf bound lev) ws /\
     pure_open_many ws derived = Some opened /\
     clause_wf bound lev opened /\
     uniform_back bound lev D B (solution_environment theta env) opened p t /\
@@ -279,6 +283,8 @@ Proof.
 Qed.
 
 
+(** ** Композиция закрытия, подстановки и открытия *)
+
 (** Для одного терма закрытие логической переменной [x], применение [rho] и
     открытие произвольным свидетелем дают одновременную замену этой
     переменной. Отображение [det] восстанавливает каждое связанное имя после
@@ -293,6 +299,8 @@ Lemma close_open_solution_term :
     solution_term
       (fun y => if variable_eq_dec y x then w else rho y) t.
 Proof.
+  unfold RD.closeTerm, TermBinders.rename_open_term,
+    TermBinders.subst_binders_term.
   intros B t; induction t as [y|y|b|c|a IHa b IHb];
     intros sh ms det x w rho Shift Marker; simpl.
   - destruct (variable_eq_dec y x); simpl; [now rewrite Marker|].
@@ -321,7 +329,8 @@ Proof.
   assert (T : forall B (t : term B) (C : Type) (pm : B -> option C) v rho,
     RuleInstantiation.rename_open_term pm (subst_logical rho v) (solution_term rho t) =
     solution_term rho (RuleInstantiation.rename_open_term pm v t)).
-  { intros B t; induction t as [x|x|b|c|a IHa b IHb];
+  { unfold TermBinders.rename_open_term, TermBinders.subst_binders_term.
+    intros B t; induction t as [x|x|b|c|a IHa b IHb];
       intros C pm v rho; simpl; try reflexivity.
     - apply RuleInstantiation.rename_open_term_lift_runtime.
     - destruct (pm b); simpl; [reflexivity|].
@@ -457,6 +466,8 @@ Qed.
 
 
 
+(** ** Перестановка независимых открытий *)
+
 (** Поточечное согласование двух порядков открытия: результатом для
     связанного имени является первый свидетель, второй свидетель либо
     сохранённое имя. Вложенный [option] в условии различает эти три случая,
@@ -479,6 +490,7 @@ Lemma pure_open_term_commute :
   RuleInstantiation.rename_open_term r b
     (RuleInstantiation.rename_open_term s a t).
 Proof.
+  unfold TermBinders.rename_open_term, TermBinders.subst_binders_term.
   intros B C D E q p s r a b t Agree.
   induction t as [x|x|z|c|u IHu v IHv]; simpl; try reflexivity.
   - specialize (Agree z).
@@ -597,6 +609,8 @@ Proof.
 Qed.
 
 
+(** ** Параллельное открытие обобщённых имён *)
+
 (** Поточечно совпадающие подстановки дают одинаковые формулы без перехода
     к равенству функций. *)
 Lemma solution_formulas_pointwise :
@@ -691,7 +705,7 @@ Theorem close_many_back_parallel :
     context_wf n l D -> environment_wf n l e ->
     clause_wf n l
       (solution_clause rho (RT.translate_clause (RD.close_many xs d))) ->
-    Forall (proof_term n l) ws ->
+    Forall (runtime_term_wf n l) ws ->
     backchain_open_many n l D p t ws e
       (solution_clause rho (RT.translate_clause (RD.close_many xs d))) ->
     uniform_back n l D B e
@@ -710,20 +724,24 @@ Proof.
 Qed.
 
 
+(** ** Обратный вывод для охранённого заключения *)
+
 (** Открытие, которое сохраняет все связанные имена через [f], совпадает
     с переименованием охраны. Равенство отображений требуется лишь поточечно. *)
 Lemma pure_open_total_rename :
   (forall B (g : goal B), forall (C : Type) (f : B -> C)
     (pm : B -> option C) w, (forall b, pm b = Some (f b)) ->
-    pure_open_goal pm w g = RuleGuard.guard_rename_goal f g) /\
+    pure_open_goal pm w g = RuleGuard.rename_binders_goal f g) /\
   (forall B (d : clause B), forall (C : Type) (f : B -> C)
     (pm : B -> option C) w, (forall b, pm b = Some (f b)) ->
-    pure_open_clause pm w d = RuleGuard.guard_rename_clause f d).
+    pure_open_clause pm w d = RuleGuard.rename_binders_clause f d).
 Proof.
   assert (T : forall B (t : term B) (C : Type) (f : B -> C)
     (pm : B -> option C) w, (forall b, pm b = Some (f b)) ->
-    RuleInstantiation.rename_open_term pm w t = RuleGuard.guard_rename_term f t).
-  { intros B t. induction t; intros C f pm w A; simpl; try reflexivity.
+    RuleInstantiation.rename_open_term pm w t = RuleGuard.rename_binders_term f t).
+  { unfold TermBinders.rename_open_term, TermBinders.subst_binders_term,
+      TermBinders.rename_binders_term.
+    intros B t. induction t; intros C f pm w A; simpl; try reflexivity.
     - now rewrite A.
     - f_equal; auto.
   }
@@ -783,7 +801,7 @@ Proof.
     assert (EE : environment_wf n l (extend_environment w e)).
     { intros [b|]; simpl; [apply EW|exact W]. }
     assert (AU : uniform n l D (option B) (extend_environment w e)
-      (RuleGuard.guard_rename_goal (@Some B) a)).
+      (RuleGuard.rename_binders_goal (@Some B) a)).
     { rewrite <- (proj1 pure_open_total_rename B a (option B) (@Some B)
         (fun b => Some (Some b)) w); [|reflexivity].
       eapply (proj1 pure_open_uniform_mutual); eauto.
@@ -795,7 +813,7 @@ Proof.
     }
     eapply UB_forall; [exact W|].
     eapply IH; eauto.
-    apply (proj2 (proj1 RuleGuard.guard_rename_formulas_wf B a
+    apply (proj2 (proj1 RuleGuard.rename_binders_formulas_wf B a
       (option B) (@Some B) n l)). exact AW.
   - cbn [RuleGuard.pure_guard].
     assert (Obs : forall n0 l0 D0 B0 (e0 : environment B0)
@@ -813,6 +831,8 @@ Proof.
     + apply UB_and_r. eapply IHr; eauto. exact (proj2 DW).
 Qed.
 
+
+(** ** Окружение и свидетели исходного телескопа *)
 
 (** Окружение исходного телескопа закона: [f 0] задаёт внешний
     синтаксический слой, [f (S i)] — остальные. Порядок совпадает с
@@ -933,8 +953,8 @@ Proof.
         | _ => Cst 0
         end) Open) as E.
     simpl in E. now rewrite <- E.
-  - cbn [RuleInstantiation.open_layers RuleInstantiation.open_goal
-      RuleInstantiation.rename_open_goal] in Open.
+  - cbn [RuleInstantiation.open_telescope_goal RuleInstantiation.open_layers
+      RuleInstantiation.open_goal RuleInstantiation.rename_open_goal] in Open.
     specialize (IH B
       (RuleInstantiation.rename_open_term (fun b => b) (hd dflt ts) t)
       env dflt (tl ts) p h Open).
@@ -970,7 +990,7 @@ Qed.
 Lemma law_binders_environment_wf :
   forall n B (e : environment B) f bound level,
     environment_wf bound level e ->
-    (forall i, i < n -> proof_term bound level (f i)) ->
+    (forall i, i < n -> runtime_term_wf bound level (f i)) ->
     environment_wf bound level (law_binders_environment n f e).
 Proof.
   induction n as [|n IH]; intros B e f bound level EW WF; simpl.
@@ -980,6 +1000,8 @@ Proof.
       intros i I. apply WF. lia.
     + apply WF. lia.
 Qed.
+
+(** ** Открытие чистого телескопа и перенос подстановок *)
 
 (** Последовательное раскрытие чистой программной формулы снимает внешний слой первым;
     свидетель с номером [i] соответствует одноимённому слою закона. *)
@@ -1004,7 +1026,7 @@ Lemma pure_telescope_back_reverse :
     context_wf bound level D ->
     environment_wf bound level e ->
     clause_wf bound level d ->
-    (forall i, i < n -> proof_term bound level (f i)) ->
+    (forall i, i < n -> runtime_term_wf bound level (f i)) ->
     uniform_back bound level D B e (pure_telescope_open_clause n f d) p t ->
     uniform_back bound level D (RF.binders n B)
       (law_binders_environment n f e) d p t.
@@ -1012,8 +1034,8 @@ Proof.
   induction n as [|n IH]; intros B d bound level D e f p t CW EW DW FW Back.
   - exact Back.
   - cbn [pure_telescope_open_clause] in Back.
-    assert (FW0 : proof_term bound level (f 0)) by (apply FW; lia).
-    assert (FT : forall i, i < n -> proof_term bound level (f (S i))).
+    assert (FW0 : runtime_term_wf bound level (f 0)) by (apply FW; lia).
+    assert (FT : forall i, i < n -> runtime_term_wf bound level (f (S i))).
     { intros i I. apply FW. lia. }
     assert (TailW : environment_wf bound level
       (law_binders_environment n (fun i => f (S i)) e)).
@@ -1066,7 +1088,8 @@ Proof.
     RuleInstantiation.rename_open_term pm (subst_logical rho w)
       (solution_term rho t) =
     solution_term rho (RuleInstantiation.rename_open_term pm w t)).
-  { intros B t. induction t as [x|x|b|c|a IHa b IHb];
+  { unfold TermBinders.rename_open_term, TermBinders.subst_binders_term.
+    intros B t. induction t as [x|x|b|c|a IHa b IHb];
       intros C pm w rho; simpl; try reflexivity.
     - apply RuleInstantiation.rename_open_term_lift_runtime.
     - destruct (pm b); simpl; [reflexivity|].
@@ -1141,6 +1164,8 @@ Proof.
 Qed.
 
 
+(** ** Подъём обратного вывода к исходному закону *)
+
 (** Обратная цепочка под всеми слоями телескопа закона поднимается к
     [guard_close], если каждый выбранный свидетель допустим. Здесь не
     предполагается совпадение исходной посылки с запросом: лемма отвечает
@@ -1148,7 +1173,7 @@ Qed.
 Lemma uniform_back_guard_close :
   forall n B (c : clause (RF.binders n B)) bound level D
     (e : environment B) f p t,
-    (forall i, i < n -> proof_term bound level (f i)) ->
+    (forall i, i < n -> runtime_term_wf bound level (f i)) ->
     uniform_back bound level D (RF.binders n B)
       (law_binders_environment n f e) c p t ->
     uniform_back bound level D B e (RT.guard_close n c) p t.
@@ -1175,7 +1200,7 @@ Theorem uniform_back_law :
     context_wf bound level D ->
     environment_wf bound level (law_binders_environment n f e) ->
     goal_wf bound level a -> clause_wf bound level d ->
-    (forall i, i < n -> proof_term bound level (f i)) ->
+    (forall i, i < n -> runtime_term_wf bound level (f i)) ->
     uniform bound level D (RF.binders n B)
       (law_binders_environment n f e) a ->
     uniform_back bound level D (RF.binders n B)

@@ -53,11 +53,11 @@ Proof.
   unfold RulePreparationSymbolic.symbolic_prepare in Prepare.
   destruct (RuleMatchingSyntax.match_goal_full
     closed_environment RulePreparation.empty_binder_eq
-    (Terms.symbolic_fresh old level n)
+    (Terms.variable_block old level n)
     (RulePreparationDerive.sigma_subst_goal alpha
       (RulePreparation.close_goal env
         (RI.open_telescope_goal (Cst 0)
-          (map LVar (Terms.symbolic_fresh old level n)) n a)))
+          (map LVar (Terms.variable_block old level n)) n a)))
     (RulePreparationDerive.sigma_subst_goal alpha
       (RulePreparation.close_goal env q)) StoreImpl.empty)
     eqn:Match; try discriminate.

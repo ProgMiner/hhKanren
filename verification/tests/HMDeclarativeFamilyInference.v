@@ -283,7 +283,8 @@ Proof.
   induction t; intros xs avoid residual Fixed; simpl in *; try reflexivity.
   - rewrite subst_lookup_freshen.
     destruct (existsb (Nat.eqb n) xs) eqn:E.
-    + apply existsb_nat_eqb_spec in E. cbn [hm_type_fold].
+    + apply existsb_nat_eqb_spec in E.
+      cbn [type_subst hm_type_fold hm_subst_leaf].
       rewrite subst_lookup_unfreshen by exact E.
       destruct (subst_lookup n residual); reflexivity.
     + assert (NotIn : ~ In n xs).
@@ -291,7 +292,7 @@ Proof.
       destruct (Fixed n ltac:(now left) NotIn) as [Identity InAvoid].
       change (type_subst residual (TVar n) =
         type_subst (subst_unfreshen xs avoid residual) (TVar n)).
-      cbn [hm_type_fold].
+      cbn [type_subst hm_type_fold hm_subst_leaf].
       rewrite subst_unfreshen_avoids by exact InAvoid. exact Identity.
   - f_equal; [apply IHt1|apply IHt2]; intros x X N; apply Fixed;
       [apply in_or_app; now left|exact N|apply in_or_app; now right|exact N].
@@ -324,7 +325,7 @@ Theorem hm_decl_safe_model_reindex :
         type_subst residual (type_subst safe_model (TVar x))).
 Proof.
   intros g actual protected model initial types Fixed ProtectedAvoid.
-  set (bound := S (Nat.max initial (Utils.finite_nat_max (env_fv g)))).
+  set (bound := S (Nat.max initial (List.list_max (env_fv g)))).
   set (avoid := protected ++ flat_map scheme_bound g ++
     flat_map scheme_bound actual).
   set (leaves := flat_map
@@ -910,7 +911,10 @@ Proof.
       subst.
     destruct (PairFactor theta (TPair (TArrow arg t) arg) Safe Fixed PairTyped)
       as [delta [DeltaFixed [DeltaPorts DeltaResult]]].
-    simpl in DeltaResult. injection DeltaResult as FnEqual ArgEqual.
+    change (TPair (TArrow arg t) arg =
+      TPair (type_subst delta fn_type) (type_subst delta arg_type))
+      in DeltaResult.
+    injection DeltaResult as FnEqual ArgEqual.
     set (p := fresh_name
       (protected ++ type_fv fn_type ++ type_fv arg_type ++
         env_fv (env_subst sigma g)) 0).
@@ -954,7 +958,7 @@ Proof.
     { exists ((p, t) :: delta). auto. }
     destruct (hm_unify_finite_relative_principal
       [(fn_type, TArrow arg_type (TVar p))] protected
-      (S (Utils.finite_nat_max (env_fv (env_subst sigma g) ++
+      (S (List.list_max (env_fv (env_subst sigma g) ++
         type_fv fn_type ++ type_fv arg_type ++ [p]))) FixedModel)
       as [bound [unifier [Above [Below [Equations [UnifierFixed Principal]]]]]].
     destruct (Principal ((p, t) :: delta) Model ModelFixed)
@@ -1080,7 +1084,9 @@ Proof.
       { now apply HT_Pair. }
       destruct (PairFactor rho (TPair (TArrow v u) v) RSafe RFixed Pair')
         as [eta [EtaFixed [EtaPorts EtaResult]]].
-      simpl in EtaResult. injection EtaResult as EtaFn EtaArg.
+       change (TPair (TArrow v u) v =
+         TPair (type_subst eta fn_type) (type_subst eta arg_type)) in EtaResult.
+       injection EtaResult as EtaFn EtaArg.
       assert (OtherSame : forall q,
         (forall x, In x (type_fv q) -> x <> p) ->
         type_subst ((p, u) :: eta) q = type_subst eta q).
@@ -1322,7 +1328,7 @@ Proof.
       destruct (hm_decl_safe_model_reindex
         (fresh_scheme :: env_subst sigma g)
         (Gen (env_subst rho g) old :: env_subst rho g) protected eta
-        (S (Utils.finite_nat_max
+        (S (List.list_max
           (type_fv principal ++ type_fv fresh_rhs ++ type_fv u)))
         ([u; old] ++ map TVar (env_fv (env_subst rho g)))
         EtaFixed ProtectedAvoid)

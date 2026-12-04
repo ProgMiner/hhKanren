@@ -138,7 +138,7 @@ Theorem hm_cover_local_vector_proof_terms :
     hm_cover_decode base xs (subst_logical epsilon (subst_logical gamma t)) = witness ->
     exists bound,
       initial <= bound /\
-      Forall (proof_term bound level)
+      Forall (runtime_term_wf bound level)
         (map (hm_cover_local_vector_witness t gamma epsilon base xs) quantified) /\
       (forall x, In x (term_logical_support t) ->
         hm_cover_local_vector_witness t gamma epsilon base xs x =
@@ -175,7 +175,7 @@ Theorem hm_cover_principal_local_vector :
     exists epsilon bound,
       scoped_instance epsilon /\ initial <= bound /\
       hm_cover_decode base xs (subst_logical epsilon (pi slot)) = witness /\
-      Forall (proof_term bound level)
+      Forall (runtime_term_wf bound level)
         (map (hm_cover_local_vector_witness (mu slot) gamma epsilon base xs)
           quantified) /\
       (forall x, In x (term_logical_support (mu slot)) ->
@@ -317,7 +317,8 @@ Lemma hm_cover_decode_avoids_constants :
       c < base \/ base + length xs <= c) ->
     hm_cover_decode base xs t = t.
 Proof.
-  induction t as [y|y|y|c|a IHa b IHb]; intros base xs Fresh; simpl in *.
+  induction t as [y|y|y|c|a IHa b IHb]; intros base xs Fresh;
+    unfold hm_cover_decode in *; simpl in *.
   - reflexivity.
   - reflexivity.
   - destruct y.

@@ -12,6 +12,8 @@ Require Import Terms Kripke Pure.PureFormulas Pure.PureSemanticsContext.
     Значения связанных имён сравниваются отдельно, через вычисление
     термов окружения. Так переносится истинность, а не равенство оценок. *)
 
+(** ** Ограниченные термы и формулы *)
+
 Section BoundedAgreement.
   Context (M : kripke_model).
 
@@ -109,6 +111,8 @@ Section BoundedAgreement.
     - eapply (proj2 bounded_formula_free_agrees); eauto.
   Qed.
 
+  (** ** Согласие оценок в окружении и контексте *)
+
   (** Корректное окружение вычисляет одинаковые значения связанных имён. *)
   Lemma bounded_environment_values : forall B (env : environment B)
       (rho sigma : valuation M Empty_set) n level,
@@ -149,7 +153,7 @@ Section BoundedAgreement.
         logical_value M rho x = logical_value M sigma x) ->
       (forall x, snd x <= level ->
         eigen_value M rho x = eigen_value M sigma x) ->
-      (forall t, Terms.proof_term n level t ->
+      (forall t, Terms.runtime_term_wf n level t ->
         eval_runtime M rho t = eval_runtime M sigma t) ->
       forces_context M w rho d -> forces_context M w sigma d.
   Proof.
@@ -178,13 +182,15 @@ Section BoundedAgreement.
       (forces_context M w rho d <-> forces_context M w sigma d).
   Proof.
     intros d w rho sigma n level W L E.
-    assert (Eval : forall t, Terms.proof_term n level t ->
+    assert (Eval : forall t, Terms.runtime_term_wf n level t ->
         eval_runtime M rho t = eval_runtime M sigma t).
     { intros t [Ids _]. eapply bounded_runtime_eval; eauto. }
     split; eapply bounded_context_transport; try eassumption;
       intros; try symmetry; auto.
   Qed.
 End BoundedAgreement.
+
+(** ** Обобщение секвенции по свежей eigen-переменной *)
 
 (** Eigen-переменная следующего уровня получает произвольное значение из
     домена будущего мира. Свежесть обеспечивает уровень, поэтому её ID
@@ -204,7 +210,7 @@ Proof.
       eigen_value M rho x = eigen_value M r x).
   { intros x X. unfold r; simpl.
     destruct (variable_eq_dec x (i, S level)); [subst; simpl in X; lia|auto]. }
-  assert (Eval : forall t, Terms.proof_term n level t ->
+  assert (Eval : forall t, Terms.runtime_term_wf n level t ->
       eval_runtime M rho t = eval_runtime M r t).
   { intros t [_ Scope]. symmetry. unfold r.
     eapply scoped_eigen_update; [exact Scope|simpl; lia]. }

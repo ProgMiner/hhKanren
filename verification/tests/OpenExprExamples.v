@@ -191,12 +191,11 @@ Local Definition open_expr_fill (E : hm_expr) (x : variable) : runtime_term :=
 Local Lemma open_expr_fill_scoped : forall E,
   scoped_instance (open_expr_fill E).
 Proof.
-  assert (Index : forall i level, scoped_term level (hm_index i)).
-  { induction i; simpl; auto. }
-  assert (Code : forall E level, scoped_term level (encode_expr E)).
-  { induction E; simpl; auto. }
   intros E x. unfold open_expr_fill.
-  destruct (variable_eq_dec x (1, 1)); simpl; auto.
+  destruct (variable_eq_dec x (1, 1)) as [->|_].
+  - exact (proj2 (TermBinders.formula_term_wf_to_runtime _ _ _
+      (encode_expr_wf E 0 1))).
+  - simpl. apply le_n.
 Qed.
 
 (** Заполнение неизвестного выражения даёт указанный код и оставляет

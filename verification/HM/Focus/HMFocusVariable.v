@@ -26,7 +26,7 @@ Lemma hm_ranked_variable_focus_observe :
       (apply_bound_env closed_environment (args3 (hvar index) names typ)) ->
     exists k rl rb w,
       k < h /\ r = conjunction_rank false rl rb /\
-      proof_term n level w /\
+      runtime_term_wf n level w /\
       ranked_uniform k rl n level ctx Empty_set closed_environment
         (MGAtom hm_lookup (args3 index names w)) /\
       ranked_uniform k rb n level ctx Empty_set closed_environment
@@ -105,7 +105,7 @@ Theorem hm_ranked_variable_typing_observe :
       (MGAtom hm_typeof (args3 (hvar index) (hm_names names) typ)) ->
     exists k rl rb w,
       k < h /\ r = conjunction_rank false rl rb /\
-      proof_term n level w /\
+      runtime_term_wf n level w /\
       ranked_uniform k rl n level
         (old ++ marked_solution_context source
           (marked_translate_context hm_context))

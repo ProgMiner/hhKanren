@@ -82,7 +82,7 @@ Lemma progress_prepare :
 Proof.
   unfold symbolic_prepare, progress_query, progress_premise,
     progress_conclusion, progress_open_premise, progress_open_conclusion,
-    progress_matching, symbolic_fresh.
+    progress_matching, variable_block.
   cbn. rewrite StoreImpl.lookup_empty. reflexivity.
 Qed.
 
@@ -141,7 +141,7 @@ Proof.
   eapply U_atom.
   - simpl. left. reflexivity.
   - simpl. eapply UB_forall with (witness := LVar (0, 0)).
-    + unfold proof_term, ids_below. simpl.
+    + unfold runtime_term_wf, ids_below. simpl.
       split; [intros i [<-|[]]; auto|auto].
     + apply UB_fact. reflexivity.
 Qed.
@@ -168,7 +168,7 @@ Proof.
   eapply U_atom with (c := progress_before_closure); [now left|].
   unfold progress_before_closure. simpl.
   eapply UB_forall with (witness := Cst 0).
-  - unfold proof_term, ids_below. simpl.
+  - unfold runtime_term_wf, ids_below. simpl.
     split; [intros i []|exact I].
   - apply UB_fact. reflexivity.
 Qed.
@@ -193,7 +193,7 @@ Lemma progress_after_cannot_prove_constant :
     RSound.translate_context (progress_support :: progress_program)) Empty_set
     closed_environment (PureFormulas.GAtom 1 (Cst 0)).
 Proof.
-  intro H. apply herbrand_uniform_atomic_back in H.
+  intro H. apply uniform_atomic_back in H.
   destruct H as [c [InC Back]].
   simpl in InC. destruct InC as [E|[E|[E|[]]]]; subst c;
     simpl in Back.

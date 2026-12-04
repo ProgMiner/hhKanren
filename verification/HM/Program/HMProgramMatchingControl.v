@@ -107,6 +107,7 @@ Lemma hm_matching_fact_normal :
     forall B (c : RF.clause B), hm_matching_fact_clause c ->
     forall s S, hm_matching_fact_clause (RP.norm_clause s S c).
 Proof.
+  unfold RP.norm_clause.
   intros B c. induction c; intros Shape s S; simpl in *;
     try contradiction; auto.
   destruct Shape. split; auto.

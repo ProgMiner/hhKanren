@@ -239,8 +239,8 @@ Qed.
 Lemma rho_term_wf : forall (out : state) (S : store_normalizes (store out))
     n level (t : runtime_term),
   fresh_state out -> scoped_store (store out) ->
-  Terms.proof_term n level t ->
-  Terms.proof_term (Nat.max n (next_id out)) level
+  Terms.runtime_term_wf n level t ->
+  Terms.runtime_term_wf (Nat.max n (next_id out)) level
     (subst_logical (normal_substitution (store out) S) t).
 Proof.
   intros out S n level t FS SS W.

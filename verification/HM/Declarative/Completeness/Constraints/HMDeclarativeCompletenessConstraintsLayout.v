@@ -20,6 +20,8 @@ Module RD := RulePreparationDerive.
     факта. Он нужен, чтобы выделить типовые уравнения раскладки,
     к которым применимо сортирующее стирание модели. *)
 
+(** ** Типовые шаблоны и открытие фактных телескопов *)
+
 (** Типовой шаблон допускает связанные имена для открытия схемы, но не
     допускает eigen-листья или произвольные конструкторы. *)
 Inductive hm_decl_type_template (B : Type) : term B -> Prop :=
@@ -52,6 +54,7 @@ Lemma hm_decl_template_close : forall B (t : term B),
   hm_decl_type_template B t -> forall x sh ms,
   hm_decl_type_template (option B) (RD.closeTerm x sh ms t).
 Proof.
+  unfold RuleClosing.closeTerm.
   intros B t Template. induction Template; intros x0 sh ms; simpl.
   - destruct (variable_eq_dec x x0); constructor.
   - constructor.
@@ -123,6 +126,8 @@ Proof.
     inversion Run; subst. eapply IHFact; [|exact Inner].
     intros [b|]; simpl; [apply Env|constructor].
 Qed.
+
+(** ** Сортировка кадров и порождённых уравнений *)
 
 (** Мономорфный кадр содержит сортированный тип; фактный кадр обязан
     возвращать сортированный тип при структурном открытии телескопа.
@@ -238,6 +243,8 @@ Proof.
   intros stack expr typ start level out [cost Layout] Stack SortedType.
   eapply hm_decl_layout_cost_sorted; eauto.
 Qed.
+
+(** ** Исправление общей модели раскладки *)
 
 (** Если левая сторона добавленного уравнения выражения ground, а правая
     является её образом в исходной модели, уравнение сохраняется при

@@ -107,7 +107,7 @@ Qed.
     уровней произвольных других переменных. *)
 Lemma hm_cover_wf_instance_leaves :
     forall bound level t rho x,
-    proof_term bound level t -> scoped_instance rho ->
+    runtime_term_wf bound level t -> scoped_instance rho ->
     In x (hm_cover_term_leaves (subst_logical rho t)) ->
     hm_cover_leaf_level x <= level.
 Proof.
@@ -120,7 +120,7 @@ Qed.
     неизменный образ в конечном кодировании молодых имён. *)
 Corollary hm_cover_wf_instance_encoded_identity :
     forall bound level t rho base values,
-    proof_term bound level t -> scoped_instance rho ->
+    runtime_term_wf bound level t -> scoped_instance rho ->
     hm_cover_encode base (hm_cover_young_values level values)
       (subst_logical rho t) = subst_logical rho t.
 Proof.
@@ -373,9 +373,9 @@ Qed.
     без предположения о глобальной допустимости подстановки. *)
 Lemma hm_cover_logical_image_runtime_wf :
     forall t theta bound level x,
-    proof_term bound level (subst_logical theta t) ->
+    runtime_term_wf bound level (subst_logical theta t) ->
     In x (term_logical_support t) ->
-    proof_term bound level (theta x).
+    runtime_term_wf bound level (theta x).
 Proof.
   induction t as [y|y|y|c|a IHa b IHb];
     intros theta bound level x WF Used; simpl in Used.
@@ -383,7 +383,7 @@ Proof.
   - contradiction.
   - destruct y.
   - contradiction.
-  - apply in_app_or in Used. unfold proof_term in WF.
+  - apply in_app_or in Used. unfold runtime_term_wf in WF.
     cbn [subst_logical] in WF. destruct WF as [IDs Scope].
     apply ids_below_pair in IDs. simpl in Scope.
     destruct IDs as [IDsA IDsB]. destruct Scope as [ScopeA ScopeB].
@@ -397,7 +397,7 @@ Qed.
     идентификаторы других образов здесь не ограничиваются. *)
 Corollary hm_cover_read_port_encoded_identity :
     forall t theta bound level x base values,
-    proof_term bound level (subst_logical theta t) ->
+    runtime_term_wf bound level (subst_logical theta t) ->
     In x (term_logical_support t) ->
     hm_cover_encode base (hm_cover_young_values level values) (theta x) =
       theta x.

@@ -35,6 +35,8 @@ Module RD := RulePreparationDerive.
     части покрываются одной схемой. Здесь используется принципиальность
     вычислимого W, но не его сравнение с поиском. *)
 
+(** ** Линейность представленного стека *)
+
 (** Каждый фактический кадр представленной схемы линеен при любых именах
     типов; повторные обращения к схеме этим не ограничиваются. *)
 Lemma hm_decl_represented_frame_linear : forall names key s,
@@ -147,6 +149,8 @@ Proof.
     + apply IHBody. constructor; [|exact Ext]. intros u U. exact U.
 Qed.
 
+(** ** Совмещение возможностей независимых ветвей *)
+
 (** Совмещение двух стеков с общей структурой: фактные схемы сохраняются,
     а конечные запросы одного закона объединяются конкатенацией. *)
 Inductive hm_decl_cert_merge :
@@ -235,6 +239,8 @@ Proof.
   eapply hm_decl_certificate_merge_branches; eauto.
 Qed.
 
+(** ** Владельцы кадров и открытие фактных схем *)
+
 (** Лексический владелец кадра: факт имеет фиксированную схему, закон —
     точное выражение RHS, раскрываемое только в старом хвосте стека. *)
 Inductive hm_decl_cert_owner : Type :=
@@ -322,14 +328,14 @@ Proof.
   { rewrite length_map.
     rewrite (hm_layout_fact_length _ _ _ _ _ _ _ _ _ Run').
     unfold d. apply hm_decl_close_many_fact_depth. }
-  assert (Valid : Forall (proof_term stop level) (map LVar slots)).
+  assert (Valid : Forall (runtime_term_wf stop level) (map LVar slots)).
   { apply Forall_forall. intros w W.
     apply in_map_iff in W as [v [<- V]].
     destruct (hm_layout_fact_slots_fresh _ _ _ _ _ _ _ _ _ Run')
       as [_ Range].
     apply Forall_forall with (x := v) in Range; [|exact V].
     destruct v as [i l]. simpl in Range. destruct Range as [[Low High] Lev].
-    unfold proof_term, ids_below. simpl. split; [intros j [<-|[]]; lia|lia]. }
+    unfold runtime_term_wf, ids_below. simpl. split; [intros j [<-|[]]; lia|lia]. }
   set (assignment := fun v =>
     if in_dec variable_eq_dec v qs
     then quantified_witness_assignment qs (map LVar slots) v else LVar v).
@@ -462,6 +468,8 @@ Proof.
     exists found, (hm_cert_owner_law rhs :: prefix), older.
     simpl. repeat split; auto. now rewrite Owners.
 Qed.
+
+(** ** Реестр обращений к законам и поиск по позиции *)
 
 (** Реестр законов связывает каждый фактически запрошенный тип с конечным
     сертификатом RHS в точном сохранённом хвосте. Реестр не утверждает
@@ -601,6 +609,8 @@ Proof.
     exists ts. simpl. auto.
 Qed.
 
+(** ** Объединение реестров при построении пары и применения *)
+
 (** Объединение реестров сохраняет привязку каждого запроса к одному и
     тому же сохранённому RHS; сертификаты старых хвостов переносятся
     монотонностью в объединённый хвост. *)
@@ -695,6 +705,8 @@ Proof.
     (TArrow input output) input Merge C1 C2) as [M1 M2].
   exists merged. split; [exact Ledger|]. eapply hm_cert_apply; eauto.
 Qed.
+
+(** ** Запись обращения и закрытие связывания [let] *)
 
 (** Запись одного нового использования в кадр на заданной позиции не
     изменяет остальные кадры и сохраняет их порядок. *)
@@ -848,6 +860,8 @@ Proof.
     constructor.
 Qed.
 
+(** ** Свёртка свидетельства в декларативный вывод *)
+
 (** Декларативное окружение реализует все фактические возможности
     сертификата; схемы могут быть более общими, чем исходные кадры. *)
 Definition hm_decl_cert_env (caps : list hm_decl_cert_capability)
@@ -916,6 +930,8 @@ Proof.
   eapply hm_decl_certificate_fold; [exact Certificate|].
   apply hm_decl_certificate_initial_env.
 Qed.
+
+(** ** Извлечение свидетельства из раскладки и модели уравнений *)
 
 (** Извлечение единого конечного дерева из структурного layout и одной
     общей модели. Все выделенные слоты декодируются одним отображением имён;

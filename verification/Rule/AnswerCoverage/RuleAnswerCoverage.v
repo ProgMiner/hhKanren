@@ -5,7 +5,7 @@ Require Import Terms Store Streams Substitution.Substitution
   Rule.Reduction.Syntactic.RuleReductionSyntacticTrace
   Rule.Reduction.Syntactic.RuleReductionSyntacticStreamBridge
   Rule.Reduction.Syntactic.RuleReductionSyntacticUniformReduction.
-Require Rule.AnswerCoverage.PureUniformAnswerCoverage.
+Require Rule.AnswerCoverage.RuleAnswerCoverageUniform.
 
 Module RF := RuleFormulas.
 Module RS := RuleSearch.
@@ -45,7 +45,7 @@ Proof.
   pose proof (rule_chain_store_extends B ctx env level g s out Chain) as Ext.
   destruct (rule_answer_chain_uniform Forward B ctx env level g s out
     W Chain Sout) as [bound [Bound Uniform]].
-  eapply PureUniformAnswerCoverage.uniform_answer_coverage;
+  eapply RuleAnswerCoverageUniform.uniform_answer_coverage;
     [apply RuleSearchBridge.rule_leaf_wf_translate; exact W
     |exact Scoped|exact Ext|exact Bound|exact Uniform|exact Ex].
 Qed.

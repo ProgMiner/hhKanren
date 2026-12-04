@@ -28,7 +28,7 @@ Inductive herbrand_ground_uniform : nat -> nat -> context -> forall B,
     herbrand_ground_uniform n l d B e b ->
     herbrand_ground_uniform n l d B e (GOr a b)
 | HGU_exists : forall n l d B (e : environment B) g t,
-    proof_term n l t -> herbrand_no_logical t ->
+    runtime_term_wf n l t -> no_logical_vars t ->
     herbrand_ground_uniform n l d (option B) (extend_environment t e) g ->
     herbrand_ground_uniform n l d B e (GExists g)
 | HGU_forall : forall n l d B (e : environment B) g,
@@ -60,7 +60,7 @@ with herbrand_ground_back : nat -> nat -> context -> forall B,
     herbrand_ground_back n l d B e b p t ->
     herbrand_ground_back n l d B e (DAnd a b) p t
 | HGB_forall : forall n l d B (e : environment B) c p t witness,
-    proof_term n l witness -> herbrand_no_logical witness ->
+    runtime_term_wf n l witness -> no_logical_vars witness ->
     herbrand_ground_back n l d (option B) (extend_environment witness e)
       c p t ->
     herbrand_ground_back n l d B e (DForall c) p t.
@@ -84,7 +84,7 @@ Lemma herbrand_ground_uniform_mutual :
       context_wf n l d' -> herbrand_ground_context_rel d d' ->
       herbrand_ground_env_rel e e' ->
       herbrand_ground_back n l d' B e' (herbrand_ground_clause c) p
-        (herbrand_ground_term t)).
+        (logical_vars_to_zero t)).
 Proof.
   apply uniform_renaming_mutind; intros; simpl in *.
   - constructor.
@@ -94,13 +94,13 @@ Proof.
   - apply HGU_and; [eapply H | eapply H0]; eauto; tauto.
   - apply HGU_or_l. eapply H; eauto; tauto.
   - apply HGU_or_r. eapply H; eauto; tauto.
-  - eapply HGU_exists with (t := herbrand_ground_term t).
-    + now apply herbrand_ground_proof_term.
-    + apply herbrand_ground_no_logical.
+  - eapply HGU_exists with (t := logical_vars_to_zero t).
+    + now apply logical_vars_to_zero_wf.
+    + apply logical_vars_to_zero_no_logical.
     + eapply H; eauto; intros [x|]; simpl; auto.
   - apply HGU_forall.
     + exact H3.
-    + intros x. rewrite (H5 x). apply herbrand_ground_proof_term, H1.
+    + intros x. rewrite (H5 x). apply logical_vars_to_zero_wf, H1.
     + now apply (proj1 herbrand_ground_formulas_wf).
     + eapply H; eauto.
       * eapply (context_wf_mono d n _ l); [lia|lia|exact H0].
@@ -114,7 +114,7 @@ Proof.
     + constructor; [split; tauto|exact H0].
     + tauto.
     + constructor; [|exact H3]. unfold closure_wf; simpl. split.
-      * intros x. rewrite (H5 x). apply herbrand_ground_proof_term, H1.
+      * intros x. rewrite (H5 x). apply logical_vars_to_zero_wf, H1.
       * apply (proj2 herbrand_ground_formulas_wf); tauto.
     + intros c0 [<-|InD].
       * eexists; split; [left; reflexivity|constructor; exact H5].
@@ -136,9 +136,9 @@ Proof.
     + eapply H; eauto; tauto.
   - apply HGB_and_l. eapply H; eauto; tauto.
   - apply HGB_and_r. eapply H; eauto; tauto.
-  - eapply HGB_forall with (witness := herbrand_ground_term witness).
-    + now apply herbrand_ground_proof_term.
-    + apply herbrand_ground_no_logical.
+  - eapply HGB_forall with (witness := logical_vars_to_zero witness).
+    + now apply logical_vars_to_zero_wf.
+    + apply logical_vars_to_zero_no_logical.
     + eapply H; eauto; intros [x|]; simpl; auto.
 Qed.
 

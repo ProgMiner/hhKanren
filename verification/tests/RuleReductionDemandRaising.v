@@ -68,9 +68,13 @@ Theorem demand_shift_mutual :
       rename_env_rel (rename_shift_variable n0 m0 l0 k0) e e' ->
       demand_back (m0 + r) (k0 + r) ctx' B e'
         (rename_full_clause (rename_shift_variable n0 m0 l0 k0) c)
-        p (rename_full_term (rename_shift_variable n0 m0 l0 k0) t) count).
+        p (rename_eigen_term (rename_shift_variable n0 m0 l0 k0) t) count).
 Proof.
-  apply demand_mutind; intros; subst n; subst l; simpl in *.
+  apply demand_mutind; intros;
+    match goal with
+    | _ : _ = _ + ?depth |- _ => rename depth into depth_shift
+    end;
+    subst n; subst l; simpl in *.
   - constructor.
   - apply DU_eq.
     rewrite (rename_instantiate_rel B a e e' _ H8).
@@ -79,39 +83,46 @@ Proof.
   - apply DU_or_l. eapply H; eauto; tauto.
   - apply DU_or_r. eapply H; eauto; tauto.
   - eapply DU_exists with
-      (t := rename_full_term (rename_shift_variable n0 m0 l0 k0) t).
-    + exact (rename_shift_proof_term t n0 m0 l0 k0 r H2 H3 p).
-    + eapply (H n0 m0 l0 k0 r); eauto using rename_env_rel_extend.
-      intros [x|]; simpl; auto.
+      (t := rename_eigen_term (rename_shift_variable n0 m0 l0 k0) t).
+    + apply (rename_shift_proof_term t n0 m0 l0 k0 depth_shift H2 H3).
+      assumption.
+    + eapply (H n0 m0 l0 k0 depth_shift); eauto.
+      all: unfold rename_env_rel in *; intros [x|]; simpl; auto.
   - apply DU_forall.
     + exact H7.
     + intros x. rewrite (H9 x).
-      exact (rename_shift_proof_term (e x) n0 m0 l0 k0 r H2 H3 (H5 x)).
-    + exact (proj1 rename_shift_formulas_wf _ g n0 m0 l0 k0 r H2 H3 H6).
-    + replace (S (m0 + r)) with (m0 + S r) by lia.
-      replace (S (k0 + r)) with (k0 + S r) by lia.
-      eapply (H n0 m0 l0 k0 (S r)); try reflexivity; try lia; eauto.
-      * eapply (context_wf_mono (demand_erase ctx) (n0 + r) _ (l0 + r));
-          [lia|lia|exact H4].
+      exact (rename_shift_proof_term (e x) n0 m0 l0 k0 depth_shift
+        H2 H3 (H5 x)).
+    + exact (proj1 rename_shift_formulas_wf _ g n0 m0 l0 k0 depth_shift
+        H2 H3 H6).
+    + replace (S (m0 + depth_shift)) with (m0 + S depth_shift) by lia.
+      replace (S (k0 + depth_shift)) with (k0 + S depth_shift) by lia.
+      eapply (H n0 m0 l0 k0 (S depth_shift));
+        try reflexivity; try lia; eauto.
+      * eapply (context_wf_mono (demand_erase ctx) (n0 + depth_shift) _
+          (l0 + depth_shift)); [lia|lia|exact H4].
       * intros [x|]; simpl.
-        -- eapply (runtime_wf_mono _ (n0 + r) _ (l0 + r));
+        -- eapply (runtime_wf_mono _ (n0 + depth_shift) _ (l0 + depth_shift));
              [lia|lia|apply H5].
         -- split; [unfold ids_below; simpl; intros i [<-|[]]; lia|simpl; lia].
-      * eapply (proj1 formulas_wf_mono _ g (n0 + r) _ (l0 + r));
+      * eapply (proj1 formulas_wf_mono _ g (n0 + depth_shift) _
+          (l0 + depth_shift));
           [lia|lia|exact H6].
-      * eapply (context_wf_mono (demand_erase ctx') (m0 + r) _ (k0 + r));
-          [lia|lia|exact H7].
+      * eapply (context_wf_mono (demand_erase ctx') (m0 + depth_shift) _
+          (k0 + depth_shift)); [lia|lia|exact H7].
       * intros [x|]; simpl; [apply H9|].
-        rewrite (rename_shift_variable_fresh_depth n0 m0 l0 k0 r H2 H3).
+        rewrite (rename_shift_variable_fresh_depth n0 m0 l0 k0 depth_shift
+          H2 H3).
         f_equal; f_equal; lia.
-  - apply DU_implies. eapply (H n0 m0 l0 k0 r); eauto.
+  - apply DU_implies. eapply (H n0 m0 l0 k0 depth_shift); eauto.
     + constructor; [split; tauto|exact H4].
     + tauto.
     + constructor; [|exact H7]. unfold closure_wf; simpl. split.
       * intros x. rewrite (H9 x).
-        exact (rename_shift_proof_term (e x) n0 m0 l0 k0 r H2 H3 (H5 x)).
-      * exact (proj2 rename_shift_formulas_wf _ c n0 m0 l0 k0 r H2 H3
-          (proj1 H6)).
+        exact (rename_shift_proof_term (e x) n0 m0 l0 k0 depth_shift
+          H2 H3 (H5 x)).
+      * exact (proj2 rename_shift_formulas_wf _ c n0 m0 l0 k0 depth_shift
+          H2 H3 (proj1 H6)).
     + intros mark c0 [Eq|InD].
       * inversion Eq; subst. eexists; split; [left; reflexivity|].
         constructor; exact H9.
@@ -129,20 +140,21 @@ Proof.
          closure_env := e'0 |}); simpl; [exact Ic|].
     rewrite (rename_instantiate_rel B t e e' _ H9).
     unfold closure_wf in W; simpl in W; destruct W as [WE WC].
-    eapply (H n0 m0 l0 k0 r); eauto.
+    eapply (H n0 m0 l0 k0 depth_shift); eauto.
   - apply DB_fact. rewrite (rename_instantiate_rel B h e e' _ H8).
     now rewrite e0.
   - apply DB_rule.
     + rewrite (rename_instantiate_rel B h e e' _ H9). now rewrite e0.
-    + eapply (H n0 m0 l0 k0 r); eauto; tauto.
+    + eapply (H n0 m0 l0 k0 depth_shift); eauto; tauto.
   - apply DB_and_l. eapply H; eauto; tauto.
   - apply DB_and_r. eapply H; eauto; tauto.
   - eapply DB_forall with
-      (witness := rename_full_term
+      (witness := rename_eigen_term
         (rename_shift_variable n0 m0 l0 k0) witness).
-    + exact (rename_shift_proof_term witness n0 m0 l0 k0 r H2 H3 p0).
-    + eapply (H n0 m0 l0 k0 r); eauto using rename_env_rel_extend.
-      intros [x|]; simpl; auto.
+    + apply (rename_shift_proof_term witness n0 m0 l0 k0 depth_shift H2 H3).
+      assumption.
+    + eapply (H n0 m0 l0 k0 depth_shift); eauto.
+      all: unfold rename_env_rel in *; intros [x|]; simpl; auto.
 Qed.
 
 (** Корректный старый аннотированный контекст при сдвиге соответствует
@@ -225,8 +237,7 @@ Proof.
   - apply DU_or_l. eapply H; eauto.
   - apply DU_or_r. eapply H; eauto.
   - eapply DU_exists; [|eapply H; eauto].
-    destruct p as [Ids Scoped].
-    split; [eapply ids_below_mono; eauto|exact Scoped].
+    eapply runtime_wf_mono; [eassumption|apply le_n|assumption].
   - apply DU_forall.
     + eapply context_wf_mono; [exact H0|apply le_n|exact c].
     + intros x. eapply runtime_wf_mono; [exact H0|apply le_n|apply e0].
@@ -239,6 +250,5 @@ Proof.
   - apply DB_and_l. eapply H; eauto.
   - apply DB_and_r. eapply H; eauto.
   - eapply DB_forall; [|eapply H; eauto].
-    destruct p0 as [Ids Scoped].
-    split; [eapply ids_below_mono; eauto|exact Scoped].
+    eapply runtime_wf_mono; [eassumption|apply le_n|assumption].
 Qed.

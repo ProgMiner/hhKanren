@@ -15,6 +15,8 @@ Require Import HM.Declarative.HMDeclarativeSyntax
     имена Γ, поэтому главность и точность отказа относятся к тому же Γ,
     а не к его уточнению. Эти результаты не используют поиск Rule. *)
 
+(** ** Вычислитель и его операционная спецификация *)
+
 (** Результат содержит подстановку, тип и новый счётчик. Отказ означает
     неудачу поиска переменной или унификации. Рекурсия идёт по строгим
     подвыражениям; запас шагов исполнителю не передаётся. *)
@@ -120,17 +122,10 @@ Proof.
     + now rewrite IHRun1, IHRun2.
 Qed.
 
+(** ** Начальный запас имён и запуск в фиксированном окружении *)
+
 (** Начальный счётчик строго больше каждого свободного имени Γ. *)
 Definition hm_w_initial (g : hm_env) : nat := Utils.open_ids_bound (env_fv g).
-
-(** Внешний запуск закрепляет все свободные имена Γ; подстановка запуска
-    оставляет и само Γ буквально неизменным ([hm_w_run_initial_env]).
-    При успехе возвращается только монотип; схема строится через [Gen]. *)
-Definition hm_w_infer (g : hm_env) (e : hm_expr) : option hm_type :=
-  match hm_w_eval (env_fv g) g e (hm_w_initial g) with
-  | None => None
-  | Some (_, t, _) => Some t
-  end.
 
 (** Стартовое состояние удовлетворяет инварианту запаса и областей. *)
 Lemma hm_w_initial_ok : forall g,
@@ -143,6 +138,15 @@ Proof.
     + intros s S. left. intros x X. unfold env_fv.
       apply in_flat_map. exists s. auto.
 Qed.
+
+(** Внешний запуск закрепляет все свободные имена Γ; подстановка запуска
+    оставляет и само Γ буквально неизменным ([hm_w_run_initial_env]).
+    При успехе возвращается только монотип; схема строится через [Gen]. *)
+Definition hm_w_infer (g : hm_env) (e : hm_expr) : option hm_type :=
+  match hm_w_eval (env_fv g) g e (hm_w_initial g) with
+  | None => None
+  | Some (_, t, _) => Some t
+  end.
 
 (** Результат внешнего запуска совпадает с типом операционного вывода. *)
 Lemma hm_w_infer_spec : forall g e t,
@@ -169,6 +173,8 @@ Proof.
   apply Env. intros x X. rewrite type_subst_empty, type_subst_empty.
   symmetry. now apply Fixed.
 Qed.
+
+(** ** Выводимость главного типа и отсутствие типа при отказе *)
 
 (** В исходном Γ выводится именно вычисленный тип, без инстанцирования. *)
 Theorem hm_w_infer_sound : forall g e t,
@@ -223,7 +229,8 @@ Proof.
     { apply existsb_exists. exists x. now rewrite Nat.eqb_refl. }
     now rewrite E.
   - rewrite Eq. apply hm_decl_type_subst_values_ext. intros x _.
-    unfold d'. cbn [hm_type_fold]. rewrite subst_lookup_exclude.
+    unfold d'. cbn [type_subst hm_type_fold hm_subst_leaf].
+    rewrite subst_lookup_exclude.
     destruct (existsb (Nat.eqb x) (env_fv g)) eqn:B; [|reflexivity].
     symmetry. change (type_subst d (TVar x) = TVar x). apply Fixed.
     apply existsb_exists in B as [y [Y XY]]. apply Nat.eqb_eq in XY.

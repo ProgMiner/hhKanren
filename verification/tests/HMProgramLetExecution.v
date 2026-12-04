@@ -363,11 +363,13 @@ Proof.
     hm_let_actual_match, hm_let_actual_prepared_state.
   unfold typeof, binding_fact, args3, hm_typeof, hm_binding,
     v0, v1, v2, v3, v4, v5, v6.
-  cbn [RI.open_layers RI.open_goal
-     RI.open_clause RI.rename_open_goal RI.rename_open_clause Terms.term_fold
-    RI.binders_pmap RI.lift_pmap hd lift_runtime].
+   cbn [RI.open_telescope_goal RI.open_telescope_clause RI.open_layers RI.open_goal
+      RI.open_clause RI.rename_open_goal RI.rename_open_clause Terms.term_fold
+     TermBinders.rename_open_term TermBinders.subst_binders_term
+     RI.binders_pmap RI.lift_pmap hd lift_runtime].
   unfold RP.match_closed_goals.
-    cbn [RP.close_goal RP.subst_binders_goal Terms.term_fold
+     cbn [RP.norm_goal RP.close_goal RP.subst_binders_goal
+      TermBinders.subst_binders_term Terms.term_fold
      RuleInstantiation.sigma_subst_goal
     hm_let_rule_env hm_let_clause_env extend_environment].
    cbn [Terms.solution_term]. unfold normal_substitution.
@@ -1620,10 +1622,9 @@ Proof.
     hzero, hsucc, hnil, hcons, hint, hbool, hvar, hlam, happ, hpair, hlet,
     tint, tbool, tarrow, tpair, hm_typeof, hm_binding, hm_lookup,
     v0, v1, v2, v3, v4, v5, v6.
-   cbn [RuleSupport.clause_support_by RuleSupport.goal_support_by
-      Terms.term_fold RD.env_binders].
-   cbn [RF.closure_env RF.closure_clause RuleSupport.clause_support_by
-      RuleSupport.goal_support_by Terms.term_fold RD.env_binders].
+  cbn [RD.clause_free_norm RuleSupport.clause_support_by
+    RuleSupport.goal_support_by RuleSupport.term_support_by Terms.term_fold
+    RF.closure_env RF.closure_clause RD.env_binders].
   rewrite !hm_normal_form_constant. reflexivity.
 Qed.
 
@@ -1656,8 +1657,8 @@ Proof.
     hm_let_actual_open_conclusion, hm_let_rhs_derived_scheme,
     hm_let_actual_match, typeof, binding_fact, args3, tarrow, hm_typeof,
     hm_binding, v0, v1, v2, v3, v5.
-   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
-      Terms.term_fold
+  cbn [RD.goal_free_norm RD.clause_free_norm RuleSupport.goal_support_by
+    RuleSupport.clause_support_by RuleSupport.term_support_by Terms.term_fold
     hm_let_rule_env hm_let_clause_env extend_environment].
   rewrite !hm_let_rhs_answer_norm_value, !hm_let_rhs_answer_norm_env,
     !hm_let_rhs_answer_norm_type, !hm_let_rhs_answer_norm_eigen.
@@ -1665,7 +1666,8 @@ Proof.
   cbn [hm_identity hlam hvar hzero hnil tarrow term_fold
      app Utils.list_minus filter nodup].
   rewrite StoreImpl.lookup_set_eq.
-  cbn [filter app nodup RD.sigma_subst_clause solution_term lift_runtime].
+  cbn [filter app nodup RD.sigma_subst_clause RP.norm_clause
+    solution_term lift_runtime].
   rewrite StoreImpl.lookup_set_eq.
    cbn [lift_runtime RuleInstantiation.sigma_subst_clause Terms.solution_term].
   unfold normal_substitution. rewrite hm_let_rhs_answer_norm_type.
@@ -1689,8 +1691,8 @@ Lemma hm_let_rhs_forward_captured_empty :
 Proof.
   unfold hm_let_actual_open_premise, hm_let_actual_open_conclusion,
     typeof, binding_fact, args3, hm_typeof, hm_binding, v0, v1, v3, v5.
-   cbn [RuleSupport.goal_support_by RuleSupport.clause_support_by
-      Terms.term_fold
+  cbn [RD.goal_free_norm RD.clause_free_norm RuleSupport.goal_support_by
+    RuleSupport.clause_support_by RuleSupport.term_support_by Terms.term_fold
     hm_let_rule_env hm_let_clause_env extend_environment].
   rewrite !hm_let_rhs_answer_norm_value, !hm_let_rhs_answer_norm_env,
     !hm_let_rhs_answer_norm_eigen.

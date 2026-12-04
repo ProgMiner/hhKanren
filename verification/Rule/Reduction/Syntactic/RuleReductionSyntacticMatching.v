@@ -79,10 +79,11 @@ Module MS := Matching.MatchingSoundness.
     runtime-термы в листьях не меняются. В частности, равенство деревьев
     влечёт равенство их прочтений как чистых формул. *)
 
-Notation tree_to_goal :=
-  (@RP.goal_tree_fold Empty_set (PureFormulas.goal Empty_set)
+Definition tree_to_goal
+    : RP.goal_tree Empty_set -> PureFormulas.goal Empty_set :=
+  RP.goal_tree_fold
     PureFormulas.GAtom PureFormulas.GEq PureFormulas.GTrue PureFormulas.GFalse
-    PureFormulas.GAnd PureFormulas.GOr) (only parsing).
+    PureFormulas.GAnd PureFormulas.GOr.
 
 (** ** 2. Нормализация листьев чистой формулы
 
@@ -99,6 +100,7 @@ Lemma tree_goal_norm : forall (s : StoreImpl.t) (S : store_normalizes s)
   tree_to_goal (RP.tree_map_term (RP.norm_term s S) x) =
   solution_goal (normal_substitution s S) (tree_to_goal x).
 Proof.
+  unfold tree_to_goal, RP.tree_map_term.
   intros s S x; induction x as
     [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2]; simpl; try reflexivity.
   - now rewrite IH1, IH2.
@@ -114,6 +116,7 @@ Lemma tree_goal_solution : forall (rho : variable -> runtime_term)
   tree_to_goal (RP.tree_instance rho x) =
   solution_goal rho (tree_to_goal x).
 Proof.
+  unfold tree_to_goal, RP.tree_instance, RP.tree_map_term.
   intros rho x; induction x as
     [p t|a1 a2| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2]; simpl.
   - f_equal. symmetry. apply solution_term_runtime.
@@ -162,14 +165,14 @@ Fixpoint inst_pure {B} (env : environment B) (g : PureFormulas.goal B)
    end) env.
 
 (** Вложение дерева в полный синтаксис сохраняет все его листья. *)
-Notation tree_to_rule :=
-  (@RP.goal_tree_fold Empty_set (RF.goal Empty_set)
-    RF.GAtom RF.GEq RF.GTrue RF.GFalse RF.GAnd RF.GOr) (only parsing).
+Definition tree_to_rule : RP.goal_tree Empty_set -> RF.goal Empty_set :=
+  RP.goal_tree_fold RF.GAtom RF.GEq RF.GTrue RF.GFalse RF.GAnd RF.GOr.
 
 (** Закрытие одного терма совпадает с обычным инстанцированием. *)
 Lemma subst_binders_instantiate : forall B (env : environment B) (t : term B),
   RP.subst_binders_term env t = apply_bound_env env t.
 Proof.
+  unfold RP.subst_binders_term.
   intros B env t; induction t; simpl; congruence.
 Qed.
 
@@ -210,8 +213,14 @@ Proof.
     destruct (IHb env gb C) as [tb [Tb [Eb Cb]]].
     exists (RP.GTAnd ta tb). split.
     + simpl. now rewrite Ta, Tb.
-    + split; simpl; [congruence|].
-      unfold RP.close_goal in *. simpl. now rewrite Ca, Cb.
+    + split.
+      * change (tree_to_goal (RP.GTAnd ta tb)) with
+          (PureFormulas.GAnd (tree_to_goal ta) (tree_to_goal tb)).
+        now rewrite Ea, Eb.
+      * unfold RP.close_goal in *. simpl.
+        change (tree_to_rule (RP.GTAnd ta tb)) with
+          (RF.GAnd (tree_to_rule ta) (tree_to_rule tb)).
+        now rewrite Ca, Cb.
   - intros B a IHa b IHb env G H. simpl in H.
     destruct (inst_pure env (RT.translate_goal a)) as [ga|] eqn:A;
       try discriminate.
@@ -222,8 +231,14 @@ Proof.
     destruct (IHb env gb C) as [tb [Tb [Eb Cb]]].
     exists (RP.GTOr ta tb). split.
     + simpl. now rewrite Ta, Tb.
-    + split; simpl; [congruence|].
-      unfold RP.close_goal in *. simpl. now rewrite Ca, Cb.
+    + split.
+      * change (tree_to_goal (RP.GTOr ta tb)) with
+          (PureFormulas.GOr (tree_to_goal ta) (tree_to_goal tb)).
+        now rewrite Ea, Eb.
+      * unfold RP.close_goal in *. simpl.
+        change (tree_to_rule (RP.GTOr ta tb)) with
+          (RF.GOr (tree_to_rule ta) (tree_to_rule tb)).
+        now rewrite Ca, Cb.
   - intros B a IH env G H; simpl in H; discriminate.
   - intros B a IH env G H; simpl in H; discriminate.
   - intros B d IHd a IHa env G H; simpl in H; discriminate.
@@ -240,7 +255,8 @@ Lemma tree_rule_norm : forall s S t,
   RP.norm_goal s S (tree_to_rule t) =
   tree_to_rule (RP.tree_map_term (RP.norm_term s S) t).
 Proof.
-  intros s S t; induction t; simpl; congruence.
+  unfold RP.norm_goal, RP.norm_term, tree_to_rule, RP.tree_map_term.
+  intros s S t; induction t; simpl; try reflexivity; congruence.
 Qed.
 
 (** Подстановка runtime-образов согласована с полным вложением дерева. *)
@@ -248,6 +264,7 @@ Lemma tree_rule_solution : forall rho t,
   RuleMatchingSyntaxFormulas.sigma_subst_goal rho (tree_to_rule t) =
   tree_to_rule (RP.tree_instance rho t).
 Proof.
+  unfold tree_to_rule, RP.tree_instance, RP.tree_map_term.
   intros rho t; induction t; simpl; rewrite ?solution_term_runtime;
     congruence.
 Qed.
@@ -255,7 +272,10 @@ Qed.
 (** Чистый перевод полного вложения дерева возвращает его чистое чтение. *)
 Lemma tree_rule_translate : forall t,
   RT.translate_goal (tree_to_rule t) = tree_to_goal t.
-Proof. intros t; induction t; simpl; congruence. Qed.
+Proof.
+  unfold tree_to_rule, tree_to_goal.
+  intros t; induction t; simpl; congruence.
+Qed.
 
 (** ** 4. Домен сопоставления и чтение сигмы
 
@@ -362,7 +382,8 @@ Proof.
   intros rho x H.
   transitivity (RP.tree_instance (fun v => LVar v) x).
   - exact (RP.tree_instance_agree rho (fun v => LVar v) x H).
-  - clear H. induction x; simpl; try reflexivity;
+  - clear H. unfold RP.tree_instance, RP.tree_map_term.
+    induction x; simpl; try reflexivity;
       f_equal; auto using subst_logical_identity.
 Qed.
 

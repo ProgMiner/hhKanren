@@ -10,15 +10,13 @@ Import ListNotations.
     имена допустимы в его области видимости. Эти две числовые координаты
     выполняют разные функции. *)
 
-(** Имя свободной переменной состоит из идентификатора и уровня вселенной.
-    Одинаковая пара ещё не отождествляет логическую и eigen-переменную: их
-    различают конструкторы терма. *)
+(** Имя свободной переменной — пара её идентификатора и уровня. *)
 Definition variable := (nat * nat)%type.
 
 (** Блок из [count] последовательных идентификаторов начиная с [old],
     каждый на уровне [level]. Свежесть блока относительно других имён
     требует, чтобы их идентификаторы лежали строго ниже [old]. *)
-Definition symbolic_fresh (old level count : nat) : list variable :=
+Definition variable_block (old level count : nat) : list variable :=
   map (fun i => (old + i, level)) (seq 0 count).
 
 (** Перечисление имён ниже границы и не выше уровня: сначала по ID,
@@ -37,13 +35,15 @@ Proof.
 Qed.
 
 (** Идентификаторы всех отслеживаемых имён строго ниже границы счётчика. *)
-Definition vs_below (vs : list variable) (n : nat) : Prop :=
+Definition variable_ids_below (vs : list variable) (n : nat) : Prop :=
   forall v, In v vs -> fst v < n.
 
-(** [vs_below] монотонен по границе. *)
-Lemma vs_below_mono : forall vs n m,
-    n <= m -> vs_below vs n -> vs_below vs m.
+(** [variable_ids_below] монотонен по границе. *)
+Lemma variable_ids_below_mono : forall vs n m,
+    n <= m -> variable_ids_below vs n -> variable_ids_below vs m.
 Proof. intros vs n m L H v I; apply H in I; lia. Qed.
+
+(** ** Синтаксис термов и списки имён *)
 
 (** Логические переменные [LVar] допускают подстановку, а собственные
     переменные [EVar] (eigen-переменные) жёстки для неё. Имена этих двух видов
@@ -64,9 +64,10 @@ Arguments BVar {B} _.
 Arguments Cst {B} _.
 Arguments Con {B} _ _.
 
-(** Структурный обход различает четыре вида листьев. В паре сначала
-    обрабатывается левая ветвь, затем правая; результаты объединяет
-    [pair]. *)
+(** В дереве терма вершина [Con] имеет два подтерма. Конструкторы
+    [LVar], [EVar], [BVar] и [Cst] не имеют подтермов: это листья.
+    Обход задаёт результат для каждого вида листа и объединяет результаты
+    левого и правого подтермов функцией [pair] в этом порядке. *)
 Fixpoint term_fold {B A : Type}
     (logical eigen : variable -> A) (binder : B -> A)
     (constant : nat -> A) (pair : A -> A -> A) (t : term B) : A :=
@@ -80,37 +81,35 @@ Fixpoint term_fold {B A : Type}
       (term_fold logical eigen binder constant pair u)
   end.
 
-(** Соберём встречающиеся в терме связанные имена. Пара соединяет
-    списки своих компонентов; повторы не удаляются, поскольку далее важна лишь
-    принадлежность имени списку. Свободные переменные здесь не учитываются. *)
-Notation term_binder_support :=
-  (term_fold (fun _ => []) (fun _ => []) (fun b => [b]) (fun _ => [])
-    (fun xs ys => xs ++ ys))
-  (only parsing).
+(** Имена из [BVar] в порядке обхода терма слева направо, с повторами. *)
+Definition term_binder_support {B} (t : term B) : list B :=
+  term_fold (fun _ => []) (fun _ => []) (fun b => [b]) (fun _ => [])
+    (fun xs ys => xs ++ ys) t.
+Arguments term_binder_support {B} !t /.
 
 (** Конечный список встречающихся в терме логических переменных, возможно с
     повторами; eigen-переменные и связанные переменные сюда не входят. *)
-Notation term_logical_support :=
-  (term_fold (fun x => [x]) (fun _ => []) (fun _ => []) (fun _ => [])
-    (fun xs ys => xs ++ ys))
-  (only parsing).
+Definition term_logical_support {B} (t : term B) : list variable :=
+  term_fold (fun x => [x]) (fun _ => []) (fun _ => []) (fun _ => [])
+    (fun xs ys => xs ++ ys) t.
+Arguments term_logical_support {B} !t /.
 
 (** Жёсткие eigen-имена формульного терма; связанные и логические имена
     собираются отдельными списками. *)
-Notation term_eigen_support :=
-  (term_fold (fun _ => []) (fun x => [x]) (fun _ => []) (fun _ => [])
-    (fun xs ys => xs ++ ys))
-  (only parsing).
+Definition term_eigen_support {B} (t : term B) : list variable :=
+  term_fold (fun _ => []) (fun x => [x]) (fun _ => []) (fun _ => [])
+    (fun xs ys => xs ++ ys) t.
+Arguments term_eigen_support {B} !t /.
 
 (** Runtime-терм не содержит связанных переменных: тип [Empty_set] пуст. *)
 Definition runtime_term := term Empty_set.
 
 (** Список констант терма с учётом обеих ветвей пары. *)
-Notation term_constants :=
-  (@term_fold Empty_set (list nat)
+Definition term_constants (t : runtime_term) : list nat :=
+  term_fold
     (fun _ => []) (fun _ => []) (fun _ => []) (fun c => [c])
-    (fun xs ys => xs ++ ys))
-  (only parsing).
+    (fun xs ys => xs ++ ys) t.
+Arguments term_constants !t /.
 
 (** Любое конечное семейство термов имеет общую строгую границу констант. *)
 Lemma term_constants_finite_bound :
@@ -122,6 +121,8 @@ Proof.
   intros t c Used InTerm. apply open_ids_bound_member.
   apply in_flat_map. exists t. auto.
 Qed.
+
+(** ** Раскрытие связанных имён через окружение *)
 
 (** Типизированное лексическое окружение сопоставляет каждому связанному
     имени runtime-терм. *)
@@ -207,25 +208,30 @@ Proof.
       * right. exists b. split; [apply in_or_app; now right|exact Image].
 Qed.
 
-(** Голова runtime-терма не является логической переменной: этот признак
-    различает связываемые переменные и остальные формы термов. *)
-Definition non_variable (t : runtime_term) : Prop :=
+(** Окружение использует наблюдаемые логические имена на указанных позициях. *)
+Definition environment_support_in {B} (env : environment B)
+    (used : list B) observed :=
+  forall b, In b used -> List.incl (term_logical_support (env b)) observed.
+
+(** ** Свойства листьев и граница идентификаторов *)
+
+(** Терм не имеет вида [LVar x]. Это не исключает логических имён в паре. *)
+Definition not_logical_var (t : runtime_term) : Prop :=
   match t with LVar _ => False | _ => True end.
 
 (** Допустимость листьев относительно двух независимых предикатов:
     [L] для логических переменных, [R] для жёстких. *)
-Notation term_leaves_in L R :=
-  (@term_fold Empty_set Prop L R
-    (fun empty_name => match empty_name with end) (fun _ => True) and)
-  (only parsing).
+Definition term_names_satisfy (L R : variable -> Prop) (t : runtime_term) : Prop :=
+  @term_fold Empty_set Prop L R
+    (fun empty_name => match empty_name with end) (fun _ => True) and t.
+Arguments term_names_satisfy L R !t /.
 
-(** Для выделения свежих имён нужны идентификаторы обоих свободных
-    пространств имён. Повторы здесь безвредны: далее важна принадлежность. *)
-Notation term_ids :=
-  (@term_fold Empty_set (list nat)
+(** Идентификаторы логических и eigen-имён слева направо, с повторами. *)
+Definition term_ids (t : runtime_term) : list nat :=
+  @term_fold Empty_set (list nat)
     (fun x => [fst x]) (fun x => [fst x]) (fun x => match x with end)
-    (fun _ => []) (fun xs ys => xs ++ ys))
-  (only parsing).
+    (fun _ => []) (fun xs ys => xs ++ ys) t.
+Arguments term_ids !t /.
 
 (** Все идентификаторы переменных терма строго меньше границы [n]. *)
 Definition ids_below n t := forall i, In i (term_ids t) -> i < n.
@@ -283,6 +289,8 @@ Definition runtime_term_eq_dec :
     forall x y : runtime_term, {x = y} + {x <> y} :=
   term_eq_dec (fun x : Empty_set => match x with end).
 
+(** ** Подстановка логических имён *)
+
 (** Подстановка [rho] сопоставляет логическому имени терм, а не элемент
     модели. Она заменяет только листья [LVar], одновременно и без
     повторного обхода подставленных образов. *)
@@ -295,6 +303,15 @@ Fixpoint subst_logical (rho : variable -> runtime_term) (t : runtime_term)
   | Cst c => Cst c
   | Con a b => Con (subst_logical rho a) (subst_logical rho b)
   end.
+
+(** Тождественная подстановка не меняет терм. *)
+Lemma subst_logical_identity : forall t,
+    subst_logical (fun x => LVar x) t = t.
+Proof.
+  induction t as [x | x | x | c | a IHa b IHb]; simpl; try reflexivity.
+  - destruct x.
+  - now rewrite IHa, IHb.
+Qed.
 
 (** Одноточечная подстановка оставляет все прочие имена на месте. *)
 Definition instance_single (x : variable) (u : runtime_term)
@@ -334,19 +351,19 @@ Definition rename_head old fresh (t : runtime_term) : runtime_term :=
   | _ => t
   end.
 
+(** ** Границы идентификаторов и уровней термов и подстановок *)
+
 (** Терм допустим на уровне [level], если уровни всех его логических и
     eigen-переменных не превосходят [level]. Здесь не накладывается
     ограничение на идентификаторы и не проверяется принадлежность области
     мира Крипке. *)
-Notation scoped_term level :=
-  (term_leaves_in (fun leaf_name => snd leaf_name <= level)
-    (fun leaf_name => snd leaf_name <= level))
-  (only parsing).
+Definition scoped_term (level : nat) (t : runtime_term) : Prop :=
+  term_names_satisfy (fun x => snd x <= level) (fun x => snd x <= level) t.
+Arguments scoped_term level !t /.
 
-(** Свидетель допустим в сечении, если каждый его идентификатор строго ниже
-    границы, а каждый уровень не превосходит заданного. Это два независимых
-    ограничения, совместно используемых при выборе терма для квантора. *)
-Definition proof_term (bound level : nat) (t : runtime_term) : Prop :=
+(** Корректность исполняемого терма при двух границах: идентификаторы
+    строго ниже [bound], уровни не выше [level]. *)
+Definition runtime_term_wf (bound level : nat) (t : runtime_term) : Prop :=
   ids_below bound t /\ scoped_term level t.
 
 (** Подстановка допустима, если образ каждой переменной укладывается в её
@@ -372,13 +389,16 @@ Lemma scoped_term_mono : forall t k l,
     k <= l -> scoped_term k t -> scoped_term l t.
 Proof.
   induction t as [x | x | x | c | a IHa b IHb];
-    intros k l Hkl H; simpl in *; try lia; try trivial.
-  destruct H as [Ha Hb]; split; eauto.
+    intros k l Hkl H;
+    cbn [scoped_term term_names_satisfy term_fold] in *; try lia; try trivial.
+  destruct H as [Ha Hb]. split.
+  - exact (IHa k l Hkl Ha).
+  - exact (IHb k l Hkl Hb).
 Qed.
 
 (** Корректность runtime-терма сохраняется при увеличении обеих границ. *)
 Lemma runtime_wf_mono : forall t n m k l,
-    n <= m -> k <= l -> proof_term n k t -> proof_term m l t.
+    n <= m -> k <= l -> runtime_term_wf n k t -> runtime_term_wf m l t.
 Proof.
   intros t n m k l N L [B S]; split.
   - eapply ids_below_mono; eauto.
@@ -387,9 +407,9 @@ Qed.
 
 (** Константа корректна при любой границе и на любом уровне. *)
 Lemma runtime_wf_cst : forall n level (c : nat),
-  proof_term n level (Cst c).
+  runtime_term_wf n level (Cst c).
 Proof.
-  intros n level c. unfold proof_term; simpl.
+  intros n level c. unfold runtime_term_wf; simpl.
   split; [intros i []|exact I].
 Qed.
 
@@ -397,9 +417,9 @@ Qed.
     и отдельно предъявлена корректность значения по умолчанию. *)
 Lemma runtime_wf_hd_default : forall n level (dflt : runtime_term)
     (ts : list runtime_term),
-  proof_term n level dflt ->
-  Forall (proof_term n level) ts ->
-  proof_term n level (hd dflt ts).
+  runtime_term_wf n level dflt ->
+  Forall (runtime_term_wf n level) ts ->
+  runtime_term_wf n level (hd dflt ts).
 Proof.
   intros n level dflt ts D F. destruct ts as [|t0 ts'].
   - exact D.
@@ -408,8 +428,8 @@ Qed.
 
 (** Хвост списка корректных runtime-термов тоже состоит из корректных термов. *)
 Lemma runtime_wf_tl : forall n level (ts : list runtime_term),
-  Forall (proof_term n level) ts ->
-  Forall (proof_term n level) (tl ts).
+  Forall (runtime_term_wf n level) ts ->
+  Forall (runtime_term_wf n level) (tl ts).
 Proof.
   intros n level ts F. destruct ts as [|t0 ts'].
   - exact F.
@@ -417,17 +437,18 @@ Proof.
 Qed.
 
 (** Верхняя оценка уровней произвольного конечного FOHH-терма. *)
-Notation term_level :=
-  (@term_fold Empty_set nat (fun leaf_name => snd leaf_name)
+Definition term_level (t : runtime_term) : nat :=
+  @term_fold Empty_set nat (fun leaf_name => snd leaf_name)
     (fun leaf_name => snd leaf_name)
-    (fun empty_name => match empty_name with end) (fun _ => 0) Nat.max)
-  (only parsing).
+    (fun empty_name => match empty_name with end) (fun _ => 0) Nat.max t.
+Arguments term_level !t /.
 
 (** Каждый конечный терм допустим на вычисленном для него уровне. *)
 Lemma term_level_scoped : forall t,
     scoped_term (term_level t) t.
 Proof.
-  induction t as [x|x|x|c|a IHa b IHb]; simpl; try lia; try exact I.
+  induction t as [x|x|x|c|a IHa b IHb];
+    cbn [scoped_term term_names_satisfy term_level term_fold]; try lia; try exact I.
   - destruct x.
   - split.
     + eapply scoped_term_mono; [apply Nat.le_max_l|exact IHa].
@@ -441,21 +462,17 @@ Lemma subst_logical_scoped : forall t rho level,
     scoped_term level (subst_logical rho t).
 Proof.
   induction t as [x | x | x | c | a IHa b IHb];
-    intros rho level Hr Ht; simpl in *; try assumption; try trivial.
+    intros rho level Hr Ht; cbn [subst_logical].
   - eapply scoped_term_mono; [exact Ht | apply Hr].
+  - exact Ht.
   - destruct x.
-  - destruct Ht as [Ha Hb]; split; eauto.
+  - exact Ht.
+  - destruct Ht as [Ha Hb]. split.
+    + exact (IHa rho level Hr Ha).
+    + exact (IHb rho level Hr Hb).
 Qed.
 
-(** Тождественная подстановка не меняет терм; доказательство индукцией
-    по его строению. *)
-Lemma subst_logical_identity : forall t,
-    subst_logical (fun x => LVar x) t = t.
-Proof.
-  induction t as [x | x | x | c | a IHa b IHb]; simpl; try reflexivity.
-  - destruct x.
-  - now rewrite IHa, IHb.
-Qed.
+(** ** Композиция и поглощение подстановок *)
 
 (** Поточечная композиция применяет сначала [inner], затем [outer]. *)
 Definition compose_instance (outer inner : variable -> runtime_term)
@@ -506,15 +523,29 @@ Proof.
   intros rho sigma R S x; apply subst_logical_scoped; auto.
 Qed.
 
-(** Для проверки вхождения нам понадобится размер конечного дерева терма.
-    Даже лист имеет положительный размер; это важно при сравнении с парой. *)
-Notation term_size :=
-  (@term_fold Empty_set nat (fun _ => 1) (fun _ => 1) (fun _ => 1)
-    (fun _ => 1) (fun left_size right_size => S (left_size + right_size)))
-  (only parsing).
+(** ** Размер терма и замена имени *)
+
+(** Число вершин терма: лист весит единицу, пара — единицу плюс размеры
+    двух подтермов. *)
+Definition term_size (t : runtime_term) : nat :=
+  term_fold (fun _ => 1) (fun _ => 1) (fun _ => 1)
+    (fun _ => 1) (fun left_size right_size => S (left_size + right_size)) t.
+
+Arguments term_size !t /.
+
+(** Вершина пары добавляет единицу к сумме размеров подтермов. *)
+Lemma term_size_pair : forall a b,
+  term_size (Con a b) = S (term_size a + term_size b).
+Proof. reflexivity. Qed.
+
+(** Каждый конструктор добавляет единицу к размеру терма. *)
+Lemma term_size_positive : forall t, 0 < term_size t.
+Proof.
+  destruct t; simpl; lia.
+Qed.
 
 (** Замена одной переменной другой сохраняет размер терма; индукция по терму. *)
-Lemma root_rename_size : forall old fresh t,
+Lemma rename_logical_var_size : forall old fresh t,
     term_size (subst_logical (instance_single old (LVar fresh)) t) = term_size t.
 Proof.
   intros old fresh t; induction t as [v|v|z|c|a IHa b IHb]; simpl.
@@ -522,14 +553,14 @@ Proof.
   - reflexivity.
   - destruct z.
   - reflexivity.
-  - now rewrite IHa, IHb.
+  - f_equal; f_equal; assumption.
 Qed.
 
 (** Как и размер, ограниченность индексов сохраняется при применении
     [instance_single old (LVar fresh)], если идентификатор нового имени
     ниже той же границы. Индукция по терму разбирает переменную и компоненты
     пары. *)
-Lemma root_rename_ids_below : forall t old fresh n,
+Lemma rename_logical_var_ids_below : forall t old fresh n,
     ids_below n t -> fst fresh < n ->
     ids_below n (subst_logical (instance_single old (LVar fresh)) t).
 Proof.
@@ -542,7 +573,9 @@ Proof.
   - apply ids_below_pair in T as [A B]. apply ids_below_pair; split; auto.
 Qed.
 
-(** Теперь можно говорить и о самом вхождении: логическая переменная входит
+(** ** Вхождения логических имён и проверка циклов *)
+
+(** Логическая переменная входит
     в себя и в пару, если входит хотя бы в одну её компоненту. Eigen-переменные
     и константы таких вхождений не создают. *)
 Inductive occurs (x : variable) : runtime_term -> Prop :=
@@ -681,7 +714,7 @@ Qed.
 (** Поддержка допустимого runtime-терма содержится в прямоугольнике
     его границы и уровня. *)
 Lemma runtime_support_rectangle : forall t n level x,
-    proof_term n level t -> In x (term_logical_support t) ->
+    runtime_term_wf n level t -> In x (term_logical_support t) ->
     In x (variable_rectangle n level).
 Proof.
   intros t n level x [IDs Scope] Member.
@@ -691,21 +724,15 @@ Proof.
   - eapply occurs_scoped; eassumption.
 Qed.
 
-(** Размер любого терма положителен: каждый конструктор добавляет единицу. *)
-Lemma term_size_positive : forall t, 0 < term_size t.
-Proof.
-  destruct t; simpl; lia.
-Qed.
-
 (** Если переменная входит в терм, её образ не больше результата подстановки;
     индукция по вхождению учитывает положительный размер соседнего подтерма. *)
 Lemma subst_logical_occurs_size : forall x t rho,
     occurs x t -> term_size (rho x) <= term_size (subst_logical rho t).
 Proof.
-  intros x t rho H; induction H; simpl.
+  intros x t rho H; induction H; unfold term_size in *; simpl.
   - reflexivity.
-  - pose proof (term_size_positive (subst_logical rho b)); lia.
-  - pose proof (term_size_positive (subst_logical rho a)); lia.
+  - lia.
+  - lia.
 Qed.
 
 (** Образ переменной не может совпадать с образом содержащей её пары:
@@ -717,11 +744,13 @@ Proof.
   intros x a b rho H E; inversion H as [|a' b' Hocc|a' b' Hocc]; subst.
   - pose proof (subst_logical_occurs_size _ _ rho Hocc) as Hsize.
     pose proof (term_size_positive (subst_logical rho b)).
-    rewrite E in Hsize; simpl in Hsize; lia.
+    rewrite E in Hsize. unfold term_size in *. simpl in Hsize. lia.
   - pose proof (subst_logical_occurs_size _ _ rho Hocc) as Hsize.
     pose proof (term_size_positive (subst_logical rho a)).
-    rewrite E in Hsize; simpl in Hsize; lia.
+    rewrite E in Hsize. unfold term_size in *. simpl in Hsize. lia.
 Qed.
+
+(** ** Подстановка решения в открытый терм *)
 
 (** Вставка runtime-терма в терм с произвольным типом связанных имён. *)
 Fixpoint lift_runtime {B} (t : runtime_term) : term B :=
@@ -732,6 +761,18 @@ Fixpoint lift_runtime {B} (t : runtime_term) : term B :=
   | Cst c => Cst c
   | Con a b => Con (lift_runtime a) (lift_runtime b)
   end.
+
+(** Вложение сохраняет список логических имён, включая порядок и повторы. *)
+Lemma lift_runtime_logical_support : forall B (t : runtime_term),
+    term_logical_support (lift_runtime (B := B) t) = term_logical_support t.
+Proof.
+  intros B t; induction t as [x|x|z|c|a IHa b IHb]; simpl.
+  - reflexivity.
+  - reflexivity.
+  - destruct z.
+  - reflexivity.
+  - f_equal; assumption.
+Qed.
 
 (** Вложение runtime-терма в формулу с произвольным типом имён не меняет
     самих термов: при [B = Empty_set] операция [lift_runtime] — тождество. *)
@@ -788,6 +829,18 @@ Proof. intros B t; induction t; simpl; congruence. Qed.
 Definition solution_environment {B} (rho : variable -> runtime_term)
     (env : environment B) : environment B := fun x => subst_logical rho (env x).
 
+(** Раскрытие преобразованного терма и окружения совпадает с применением
+    решения к раскрытому исходному терму. Для логического имени используется
+    [apply_bound_env_lift_runtime], для связанного — образ в окружении. *)
+Lemma apply_bound_env_solution_term : forall B (env : environment B) rho t,
+    apply_bound_env (solution_environment rho env) (solution_term rho t) =
+      subst_logical rho (apply_bound_env env t).
+Proof.
+  intros B env rho t; induction t; simpl; try reflexivity.
+  - apply apply_bound_env_lift_runtime.
+  - now rewrite IHt1, IHt2.
+Qed.
+
 (** ** Границы образов решения
 
     Сначала ограничим образы заданного списка имён. Прямоугольник даёт
@@ -826,8 +879,8 @@ Qed.
 (** Применение допустимого решения к ограниченному runtime-терму сохраняет
     уровень и ограничивается вычисленной границей прямоугольника. *)
 Lemma open_rectangle_instance_wf : forall t n level rho,
-    scoped_instance rho -> proof_term n level t ->
-    proof_term (open_rectangle_bound n level rho) level (subst_logical rho t).
+    scoped_instance rho -> runtime_term_wf n level t ->
+    runtime_term_wf (open_rectangle_bound n level rho) level (subst_logical rho t).
 Proof.
   intros t n level rho SC [Ids Scope]. split.
   - revert Ids Scope. induction t as [x|x|x|c|a IH b IH'];
@@ -844,22 +897,3 @@ Proof.
       apply ids_below_pair. split; auto.
   - now apply subst_logical_scoped.
 Qed.
-
-(** Раскрытие преобразованного терма и окружения совпадает с применением
-    решения к раскрытому исходному терму. Индукция по терму использует
-    [apply_bound_env_lift_runtime] для образа логической переменной; случай
-    связанной переменной следует из преобразования окружения. *)
-Lemma apply_bound_env_solution_term : forall B (env : environment B) rho t,
-    apply_bound_env (solution_environment rho env) (solution_term rho t) =
-      subst_logical rho (apply_bound_env env t).
-Proof.
-  intros B env rho t; induction t; simpl; try reflexivity.
-  - apply apply_bound_env_lift_runtime.
-  - now rewrite IHt1, IHt2.
-Qed.
-
-(** Логические имена используемых значений окружения входят в список
-    наблюдаемых переменных. *)
-Definition environment_support_in {B} (env : environment B)
-    (used : list B) observed :=
-  forall b, In b used -> List.incl (term_logical_support (env b)) observed.

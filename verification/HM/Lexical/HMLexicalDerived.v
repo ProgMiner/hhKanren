@@ -144,9 +144,9 @@ Lemma hm_rule_binder_keyed_translate :
 Proof.
   intros B c. induction c; intros b env key H E; simpl in *.
   - destruct H as [-> [u ->]]. simpl. split; [reflexivity|].
-    eexists. now rewrite E.
+    eexists. now cbn [apply_bound_env]; rewrite E.
   - destruct H as [-> [u ->]]. simpl. split; [reflexivity|].
-    eexists. now rewrite E.
+    eexists. now cbn [apply_bound_env]; rewrite E.
   - intros w. apply IHc with (b := Some b); simpl; auto.
   - contradiction.
 Qed.
@@ -161,9 +161,9 @@ Lemma hm_rule_binder_keyed_translate_solution :
 Proof.
   intros B c. induction c; intros b env key rho H E; simpl in *.
   - destruct H as [-> [u ->]]. simpl. split; [reflexivity|].
-    eexists. now rewrite E.
+    eexists. now cbn [apply_bound_env]; rewrite E.
   - destruct H as [-> [u ->]]. simpl. split; [reflexivity|].
-    eexists. now rewrite E.
+    eexists. now cbn [apply_bound_env]; rewrite E.
   - intros w. apply IHc with (b := Some b); simpl; auto.
   - contradiction.
 Qed.

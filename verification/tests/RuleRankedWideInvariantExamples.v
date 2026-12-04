@@ -352,7 +352,7 @@ Proof.
   unfold RuleSearch.leaf_wf. split; [apply example_initial_wf|].
   split; [constructor|]. split; [intros []|].
   cbn [example_rule example_fact example_atom RF.goal_wf RF.clause_wf
-    Terms.term_fold]. tauto.
+    PureFormulas.formula_term_wf Terms.term_fold]. tauto.
 Qed.
 
 (** Производное замыкание, добавляемое в пустую программу. *)

@@ -28,11 +28,13 @@ Require Import Terms Pure.PureFormulas.
 
 (** [binders n B] добавляет ровно [n] различных связанных имён к [B].
     Каждое новое имя представлено своим слоем [None]. *)
-Notation binders := Utils.option_iter (only parsing).
+Definition binders (n : nat) (B : Type) : Type :=
+  Utils.option_iter n B.
 
 (** Внешнее имя проходит под [n] связующих, получая по слою [Some]
     на каждый квантор. Базовый тип имени может сам быть [option]. *)
-Notation binders_outer := Utils.option_iter_embed (only parsing).
+Definition binders_outer (n : nat) {B} (b : B) : binders n B :=
+  Utils.option_iter_embed n b.
 
 (** Цели и программные формулы определяются взаимно. *)
 Inductive goal : Type -> Type :=

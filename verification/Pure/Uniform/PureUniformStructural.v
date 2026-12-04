@@ -26,20 +26,6 @@ Require Export Pure.Uniform.PureUniformTransport Pure.Uniform.PureUniformRenamin
     равенства. Применим [lifting_uniform_pointwise_mutual] к одному и тому же
     контексту: каждое его замыкание соответствует себе. *)
 
-(** Рефлексивность поточечного отношения замыканий: каждое замыкание
-    сопоставляется само себе, а окружения совпадают поточечно. *)
-Lemma lifting_context_rel_refl : forall d : context,
-    lifting_context_rel d d.
-Proof.
-  intros d. split.
-  - intros [B q e] I.
-    exists {| closure_binders := B; closure_clause := q; closure_env := e |}.
-    split; [exact I|]. constructor. intros x; reflexivity.
-  - intros [B q e] I.
-    exists {| closure_binders := B; closure_clause := q; closure_env := e |}.
-    split; [exact I|]. constructor. intros x; reflexivity.
-Qed.
-
 (** Замена окружения на поточечно равное сохраняет прямой вывод; контекст,
     границы и цель не меняются. *)
 Lemma uniform_env_pointwise : forall n l d B (e e' : environment B) g,
@@ -519,7 +505,7 @@ Qed.
 
 (** Инверсия: атомарный вывод указывает замыкание контекста и обратную
     цепочку с тем же раскрытым аргументом. Обращение переиспользует уже
-    доказанное [herbrand_uniform_atomic_back], поэтому равенства типов имён
+    доказанное [uniform_atomic_back], поэтому равенства типов имён
     здесь не возникают. *)
 Lemma uniform_atom_inv : forall n l d B (e : environment B) p (t : term B),
     uniform n l d B e (GAtom p t) ->
@@ -528,7 +514,7 @@ Lemma uniform_atom_inv : forall n l d B (e : environment B) p (t : term B),
         (closure_clause c) p (apply_bound_env e t).
 Proof.
   intros n l d B e p t U.
-  exact (herbrand_uniform_atomic_back n l d B e (GAtom p t) U).
+  exact (uniform_atomic_back n l d B e (GAtom p t) U).
 Qed.
 
 (** Два терма с одинаковым раскрытием неразличимы в атомарной цели:

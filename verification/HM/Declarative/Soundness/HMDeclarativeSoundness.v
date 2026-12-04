@@ -23,26 +23,28 @@ Require Import Terms Pure.PureFormulas Pure.Uniform.PureUniformStructural
     образов, которые читает секвенция. Это форма, нужная для перехода
     от типизации к общезначимости. *)
 
+(** ** Допустимость кода и ограничение оценки *)
+
 (** Код типа допустим в мире в точности тогда, когда допустимы образы
     всех его свободных переменных. *)
 Lemma hm_decl_type_proof_term : forall names rho t bound level,
-  proof_term bound level (Terms.subst_logical rho (encode_type names t)) <->
+  runtime_term_wf bound level (Terms.subst_logical rho (encode_type names t)) <->
   (forall x, In x (type_fv t) ->
-    proof_term bound level (rho (names x))).
+    runtime_term_wf bound level (rho (names x))).
 Proof.
   intros names rho t. induction t; intros bound level; simpl.
   - split.
     + intros H x [E|[]]. now subst x.
     + intros H. apply H. now left.
-  - unfold proof_term, tint. simpl. firstorder.
-  - unfold proof_term, tbool. simpl. firstorder.
-  - unfold tarrow. simpl. unfold proof_term in *; simpl in *.
+  - unfold runtime_term_wf, tint. simpl. firstorder.
+  - unfold runtime_term_wf, tbool. simpl. firstorder.
+  - unfold tarrow. simpl. unfold runtime_term_wf in *; simpl in *.
     rewrite !ids_below_pair. simpl. setoid_rewrite in_app_iff.
     specialize (IHt1 bound level). specialize (IHt2 bound level).
     assert (C : ids_below bound (Cst 13)).
     { unfold ids_below. intros. inversion H. }
     firstorder.
-  - unfold tpair. simpl. unfold proof_term in *; simpl in *.
+  - unfold tpair. simpl. unfold runtime_term_wf in *; simpl in *.
     rewrite !ids_below_pair. simpl. setoid_rewrite in_app_iff.
     specialize (IHt1 bound level). specialize (IHt2 bound level).
     match goal with
@@ -60,19 +62,19 @@ Notation hm_decl_context_pointwise_cons := marked_context_pointwise_cons (only p
 (** Допустимость конечного runtime-терма разрешима структурной проверкой
     границ его идентификаторов и уровней. *)
 Lemma hm_decl_proof_term_dec : forall t bound level,
-  {proof_term bound level t} + {~ proof_term bound level t}.
+  {runtime_term_wf bound level t} + {~ runtime_term_wf bound level t}.
 Proof.
   induction t as [x|x|x|c|a IHa b IHb]; intros bound level.
-  - unfold proof_term, ids_below. simpl.
+  - unfold runtime_term_wf, ids_below. simpl.
     destruct (lt_dec (fst x) bound), (le_dec (snd x) level);
       [left|right|right|right]; firstorder; subst; auto.
-  - unfold proof_term, ids_below. simpl.
+  - unfold runtime_term_wf, ids_below. simpl.
     destruct (lt_dec (fst x) bound), (le_dec (snd x) level);
       [left|right|right|right]; firstorder; subst; auto.
   - destruct x.
-  - left. unfold proof_term, ids_below. simpl. firstorder.
+  - left. unfold runtime_term_wf, ids_below. simpl. firstorder.
   - destruct (IHa bound level) as [A|A], (IHb bound level) as [B|B];
-      [left|right|right|right]; unfold proof_term in *;
+      [left|right|right|right]; unfold runtime_term_wf in *;
       rewrite ids_below_pair; simpl; tauto.
 Qed.
 
@@ -84,7 +86,7 @@ Definition hm_decl_bounded_solution bound level
 
 (** Ограниченная оценка не изменяет уже допустимый образ. *)
 Lemma hm_decl_bounded_solution_fixed : forall bound level rho v,
-  proof_term bound level (rho v) ->
+  runtime_term_wf bound level (rho v) ->
   hm_decl_bounded_solution bound level rho v = rho v.
 Proof.
   intros bound level rho v W. unfold hm_decl_bounded_solution.
@@ -93,12 +95,14 @@ Qed.
 
 (** Каждый образ ограниченной оценки допустим в заданном мире. *)
 Lemma hm_decl_bounded_solution_wf : forall bound level rho v,
-  proof_term bound level (hm_decl_bounded_solution bound level rho v).
+  runtime_term_wf bound level (hm_decl_bounded_solution bound level rho v).
 Proof.
   intros bound level rho v. unfold hm_decl_bounded_solution.
   destruct (hm_decl_proof_term_dec (rho v) bound level); auto.
-  unfold proof_term, ids_below, tint. simpl. firstorder.
+  unfold runtime_term_wf, ids_below, tint. simpl. firstorder.
 Qed.
+
+(** ** Неподвижность решённых кадров и полного контекста *)
 
 (** Ограничение оценки не меняет корректный решённый фактный телескоп:
     все читаемые им образы уже допустимы в текущем мире. *)
@@ -221,6 +225,8 @@ Proof.
     destruct (Each raw Raw). constructor. intros b. symmetry. auto.
 Qed.
 
+(** ** Раскрытие кадра и построение равномерного вывода *)
+
 (** Мономорфный кадр раскрывается непосредственно, без свидетелей
     кванторов и без каких-либо предположений о допустимости подстановки. *)
 Lemma hm_decl_mono_binding_back : forall names key typ rho h bound level ctx,
@@ -254,8 +260,8 @@ Lemma hm_decl_uniform_from_semantic :
   context_wf bound level
     (erase_context (marked_solution_context rho
       (marked_translate_context (local ++ hm_context)))) ->
-  proof_term bound level (hm_names keys) ->
-  (forall x, In x (type_fv t) -> proof_term bound level (rho (names x))) ->
+  runtime_term_wf bound level (hm_names keys) ->
+  (forall x, In x (type_fv t) -> runtime_term_wf bound level (rho (names x))) ->
   exists height rank,
     ranked_uniform height rank bound level
       (marked_solution_context rho
@@ -286,7 +292,7 @@ Proof.
       (marked_translate_context (local ++ hm_context))) bound level).
   { eapply hm_sem_represented_frame_access; [exact Inject| |exact Rep].
     intros x X. reflexivity. }
-  assert (Valid : forall x, proof_term bound level (nu x)).
+  assert (Valid : forall x, runtime_term_wf bound level (nu x)).
   { intros x. unfold nu, rho'. apply hm_decl_bounded_solution_wf. }
   assert (ResultEqual : hm_sem_type nu t =
     Terms.subst_logical rho (encode_type names t)).

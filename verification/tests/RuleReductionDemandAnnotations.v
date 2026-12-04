@@ -48,7 +48,7 @@ Inductive demand_uniform : nat -> nat -> demand_context -> forall B,
     demand_uniform n l ctx B e b db ->
     demand_uniform n l ctx B e (GOr a b) db
 | DU_exists : forall n l ctx B (e : environment B) g t count,
-    proof_term n l t ->
+    runtime_term_wf n l t ->
     demand_uniform n l ctx (option B) (extend_environment t e) g count ->
     demand_uniform n l ctx B e (GExists g) count
 | DU_forall : forall n l ctx B (e : environment B) g count,
@@ -83,7 +83,7 @@ with demand_back : nat -> nat -> demand_context -> forall B,
     demand_back n l ctx B e b p t count ->
     demand_back n l ctx B e (DAnd a b) p t count
 | DB_forall : forall n l ctx B (e : environment B) c p t witness count,
-    proof_term n l witness ->
+    runtime_term_wf n l witness ->
     demand_back n l ctx (option B) (extend_environment witness e) c p t count ->
     demand_back n l ctx B e (DForall c) p t count.
 

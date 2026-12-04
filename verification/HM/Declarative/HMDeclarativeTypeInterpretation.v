@@ -10,6 +10,8 @@ Require Import Terms HM.Program.HMProgram
     Это синтаксическая интерпретация типов runtime-термами, не оценка
     модели Крипке; её допустимость проверяется на используемых именах. *)
 
+(** ** Интерпретация монотипа и допустимость в мире *)
+
 (** Интерпретация монотипа в произвольной runtime-оценке. *)
 Fixpoint hm_sem_type (nu : nat -> runtime_term) (t : hm_type) : runtime_term :=
   match t with
@@ -54,18 +56,18 @@ Qed.
 (** Если образы свободных имён допустимы, то и интерпретация типа
     является допустимым свидетелем в том же мире. *)
 Lemma hm_sem_type_wf : forall t nu bound level,
-  (forall x, In x (type_fv t) -> proof_term bound level (nu x)) ->
-  proof_term bound level (hm_sem_type nu t).
+  (forall x, In x (type_fv t) -> runtime_term_wf bound level (nu x)) ->
+  runtime_term_wf bound level (hm_sem_type nu t).
 Proof.
   induction t; intros nu bound level Valid; simpl in *;
     try solve [apply Valid; now left |
-      unfold proof_term, ids_below, tint, tbool; simpl; firstorder];
+      unfold runtime_term_wf, ids_below, tint, tbool; simpl; firstorder];
     pose proof (IHt1 nu bound level ltac:(
       intros x X; apply Valid, in_or_app; now left)) as Left;
     pose proof (IHt2 nu bound level ltac:(
       intros x X; apply Valid, in_or_app; now right)) as Right;
     clear IHt1 IHt2 Valid;
-    unfold tarrow, tpair, proof_term in *;
+    unfold tarrow, tpair, runtime_term_wf in *;
     rewrite !ids_below_pair;
     unfold ids_below in *; simpl in *; firstorder.
 Qed.
@@ -74,24 +76,26 @@ Qed.
     встречающегося имени; неиспользуемые образы остаются произвольными. *)
 Lemma hm_sem_type_occurs_wf : forall t nu bound level x,
   In x (type_fv t) ->
-  proof_term bound level (hm_sem_type nu t) ->
-  proof_term bound level (nu x).
+  runtime_term_wf bound level (hm_sem_type nu t) ->
+  runtime_term_wf bound level (nu x).
 Proof.
   induction t; intros nu bound level x Occ Valid; simpl in *.
   - destruct Occ as [E|[]]. now subst x.
   - contradiction.
   - contradiction.
   - destruct (in_app_or _ _ _ Occ) as [Left|Right];
-      unfold tarrow, proof_term in Valid; simpl in Valid;
+      unfold tarrow, runtime_term_wf in Valid; simpl in Valid;
       rewrite !ids_below_pair in Valid.
-    + eapply IHt1; [exact Left|]. unfold proof_term. tauto.
-    + eapply IHt2; [exact Right|]. unfold proof_term. tauto.
+    + eapply IHt1; [exact Left|]. unfold runtime_term_wf. tauto.
+    + eapply IHt2; [exact Right|]. unfold runtime_term_wf. tauto.
   - destruct (in_app_or _ _ _ Occ) as [Left|Right];
-      unfold tpair, proof_term in Valid; simpl in Valid;
+      unfold tpair, runtime_term_wf in Valid; simpl in Valid;
       rewrite !ids_below_pair in Valid.
-    + eapply IHt1; [exact Left|]. unfold proof_term. tauto.
-    + eapply IHt2; [exact Right|]. unfold proof_term. tauto.
+    + eapply IHt1; [exact Left|]. unfold runtime_term_wf. tauto.
+    + eapply IHt2; [exact Right|]. unfold runtime_term_wf. tauto.
 Qed.
+
+(** ** Инстанцирование и локальное открытие схем *)
 
 (** Значение переменной после декларативного инстанцирования: замена
     одновременна и внутри выбранного образа повторно не применяется. *)
@@ -109,7 +113,8 @@ Lemma hm_sem_instance_type : forall t nu bound theta,
   hm_sem_type nu (instantiate_type bound theta t) =
   hm_sem_type (hm_sem_instance_assignment nu bound theta) t.
 Proof.
-  induction t; intros nu bound theta; simpl; try reflexivity.
+  induction t; intros nu bound theta; unfold instantiate_type in *; simpl;
+    try reflexivity.
   - unfold hm_sem_instance_assignment.
     destruct (existsb (Nat.eqb n) bound); [destruct (subst_lookup n theta)|];
       reflexivity.
@@ -126,9 +131,9 @@ Definition hm_sem_override (xs : list nat) (nu witness : nat -> runtime_term)
 (** Образы при локальном открытии допустимы, если обе исходные оценки
     допустимы в текущем мире. *)
 Lemma hm_sem_override_wf : forall xs nu witness bound level,
-  (forall x, proof_term bound level (nu x)) ->
-  (forall x, In x xs -> proof_term bound level (witness x)) ->
-  forall x, proof_term bound level (hm_sem_override xs nu witness x).
+  (forall x, runtime_term_wf bound level (nu x)) ->
+  (forall x, In x xs -> runtime_term_wf bound level (witness x)) ->
+  forall x, runtime_term_wf bound level (hm_sem_override xs nu witness x).
 Proof.
   intros xs nu witness bound level Valid Witness x.
   unfold hm_sem_override. destruct (in_dec Nat.eq_dec x xs); auto.
@@ -189,9 +194,9 @@ Qed.
 Theorem hm_sem_instance_witness :
   forall s t nu bound level,
   instance s t ->
-  proof_term bound level (hm_sem_type nu t) ->
+  runtime_term_wf bound level (hm_sem_type nu t) ->
   exists witness,
-    (forall x, In x (scheme_bound s) -> proof_term bound level (witness x)) /\
+    (forall x, In x (scheme_bound s) -> runtime_term_wf bound level (witness x)) /\
     hm_sem_scheme nu witness s = hm_sem_type nu t.
 Proof.
   intros s t nu bound level [theta Equal] Valid.
@@ -204,7 +209,7 @@ Proof.
   - intros x Bound. unfold witness.
     destruct (in_dec Nat.eq_dec x (type_fv (scheme_body s))) as [Occ|Absent].
     + eapply hm_sem_type_occurs_wf; eauto.
-    + unfold proof_term, ids_below, tint. simpl. firstorder.
+    + unfold runtime_term_wf, ids_below, tint. simpl. firstorder.
   - unfold hm_sem_scheme. rewrite <- Equal, hm_sem_instance_type.
     change (hm_sem_type
       (hm_sem_override (scheme_bound s) nu witness) (scheme_body s) =

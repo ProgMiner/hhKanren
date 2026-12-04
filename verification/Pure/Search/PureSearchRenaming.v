@@ -15,6 +15,8 @@ Require Import Terms Streams Substitution.Substitution
     Симуляция связывает любые два заданных исполнения позиция за позицией;
     сама по себе она ещё не переносит факторизацию решений между ответами. *)
 
+(** ** Соответствие деревьев, конфигураций и наблюдений *)
+
 (** Продолжения сохраняют уровень, переименовывают цель и сравнивают
     окружения поточечно. *)
 Inductive search_cont_rel f : continuation -> continuation -> Prop :=
@@ -40,14 +42,14 @@ Inductive search_tree_rel n m : search_tree -> search_tree -> Prop :=
     search_context_rel (search_rename_var n m) r r' ->
     search_state_rel n m s s' ->
     search_tree_rel n m (Select d r level p t s)
-      (Select d' r' level p (search_rename_term (search_rename_var n m) t) s')
+      (Select d' r' level p (rename_free_term (search_rename_var n m) t) s')
 | Search_back_rel : forall B d d' (e e' : environment B) level c p t s s',
     search_context_rel (search_rename_var n m) d d' ->
     search_env_rel (search_rename_var n m) e e' ->
     search_state_rel n m s s' ->
     search_tree_rel n m (Backchain d e level c p t s)
       (Backchain d' e' level (search_rename_clause (search_rename_var n m) c)
-        p (search_rename_term (search_rename_var n m) t) s')
+        p (rename_free_term (search_rename_var n m) t) s')
 | Search_sum_rel : forall a a' b b',
     search_tree_rel n m a a' -> search_tree_rel n m b b' ->
     search_tree_rel n m (Sum a b) (Sum a' b')
@@ -155,6 +157,8 @@ Proof.
     end.
 Qed.
 
+(** ** Свежие имена и соответствие узлов-преемников *)
+
 (** Возобновление связанных продолжений на связанных состояниях снова даёт
     связанные листья; равенство сохранённых окружений не требуется. *)
 Lemma search_resume_rel : forall n m k k' s s',
@@ -242,7 +246,7 @@ Lemma search_back_forall_successor : forall n m B d d' (e e' : environment B)
         (snd (fresh level s)))
       (Backchain d' (extend_environment (fst (fresh level s')) e') level
         (search_rename_clause (search_rename_var n m) c) p
-        (search_rename_term (search_rename_var n m) t) (snd (fresh level s'))).
+        (rename_free_term (search_rename_var n m) t) (snd (fresh level s'))).
 Proof.
   intros n m B d d' e e' level c p t s s' NM D E St.
   simpl. constructor; [exact D| |now apply search_allocate_state_rel].
@@ -275,7 +279,7 @@ Lemma search_atom_successor : forall n m B d d' (e e' : environment B)
     search_env_rel (search_rename_var n m) e e' -> search_state_rel n m s s' ->
     search_tree_rel n m (Select d d level p (apply_bound_env e t) s)
       (Select d' d' level p
-        (apply_bound_env e' (search_rename_term (search_rename_var n m) t)) s').
+        (apply_bound_env e' (rename_free_term (search_rename_var n m) t)) s').
 Proof.
   intros n m B d d' e e' level p t s s' D E S.
   rewrite (search_instantiate_rel B t e e' _ E). constructor; assumption.
@@ -314,6 +318,8 @@ Proof.
   intros. eexists; split; [apply Step_forall|].
   constructor. eapply search_forall_successor; eauto.
 Qed.
+
+(** ** Симуляция шагов при переименовании *)
 
 (** Планировщики суммы и произведения сохраняют симуляцию, если она уже
     доказана для атомарных узлов. Произведение использует внутреннюю границу
@@ -487,6 +493,8 @@ Proof.
   intros x y lab dest A R T S.
   eapply search_rename_atomic_step; eauto.
 Qed.
+
+(** ** Попозиционная симуляция при поднятии счётчика *)
 
 (** Связь двух заданных исполнений исходного и поднятого листа сводится к
     явно указанной предпосылке атомарной симуляции и корректности листа. *)

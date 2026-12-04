@@ -13,6 +13,8 @@ Require Import HM.Declarative.HMDeclarativeSyntax
     по схемам, допускающим требуемые экземпляры, позволяет заменить
     схему в продолжении, в том числе под вложенными [let]. *)
 
+(** ** Свободные имена уравнений и схем *)
+
 (** Конечная поддержка обеих сторон системы уравнений, с повторами. *)
 Definition hm_equations_fv (work : list (hm_type * hm_type)) : list nat :=
   flat_map (fun ab => type_fv (fst ab) ++ type_fv (snd ab)) work.
@@ -23,26 +25,6 @@ Lemma hm_equations_fv_member : forall work a b,
 Proof.
   intros work a b W x X. unfold hm_equations_fv.
   apply in_flat_map. exists (a, b). auto.
-Qed.
-
-(** Записи конечной таблицы имеют приоритет над остаточной подстановкой. *)
-Definition subst_assign (xs : list nat) (value : nat -> hm_type)
-    (tail : hm_subst) : hm_subst :=
-  map (fun x => (x, value x)) xs ++ tail.
-
-(** Вне табулируемой области поиск переходит к остатку. *)
-Lemma subst_assign_lookup : forall xs value tail x,
-  subst_lookup x (subst_assign xs value tail) =
-    if in_dec Nat.eq_dec x xs then Some (value x) else subst_lookup x tail.
-Proof.
-  induction xs as [|y ys IH]; intros value tail x; [reflexivity|].
-  unfold subst_assign in *. simpl.
-  destruct (Nat.eqb x y) eqn:E.
-  - apply Nat.eqb_eq in E. subst y.
-    destruct (Nat.eq_dec x x) as [_|N]; [reflexivity|contradiction].
-  - rewrite IH. apply Nat.eqb_neq in E.
-    destruct (Nat.eq_dec y x); [congruence|].
-    now destruct (in_dec Nat.eq_dec x ys).
 Qed.
 
 (** Свободные переменные обобщённой схемы — пересечение свободных
@@ -76,11 +58,33 @@ Lemma lambda_head_instance : forall g a t,
   (instance (mono a) t <-> t = a).
 Proof. intros; split; [reflexivity|apply instance_mono]. Qed.
 
+(** ** Конечные таблицы и действие подстановки на монотипах *)
+
+(** Записи конечной таблицы имеют приоритет над остаточной подстановкой. *)
+Definition subst_assign (xs : list nat) (value : nat -> hm_type)
+    (tail : hm_subst) : hm_subst :=
+  map (fun x => (x, value x)) xs ++ tail.
+
+(** Вне табулируемой области поиск переходит к остатку. *)
+Lemma subst_assign_lookup : forall xs value tail x,
+  subst_lookup x (subst_assign xs value tail) =
+    if in_dec Nat.eq_dec x xs then Some (value x) else subst_lookup x tail.
+Proof.
+  induction xs as [|y ys IH]; intros value tail x; [reflexivity|].
+  unfold subst_assign in *. cbn [map app]. rewrite subst_lookup_cons.
+  simpl.
+  destruct (Nat.eqb x y) eqn:E.
+  - apply Nat.eqb_eq in E. subst y.
+    destruct (Nat.eq_dec x x) as [_|N]; [reflexivity|contradiction].
+  - rewrite IH. apply Nat.eqb_neq in E.
+    destruct (Nat.eq_dec y x); [congruence|].
+    now destruct (in_dec Nat.eq_dec x ys).
+Qed.
+
 (** Одновременное применение конечной подстановки к монотипу. *)
-Notation "'type_subst' theta" :=
-  (hm_type_fold (fun subst x => hm_subst_leaf subst x)
-    TInt TBool TArrow TPair theta)
-  (at level 10, theta at level 9, only parsing).
+Definition type_subst (theta : hm_subst) : hm_type -> hm_type :=
+  hm_type_fold hm_subst_leaf TInt TBool TArrow TPair theta.
+Arguments type_subst theta !t /.
 
 (** Действие таблицы на переменной вычисляется одним поиском
     по [subst_assign_lookup]. *)
@@ -88,7 +92,8 @@ Lemma type_subst_assign_var : forall xs value tail x,
   type_subst (subst_assign xs value tail) (TVar x) =
     if in_dec Nat.eq_dec x xs then value x else type_subst tail (TVar x).
 Proof.
-  intros. cbn [hm_type_fold]. rewrite subst_assign_lookup.
+  intros. cbn [type_subst hm_type_fold hm_subst_leaf].
+  rewrite subst_assign_lookup.
   now destruct (in_dec Nat.eq_dec x xs).
 Qed.
 
@@ -142,6 +147,8 @@ Proof.
   - split; [contradiction|intros [y [H _]]; contradiction].
   - split; [contradiction|intros [y [H _]]; contradiction].
 Qed.
+
+(** ** Выделение свежих имён и обратная подстановка *)
 
 (** Сохранение прежней подстановки вне конечного набора имён и назначение
     свежей переменной каждому имени внутри набора. *)
@@ -206,11 +213,10 @@ Proof.
   induction xs as [|y ys IH]; intros avoid local x I; simpl in I;
     [contradiction|].
   unfold subst_unfreshen in *. simpl.
-  assert ((Utils.finite_nat_max avoid + x =? Utils.finite_nat_max avoid + y) =
+  assert ((List.list_max avoid + x =? List.list_max avoid + y) =
     (x =? y)) as B.
-  { destruct (x =? y) eqn:E.
-    - apply Nat.eqb_eq in E. subst y. apply Nat.eqb_refl.
-    - apply Nat.eqb_neq in E. apply Nat.eqb_neq. lia. }
+  { change ((fresh_name avoid x =? fresh_name avoid y) = (x =? y)).
+    apply Utils.fresh_name_eqb. }
   rewrite B.
   destruct (Nat.eqb x y) eqn:E.
   - apply Nat.eqb_eq in E. subst y. reflexivity.
@@ -244,6 +250,8 @@ Proof.
   simpl in Eq. subst x. exfalso. eapply fresh_name_not_in; exact I.
 Qed.
 
+(** ** Композиция подстановок *)
+
 (** Композиция одновременных конечных подстановок: сначала [sigma],
     затем [theta]. *)
 Definition subst_compose (theta sigma : hm_subst) : hm_subst :=
@@ -257,9 +265,10 @@ Lemma subst_lookup_compose : forall theta sigma x,
   | None => subst_lookup x theta
   end.
 Proof.
-  intros theta sigma. induction sigma as [|[y t] rest IH]; intros x; simpl.
+  intros theta sigma. induction sigma as [|[y t] rest IH]; intros x.
   - reflexivity.
-  - unfold subst_compose in *. simpl.
+  - unfold subst_compose in *. cbn [map app fst snd].
+    rewrite !subst_lookup_cons.
     destruct (Nat.eqb x y); simpl; auto.
 Qed.
 
@@ -268,12 +277,15 @@ Lemma type_subst_compose : forall t theta sigma,
   type_subst theta (type_subst sigma t) =
   type_subst (subst_compose theta sigma) t.
 Proof.
-  induction t; intros theta sigma; simpl; try reflexivity.
+  induction t; intros theta sigma; unfold type_subst in *; simpl;
+    try reflexivity.
   - rewrite subst_lookup_compose.
     destruct (subst_lookup n sigma); simpl; reflexivity.
   - rewrite IHt1, IHt2. reflexivity.
   - rewrite IHt1, IHt2. reflexivity.
 Qed.
+
+(** ** Подстановка в схемах и окружениях *)
 
 (** Подстановка защищает все кванторы схемы, даже если её область с ними
     пересекается. *)
@@ -297,6 +309,11 @@ Definition scheme_subst_safe (theta : hm_subst) (s : hm_scheme) : Prop :=
 (** Подстановка в окружении выполняется покомпонентно. *)
 Definition env_subst (theta : hm_subst) (g : hm_env) : hm_env :=
   map (scheme_subst theta) g.
+
+(** Подстановка безопасна для всего окружения, если она безопасна для
+    каждой входящей в него схемы. *)
+Definition env_subst_safe (theta : hm_subst) (g : hm_env) : Prop :=
+  forall s, In s g -> scheme_subst_safe theta s.
 
 (** Подстановка в мономорфную схему совпадает с подстановкой в её тип. *)
 Lemma scheme_subst_mono : forall theta t,
@@ -322,6 +339,8 @@ Proof.
   intros theta a t H. apply instance_mono in H. subst t.
   rewrite scheme_subst_mono. apply instance_mono. reflexivity.
 Qed.
+
+(** ** Инстанцирование и подстановки, фиксирующие окружение *)
 
 (** Если подстановка не действует на свободные имена вне кванторов,
     её обычное применение совпадает с инстанцированием. *)
@@ -368,7 +387,8 @@ Lemma subst_lookup_restrict : forall xs theta x,
   subst_lookup x (subst_restrict xs theta) =
   if existsb (Nat.eqb x) xs then subst_lookup x theta else None.
 Proof.
-  intros xs theta. induction theta as [|[y u] rest IH]; intros x; simpl.
+  intros xs theta. unfold subst_lookup.
+  induction theta as [|[y u] rest IH]; intros x; simpl.
   - destruct (existsb (Nat.eqb x) xs); reflexivity.
   - unfold subst_restrict in *. simpl.
     destruct (existsb (Nat.eqb y) xs) eqn:Y; simpl.
@@ -385,7 +405,8 @@ Qed.
 Lemma instantiate_as_restricted_subst : forall t xs theta,
   instantiate_type xs theta t = type_subst (subst_restrict xs theta) t.
 Proof.
-  induction t; intros xs theta; simpl; try reflexivity.
+  induction t; intros xs theta; unfold instantiate_type, type_subst in *;
+    simpl; try reflexivity.
   - rewrite subst_lookup_restrict.
     destruct (existsb (Nat.eqb n) xs); destruct (subst_lookup n theta);
       reflexivity.
@@ -413,21 +434,18 @@ Proof.
   - intros [theta [Fixed E]]. subst u. apply Gen_instance_subst. exact Fixed.
 Qed.
 
-(** Подстановка безопасна для всего окружения, если она безопасна для
-    каждой входящей в него схемы. *)
-Definition env_subst_safe (theta : hm_subst) (g : hm_env) : Prop :=
-  forall s, In s g -> scheme_subst_safe theta s.
+(** ** Смешанное инстанцирование *)
 
 (** Смешанное инстанцирование: связанные имена получают значения из
     [local], свободные — из [theta]; замена одновременная. *)
-Notation "'transfer_type' bound theta local" :=
-  (hm_type_fold
+Definition transfer_type (bound : list nat) (theta local : hm_subst) :
+    hm_type -> hm_type :=
+  hm_type_fold
     (fun '(bs, outside, inside) x =>
       let subst := if existsb (Nat.eqb x) bs then inside else outside in
       hm_subst_leaf subst x)
-    TInt TBool TArrow TPair (bound, theta, local))
-  (at level 10, bound at level 9, theta at level 9, local at level 9,
-    only parsing).
+    TInt TBool TArrow TPair (bound, theta, local).
+Arguments transfer_type bound theta local !t /.
 
 (** Смешанное инстанцирование зависит только от значений свободных
     имён: явная тождественная запись неотличима от отсутствующей. *)
@@ -454,7 +472,8 @@ Lemma subst_lookup_exclude : forall xs theta x,
     (filter (fun p => negb (existsb (Nat.eqb (fst p)) xs)) theta) =
   if existsb (Nat.eqb x) xs then None else subst_lookup x theta.
 Proof.
-  intros xs theta. induction theta as [|[y u] rest IH]; intros x; simpl.
+  intros xs theta. unfold subst_lookup.
+  induction theta as [|[y u] rest IH]; intros x; simpl.
   - destruct (existsb (Nat.eqb x) xs); reflexivity.
   - destruct (existsb (Nat.eqb y) xs) eqn:Y; simpl.
     + destruct (Nat.eqb x y) eqn:E.
@@ -522,7 +541,8 @@ Proof.
   induction t; intros xs avoid theta local Safe; simpl in *; try reflexivity.
   - rewrite subst_lookup_freshen.
     destruct (existsb (Nat.eqb n) xs) eqn:B.
-    + apply existsb_nat_eqb_spec in B. cbn [hm_type_fold].
+    + apply existsb_nat_eqb_spec in B.
+      cbn [type_subst instantiate_type hm_type_fold hm_subst_leaf].
       rewrite (subst_lookup_unfreshen xs avoid local n B).
       destruct (subst_lookup n local); reflexivity.
     + assert (type_subst (subst_unfreshen xs avoid local)
@@ -542,6 +562,8 @@ Proof.
       apply in_app_iff; auto.
 Qed.
 
+(** ** Перенос схем и окружений *)
+
 (** Схема назначения допускает все смешанные экземпляры исходной схемы.
     Экземпляры связанных переменных выбираются независимо от [theta]. *)
 Definition scheme_transfer (theta : hm_subst) (s r : hm_scheme) : Prop :=
@@ -554,7 +576,9 @@ Lemma transfer_type_instance : forall t bound theta local,
   transfer_type bound theta (subst_compose theta local) t =
   type_subst theta (instantiate_type bound local t).
 Proof.
-  induction t; intros bound theta local; simpl; try reflexivity.
+  induction t; intros bound theta local;
+    unfold transfer_type, type_subst, instantiate_type in *;
+    simpl; try reflexivity.
   - destruct (existsb (Nat.eqb n) bound); simpl.
     + rewrite subst_lookup_compose.
       destruct (subst_lookup n local); simpl; reflexivity.
@@ -603,7 +627,8 @@ Qed.
 Lemma transfer_type_empty : forall t bound local,
   transfer_type bound [] local t = instantiate_type bound local t.
 Proof.
-  induction t; intros bound local; simpl; try reflexivity.
+  induction t; intros bound local; unfold transfer_type, instantiate_type in *;
+    simpl; try reflexivity.
   - destruct (existsb (Nat.eqb n) bound); reflexivity.
   - rewrite IHt1, IHt2. reflexivity.
   - rewrite IHt1, IHt2. reflexivity.
@@ -624,7 +649,7 @@ Lemma scheme_transfer_mono : forall theta t,
 Proof.
   intros theta t local. apply instance_mono.
   assert (transfer_type [] theta local t = type_subst theta t) as E.
-  { induction t; cbn [hm_type_fold]; try reflexivity;
+  { induction t; cbn [type_subst transfer_type hm_type_fold]; try reflexivity;
       f_equal; assumption. }
   exact E.
 Qed.
@@ -638,7 +663,8 @@ Lemma transfer_type_ext : forall t bound theta sigma local,
 Proof.
   intros t bound theta sigma local E.
   apply transfer_type_values_ext. intros x X N.
-  cbn [hm_type_fold]. now rewrite (E x X N).
+  cbn [type_subst transfer_type hm_type_fold hm_subst_leaf].
+  now rewrite (E x X N).
 Qed.
 
 (** Совпадение внешних подстановок на [FV(s)] сохраняет отношение
@@ -690,6 +716,8 @@ Proof.
   exists s. split; [eapply nth_error_In; exact At|exact FV].
 Qed.
 
+(** ** Эквивалентность схем и перенос типизации под [let] *)
+
 (** Экстенсиональная эквивалентность схем не сравнивает доказательства
     отсутствия повторов и допускает разный порядок кванторов. *)
 Definition scheme_equiv (s r : hm_scheme) : Prop :=
@@ -701,7 +729,8 @@ Lemma instantiate_equiv : forall t xs ys theta,
   (forall x, In x xs <-> In x ys) ->
   instantiate_type xs theta t = instantiate_type ys theta t.
 Proof.
-  induction t; intros xs ys theta H; simpl; try reflexivity.
+  induction t; intros xs ys theta H; unfold instantiate_type in *;
+    simpl; try reflexivity.
   - assert (existsb (Nat.eqb n) xs = existsb (Nat.eqb n) ys) as E.
     { destruct (existsb (Nat.eqb n) xs) eqn:X,
         (existsb (Nat.eqb n) ys) eqn:Y; auto;
@@ -709,8 +738,8 @@ Proof.
         try (apply H in X; apply existsb_nat_eqb_spec in X; congruence);
         try (apply H in Y; apply existsb_nat_eqb_spec in Y; congruence). }
     now rewrite E.
-  - rewrite (IHt1 xs ys theta H), (IHt2 xs ys theta H). reflexivity.
-  - rewrite (IHt1 xs ys theta H), (IHt2 xs ys theta H). reflexivity.
+  - f_equal; [apply IHt1|apply IHt2]; exact H.
+  - f_equal; [apply IHt1|apply IHt2]; exact H.
 Qed.
 
 (** Эквивалентные схемы имеют одинаковые экземпляры. *)
@@ -740,10 +769,10 @@ Proof.
 Qed.
 
 (** Переименование свободных термовых переменных без захвата. *)
-Notation expr_rename :=
-  (hm_expr_fold rename_under (fun rho x => EVar (rho x))
-    EInt EBool ELam EApp EPair ELet)
-  (only parsing).
+Definition expr_rename : (nat -> nat) -> hm_expr -> hm_expr :=
+  hm_expr_fold rename_under (fun rho x => EVar (rho x))
+    EInt EBool ELam EApp EPair ELet.
+Arguments expr_rename rho !e /.
 
 (** Алгебраический шаг [let]: новая подстановка совпадает со старой
     на окружении, а обобщение результата допускает все смешанные
@@ -815,6 +844,8 @@ Proof.
   eapply hm_typing_transfer_if_let; eauto using transfer_let_fresh.
 Qed.
 
+(** ** Вложения окружений и ослабление типизации *)
+
 (** Вложение окружений сохраняет доступные схемы и множество свободных
     переменных типов; первое условие допускает перестановку кванторов. *)
 Definition env_embedding (rho : nat -> nat) (g h : hm_env) : Prop :=
@@ -859,8 +890,9 @@ Qed.
 
 (** Подъём свободных индексов при вставке [amount] связываний на глубине
     [cutoff]; в правой части [let] его собственное связывание не видно. *)
-Notation expr_lift cutoff amount :=
-  (expr_rename (lift_index cutoff amount)) (only parsing).
+Definition expr_lift (cutoff amount : nat) : hm_expr -> hm_expr :=
+  expr_rename (lift_index cutoff amount).
+Arguments expr_lift cutoff amount !e /.
 
 (** Два поточечно одинаковых переименования одинаково действуют на
     выражение, без предположения функциональной экстенсиональности. *)
@@ -879,15 +911,14 @@ Qed.
 Lemma expr_rename_identity : forall e,
   expr_rename (fun x => x) e = e.
 Proof.
-  induction e; simpl; try reflexivity.
-  - rewrite (expr_rename_ext e (rename_under (fun x => x)) (fun x => x)).
-    + now rewrite IHe.
-    + intros [|x]; reflexivity.
+  induction e; unfold expr_rename in *; simpl; try reflexivity.
+  - f_equal. transitivity (expr_rename (fun x => x) e); [|exact IHe].
+    apply expr_rename_ext. intros [|x]; reflexivity.
   - now rewrite IHe1, IHe2.
   - now rewrite IHe1, IHe2.
-  - rewrite (expr_rename_ext e2 (rename_under (fun x => x)) (fun x => x)).
-    + now rewrite IHe1, IHe2.
-    + intros [|x]; reflexivity.
+  - f_equal; [exact IHe1|].
+    transitivity (expr_rename (fun x => x) e2); [|exact IHe2].
+    apply expr_rename_ext. intros [|x]; reflexivity.
 Qed.
 
 (** Сдвиг выражения совпадает с соответствующим переименованием. *)
@@ -976,6 +1007,8 @@ Proof.
     eapply nth_error_In. exact Lookup.
 Qed.
 
+(** ** Взаимные экземпляры и обратимое переименование *)
+
 (** Если композиция двух подстановок восстанавливает тип, она
     восстанавливает каждую встречающуюся в нём переменную. *)
 Lemma hm_decl_type_recovery_variables : forall t forward backward,
@@ -1054,9 +1087,9 @@ Proof.
 Qed.
 
 (** Переименование действует только на листьях и не меняет конструкторы. *)
-Notation "'hm_w_rename_type' f" :=
-  (hm_type_fold (fun rename x => TVar (rename x)) TInt TBool TArrow TPair f)
-  (at level 10, f at level 9, only parsing).
+Definition hm_w_rename_type (f : nat -> nat) : hm_type -> hm_type :=
+  hm_type_fold (fun rename x => TVar (rename x)) TInt TBool TArrow TPair f.
+Arguments hm_w_rename_type f !t /.
 
 (** Поточечное действие отображения имён продолжается на целый тип. *)
 Lemma hm_w_rename_from_leaves : forall f t s,
@@ -1065,10 +1098,10 @@ Lemma hm_w_rename_from_leaves : forall f t s,
 Proof.
   intros f t. induction t; intros s On; try reflexivity.
   - symmetry. apply On. now left.
-  - cbn [hm_type_fold]. f_equal.
+  - cbn [hm_w_rename_type type_subst hm_type_fold]. f_equal.
     + apply IHt1. intros x X. apply On, in_or_app. now left.
     + apply IHt2. intros x X. apply On, in_or_app. now right.
-  - cbn [hm_type_fold]. f_equal.
+  - cbn [hm_w_rename_type type_subst hm_type_fold]. f_equal.
     + apply IHt1. intros x X. apply On, in_or_app. now left.
     + apply IHt2. intros x X. apply On, in_or_app. now right.
 Qed.

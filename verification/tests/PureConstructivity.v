@@ -67,10 +67,10 @@ Proof. intros n l d B e g H; destruct H; simpl; auto. Qed.
     для общезначимой закрытой дизъюнкции. Предпосылка здесь не заменяет
     целевую полноту другим постулатом и не используется как глобальная аксиома. *)
 Theorem completeness_gives_uniform_disjunction :
-    (forall g, closed_goal g -> valid_closed g ->
+    (forall g, closed_goal g -> binder_closed_goal_valid g ->
       uniform 0 0 [] Empty_set closed_environment g) ->
     forall a b : goal Empty_set,
-      closed_goal (GOr a b) -> valid_closed (GOr a b) ->
+      closed_goal (GOr a b) -> binder_closed_goal_valid (GOr a b) ->
       uniform 0 0 [] Empty_set closed_environment a \/
       uniform 0 0 [] Empty_set closed_environment b.
 Proof.

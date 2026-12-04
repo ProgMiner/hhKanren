@@ -30,7 +30,7 @@ Lemma hm_actual_prepare_allocated_vs :
       vs a' d' matching prepared,
     RP.prepare level s S env q n a d =
       Some (vs, a', d', matching, prepared) ->
-    vs = symbolic_fresh (next_id s) level n.
+    vs = variable_block (next_id s) level n.
 Proof.
   intros B level s S env q n a d vs a' d' matching prepared Prepare.
   rewrite symbolic_fresh_allocate.

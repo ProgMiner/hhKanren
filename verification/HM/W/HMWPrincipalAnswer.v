@@ -30,6 +30,8 @@ Module RS := RuleSearch.
     Сначала получим представление экземпляров, затем прочитаем главный
     тип из нормальной формы порта в самом выданном состоянии. *)
 
+(** ** Фиксированный запрос и выделение порта ответа *)
+
 (** Состояние корня резервирует все идентификаторы ниже данной границы,
     не добавляя ни одного уравнения для результата. *)
 Definition hm_w_query_initial (bound : nat) : state :=
@@ -63,7 +65,7 @@ Definition hm_w_fixed_query local keys gamma E level bound q : Prop :=
     или списка его ключей не совпадает с ID результата. *)
 Theorem hm_w_fixed_query_fresh_port : forall local keys gamma E level n,
   RF.context_wf n level (local ++ hm_context) ->
-  proof_term n level (hm_names keys) ->
+  runtime_term_wf n level (hm_names keys) ->
   hm_supplied_frames keys local ->
   (forall rho, hm_open_context_representation rho (hm_names keys)
     local gamma keys) ->
@@ -92,7 +94,7 @@ Qed.
 Corollary hm_w_fixed_query_rigid_fresh_port :
   forall local keys gamma E level n,
   RF.context_wf n level (local ++ hm_context) ->
-  proof_term n level (hm_names keys) ->
+  runtime_term_wf n level (hm_names keys) ->
   hm_supplied_frames keys local ->
   (forall rho, hm_open_context_representation rho (hm_names keys)
     local gamma keys) ->
@@ -124,6 +126,8 @@ Proof.
   exact (hm_canonical_typeof_unique_answer local keys level E (LVar q)
     (hm_w_query_initial bound) out other Stack Root A B).
 Qed.
+
+(** ** Представление экземпляров одной трассой *)
 
 (** Ограничение одной трассы: заданный код типа встречается как
     представленный экземпляр тогда и только тогда, когда его принимает W.
@@ -230,6 +234,8 @@ Proof.
   - intro Represents. apply (proj2 Spec). now exists out.
 Qed.
 
+(** ** Чтение порта и факторизация на начальной границе *)
+
 (** Представление на начальной границе, в частности, факторизует
     значение порта через его фактическую нормальную форму. *)
 Lemma hm_w_query_result_factors : forall bound q out u
@@ -326,6 +332,8 @@ Proof.
   destruct (Read N) as [Scoped Typed].
   eapply hm_w_fixed_query_readback_from_repair; eassumption.
 Qed.
+
+(** ** Главный тип фактического ответа *)
 
 (** Для фиксированного запроса с бюджетом одного ответа и свободными
     именами Γ, закреплёнными допустимыми eigen-кодами, успех W даёт

@@ -119,6 +119,7 @@ Lemma solution_term_norm_model : forall B (s : StoreImpl.t)
   store_model rho s ->
    solution_term rho (RP.norm_term s S t) = solution_term rho t.
 Proof.
+  unfold RP.norm_term.
   intros B s S rho t; induction t as [x|x|z|c|a IHa b IHb]; simpl; intros M.
   - (* переменная: нормальная форма сохраняет образ в модели *)
     rewrite (solution_term_lift_runtime B rho (normal_substitution s S x)).
@@ -153,6 +154,8 @@ Theorem solution_goal_norm_model_both :
       solution_clause rho (solution_clause (normal_substitution s S) c) =
       solution_clause rho c).
 Proof.
+  pose proof solution_term_norm_model as NormTerm.
+  unfold RP.norm_term in NormTerm.
   apply (PureFormulas.formula_mutual_ind
     (fun B (g : PureFormulas.goal B) =>
        forall (s : StoreImpl.t) (S : store_normalizes s)
@@ -167,10 +170,9 @@ Proof.
           solution_clause rho (solution_clause (normal_substitution s S) c) =
           solution_clause rho c)).
   - intros B0 p t s S rho M. simpl.
-    rewrite (solution_term_norm_model B0 s S rho t M). reflexivity.
+    rewrite (NormTerm B0 s S rho t M). reflexivity.
   - intros B0 a b s S rho M. simpl.
-    rewrite (solution_term_norm_model B0 s S rho a M),
-      (solution_term_norm_model B0 s S rho b M). reflexivity.
+    rewrite (NormTerm B0 s S rho a M), (NormTerm B0 s S rho b M). reflexivity.
   - intros B0 s S rho M. reflexivity.
   - intros B0 s S rho M. reflexivity.
   - intros B0 a Ha b Hb s S rho M. simpl. rewrite (Ha s S rho M), (Hb s S rho M).
@@ -184,9 +186,9 @@ Proof.
   - intros B0 c Hc a Ha s S rho M. simpl.
     rewrite (Hc s S rho M), (Ha s S rho M). reflexivity.
   - intros B0 n t s S rho M. simpl.
-    rewrite (solution_term_norm_model B0 s S rho t M). reflexivity.
+    rewrite (NormTerm B0 s S rho t M). reflexivity.
   - intros B0 g Hg n t s S rho M. simpl.
-    rewrite (Hg s S rho M), (solution_term_norm_model B0 s S rho t M).
+    rewrite (Hg s S rho M), (NormTerm B0 s S rho t M).
     reflexivity.
   - intros B0 c Hc s S rho M. simpl. rewrite (Hc s S rho M). reflexivity.
   - intros B0 c Hc d Hd s S rho M. simpl. rewrite (Hc s S rho M),

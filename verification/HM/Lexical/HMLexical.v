@@ -11,12 +11,40 @@ Require Import Terms Rule.RuleFormulas Rule.RuleGuard HM.Program.HMProgram.
     Такое разделение позволит проследить, какой кадр выбирает чистый
     вывод и что сохраняется при переносе этого вывода в другой контекст. *)
 
+(** ** Кодирование списка жёстких имён *)
+
 (** Код списка жёстких имён в том же порядке, что окружение программы. *)
 Fixpoint hm_names (xs : list variable) : runtime_term :=
   match xs with
   | [] => hnil
   | x :: rest => hcons (EVar x) (hm_names rest)
   end.
+
+(** Среда содержит ровно идентификаторы eigen-имён своего стека. *)
+Lemma hm_names_ids : forall xs,
+    term_ids (hm_names xs) = map fst xs.
+Proof.
+  induction xs as [|x xs IH]; [reflexivity|].
+  change (fst x :: term_ids (hm_names xs) = fst x :: map fst xs).
+  now rewrite IH.
+Qed.
+
+(** Подстановка логических переменных не меняет среду eigen-имён, в том
+    числе при произвольных образах и уровнях переменных подстановки. *)
+Lemma hm_names_instance : forall rho xs,
+    subst_logical rho (hm_names xs) = hm_names xs.
+Proof.
+  intros rho xs; induction xs as [|x xs IH]; simpl; auto.
+  unfold hcons in *. simpl. rewrite IH. reflexivity.
+Qed.
+
+(** Старое окружение не содержит идентификатора нового имени, если тот
+    свеж относительно идентификаторов всех имён старого окружения. *)
+Lemma hm_names_fresh_id : forall xs (k : variable),
+    ~ In (fst k) (map fst xs) -> ~ In (fst k) (term_ids (hm_names xs)).
+Proof. intros xs k H. rewrite hm_names_ids. exact H. Qed.
+
+(** ** Синтаксический поиск имени по индексу *)
 
 (** Чисто синтаксическое отношение двух клауз поиска HM, без унификации. *)
 Inductive hm_lookup_syntax : runtime_term -> runtime_term -> runtime_term ->
@@ -63,37 +91,17 @@ Proof.
   intros. repeat rewrite hm_lookup_encoded_iff. reflexivity.
 Qed.
 
-(** Среда содержит ровно идентификаторы eigen-имён своего стека. *)
-Lemma hm_names_ids : forall xs,
-    term_ids (hm_names xs) = map fst xs.
-Proof.
-  induction xs as [|x xs IH]; simpl; auto. rewrite IH. reflexivity.
-Qed.
-
-(** Подстановка логических переменных не меняет среду eigen-имён, в том
-    числе при произвольных образах и уровнях переменных подстановки. *)
-Lemma hm_names_instance : forall rho xs,
-    subst_logical rho (hm_names xs) = hm_names xs.
-Proof.
-  intros rho xs; induction xs as [|x xs IH]; simpl; auto.
-  unfold hcons in *. simpl. rewrite IH. reflexivity.
-Qed.
-
-(** Старое окружение не содержит идентификатора нового имени, если тот
-    свеж относительно идентификаторов всех имён старого окружения. *)
-Lemma hm_names_fresh_id : forall xs (k : variable),
-    ~ In (fst k) (map fst xs) -> ~ In (fst k) (term_ids (hm_names xs)).
-Proof. intros xs k H. rewrite hm_names_ids. exact H. Qed.
+(** ** Связующий параметр и поддержка закона [let] *)
 
 (** Подъём закрытого терма совпадает с переименованием его пустого
     множества связанных имён. *)
 Lemma hm_under_binder_lift : forall t,
-    RuleGuard.guard_rename_term (fun x : Empty_set => match x with end) t =
+    RuleGuard.rename_binders_term (fun x : Empty_set => match x with end) t =
       lift_runtime (B := option Empty_set) t.
 Proof.
   induction t as [x|x|x|n|a IHa b IHb]; simpl; try reflexivity.
   - destruct x.
-  - now rewrite IHa, IHb.
+  - f_equal; assumption.
 Qed.
 
 (** Подъём под связующее сохраняет все свободные логические переменные,
@@ -101,13 +109,7 @@ Qed.
 Lemma hm_under_binder_support : forall t,
     term_logical_support (lift_runtime (B := option Empty_set) t) =
       term_logical_support t.
-Proof.
-  intros t; induction t as [x|x|x|n|a IHa b IHb];
-    cbn [lift_runtime term_fold];
-    try reflexivity.
-  - destruct x.
-  - now rewrite IHa, IHb.
-Qed.
+Proof. apply lift_runtime_logical_support. Qed.
 
 (** Список eigen-имён не привносит логические переменные в закон. *)
 Lemma hm_names_logical_support : forall xs,
@@ -116,20 +118,6 @@ Lemma hm_names_logical_support : forall xs,
 Proof.
   intros xs. rewrite hm_under_binder_support.
   induction xs as [|x xs IH]; simpl; auto.
-Qed.
-
-(** Свободные логические переменные атома посылки закона в точности
-    совпадают с переменными значения: переменная типа связана, а старое
-    окружение содержит только eigen-имена. *)
-Lemma hm_let_premise_support : forall value names,
-    term_logical_support
-       (args3 (lift_runtime value) (lift_runtime (hm_names names))
-         (@v0 Empty_set)) =
-    term_logical_support value.
-Proof.
-  intros. unfold args3, v0. simpl.
-  rewrite hm_under_binder_support, hm_names_logical_support.
-  now rewrite app_nil_r.
 Qed.
 
 (** Нерекурсивный чистый закон [let]: посылка типизирует значение в
@@ -155,6 +143,25 @@ Lemma hm_let_law_exact : forall value names key,
           v0)
         hm_binding (Con (EVar key) v0)).
 Proof. reflexivity. Qed.
+
+(** Свободные логические переменные атома посылки закона в точности
+    совпадают с переменными значения: переменная типа связана, а старое
+    окружение содержит только eigen-имена. *)
+Lemma hm_let_premise_support : forall value names,
+    term_logical_support
+       (args3 (lift_runtime value) (lift_runtime (hm_names names))
+         (@v0 Empty_set)) =
+    term_logical_support value.
+Proof.
+  intros value names.
+  change (term_logical_support (lift_runtime (B := option Empty_set) value) ++
+    (term_logical_support (lift_runtime (B := option Empty_set) (hm_names names))
+      ++ []) = term_logical_support value).
+  rewrite hm_under_binder_support, hm_names_logical_support.
+  now rewrite app_nil_r.
+Qed.
+
+(** ** Локальные кадры и свежесть ключей *)
 
 (** Мономорфный факт либо универсальная схема для одного жёсткого ключа.
     Тип факта и тело схемы не ограничиваются красивыми кодами типов HM. *)

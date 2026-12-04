@@ -17,6 +17,8 @@ Require Import HM.Declarative.HMDeclarativeSyntax
     Кванторы не подставляются; ниже отдельно проверяется отсутствие захвата
     при каждом уточнении окружения. *)
 
+(** ** Выделение имён и правила исполнения *)
+
 (** При инстанцировании счётчик и имена тела запрещают использовать
     уже занятые имена, включая имена из соседних подвыражений. *)
 Definition hm_w_var_avoid (n : nat) (s : hm_scheme) : list nat :=
@@ -62,8 +64,11 @@ Inductive hm_w_run (solve : hm_w_solver) (r : list nat) :
     hm_w_run solve r (Gen (env_subst s g) t :: env_subst s g) f m d u k ->
     hm_w_run solve r g (ELet e f) n (subst_compose d s) u k.
 
+(** ** Живые имена и инварианты входа *)
+
 (** Листья типа покрываются запасом и не встречаются среди запрещённых. *)
-Notation hm_w_live := Utils.nat_list_bounded_avoiding (only parsing).
+Definition hm_w_live (k : nat) (avoid xs : list nat) : Prop :=
+  Utils.nat_list_bounded_avoiding k avoid xs.
 
 (** Любой живой лист имени имеет живые образы. Это используется и для
     имён, не входящих в текущий контекст, но ожидающих унификации. *)
@@ -246,6 +251,8 @@ Proof.
   apply existsb_nat_eqb_spec in E. contradiction.
 Qed.
 
+(** ** Инварианты результата и сохранение типизации *)
+
 (** Образы имён, ещё не выданных к концу исполнения, тождественны. *)
 Definition hm_w_unallocated (k : nat) (s : hm_subst) : Prop :=
   forall x, k <= x -> type_subst s (TVar x) = TVar x.
@@ -284,7 +291,7 @@ Local Lemma w_images_weaken n k v s :
 Proof.
   intros N U I x X A.
   destruct (Nat.lt_ge_cases x n) as [L|L].
-  - apply (w_live_weaken n); auto.
+  - apply (w_live_weaken n); [exact N|exact (I x L A)].
   - rewrite U by exact L. intros y [<-|[]]. auto.
 Qed.
 
@@ -479,6 +486,8 @@ Proof.
       * exact Transfer.
 Qed.
 
+(** ** Сравнение схем и окружений *)
+
 (** Сравнивающая схема допускает лишь те экземпляры, которые допускает
     операционная схема после подстановки её свободных имён. Местная
     подстановка кванторов независима от сравнительной. *)
@@ -655,6 +664,8 @@ Proof.
     exact (Images x X y Y).
 Qed.
 
+(** ** Факторизация на входном запасе имён *)
+
 (** Остаток факторизует модель на всём входном запасе. Такой запас
     включает ожидающие типы соседних ветвей, даже если их нет в Γ. *)
 Definition hm_w_factor_on n theta s delta : Prop :=
@@ -720,6 +731,8 @@ Proof.
   intros B F x X. rewrite w_cons_other; [now apply F|].
   specialize (B x X). lia.
 Qed.
+
+(** ** Полнота относительно сравнивающего вывода *)
 
 (** Полнота с остатком формулируется для любого сравнивающего вывода,
     не только для подстановок, безопасных под кванторами Γ. *)
@@ -870,7 +883,9 @@ Proof.
     exists (subst_compose d s), (TPair (type_subst d t) u'), k. split.
     + eapply HMW_Pair; eassumption.
     + exists delta. split; [exact DF|]. split; [exact F|].
-      simpl. now rewrite <- A, <- B.
+      change (TPair a b =
+        TPair (type_subst delta (type_subst d t)) (type_subst delta u')).
+      now rewrite <- A, <- B.
   - inversion Typed as [| | | | | |h' e' f' a b RT BT]; subst.
     destruct (Rhs r g h n v theta a O Model Fixed RT)
       as (s & t & m & L & eta & ER & EF & EA).
@@ -889,6 +904,8 @@ Proof.
       eapply w_factor_chain; [exact EF|exact F|].
       intros x X. eapply w_meta_image_below; [exact Meta|lia].
 Qed.
+
+(** ** Однозначность исполнения и факторизация любого результата *)
 
 (** Запас и таблица подстановки однозначны, если однозначен шаг
     унификации. В частности, выбор сравнительной модели не меняет

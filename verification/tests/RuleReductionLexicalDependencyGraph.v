@@ -768,7 +768,7 @@ Inductive dependency_origin_uniform : nat -> nat -> dependency_origin_context ->
     dependency_origin_uniform n l ctx B e b u ->
     dependency_origin_uniform n l ctx B e (PF.GOr a b) u
 | DOU_exists : forall n l ctx B (e : environment B) g t u,
-    proof_term n l t ->
+    runtime_term_wf n l t ->
     dependency_origin_uniform n l ctx (option B) (extend_environment t e) g u ->
     dependency_origin_uniform n l ctx B e (PF.GExists g) u
 | DOU_forall : forall n l ctx B (e : environment B) g u,
@@ -805,7 +805,7 @@ with dependency_origin_back : nat -> nat -> dependency_origin_context ->
     dependency_origin_back n l ctx B e b p t u ->
     dependency_origin_back n l ctx B e (PF.DAnd a b) p t u
 | DOB_forall : forall n l ctx B (e : environment B) c p t witness u,
-    proof_term n l witness ->
+    runtime_term_wf n l witness ->
     dependency_origin_back n l ctx (option B) (extend_environment witness e)
       c p t u ->
     dependency_origin_back n l ctx B e (PF.DForall c) p t u.

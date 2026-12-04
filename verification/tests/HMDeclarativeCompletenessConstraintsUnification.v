@@ -259,7 +259,7 @@ Theorem hm_unify_finite_principal :
             type_subst residual (type_subst principal (TVar x))).
 Proof.
   intros work initial HasModel.
-  set (base := S (Nat.max initial (Utils.finite_nat_max
+  set (base := S (Nat.max initial (List.list_max
     (hm_equations_fv work)))).
   destruct (hm_unify_encoded_principal work base HasModel)
     as [bound [sigma [Above [Scoped [Model [Decode Factor]]]]]].
@@ -325,7 +325,7 @@ Theorem hm_unify_finite_relative_principal :
 Proof.
   intros work protected initial [fixed [Model Fixed]].
   set (base := S (Nat.max initial
-    (Utils.finite_nat_max (hm_equations_fv work ++ protected)))).
+    (List.list_max (hm_equations_fv work ++ protected)))).
   set (ports := map hm_unify_names protected).
   destruct (hm_decl_relative_empty_above (hm_unify_encode_work work) ports
     (hm_unify_runtime_subst fixed) base (hm_unify_encode_work_sorted work)
@@ -476,7 +476,7 @@ Corollary hm_unify_principal_context_ports :
           type_subst residual (type_subst principal result)).
 Proof.
   intros g result work HasModel.
-  set (initial := S (Utils.finite_nat_max (env_fv g ++ type_fv result))).
+  set (initial := S (List.list_max (env_fv g ++ type_fv result))).
   destruct (hm_unify_finite_principal_vector work initial HasModel)
     as [bound [principal [Above [Equations Factor]]]].
   exists principal. split; [exact Equations|].

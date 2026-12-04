@@ -93,7 +93,7 @@ Lemma saturated_query_unprovable : forall bound level,
       (RT.translate_goal saturated_atom).
 Proof.
   intros bound level U.
-  pose proof (herbrand_uniform_atomic_back _ _ _ _ _ _ U) as H.
+  pose proof (uniform_atomic_back _ _ _ _ _ _ U) as H.
   simpl in H. destruct H as [c [H _]]. inversion H.
 Qed.
 

@@ -18,6 +18,8 @@ Module RSF := RuleSearchSchedulingFairness.
     что произвольное дерево имеет переход. Свидетели нормализуемости не
     сравниваются: сравниваются вычисленные результаты. *)
 
+(** ** Результаты элементарных и составных шагов *)
+
 (** Результат унификации задаёт ответ либо остановку без ответа. *)
 Definition unify_answer (r : option state) : label * configuration :=
   match r with
@@ -74,6 +76,8 @@ Definition rule_product_graph_result (k : rule_continuation)
       end
   end.
 
+(** ** Независимость подготовки от свидетельства нормализуемости *)
+
 (** В частном древовидном фрагменте обход сохраняет независимость
     нормализации термов от сертификата. *)
 Lemma tree_map_norm_witness_independent : forall s
@@ -81,6 +85,7 @@ Lemma tree_map_norm_witness_independent : forall s
   RP.tree_map_term (RP.norm_term s S) tree =
   RP.tree_map_term (RP.norm_term s S') tree.
 Proof.
+  unfold RP.tree_map_term.
   intros s S S' tree.
   induction tree as [p t|t1 t2| | |left IHleft right IHright|
     left IHleft right IHright]; simpl.
@@ -127,6 +132,8 @@ Definition prepare_result {B} (ctx : RF.context) (env : environment B)
            rr_match_store := sigma; rr_continuation := k |}))
   | None => (RPrepareReject, RStop)
   end.
+
+(** ** Структурный граф и однозначность перехода *)
 
 (** Структурный граф связывает исходный узел и результат одним
     отношением. Зависимые данные раскрываются под исходным индексом. *)

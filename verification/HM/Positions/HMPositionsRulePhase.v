@@ -12,6 +12,8 @@ Module RF := RuleFormulas.
 
 (** * Фазы непосредственного входа в правило *)
 
+(** ** Фазовый инвариант целей, клауз и контекста *)
+
 (** Наблюдается только верхний конструктор, без условий на поля цели. *)
 Definition hm_complete_is_rule_goal {B} (g : RF.goal B) : Prop :=
   match g with RF.GRule _ _ _ _ _ => True | _ => False end.
@@ -114,6 +116,8 @@ Proof.
     apply hm_binding_fact_is_binder_tree.
 Qed.
 
+(** ** Непосредственный предшественник входа в правило *)
+
 (** Наблюдение верхнего конструктора текущей прямой цели. *)
 Definition hm_complete_position_is_rule (p : guided_indexed_position) : Prop :=
   match p with
@@ -151,6 +155,8 @@ Proof.
   - destruct (hm_complete_payload_continuation _ _ _ _ _ _ Focus) as [arg K].
     subst k. contradiction.
 Qed.
+
+(** ** Ребро выделения и чтение расширенного окружения *)
 
 (** Явная форма ребра выделения хранит обе оценки и все условия рамки;
     равенство оценок в ней не требуется. *)

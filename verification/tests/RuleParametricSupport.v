@@ -70,11 +70,11 @@ Theorem finite_prefix_constraints_scoped : forall ns fresh old,
   exists sigma,
     scoped_instance sigma /\
     RulePreparationSymbolicInterface.symbolic_factor old sigma (fun x => LVar x) sigma /\
-    sigma (0, 0) = support_image (finite_nat_max ns) fresh /\
+    sigma (0, 0) = support_image (List.list_max ns) fresh /\
     forall n, In n ns -> prefix_constraint n (sigma (0, 0)).
 Proof.
   intros ns fresh old.
-  exists (support_solution (finite_nat_max ns) fresh).
+  exists (support_solution (List.list_max ns) fresh).
   split; [apply support_solution_scoped|].
   split; [intros x H; reflexivity|].
   split.
@@ -84,8 +84,8 @@ Proof.
   intros n H. unfold support_solution.
   destruct (variable_eq_dec (0, 0) (0, 0)); [|contradiction].
    pose proof (finite_nat_max_member ns n H) as Bound.
-   exists (support_image (finite_nat_max ns - n) fresh).
-   replace (finite_nat_max ns) with (n + (finite_nat_max ns - n)) at 1 by lia.
+   exists (support_image (List.list_max ns - n) fresh).
+   replace (List.list_max ns) with (n + (List.list_max ns - n)) at 1 by lia.
   apply support_image_prefix.
 Qed.
 
@@ -110,10 +110,10 @@ Proof.
   split.
   - intro t. exists (S (support_spine t)).
     intro H. apply prefix_constraint_depth in H. lia.
-  - intro ns. exists (support_image (finite_nat_max ns) 0).
+  - intro ns. exists (support_image (List.list_max ns) 0).
     intros n H. pose proof (finite_nat_max_member ns n H) as Bound.
-    exists (support_image (finite_nat_max ns - n) 0).
-    replace (finite_nat_max ns) with (n + (finite_nat_max ns - n)) at 1 by lia.
+    exists (support_image (List.list_max ns - n) 0).
+    replace (List.list_max ns) with (n + (List.list_max ns - n)) at 1 by lia.
     apply support_image_prefix.
 Qed.
 

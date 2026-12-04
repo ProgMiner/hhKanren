@@ -3,7 +3,18 @@ Require Import Terms Pure.PureFormulas.
 Require Export TermGroundCoding.
 Require TermBinders.
 
-(** Обозначения для свойств кодирования и декодирования термов. *)
+(** * Устранение логических имён в чистых секвенциях
+
+    Для построения модели Эрбрана понадобится синтаксис без свободных
+    логических имён; eigen-имена и связанные имена по-прежнему
+    разрешены. Замена логических имён одной константой устраняет их,
+    но не сохраняет различия между ними. Для открытой секвенции
+    понадобится обратимое кодирование обоих классов свободных имён
+    в eigen-имена. Здесь обе операции продолжаются с термов до целой
+    секвенции; сохранение общезначимости доказывается отдельно. *)
+
+(** Сокращения для свойств преобразования термов и перехода к проверке
+    терма без связанных имён. *)
 Notation open_encode_term_wf :=
   TermGroundCoding.open_encode_term_wf (only parsing).
 Notation open_decode_formula_term_wf :=
@@ -13,21 +24,14 @@ Notation open_decode_encode_term :=
 Notation open_runtime_formula_wf_reverse :=
   TermBinders.formula_term_wf_to_runtime (only parsing).
 
-(** * Ground-преобразования чистых секвенций
-
-    Для модели Эрбрана понадобятся секвенции без логических имён.
-    Замена этих имён одной константой не сохраняет различия между
-    ними. Поэтому для открытой секвенции вводим также обратимое
-    кодирование свободных имён. Обе операции распространяются с термов
-    на цель, окружение и контекст; сохраняемость смысла кодированной
-    секвенции будет доказана отдельно. *)
+(** ** Ground-подстановка и соответствие контекстов *)
 
 (** Подстановка действует под кванторами, оставляя тип связанных имён
     неизменным; одинаковая функция применяется ко всем вхождениям. *)
 Fixpoint herbrand_ground_goal {B} (g : goal B) : goal B :=
   match g with
-  | GAtom p t => GAtom p (herbrand_ground_term t)
-  | GEq a b => GEq (herbrand_ground_term a) (herbrand_ground_term b)
+  | GAtom p t => GAtom p (logical_vars_to_zero t)
+  | GEq a b => GEq (logical_vars_to_zero a) (logical_vars_to_zero b)
   | GTrue => GTrue
   | GFalse => GFalse
   | GAnd a b => GAnd (herbrand_ground_goal a) (herbrand_ground_goal b)
@@ -40,9 +44,9 @@ Fixpoint herbrand_ground_goal {B} (g : goal B) : goal B :=
 (** Программные формулы преобразуются одновременно с целями. *)
 with herbrand_ground_clause {B} (d : clause B) : clause B :=
   match d with
-  | DAtom p t => DAtom p (herbrand_ground_term t)
+  | DAtom p t => DAtom p (logical_vars_to_zero t)
   | DImplies g p t => DImplies (herbrand_ground_goal g) p
-                                 (herbrand_ground_term t)
+                                 (logical_vars_to_zero t)
   | DForall a => DForall (herbrand_ground_clause a)
   | DAnd a b => DAnd (herbrand_ground_clause a) (herbrand_ground_clause b)
   end.
@@ -50,13 +54,14 @@ with herbrand_ground_clause {B} (d : clause B) : clause B :=
 (** Ground-окружение не содержит свободных логических имён ни в одном
     значении; тип связанных имён может быть произвольным. *)
 Definition herbrand_ground_environment {B} (e : environment B) : Prop :=
-  forall x, herbrand_no_logical (e x).
+  forall x, no_logical_vars (e x).
 
 (** Термы с нулевой границей не содержат свободных логических имён и потому
     не меняются при подстановке; связанные имена по-прежнему разрешены. *)
 Lemma herbrand_ground_closed_term : forall B (t : term B) l,
-    formula_term_wf 0 l t -> herbrand_ground_term t = t.
+    formula_term_wf 0 l t -> logical_vars_to_zero t = t.
 Proof.
+  unfold logical_vars_to_zero.
   intros B t; induction t; intros l W; simpl in *; try reflexivity.
   - destruct W as [W _]; lia.
   - destruct W as [A B0]. now rewrite (IHt1 l A), (IHt2 l B0).
@@ -76,7 +81,7 @@ Qed.
 
 (** Окружения сравниваются поточечно, без функциональной экстенсиональности. *)
 Definition herbrand_ground_env_rel {B} (e e' : environment B) : Prop :=
-  forall x, e' x = herbrand_ground_term (e x).
+  forall x, e' x = logical_vars_to_zero (e x).
 
 (** Соответствующее замыкание сохраняет тип связанных имён. *)
 Inductive herbrand_ground_closure_rel : closure -> closure -> Prop :=
@@ -96,8 +101,9 @@ Definition herbrand_ground_context_rel (d d' : context) : Prop :=
 
 (** Подстановка сохраняет корректность типизированного терма. *)
 Lemma herbrand_ground_formula_term_wf : forall B (t : term B) n l,
-    formula_term_wf n l t -> formula_term_wf n l (herbrand_ground_term t).
+    formula_term_wf n l t -> formula_term_wf n l (logical_vars_to_zero t).
 Proof.
+  unfold TermBinders.formula_term_wf, logical_vars_to_zero.
   intros B t; induction t; intros; simpl in *; intuition.
 Qed.
 
@@ -115,12 +121,15 @@ Qed.
 (** Раскрытие при поточечно связанных окружениях коммутирует с подстановкой. *)
 Lemma herbrand_ground_instantiate_rel : forall B (t : term B) e e',
     herbrand_ground_env_rel e e' ->
-    apply_bound_env e' (herbrand_ground_term t) =
-      herbrand_ground_term (apply_bound_env e t).
+    apply_bound_env e' (logical_vars_to_zero t) =
+      logical_vars_to_zero (apply_bound_env e t).
 Proof.
-  intros B t; induction t; intros e e' E; simpl; try reflexivity.
-  - apply E.
-  - now rewrite (IHt1 e e' E), (IHt2 e e' E).
+  intros B t e e' E.
+  transitivity
+    (apply_bound_env (fun x => logical_vars_to_zero (e x))
+      (logical_vars_to_zero t)).
+  - now apply apply_bound_env_pointwise.
+  - apply logical_vars_to_zero_apply_bound_env.
 Qed.
 
 (** Ground-контекст состоит из замыканий с ground-программными формулами
@@ -129,6 +138,8 @@ Definition herbrand_ground_context (d : context) : Prop :=
   forall c, In c d ->
     herbrand_ground_clause (closure_clause c) = closure_clause c /\
     herbrand_ground_environment (closure_env c).
+
+(** ** Кодирование и декодирование свободных имён *)
 
 (** Кодирование целей и программных формул сохраняет связанные имена и действует
     одинаково на всех вхождениях, в том числе внутри локальных правил. *)
@@ -210,6 +221,8 @@ Definition open_decode_closure n level (c : closure) : closure :=
 Definition open_decode_context n level (d : context) : context :=
   map (open_decode_closure n level) d.
 
+(** ** Ground-свойство и корректность преобразований *)
+
 (** Кодированные цель и программная формула неподвижны относительно
     ground-подстановки. *)
 Lemma open_encode_formulas_ground :
@@ -220,8 +233,9 @@ Lemma open_encode_formulas_ground :
       open_encode_clause fl fe c).
 Proof.
   assert (T : forall B (t : term B) fl fe,
-    herbrand_ground_term (open_encode_term fl fe t) = open_encode_term fl fe t).
-  { intros B t; induction t; simpl; intros; try reflexivity.
+    logical_vars_to_zero (open_encode_term fl fe t) = open_encode_term fl fe t).
+  { unfold logical_vars_to_zero, open_encode_term.
+    intros B t; induction t; simpl; intros; try reflexivity.
     now rewrite IHt1, IHt2. }
   apply formula_mutual_ind; simpl; intros; rewrite ?T; congruence.
 Qed.
@@ -324,6 +338,8 @@ Proof.
   split; [now apply open_decode_environment_wf|
     now apply (proj2 open_decode_formulas_wf)].
 Qed.
+
+(** ** Восстановление исходной секвенции *)
 
 (** Кодирование и декодирование сокращаются на любых корректных исходных
     целях и программных формулах, включая локальные правила и связанные переменные. *)

@@ -28,6 +28,8 @@ Module SG := RulePreparationSymbolicGeneralization.
     раскрывается окружением в жёсткую eigen-переменную; логические
     переменные в типовом runtime-терме подлежат подстановке. *)
 
+(** ** Одноатомные схемы при закрытии и вычислении производной *)
+
 (** Схема с одним атомом и сохранённым связанным именем eigen-ключа.
     Конъюнкции и тела правил явно исключены. *)
 Fixpoint hm_binder_linear_fact {B} (b : B) (c : RF.clause B) : Prop :=
@@ -84,7 +86,8 @@ Lemma hm_binder_linear_translate_solution :
     hm_layout_linear_fact key env
       (marked_solution_clause rho (marked_translate_clause c)).
 Proof.
-  intros B c. induction c; intros b env key rho Shape Key; simpl in *;
+  intros B c. unfold hm_layout_linear_fact.
+  induction c; intros b env key rho Shape Key; simpl in *;
     try contradiction.
   - destruct Shape as [-> [u ->]]. simpl. split; [reflexivity|].
     eexists. now rewrite Key.
@@ -140,9 +143,12 @@ Lemma hm_lambda_binding_linear :
     hm_layout_linear_fact key env
       (MDAtom hm_binding (Con (BVar b) typ)).
 Proof.
-  intros B env b key typ Key. simpl. split; [reflexivity|].
+  intros B env b key typ Key. unfold hm_layout_linear_fact. simpl.
+  split; [reflexivity|].
   exists (apply_bound_env env typ). now rewrite Key.
 Qed.
+
+(** ** Имена телескопа и поддержка старого контекста *)
 
 (** Список закрываемых символических имён в точности повторяет
     вычисление [symbolic_derived], включая полный контекст и [remain]. *)
@@ -239,6 +245,8 @@ Proof.
   eapply hm_symbolic_context_member_support; eauto.
 Qed.
 
+(** ** Трасса свидетелей в фиксированном мире *)
+
 (** В реальной обратной цепочке каждый свидетель специализации допустим
     на уровне мира открытия. Здесь нельзя подменить этот уровень
     максимальным уровнем конкретного терма: layout фиксируется до выбора
@@ -268,14 +276,14 @@ Proof.
     exists (witness :: ws). split.
     + simpl. exists witness, ws. auto.
     + constructor; [|exact Levels].
-      match goal with W : proof_term _ _ witness |- _ => exact (proj2 W) end.
+      match goal with W : runtime_term_wf _ _ witness |- _ => exact (proj2 W) end.
 Qed.
 
 (** Размещение конкретной трассы на заранее фиксированном уровне мира;
     каждый квантор получает отдельный последовательно выделенный ID. *)
-Local Notation "'hm_world_witness_assignments' start level ws" :=
-  (combine (symbolic_fresh start level (length ws)) (ws : list runtime_term))
-  (at level 10, start at level 9, level at level 9, ws at level 9, only parsing).
+Definition hm_world_witness_assignments (start level : nat)
+    (ws : list runtime_term) : list (variable * runtime_term) :=
+  combine (variable_block start level (length ws)) ws.
 
 (** Совмещение блока имён со свидетелями воспроизводит исходный шаг
     выделения: первый свидетель получает текущий ID, хвост — следующие. *)
@@ -286,12 +294,12 @@ Local Lemma hm_world_witness_assignments_cons :
 Proof.
   intros start level w ws.
   assert (Fresh :
-      symbolic_fresh start level (S (length ws)) =
-        (start, level) :: symbolic_fresh (S start) level (length ws)).
-  { unfold symbolic_fresh. cbn [seq map].
+      variable_block start level (S (length ws)) =
+        (start, level) :: variable_block (S start) level (length ws)).
+  { unfold variable_block. cbn [seq map].
     rewrite <- (seq_shift (length ws) 0), map_map, Nat.add_0_r.
     f_equal. apply map_ext. intro i. now rewrite Nat.add_succ_r. }
-  change (length (w :: ws)) with (S (length ws)).
+  unfold hm_world_witness_assignments. cbn [length].
   now rewrite Fresh.
 Qed.
 
@@ -352,7 +360,7 @@ Lemma hm_linear_trace_layout_length :
 Proof.
   intros B c. induction c; intros env key rho actual typ ws start level
     stop slots symbolic Shape Trace Run;
-    cbn [hm_linear_environment_keyed hm_fact_witness_trace
+    cbn [hm_layout_linear_fact hm_linear_environment_keyed hm_fact_witness_trace
       marked_solution_clause hm_layout_fact] in *; try contradiction.
   - destruct Trace as [E _]. subst ws.
     destruct (Nat.eq_dec n hm_binding); [|discriminate].
@@ -377,7 +385,8 @@ Lemma hm_linear_trace_type_unique :
     hm_fact_witness_trace c env key b ws -> a = b.
 Proof.
   intros B c. induction c; intros env key ws a b Shape Left Right;
-    cbn [hm_linear_environment_keyed hm_fact_witness_trace] in *;
+    cbn [hm_layout_linear_fact hm_linear_environment_keyed
+      hm_fact_witness_trace] in *;
     try contradiction.
   - destruct Left as [_ [_ A]]. destruct Right as [_ [_ B0]].
     rewrite A in B0. now inversion B0.
@@ -396,6 +405,8 @@ Proof.
   destruct x as [id lvl]. simpl in *. subst lvl.
   now f_equal.
 Qed.
+
+(** ** Раскладка обращения к кадру и модель уравнения *)
 
 (** Любой настоящий обратный вывод фиксированной линейной схемы
     интерпретирует один и тот же структурный тип layout. Модель строится

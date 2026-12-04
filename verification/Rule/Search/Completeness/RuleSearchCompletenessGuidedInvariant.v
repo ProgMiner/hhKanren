@@ -35,6 +35,8 @@ Module RS := RuleSearch.
     замкнутости по всем рёбрам достаточно предъявить одну подходящую
     позицию в семействе. *)
 
+(** ** Свежие имена в фактическом ответе запроса *)
+
 (** Совместимое имя поточечного поглощения в направляющем протоколе. *)
 Notation guided_absorbs := instance_absorbs (only parsing).
 
@@ -43,15 +45,15 @@ Notation guided_absorbs := instance_absorbs (only parsing).
     никаких ограничений на одноимённые eigen-имена здесь нет. *)
 Definition guided_fresh_frame old count level
     (mu : variable -> runtime_term) : Prop :=
-  (forall x, In x (symbolic_fresh old level count) -> mu x = LVar x) /\
+  (forall x, In x (variable_block old level count) -> mu x = LVar x) /\
   (forall x v, fst x < old ->
-    In v (symbolic_fresh old level count) -> ~ occurs v (mu x)).
+    In v (variable_block old level count) -> ~ occurs v (mu x)).
 
 (** Отсутствие выделенных переменных в хранилище даёт точный frame для его
     нормальной подстановки; старые ключи рассматриваются на всех уровнях. *)
 Lemma guided_fresh_frame_from_store : forall old count level st
     (N : store_normalizes st),
-  Store.store_absent (symbolic_fresh old level count) st ->
+  Store.store_absent (variable_block old level count) st ->
   guided_fresh_frame old count level (normal_substitution st N).
 Proof.
   intros old count level st N Absent. split.
@@ -60,10 +62,10 @@ Proof.
     + exact (proj1 Absent x X).
   - intros x v X V.
     eapply (Fresh.normal_absent st (LVar x)
-      (normal_substitution st N x) (symbolic_fresh old level count)).
+      (normal_substitution st N x) (variable_block old level count)).
     + apply normal_substitution_correct.
     + intros y Y O. inversion O; subst y.
-      unfold symbolic_fresh in Y. apply in_map_iff in Y.
+      unfold variable_block in Y. apply in_map_iff in Y.
       destruct Y as [i [E I]]. inversion E; subst x. simpl in X. lia.
     + exact Absent.
     + exact V.
@@ -103,7 +105,7 @@ Proof.
   eapply FreshConnection.query_answer_store_absent; eauto.
 Qed.
 
-(** * Лексические позиции с фиксированным каноническим входом
+(** ** Лексические позиции с фиксированным каноническим входом
 
     Один узел при разных канонических входах задаёт разные позиции.
     Поэтому значение свежего имени в целевой оценке само по себе
@@ -204,6 +206,8 @@ Definition guided_indexed_local_rule_for (selected : guided_indexed_position -> 
 Definition guided_indexed_local_rule {B} :=
   @guided_indexed_local_rule_for (fun _ => True) B.
 
+(** ** Уточнение оценки на ответе запроса *)
+
 (** Чистое символическое уточнение без упоминания хранилищ или исполнения:
     выходная каноническая подстановка продолжает вход, а одна scoped-оценка
     факторизует целевую на всех старых уровнях и поглощает выход. *)
@@ -257,6 +261,8 @@ Proof.
     + split; [exact Scoped|]. split; [exact Factor|].
       intro x. now apply model_absorbs_normal_substitution.
 Qed.
+
+(** ** Переходы между позициями и достижимое семейство *)
 
 (** Переходы семейства используют только синтаксис и чистые выводы.
     Обновление входа разрешено только после левой части конъюнкции,
@@ -431,6 +437,8 @@ Definition guided_indexed_invariant (A : guided_indexed_family) : Prop :=
   A (Guided_indexed_goal B ctx env old level alpha rho (RF.GRule q n a d k)) ->
   guided_indexed_local_rule q n a d k ctx env old level alpha rho.
 
+(** ** Ребро запроса и замкнутость протокола *)
+
 (** Среди индексированных рёбер из [GRule] приход в тот же контекст
     отличает запрос от продолжения: продолжение добавляет производную. *)
 Definition guided_indexed_query_edge
@@ -491,7 +499,7 @@ Proof.
     exact ((proj1 bounded_uniform_forget) _ _ _ _ _ _ _ U).
 Qed.
 
-(** * Перестановка контекста в символическом протоколе
+(** ** Перестановка контекста в символическом протоколе
 
     Перенос относится к чистым выводам и индексированным переходам.
     Он не сравнивает трассы или порядок перечисления ответов. *)

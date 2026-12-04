@@ -178,7 +178,7 @@ Corollary hm_cover_goal_factor_ground_expression :
 Proof.
   intros B env expr ns typ old n level rho pi delta value
     Env Goal Factor Value Ground.
-  cbn [RF.goal_wf args3 Terms.term_fold] in Goal.
+  cbn [RF.goal_wf args3 TermBinders.formula_term_wf Terms.term_fold] in Goal.
   destruct Goal as [Expr _].
   eapply hm_cover_factor_ground_expression; eauto.
 Qed.

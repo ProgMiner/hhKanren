@@ -15,22 +15,21 @@ Definition option_outcome_rel {A B} (R : A -> B -> Prop)
   | _, _ => False
   end.
 
-(** Максимум конечного списка натуральных чисел; для пустого списка — ноль. *)
-Definition finite_nat_max (xs : list nat) : nat := fold_right Nat.max 0 xs.
+(** ** Числовые границы конечных списков *)
 
 (** Каждый элемент списка не превосходит его максимума. *)
 Lemma finite_nat_max_member : forall xs x,
-    In x xs -> x <= finite_nat_max xs.
+    In x xs -> x <= List.list_max xs.
 Proof.
-  unfold finite_nat_max. induction xs as [|a xs IH]; intros x H;
-    simpl in *; [contradiction|].
-  destruct H as [<-|H]; [apply Nat.le_max_l|].
-  eapply Nat.le_trans; [apply IH; exact H|apply Nat.le_max_r].
+  intros xs x Member.
+  pose proof (proj1 (list_max_le xs (List.list_max xs)) (Nat.le_refl _))
+    as Bounds.
+  exact (proj1 (Forall_forall _ _) Bounds x Member).
 Qed.
 
 (** Строгая верхняя граница конечного списка натуральных чисел. *)
 Definition open_ids_bound (xs : list nat) : nat :=
-  S (finite_nat_max xs).
+  S (List.list_max xs).
 
 (** Каждый элемент списка строго меньше вычисленной границы. *)
 Lemma open_ids_bound_member : forall xs x,
@@ -66,7 +65,7 @@ Qed.
     конечного списка; оно вычисляется без выбора и функциональной
     экстенсиональности. *)
 Definition fresh_name (avoid : list nat) (x : nat) : nat :=
-  S (finite_nat_max avoid) + x.
+  S (List.list_max avoid) + x.
 
 (** Полученное имя отсутствует в заданном конечном множестве. *)
 Lemma fresh_name_not_in : forall avoid x,
@@ -296,7 +295,8 @@ Lemma nth_error_after_prefix :
     forall (A : Type) (prefix : list A) x tail,
     nth_error (prefix ++ x :: tail) (length prefix) = Some x.
 Proof.
-  intros A prefix. induction prefix; intros x tail; simpl; auto.
+  intros A prefix x tail. rewrite nth_error_app2 by apply Nat.le_refl.
+  now rewrite Nat.sub_diag.
 Qed.
 
 (** Два разреза одного списка на одной позиции имеют один элемент и
@@ -306,12 +306,11 @@ Lemma list_split_unique :
     length left = length right ->
     left ++ x :: xs = right ++ y :: ys -> x = y /\ xs = ys.
 Proof.
-  intros A left. induction left as [|a left IH];
-    intros [|b right] x y xs ys Length Equal; simpl in *;
-    try discriminate.
-  - now inversion Equal.
-  - injection Equal as Head Tail.
-    exact (IH right x y xs ys ltac:(lia) Tail).
+  intros A left right x y xs ys Length Equal.
+  apply (f_equal (skipn (length left))) in Equal.
+  rewrite skipn_app, skipn_all, Nat.sub_diag in Equal.
+  rewrite Length, skipn_app, skipn_all, Nat.sub_diag in Equal.
+  now injection Equal as Head Tail.
 Qed.
 
 (** В префиксах одинаковой длины из списков, связанных [Forall2],

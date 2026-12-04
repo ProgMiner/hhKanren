@@ -24,6 +24,8 @@ Require Pure.PureFormulas.
 
 Module RF := RuleFormulas.
 
+(** ** Предикаты программы и связанные имена *)
+
 (** Предикат типизации выражения в окружении. *)
 Definition hm_typeof : nat := 0.
 (** Предикат локального сопоставления имени и типа. *)
@@ -52,6 +54,8 @@ Definition v5 {B} :
 Definition v6 {B} :
     term (option (option (option (option (option (option (option B))))))) :=
   BVar (Some (Some (Some (Some (Some (Some None)))))).
+
+(** ** Коды индексов, окружений и выражений *)
 
 (** Код нуля индекса. *)
 Definition hzero {B} : term B := Cst 0.
@@ -148,6 +152,8 @@ Proof.
   intros x y Ground. inversion Ground; subst; try discriminate. auto.
 Qed.
 
+(** ** Коды типов и атомарные цели *)
+
 (** Код целочисленного типа. *)
 Definition tint {B} : term B := Cst 11.
 (** Код булева типа. *)
@@ -171,6 +177,8 @@ Definition binding {B} n t : RF.goal B :=
 (** Локальный факт о типе имени. *)
 Definition binding_fact {B} n t : RF.clause B :=
   RF.DAtom hm_binding (Con n t).
+
+(** ** Клаузы поиска и типизации *)
 
 (** Поиск нулевого индекса выбирает первый элемент окружения. *)
 Definition lookup_zero : RF.clause Empty_set :=
@@ -239,6 +247,8 @@ Definition type_let : RF.clause Empty_set :=
           (typeof v4 (hcons v1 v3) v2))))
       hm_typeof (args3 (hlet v3 v2) v1 v0))))).
 
+(** ** Исходный контекст программы и входной запрос *)
+
 (** Конечный список всех девяти клауз программы, в порядке Python-примера. *)
 Definition hm_program : list (RF.clause Empty_set) :=
   [lookup_zero; lookup_succ; type_int; type_bool; type_var; type_lam;
@@ -266,7 +276,8 @@ Proof.
   repeat destruct Member as [Equal|Member]; try contradiction; subst d;
     cbn [type_int type_bool type_var type_lam type_app type_pair type_let
       lookup_zero lookup_succ RF.goal_wf RF.clause_wf
-      Terms.term_fold lookup binding typeof binding_fact
+      TermBinders.formula_term_wf Terms.term_fold
+      lookup binding typeof binding_fact
       args3 hzero hsucc hcons hint hbool hvar hlam happ hpair hlet
       tint tbool tarrow tpair v0 v1 v2 v3 v4 v5 v6]; intuition.
 Qed.

@@ -22,6 +22,8 @@ Require Import Terms Store Streams Substitution.Substitution
     индексированный протокол должен дать меньший вывод выбранного
     запроса и меньший вывод продолжения при фактическом уточнении. *)
 
+(** ** Помеченные формулы, стирание и подстановка *)
+
 (** Полный чистый синтаксис целей и программных формул с метками узлов
     конъюнкции целей. Метки внутри программных формул тоже сохраняются. *)
 Inductive marked_goal : Type -> Type :=
@@ -108,6 +110,8 @@ Proof.
     | H : forall rho, _ = _ |- _ => rewrite H
     end; reflexivity.
 Qed.
+
+(** ** Помеченные контексты и поточечное согласование окружений *)
 
 (** Замыкание хранит помеченную формулу вместе с её окружением. *)
 Record marked_closure := {
@@ -224,6 +228,8 @@ Proof.
   intros ctx mc H. apply in_map. exact H.
 Qed.
 
+(** ** Прямой и обратный выводы с рангом *)
+
 (** Ранг узла конъюнкции равен максимуму рангов ветвей; только метка
     происхождения от [GRule] добавляет единицу. *)
 Definition conjunction_rank (tag : bool) (left right : nat) : nat :=
@@ -251,7 +257,7 @@ Inductive ranked_uniform : nat -> nat -> nat -> nat -> marked_context ->
     ranked_uniform h r n l d B e b ->
     ranked_uniform (S h) r n l d B e (MGOr a b)
 | RU_exists : forall h r n l d B (e : environment B) g t,
-    proof_term n l t ->
+    forall (p : runtime_term_wf n l t),
     ranked_uniform h r n l d (option B) (extend_environment t e) g ->
     ranked_uniform (S h) r n l d B e (MGExists g)
 | RU_forall : forall h r n l d B (e : environment B) g,
@@ -285,7 +291,7 @@ with ranked_uniform_back : nat -> nat -> nat -> nat -> marked_context ->
     ranked_uniform_back h r n l d B e b p t ->
     ranked_uniform_back (S h) r n l d B e (MDAnd a b) p t
 | RUB_forall : forall h r n l d B (e : environment B) c p t witness,
-    proof_term n l witness ->
+    forall (p0 : runtime_term_wf n l witness),
     ranked_uniform_back h r n l d (option B)
       (extend_environment witness e) c p t ->
     ranked_uniform_back (S h) r n l d B e (MDForall c) p t.
@@ -296,6 +302,8 @@ with ranked_uniform_back_ind' := Induction for ranked_uniform_back Sort Prop.
 (** Объединённая схема сохраняет обе индукционные гипотезы. *)
 Combined Scheme ranked_uniform_mutind from ranked_uniform_ind',
   ranked_uniform_back_ind'.
+
+(** ** Стирание и подъём ограниченного вывода *)
 
 (** Стирание ранга и меток даёт исходный ограниченный вывод той же высоты. *)
 Theorem ranked_uniform_erase :
@@ -447,6 +455,8 @@ Proof.
     exists r. eapply RUB_forall; eauto.
 Qed.
 
+(** ** Разбор и построение помеченного корня [GRule] *)
+
 (** Зависимый наблюдатель сохраняет общий тип окружения при разборе цели. *)
 Definition ranked_root_view h r n l d B (e : environment B)
     (g : marked_goal B) : Prop :=
@@ -544,6 +554,8 @@ Proof.
     pose proof (Nat.le_max_r rq rk). lia.
 Qed.
 
+(** ** Коммутация подстановки со стиранием контекста *)
+
 (** Подстановка в замыкании сохраняет помеченную структуру и применяет
     то же решение к окружению. *)
 Definition marked_solution_closure (rho : variable -> runtime_term)
@@ -583,6 +595,8 @@ Qed.
     Разбор последнего правила раскрывает подвыводы и их индексы.
     Для всеобщей цели также сохраняется корректность, необходимая
     для согласования свежего eigen-имени с операционным шагом. *)
+
+(** ** Равенство и разбор связок прямого вывода *)
 
 (** Наблюдатель равенства извлекает равенство раскрытых термов, не
     зависящее от программного контекста. *)
@@ -694,7 +708,7 @@ Definition ranked_exists_view h rank n l ctx B (env : environment B)
     (g : marked_goal B) : Prop :=
   (match g in marked_goal X return environment X -> Prop with
    | MGExists a => fun e =>
-       exists h' witness, h = S h' /\ proof_term n l witness /\
+       exists h' witness, h = S h' /\ runtime_term_wf n l witness /\
          ranked_uniform h' rank n l ctx (option _) (extend_environment witness e) a
    | _ => fun _ => True
    end) env.
@@ -708,6 +722,8 @@ Proof.
   intros h rank n l ctx B env g U. destruct U; cbn [ranked_exists_view];
     try exact I. eauto.
 Qed.
+
+(** ** Посылки обратного вывода и выбор программной формулы *)
 
 (** Обратное правило предъявляет совпадение головы и вывод тела с тем же
     рангом и меньшей высотой. *)
@@ -756,7 +772,7 @@ Definition ranked_back_forall_view h rank n l ctx B (env : environment B)
     (c : marked_clause B) p t : Prop :=
   (match c in marked_clause X return environment X -> Prop with
    | MDForall a => fun e =>
-       exists h' witness, h = S h' /\ proof_term n l witness /\
+       exists h' witness, h = S h' /\ runtime_term_wf n l witness /\
          ranked_uniform_back h' rank n l ctx (option _)
            (extend_environment witness e) a p t
    | _ => fun _ => True

@@ -104,14 +104,14 @@ Qed.
 
 (** Согласование термового переименования и открытия с подстановкой
     и вычислением окружения. *)
-Notation bridge_guard_rename_lift :=
-  TermBinders.bridge_guard_rename_lift (only parsing).
-Notation bridge_solution_guard_rename_term :=
-  TermBinders.bridge_solution_guard_rename_term (only parsing).
+Notation rename_binders_lift_runtime :=
+  TermBinders.rename_binders_lift_runtime (only parsing).
+Notation solution_rename_binders_term :=
+  TermBinders.solution_rename_binders_term (only parsing).
 Notation env_of_pmap :=
   TermBinders.env_of_pmap (only parsing).
-Notation bridge_instantiate_rename_open_term :=
-  TermBinders.bridge_instantiate_rename_open_term (only parsing).
+Notation apply_bound_env_open_term :=
+  TermBinders.apply_bound_env_open_term (only parsing).
 
 (** Внешнее связанное имя [b], поднятое под [m] слоёв телескопа. *)
 Notation tele_some := RF.binders_outer (only parsing).
@@ -121,16 +121,16 @@ Notation tele_some := RF.binders_outer (only parsing).
 Lemma bridge_solution_guard_rename :
   (forall B (g : PureFormulas.goal B), forall C (f : B -> C)
       (sig : variable -> runtime_term),
-    solution_goal sig (RG.guard_rename_goal f g) =
-    RG.guard_rename_goal f (solution_goal sig g)) /\
+    solution_goal sig (RG.rename_binders_goal f g) =
+    RG.rename_binders_goal f (solution_goal sig g)) /\
   (forall B (d : PureFormulas.clause B), forall C (f : B -> C)
       (sig : variable -> runtime_term),
-    solution_clause sig (RG.guard_rename_clause f d) =
-    RG.guard_rename_clause f (solution_clause sig d)).
+    solution_clause sig (RG.rename_binders_clause f d) =
+    RG.rename_binders_clause f (solution_clause sig d)).
 Proof.
   apply PureFormulas.formula_mutual_ind; intros; simpl.
-  - now rewrite bridge_solution_guard_rename_term.
-  - now rewrite !bridge_solution_guard_rename_term.
+  - now rewrite solution_rename_binders_term.
+  - now rewrite !solution_rename_binders_term.
   - reflexivity.
   - reflexivity.
   - now rewrite H, H0.
@@ -138,8 +138,8 @@ Proof.
   - now rewrite H.
   - now rewrite H.
   - now rewrite H, H0.
-  - now rewrite bridge_solution_guard_rename_term.
-  - now rewrite H, bridge_solution_guard_rename_term.
+  - now rewrite solution_rename_binders_term.
+  - now rewrite H, solution_rename_binders_term.
   - now rewrite H.
   - now rewrite H, H0.
 Qed.
@@ -235,6 +235,7 @@ Lemma bridge_instantiate_open_term : forall B (env : environment B)
   apply_bound_env env (RI.rename_open_term (fun x => x) w u) =
   apply_bound_env (extend_environment w env) u.
 Proof.
+  unfold TermBinders.rename_open_term, TermBinders.subst_binders_term.
   intros B env w u; induction u as [x|x|b|c|a IHa b0 IHb]; simpl.
   - reflexivity.
   - reflexivity.

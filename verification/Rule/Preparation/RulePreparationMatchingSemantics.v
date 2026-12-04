@@ -265,6 +265,7 @@ Section MatchingLink.
   Lemma norm_term_normal_form : forall s S (t : runtime_term),
       RP.norm_term s S t = normal_form s S t.
   Proof.
+    unfold RP.norm_term.
     intros s S t; induction t as [x|x|z|c|a IHa b IHb]; simpl.
     - rewrite lift_runtime_runtime. reflexivity.
     - symmetry. apply (proj1 (normal_iff_normal_form s S (EVar x) (EVar x))).
@@ -305,6 +306,7 @@ Section MatchingLink.
       (tree_forces M w rho tau (RP.tree_map_term (RP.norm_term s S) x) <->
        tree_forces M w rho tau x).
   Proof.
+    unfold RP.tree_map_term.
     intros s S x; induction x as
       [p t|a b| | |x1 IH1 x2 IH2|x1 IH1 x2 IH2];
       intros w rho tau R; simpl.

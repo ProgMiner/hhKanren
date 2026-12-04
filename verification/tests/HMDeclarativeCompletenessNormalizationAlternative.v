@@ -55,10 +55,10 @@ Theorem hm_decl_sorted_model_ranked_reconstruction :
     (erase_context
       (target_local ++ marked_solution_context pi
         (marked_translate_context hm_context))) ->
-  proof_term target_bound level (hm_names names) ->
-  proof_term target_bound level (Terms.subst_logical pi typ) ->
+  runtime_term_wf target_bound level (hm_names names) ->
+  runtime_term_wf target_bound level (Terms.subst_logical pi typ) ->
   (forall x, In x (hm_layout_slots out) ->
-    proof_term target_bound (snd x) (pi x)) ->
+    runtime_term_wf target_bound (snd x) (pi x)) ->
   ranked_uniform height rank source_bound level
     (source_local ++ marked_solution_context rho
       (marked_translate_context hm_context))

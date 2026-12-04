@@ -354,6 +354,8 @@ Section CloseSemantics.
       term_logical_support (RI.rename_open_term pm t0 u) =
       term_logical_support u.
   Proof.
+    unfold TermBinders.rename_open_term, TermBinders.subst_binders_term,
+      term_logical_support.
     intros B C pm t0 Tot u; induction u as [x|x|b|c|a IHa b0 IHb]; simpl;
       try reflexivity.
     - destruct (pm b) as [c0|] eqn:E.
@@ -433,6 +435,7 @@ Section CloseSemantics.
       (ms : RD.mstream B) (t : term B),
     ~ In x (term_logical_support (RD.closeTerm x sh ms t)).
   Proof.
+    unfold RD.closeTerm, term_logical_support.
     intros B x sh ms t; induction t as [y|y|b|c|a IHa b0 IHb]; simpl.
     - destruct (variable_eq_dec y x) as [E|E].
       + intro I. exact I.

@@ -20,7 +20,7 @@ Lemma hm_ranked_pair_focus_observe :
       h3 < h /\ h3 = S h4 /\
       r = conjunction_rank false re rp /\
       rp = conjunction_rank false rl rr /\
-      proof_term n level w1 /\ proof_term n level w2 /\
+      runtime_term_wf n level w1 /\ runtime_term_wf n level w2 /\
       typ = tpair w1 w2 /\
       ranked_uniform h4 rl n level ctx Empty_set closed_environment
         (MGAtom hm_typeof (args3 x names w1)) /\

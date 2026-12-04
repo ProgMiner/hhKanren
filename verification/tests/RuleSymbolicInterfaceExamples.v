@@ -21,7 +21,7 @@ Lemma counterexample_specific_fact :
       (PF.GAtom 1 (Cst 1)).
 Proof.
   intro U.
-  pose proof (herbrand_uniform_atomic_back _ _ _ _ _ _ U) as H.
+  pose proof (uniform_atomic_back _ _ _ _ _ _ U) as H.
   simpl in H. destruct H as [c [[E|[]] Back]].
   subst c. unfold counterexample_derived in Back. simpl in Back.
   inversion Back; subst.
@@ -100,7 +100,7 @@ Lemma counterexample_derived_insufficient :
       Empty_set closed_environment (PF.GAtom 1 (Cst 1)).
 Proof.
   intro U.
-  pose proof (herbrand_uniform_atomic_back _ _ _ _ _ _ U) as H.
+  pose proof (uniform_atomic_back _ _ _ _ _ _ U) as H.
   simpl in H. destruct H as [c [[E|[E|[E|[]]]] Back]]; subst c.
   - unfold counterexample_derived in Back. simpl in Back.
     inversion Back; subst.

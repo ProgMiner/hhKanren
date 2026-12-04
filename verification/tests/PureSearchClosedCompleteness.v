@@ -20,7 +20,7 @@ Require Import Terms Streams Substitution.SubstitutionNormal
     конечное вхождение ответа в построенной коиндуктивной трассе из пустых
     контекста и хранилища. Корректность ответов доказывается отдельно. *)
 Theorem pure_closed_search_completeness : forall (g : goal Empty_set)
-    (Closed : closed_goal g), valid_closed g ->
+    (Closed : closed_goal g), binder_closed_goal_valid g ->
     exists out, in_stream (Answer out)
       (leaf_trace [] closed_environment 0 g pure_initial_state
         (closed_initial_leaf_wf g Closed)).

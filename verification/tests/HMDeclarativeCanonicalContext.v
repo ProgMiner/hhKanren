@@ -79,8 +79,10 @@ Local Lemma open_context_fact_support : forall B (d : RuleFormulas.clause B),
   hm_fact_logical_support (marked_translate_clause d) =
   SG.symbolic_clause_support (fun x => LVar x) env d.
 Proof.
+  unfold SG.symbolic_clause_support.
   intros B d Fact. induction Fact; intros env Env; simpl.
-  - induction t; simpl; try reflexivity.
+  - unfold RuleSupport.term_support_by, term_logical_support.
+    induction t; simpl; try reflexivity.
     + now rewrite Env.
     + now rewrite IHt1, IHt2.
   - apply IHFact. now intros [b|].

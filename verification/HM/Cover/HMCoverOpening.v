@@ -60,7 +60,7 @@ Qed.
     окружения дают один и тот же раскрытый терм головы. *)
 Theorem hm_cover_fact_vector_from_pure_open :
     forall ws n level B (env : environment B) (d : marked_clause B) p head,
-    Forall (proof_term n level) ws ->
+    Forall (runtime_term_wf n level) ws ->
     pure_open_many ws (erase_clause d) = Some (DAtom p head) ->
     hm_cover_fact_vector n level p (apply_bound_env env head) ws env d.
 Proof.
@@ -104,7 +104,7 @@ Theorem hm_cover_close_many_atomic_back :
     forall xs ws n level ctx B (env : environment B)
       (head : term B) pred beta,
     NoDup xs -> length ws = length xs ->
-    Forall (proof_term n level) ws ->
+    Forall (runtime_term_wf n level) ws ->
     ranked_uniform_back (length ws) 0 n level ctx B env
       (marked_solution_clause beta
         (marked_translate_clause (RD.close_many xs (RF.DAtom pred head))))
@@ -131,7 +131,7 @@ Theorem hm_cover_closed_binding_rank_zero :
     forall xs n level ctx B (env : environment B) b key typ
       gamma epsilon beta base codes result,
     env b = EVar key -> NoDup xs ->
-    Forall (proof_term n level)
+    Forall (runtime_term_wf n level)
       (map (hm_cover_local_vector_witness typ gamma epsilon base codes) xs) ->
     hm_cover_decode base codes (subst_logical epsilon (subst_logical gamma typ)) = result ->
     (forall c, In c (term_constants typ) ->

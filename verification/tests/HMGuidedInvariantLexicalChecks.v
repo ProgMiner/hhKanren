@@ -1,8 +1,9 @@
 Require Import HM.Lexical.HMLexicalStack.
+Require Terms.
 
 (** * Проверка общих лексических обязательств *)
 
-Print Assumptions hm_lexical_under_binder_instantiate.
+Print Assumptions Terms.apply_bound_env_lift_runtime.
 Print Assumptions hm_let_law_lexical.
 Print Assumptions hm_binder_fact_tree_substitution.
 Print Assumptions hm_binder_fact_tree_close.

@@ -11,9 +11,11 @@ Require Export Pure.Herbrand.PureHerbrandModel.
     eigen-переменные ими самими, а остальные имена — доступной константой.
     При переходе в будущее канонизация сохраняет истинность формул,
     корректных в исходном мире, если исходная оценка уже интерпретирует
-    доступные eigen-имена буквально и согласована с окружением.
+    доступные eigen-имена буквально и согласована с окружением. *)
 
-    В данном мире допустимые eigen-переменные обозначают себя, а недоступные
+(** ** Корневая оценка и вычисление термов *)
+
+(** В данном мире допустимые eigen-переменные обозначают себя, а недоступные
     имена и все логические переменные получают фиксированную константу. *)
 Definition herbrand_root_valuation (w : herbrand_world) :
     valuation herbrand_model Empty_set :=
@@ -91,7 +93,7 @@ Lemma herbrand_eval_instantiate : forall B (t : term B)
     (e : B -> herbrand_term) (rho : valuation herbrand_model B),
     (forall x, eigen_value herbrand_model rho x = HParam x) ->
     (forall x, bound_value herbrand_model rho x = e x) ->
-    herbrand_no_logical t ->
+    no_logical_vars t ->
     herbrand_runtime (eval herbrand_model rho t) =
       apply_bound_env (fun x => herbrand_runtime (e x)) t.
 Proof.
@@ -111,21 +113,23 @@ Qed.
 (** Допустимый свидетель после подстановки представим элементом области
     того же мира. Это локальный факт о свидетелях, а не нормализация вывода. *)
 Lemma herbrand_ground_witness : forall w t,
-    proof_term (hw_bound w) (hw_level w) t ->
-    exists h, herbrand_runtime h = herbrand_ground_term t /\
+    runtime_term_wf (hw_bound w) (hw_level w) t ->
+    exists h, herbrand_runtime h = logical_vars_to_zero t /\
               herbrand_domain w h.
 Proof.
   intros w t W.
-  destruct (herbrand_no_logical_representable (herbrand_ground_term t)
-    (herbrand_ground_no_logical _ t)) as [h H].
+  destruct (herbrand_no_logical_representable (logical_vars_to_zero t)
+    (logical_vars_to_zero_no_logical _ t)) as [h H].
   exists h; split; [exact H|]. unfold herbrand_domain.
-  rewrite H. now apply herbrand_ground_proof_term.
+  rewrite H. now apply logical_vars_to_zero_wf.
 Qed.
 
 (** Контекст всякого будущего мира остаётся ground по определению мира. *)
 Lemma herbrand_ground_context_future : forall w v,
     herbrand_future w v -> herbrand_ground_context (hw_context v).
 Proof. intros w v _; apply hw_context_ground. Qed.
+
+(** ** Согласование оценок с лексическим окружением *)
 
 (** Оценка интерпретирует доступные eigen-переменные буквально и согласована с
     лексическим окружением; за пределами сигнатуры оценка произвольна. *)
@@ -140,7 +144,7 @@ Definition herbrand_valuation_matches {B} (w : herbrand_world)
 Lemma herbrand_eval_ground_matches : forall B (t : term B) w
     (e : environment B) (rho : valuation herbrand_model B),
     formula_term_wf (hw_bound w) (hw_level w) t ->
-    herbrand_no_logical t -> herbrand_valuation_matches w e rho ->
+    no_logical_vars t -> herbrand_valuation_matches w e rho ->
     herbrand_runtime (eval herbrand_model rho t) = apply_bound_env e t.
 Proof.
   intros B t; induction t as [x|x|x|c|a IH b IH'];
@@ -155,6 +159,8 @@ Proof.
     rewrite (IH w e rho Wa Ga (conj E V)),
       (IH' w e rho Wb Gb (conj E V)). reflexivity.
 Qed.
+
+(** ** Канонизация оценки в будущем мире *)
 
 (** В новом мире разрешённые eigen-переменные интерпретируются буквально,
     остальные — константой; логические и связанные значения не меняются. *)
@@ -186,7 +192,7 @@ Proof.
     destruct ((fst x <? hw_bound v) && (snd x <=? hw_level v)) eqn:A.
     + apply andb_true_iff in A as [A D].
       apply Nat.ltb_lt in A. apply Nat.leb_le in D.
-      unfold herbrand_domain, proof_term; simpl.
+      unfold herbrand_domain, runtime_term_wf; simpl.
       split; [unfold ids_below; simpl; intros i [<-|[]]; exact A|exact D].
     + apply herbrand_constant_in.
   - split.

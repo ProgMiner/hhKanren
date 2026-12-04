@@ -17,6 +17,8 @@ Require Export Pure.PureGroundCoding Pure.PureSolution
     Отдельное следствие применяет полноту к сжатому экземпляру при
     условии, что общезначимость именно этого экземпляра уже установлена. *)
 
+(** ** Сохранение общезначимости при кодировании *)
+
 (** Переоценка исходных свободных имён значениями соответствующих ground-имён;
     значения связанных имён при этом не меняются. *)
 Definition open_decode_valuation (M : kripke_model) {B} fl fe
@@ -36,6 +38,7 @@ Lemma open_encode_eval : forall M B (t : term B) fl fe (v : valuation M B),
     eval M v (open_encode_term fl fe t) =
     eval M (open_decode_valuation M fl fe v) t.
 Proof.
+  unfold open_encode_term.
   intros M B t; induction t; intros; simpl; try reflexivity.
   now rewrite IHt1, IHt2.
 Qed.
@@ -132,10 +135,12 @@ Proof.
     now apply (proj1 (open_encode_closure_forcing M w v fl fe c)).
 Qed.
 
+(** ** Отражение кодированной секвенции в корневом мире *)
+
 (** Корневая оценка буквально восстанавливает любой доступный ground-терм;
     это относится также к значениям лексических окружений. *)
 Lemma open_herbrand_root_ground_eval : forall w t,
-    herbrand_no_logical t -> proof_term (hw_bound w) (hw_level w) t ->
+    no_logical_vars t -> runtime_term_wf (hw_bound w) (hw_level w) t ->
     herbrand_runtime
       (eval_runtime herbrand_model (herbrand_root_valuation w) t) = t.
 Proof.
@@ -220,6 +225,8 @@ Proof.
   - apply (proj1 open_encode_formulas_ground).
   - now apply open_encode_sequent_valid.
 Qed.
+
+(** ** Декодирование выводов и полнота открытых секвенций *)
 
 (** Синтаксическая обратимость всей последовательности замыканий выражается
     поточечным соответствием контекстов, без функциональной экстенсиональности. *)

@@ -10,6 +10,8 @@ Require Export Rule.Derived.RuleDerivedEnvironment.
 
 (** * Перенос равномерного вывода при подстановке имён *)
 
+(** ** Согласование окружений замыканий и контекстов *)
+
 (** Согласованные замыкания могут иметь различные типы имён: второе
     получается capture-avoiding подстановкой и согласованным окружением. *)
 Definition full_env_closure_rel (n l : nat) (c c' : closure) : Prop :=
@@ -63,6 +65,8 @@ Proof.
     exists c; split; [exact I|].
     eapply full_env_closure_rel_mono; eauto.
 Qed.
+
+(** ** Перенос вывода при подстановке связанных имён *)
 
 (** Прямой перенос равномерного вывода и обратной цепочки через
     произвольную корректную подстановку связанных имён. *)
@@ -179,6 +183,8 @@ Proof.
     + intros [z|]; rewrite full_env_lift_instantiate; simpl; auto.
 Qed.
 
+(** ** Восстановление исходного вывода и закрытие окружения *)
+
 (** Вспомогательная взаимная индукция по раскрытому выводу: исходные
     формула, окружение и контекст остаются произвольными. *)
 Lemma full_env_uniform_reverse_induction :
@@ -265,14 +271,14 @@ Proof.
     + eapply (context_wf_mono D n (S n) l (S l)); [lia|lia|exact H1].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H2].
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + eapply (proj1 formulas_wf_mono _ g1 n (S n) l (S l));
         [lia|lia|exact H3].
     + eapply (context_wf_mono d n (S n) l (S l)); [lia|lia|exact H4].
     + intros [x|]; simpl.
       * eapply (runtime_wf_mono _ n (S n) l (S l)); [lia|lia|apply H5].
-      * unfold proof_term, ids_below. simpl.
+      * unfold runtime_term_wf, ids_below. simpl.
         split; [intros i [<-|[]]; lia|lia].
     + apply full_env_lift_wf. intros b.
       eapply (formula_term_wf_mono _ _ n (S n) l (S l));

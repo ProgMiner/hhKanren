@@ -5,13 +5,12 @@ Require Export Pure.Uniform.PureUniform.
 
 (** * Наблюдения над формой равномерного вывода
 
-    Правила предыдущей главы определяют возможный последний шаг по форме
-    цели. Зафиксируем это обращение правил в удобном зависимом виде: для
-    указанной связки получаем её посылки, для остальных целей — [True].
-    Эти наблюдения используются при разборе уже построенного вывода.
+    Правила из [PureUniform] определяют возможный последний шаг по
+    форме цели. Обращаем их в зависимом виде: для указанной связки
+    получаем её посылки, для остальных целей — [True]. *)
 
-    Из равномерного вывода дизъюнкции извлекается одна из её ветвей без
-    дополнительного предположения о равенстве типов связанных имён. *)
+(** Из вывода дизъюнкции извлекается вывод одной из её ветвей в том
+    же окружении, без отдельной предпосылки о равенстве типов имён. *)
 Lemma uniform_or_observation : forall n level d B (env : environment B)
     (g : goal B), uniform n level d B env g ->
     match g in goal C return environment C -> Prop with
@@ -55,7 +54,7 @@ Proof. intros n level d B env g H; destruct H; simpl; auto. Qed.
 Lemma uniform_exists_observation : forall n level d B (env : environment B)
     (g : goal B), uniform n level d B env g ->
     match g in goal C return environment C -> Prop with
-    | GExists a => fun e => exists t, proof_term n level t /\
+    | GExists a => fun e => exists t, runtime_term_wf n level t /\
         uniform n level d _ (extend_environment t e) a
     | _ => fun _ => True
     end env.

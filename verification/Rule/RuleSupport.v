@@ -14,10 +14,12 @@ Module RF := RuleFormulas.
     конкатенацией слева направо. *)
 (** Термы дают список логических имён образов листьев. Eigen-имена
     и константы вклада не дают. *)
-Notation term_support_by logical bound env :=
-  (Terms.term_fold (fun x => term_logical_support (logical x))
+Definition term_support_by (logical : variable -> runtime_term)
+    (bound : runtime_term -> runtime_term) {B} (env : environment B)
+    : term B -> list variable :=
+  Terms.term_fold (fun x => term_logical_support (logical x))
     (fun _ => []) (fun b => term_logical_support (bound (env b)))
-    (fun _ => []) (@app variable)) (only parsing).
+    (fun _ => []) (@app variable).
 
 (** Взаимный обход охватывает все части вложенного [GRule].
     Новые связанные имена получают константу в окружении, а внешние

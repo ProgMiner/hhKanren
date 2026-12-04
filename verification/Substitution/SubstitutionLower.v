@@ -68,15 +68,15 @@ Combined Scheme lower_mutind from lower_ind', lower_head_ind'.
 Lemma lower_leaves_in_zero_mutual : forall L R,
   (forall x, L x -> snd x = 0) -> forall x,
   (forall t s r, lower x t s r ->
-    store_leaves_in L R (store s) -> term_leaves_in L R t ->
+    store_leaves_in L R (store s) -> term_names_satisfy L R t ->
     match r with
-    | Some (u, out) => out = s /\ term_leaves_in L R u
+    | Some (u, out) => out = s /\ term_names_satisfy L R u
     | None => True
     end) /\
   (forall t s r, lower_head x t s r ->
-    store_leaves_in L R (store s) -> term_leaves_in L R t ->
+    store_leaves_in L R (store s) -> term_names_satisfy L R t ->
     match r with
-    | Some (u, out) => out = s /\ term_leaves_in L R u
+    | Some (u, out) => out = s /\ term_names_satisfy L R u
     | None => True
     end).
 Proof.
@@ -96,6 +96,8 @@ Proof.
       destruct (IH2 S B) as [-> B']; auto
     end.
 Qed.
+
+(** ** Уровни, видимые связи и однозначность результата *)
 
 (** Успешный результат [lower] сохраняет ограничения уровней хранилища. *)
 Definition lower_scoped_result (s : state)
@@ -257,6 +259,8 @@ Proof.
       inversion E; subst
     end; eauto.
 Qed.
+
+(** ** Свежесть и размеры нормальных форм *)
 
 (** Следующие инварианты связывают понижение с нормализацией и завершением
     последующей унификации. *)
@@ -510,7 +514,8 @@ Proof.
   - assert (AB : ids_below (next_id s) (Con a b))
       by (eapply walk_ids_below; eauto).
     apply ids_below_pair in AB as [TA TB].
-    assert (LA : term_size a' < term_size (Con a' b')) by (simpl; lia).
+    assert (LA : term_size a' < term_size (Con a' b'))
+      by (rewrite term_size_pair; lia).
     destruct (H (term_size a') LA x a s a' FS SN X TA A eq_refl)
       as [ra Ra].
     destruct ra as [[v mid]|].
@@ -521,7 +526,8 @@ Proof.
       destruct (Preserve b (ex_intro _ b' B)) as [b'' BM].
       assert (SZ : term_size b' = term_size b'')
         by (eapply lower_normal_size; eauto).
-      assert (LB : term_size b'' < term_size (Con a' b')) by (simpl; lia).
+      assert (LB : term_size b'' < term_size (Con a' b'))
+        by (rewrite term_size_pair; lia).
       assert (XM : fst x < next_id mid) by lia.
       assert (TBM : ids_below (next_id mid) b)
         by (eapply (ids_below_mono (next_id s)); eauto).
@@ -536,6 +542,8 @@ Proof.
       now apply Lower_pair_left_failure.
 Qed.
 
+
+(** ** Корректность успешного понижения *)
 
 (** Перейдём от структурных инвариантов к смыслу понижения. Для успеха любая
     модель итогового хранилища моделирует исходное и отождествляет вход с
@@ -571,6 +579,8 @@ Proof.
     destruct (H rho M2) as [M1 E1].
     split; [exact M1|]. simpl; now rewrite E1, E2.
 Qed.
+
+(** ** Поиск с запасом и сертифицированное завершение *)
 
 (** Интерфейс поиска по существованию конечного вывода. *)
 Module Type LowerSearchInterface.
@@ -794,6 +804,8 @@ Definition search_lower x t s (H : exists r, lower x t s r) :
 End LowerSearch.
 Export LowerSearch.
 
+(** ** Продолжение модели после успешного понижения *)
+
 (** Обратное семантическое направление требует дополнительных условий: при
     свежем состоянии и ограниченном входном терме успешный [lower] допускает
     продолжение допустимой модели, если образ терма допустим на уровне цели.
@@ -909,6 +921,8 @@ Proof.
     + rewrite StoreImpl.lookup_set_neq in I by exact H; now apply MQ.
 Qed.
 
+(** ** Семантика отказа *)
+
 (** При отказе [lower] исключается модель, где образ [t] допустим на уровне [x]
     и строго меньше образа [x]; при успехе условие ничего не требует. *)
 Definition lower_failure_small (x : variable) (t : runtime_term) (s : state)
@@ -944,7 +958,9 @@ Proof.
   - auto.
   - intros a b s LA IH rho FS X T M SC S Z.
     apply ids_below_pair in T as [TA TB]; simpl in S; destruct S as [SA SB].
-    simpl in Z; pose proof (term_size_positive (subst_logical rho b));
+    change (S (term_size (subst_logical rho a) +
+      term_size (subst_logical rho b)) < term_size (rho x)) in Z.
+    pose proof (term_size_positive (subst_logical rho b));
       eapply IH; eauto; lia.
   - intros a b s a' s' LA IHA LB IHB rho FS X T M SC S Z.
     apply ids_below_pair in T as [TA TB]; simpl in S; destruct S as [SA SB].
@@ -957,7 +973,9 @@ Proof.
     + lia.
     + eapply ids_below_mono; eauto.
     + now rewrite <- EB.
-    + simpl in Z; pose proof (term_size_positive (subst_logical rho a));
+    + change (S (term_size (subst_logical rho a) +
+        term_size (subst_logical rho b)) < term_size (rho x)) in Z.
+      pose proof (term_size_positive (subst_logical rho a));
         rewrite <- EB, <- EX; lia.
   - auto.
 Qed.
@@ -985,7 +1003,7 @@ Proof.
   - apply ids_below_pair in U as [UA UB]; simpl in S; destruct S as [SA SB].
     pose proof (proj1 (lower_failure_smaller x) a s None H) as F.
     cbn [lower_failure_small] in F; eapply F; eauto.
-    simpl in E; rewrite E; simpl.
+    cbn [subst_logical] in E. rewrite E, term_size_pair.
     pose proof (term_size_positive (subst_logical rho b)); lia.
   - apply ids_below_pair in U as [UA UB]; simpl in S; destruct S as [SA SB].
     pose proof (proj1 (lower_extension_mutual x) _ _ _ H) as EXT.
@@ -1000,7 +1018,8 @@ Proof.
     + lia.
     + eapply ids_below_mono; eauto.
     + now rewrite <- EB.
-    + rewrite <- EB, <- EX, E; simpl.
+     + cbn [subst_logical] in E.
+       rewrite <- EB, <- EX, E, term_size_pair.
       pose proof (term_size_positive (subst_logical rho a)); lia.
 Qed.
 
@@ -1016,12 +1035,14 @@ Proof.
   - intro E. rewrite <- E. exact (proj2_sig (search_lower x t s H)).
 Qed.
 
+(** ** Согласованность при переименовании *)
+
 (** Успешные исходы [lower] сравнивают переименованные термы и сырые
     состояния; отказ согласуется только с отказом. *)
 Local Notation search_lower_result_rel n m :=
   (Utils.option_outcome_rel
     (fun '(t, s) '(u, s') =>
-      u = search_rename_term (search_rename_var n m) t /\
+      u = rename_free_term (search_rename_var n m) t /\
       search_raw_state_rel n m s s')) (only parsing).
 
 (** Одновременный перенос понижения и обработки головы должен учитывать
@@ -1031,12 +1052,12 @@ Lemma search_lower_rename_mutual : forall n m x,
     (forall t s r, lower x t s r -> forall s',
       search_raw_state_rel n m s s' ->
       exists r', lower (search_rename_var n m x)
-        (search_rename_term (search_rename_var n m) t) s' r' /\
+        (rename_free_term (search_rename_var n m) t) s' r' /\
         search_lower_result_rel n m r r') /\
     (forall t s r, lower_head x t s r -> forall s',
       search_raw_state_rel n m s s' ->
       exists r', lower_head (search_rename_var n m x)
-        (search_rename_term (search_rename_var n m) t) s' r' /\
+        (rename_free_term (search_rename_var n m) t) s' r' /\
         search_lower_result_rel n m r r').
 Proof.
   intros n m x NM. apply lower_mutind; intros.
@@ -1063,7 +1084,7 @@ Proof.
         (put y (LVar (next_id s, snd x))
           {| store := store s; next_id := S (next_id s) |})
         (put (search_rename_var n m y)
-          (search_rename_term (search_rename_var n m) (LVar (next_id s, snd x)))
+          (rename_free_term (search_rename_var n m) (LVar (next_id s, snd x)))
           {| store := store s'; next_id := S (next_id s') |})).
       apply search_raw_put; [exact NM|]. now apply search_raw_allocate.
   - exists (Some (EVar (search_rename_var n m y), s')); split;
@@ -1083,7 +1104,7 @@ Proof.
     destruct (H0 mid Mid) as [[p|] [R Rrel]];
       [destruct p as [z out]|contradiction].
     simpl in Rrel. destruct Rrel as [-> Out].
-    exists (Some (Con (search_rename_term (search_rename_var n m) a')
-      (search_rename_term (search_rename_var n m) b'), out)).
+    exists (Some (Con (rename_free_term (search_rename_var n m) a')
+      (rename_free_term (search_rename_var n m) b'), out)).
     split; [eapply Lower_pair_success; eauto|simpl; auto].
 Qed.

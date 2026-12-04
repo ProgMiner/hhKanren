@@ -20,6 +20,8 @@ Module SI := RulePreparationSymbolicInterface.
     Связанные переменные раскрываются через окружение, а сохранённый
     список eigen-имён передаётся как аргумент запроса, не как опора. *)
 
+(** ** Единая граница корректности помеченной позиции *)
+
 (** Одна прямоугольная граница обеспечивает корректность всего помеченного
     контекста, полного окружения и цели после подстановки. Тип связанных
     имён произволен; ограничивать образы [pi] глобально не требуется. *)
@@ -80,6 +82,8 @@ Proof.
       * eapply (proj1 formulas_wf_mono);
           [apply Nat.le_max_l|apply Nat.le_refl|exact Goal'].
 Qed.
+
+(** ** Перенос факторизации на терм и голову запроса *)
 
 (** Факторизация на старых ID переносится на любой корректный сырой
     терм с его полным окружением. Равенство поточечно и не требует
@@ -155,7 +159,7 @@ Theorem hm_reconstruction_factor_query_head :
 Proof.
   intros B env expr ns typ bound level rho pi delta value names target
     Env Goal Factor Ground Head.
-  cbn [RF.goal_wf args3 Terms.term_fold] in Goal.
+  cbn [RF.goal_wf args3 TermBinders.formula_term_wf Terms.term_fold] in Goal.
   destruct Goal as [Expr [Names TyWF]].
   cbn [args3 apply_bound_env subst_logical] in Head.
   assert (ExprHead : subst_logical pi (apply_bound_env env expr) = value).

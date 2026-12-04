@@ -92,7 +92,7 @@ Inductive symbolic_uniform : nat -> nat -> RF.context -> forall B,
     symbolic_uniform old level ctx B env b target ->
     symbolic_uniform old level ctx B env (RF.GOr a b) target
 | SU_exists : forall old level ctx B (env : environment B) g witness target,
-    proof_term old level (subst_logical target witness) ->
+    runtime_term_wf old level (subst_logical target witness) ->
     symbolic_uniform old level ctx (option B)
       (extend_environment witness env) g target ->
     symbolic_uniform old level ctx B env (RF.GExists g) target
@@ -149,7 +149,7 @@ with symbolic_back : nat -> nat -> RF.context -> forall B,
     symbolic_back old level ctx B env b p t target ->
     symbolic_back old level ctx B env (RF.DAnd a b) p t target
 | SB_forall : forall old level ctx B (env : environment B) d p t witness target,
-    proof_term old level (subst_logical target witness) ->
+    runtime_term_wf old level (subst_logical target witness) ->
     symbolic_back old level ctx (option B)
       (extend_environment witness env) d p t target ->
     symbolic_back old level ctx B env (RF.DForall d) p t target.
@@ -200,10 +200,10 @@ Definition symbolic_old_interference (x : variable) : runtime_term :=
 
 (** Неподвижность действительно выполняется на выделяемом имени. *)
 Lemma symbolic_old_interference_fresh :
-  forall x, In x (Terms.symbolic_fresh 2 0 1) ->
+  forall x, In x (Terms.variable_block 2 0 1) ->
     symbolic_old_interference x = LVar x.
 Proof.
-  intros x I. cbn [Terms.symbolic_fresh] in I.
+  intros x I. cbn [Terms.variable_block] in I.
   destruct I as [<-|[]]. reflexivity.
 Qed.
 
@@ -527,9 +527,10 @@ Proof.
     (RF.DAtom 0 (Cst 0)) vs a d matching prepared Prepare) as P.
   cbn [symbolic_empty_state] in P.
   unfold RulePreparationSymbolic.symbolic_prepare in P.
-  cbn [Terms.symbolic_fresh RI.open_layers
-     RP.close_goal RP.subst_binders_goal Terms.term_fold
-    RD.sigma_subst_goal solution_term symbolic_empty_state] in P.
+  cbn [Terms.variable_block RI.open_telescope_goal RI.open_layers
+    RP.close_goal RP.subst_binders_goal TermBinders.subst_binders_term
+    Terms.term_fold RD.sigma_subst_goal solution_term symbolic_empty_state]
+    in P.
   rewrite symbolic_empty_normal_pointwise in P.
   discriminate P.
 Qed.
@@ -719,9 +720,9 @@ Print Assumptions symbolic_continuation_nested_succeeds.
 
 (** Допустимый свидетель, уже находящийся в вычисленном окружении. *)
 Lemma symbolic_post_witness_wf :
-  proof_term 1 0 (LVar (0, 0)).
+  runtime_term_wf 1 0 (LVar (0, 0)).
 Proof.
-  unfold proof_term, ids_below. simpl. split.
+  unfold runtime_term_wf, ids_below. simpl. split.
   - intros i [<-|[]]. lia.
   - lia.
 Qed.
@@ -946,7 +947,7 @@ Definition symbolic_plus_goal_wf {B} old level (ctx : RF.context)
 Definition symbolic_plus_back_wf {B} old level (ctx : RF.context)
     (env : environment B) (d : RF.clause B) (t : runtime_term) initial : Prop :=
   RF.context_wf old level ctx /\ environment_wf old level env /\
-  RF.clause_wf old level d /\ proof_term old level t /\
+  RF.clause_wf old level d /\ runtime_term_wf old level t /\
   symbolic_canonical_shape old initial.
 
 (** Символический вывод и обратная цепочка явно индексируются начальной и
@@ -1002,7 +1003,7 @@ Inductive symbolic_uniform_plus : nat -> nat -> RF.context -> forall B,
 | SUP_exists : forall old level ctx B (env : environment B) g initial target
     target' witness new out,
     symbolic_plus_goal_wf old level ctx env (RF.GExists g) initial ->
-    proof_term old level witness -> scoped_instance target' ->
+    runtime_term_wf old level witness -> scoped_instance target' ->
     same_below old target target' -> target' (old, level) = witness ->
     symbolic_uniform_plus (S old) level ctx (option B)
       (extend_environment (LVar (old, level)) env) g initial target'
@@ -1101,7 +1102,7 @@ with symbolic_back_plus : nat -> nat -> RF.context -> forall B,
 | SBP_forall : forall old level ctx B (env : environment B) d p t initial target
     target' witness new out,
     symbolic_plus_back_wf old level ctx env (RF.DForall d) t initial ->
-    proof_term old level witness -> scoped_instance target' ->
+    runtime_term_wf old level witness -> scoped_instance target' ->
     same_below old target target' -> target' (old, level) = witness ->
     symbolic_back_plus (S old) level ctx (option B)
       (extend_environment (LVar (old, level)) env) d p t initial target'
@@ -1983,7 +1984,7 @@ Proof.
              PF.closure_env := all_env |}).
   - apply in_or_app. right. now left.
   - cbn. eapply UB_forall with (witness := Cst 0).
-    + unfold proof_term, ids_below. simpl. split; [intros i []|exact I].
+    + unfold runtime_term_wf, ids_below. simpl. split; [intros i []|exact I].
     + apply UB_fact. simpl. exact Head.
 Qed.
 
@@ -2281,12 +2282,12 @@ Print Assumptions symbolic_fixed_fresh_actual_query.
 (** Для каждого корректного атомарного аргумента всеобщая фактическая
     производная обслуживает обратную цепочку в любом лексическом префиксе.
     Свидетель существует конструктивно: это сам аргумент. Условие
-    [proof_term] необходимо для правила [UB_forall]; здесь оно не
+    [runtime_term_wf] необходимо для правила [UB_forall]; здесь оно не
     распространяется молча на произвольные границы и уровни. *)
 Lemma symbolic_fixed_fresh_general_covers_wf_atom :
   forall bound level (prefix base : PF.context)
     (env : environment Empty_set) t,
-    proof_term bound level t ->
+    runtime_term_wf bound level t ->
     uniform bound level
       (prefix ++
         {| PF.closure_binders := Empty_set;
@@ -3061,7 +3062,7 @@ Print Assumptions symbolic_select_store_free_framed_mgu.
 Theorem symbolic_plus_equality_framed_choice :
   forall B old level ctx (env : environment B) a b initial target protected,
     symbolic_plus_goal_wf old level ctx env (RF.GEq a b) initial ->
-    Terms.vs_below protected old ->
+    Terms.variable_ids_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
     Terms.rt_absent protected
       (subst_logical initial (apply_bound_env env a)) ->
@@ -3109,7 +3110,7 @@ Print Assumptions symbolic_plus_equality_framed_choice.
 Theorem symbolic_back_fact_framed_choice :
   forall B old level ctx (env : environment B) p h t initial target protected,
     symbolic_plus_back_wf old level ctx env (RF.DAtom p h) t initial ->
-    Terms.vs_below protected old ->
+    Terms.variable_ids_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
     Terms.rt_absent protected
       (subst_logical initial (apply_bound_env env h)) ->
@@ -3199,7 +3200,7 @@ Theorem symbolic_exists_framed_structural_step :
   forall old level ctx B (env : environment B) g initial target target'
     witness new out protected,
     symbolic_plus_goal_wf old level ctx env (RF.GExists g) initial ->
-    proof_term old level witness -> scoped_instance target' ->
+    runtime_term_wf old level witness -> scoped_instance target' ->
     same_below old target target' -> target' (old, level) = witness ->
     symbolic_uniform_plus (S old) level ctx (option B)
       (extend_environment (LVar (old, level)) env) g initial target'
@@ -3316,7 +3317,7 @@ Inductive framed_uniform_plus :
     target' witness new out,
     symbolic_uniform_plus old level ctx B env (RF.GExists g) initial target
       new level out ->
-    proof_term old level witness -> scoped_instance target' ->
+    runtime_term_wf old level witness -> scoped_instance target' ->
     same_below old target target' -> target' (old, level) = witness ->
     framed_uniform_plus protected (S old) level ctx (option B)
       (extend_environment (LVar (old, level)) env) g initial target'
@@ -3412,7 +3413,7 @@ with framed_back_plus :
     target' witness new out,
     symbolic_back_plus old level ctx B env (RF.DForall d) p t initial target
       new level out ->
-    proof_term old level witness -> scoped_instance target' ->
+    runtime_term_wf old level witness -> scoped_instance target' ->
     same_below old target target' -> target' (old, level) = witness ->
     framed_back_plus protected (S old) level ctx (option B)
       (extend_environment (LVar (old, level)) env) d p t initial target'
@@ -3471,7 +3472,7 @@ Print Assumptions framed_plus_strong_frame.
 Theorem framed_plus_equality_choice :
   forall protected B old level ctx (env : environment B) a b initial target,
     symbolic_plus_goal_wf old level ctx env (RF.GEq a b) initial ->
-    Terms.vs_below protected old ->
+    Terms.variable_ids_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
     Terms.rt_absent protected
       (subst_logical initial (apply_bound_env env a)) ->
@@ -3511,7 +3512,7 @@ Qed.
 Theorem framed_back_fact_choice :
   forall protected B old level ctx (env : environment B) p h t initial target,
     symbolic_plus_back_wf old level ctx env (RF.DAtom p h) t initial ->
-    Terms.vs_below protected old ->
+    Terms.variable_ids_below protected old ->
     (forall v, In v protected -> initial v = LVar v) ->
     Terms.rt_absent protected
       (subst_logical initial (apply_bound_env env h)) ->
@@ -4829,7 +4830,7 @@ Theorem framed_root_derived_fresh_witness_open_agreement :
         (symbolic_open_eigen_assignment (quant answer) base (S level))
         (residual x)) (quant alpha) /\
       length ws = length (quant alpha) /\
-      Forall (proof_term bound (S level)) ws /\
+      Forall (runtime_term_wf bound (S level)) ws /\
       RuleDerivedOpening.pure_open_many ws
         (solution_clause residual
           (RT.translate_clause (RD.close_many (quant alpha)

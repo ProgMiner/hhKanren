@@ -299,7 +299,7 @@ Lemma uniform_back_forall_observation : forall n level d B
     (env : environment B) (c : clause B) p t,
     uniform_back n level d B env c p t ->
     match c in clause C return environment C -> Prop with
-    | DForall body => fun e => exists w, proof_term n level w /\
+    | DForall body => fun e => exists w, runtime_term_wf n level w /\
         uniform_back n level d _ (extend_environment w e) body p t
     | _ => fun _ => True
     end env.

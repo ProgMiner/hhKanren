@@ -35,6 +35,8 @@ Module RD := RulePreparationDerive.
     При сведении к равномерному выводу из этого префикса можно выделить
     ответ запроса и ветвь с соответствующей производной. *)
 
+(** ** Деревья, метки и возобновление продолжений *)
+
 (** Продолжение конъюнкции хранит настоящий контекст, окружение, уровень
     и остаток цели; состояние будет передано от левой ветви. *)
 Record continuation := {
@@ -108,6 +110,8 @@ Definition resume_rule (k : rule_continuation) (s : state)
        RF.closure_env := rr_env k |} in
   RLeaf (local_clause :: rr_context k) (rr_env k) (rr_level k)
     (rr_continuation k) s.
+
+(** ** Переходы поиска и наблюдаемый поток *)
 
 (** Один шаг поиска задаётся отношением; существование шага для всех
     синтаксически произвольных узлов не предполагается. *)
@@ -262,6 +266,8 @@ CoInductive executes : configuration -> @stream label -> Prop :=
 (** Безопасность ответа проверяется общим для обоих поисков инвариантом. *)
 Notation state_wf := search_state_wf (only parsing).
 
+(** ** Локальная корректность узлов и достижимость *)
+
 (** Корректность листа включает его фактический лексический контекст,
     окружение и формулу при текущих границе идентификаторов и уровне. *)
 Definition leaf_wf {B} (ctx : RF.context) (env : environment B)
@@ -286,14 +292,14 @@ Definition backchain_wf {B} (ctx : RF.context) (env : environment B)
   state_wf s /\ RF.context_wf (next_id s) level ctx /\
   @PureFormulas.environment_wf B (next_id s) level env /\
   RF.clause_wf (next_id s) level d /\
-  Terms.proof_term (next_id s) level target.
+  Terms.runtime_term_wf (next_id s) level target.
 
 (** Корректность выбора правила включает полный и оставшийся контексты. *)
 Definition select_wf (ctx remaining : RF.context) (level : nat)
     (target : runtime_term) (s : state) : Prop :=
   state_wf s /\ RF.context_wf (next_id s) level ctx /\
   RF.context_wf (next_id s) level remaining /\
-  Terms.proof_term (next_id s) level target.
+  Terms.runtime_term_wf (next_id s) level target.
 
 (** Все сконструированные узлы поиска локально пригодны к следующему шагу.
     Для произведений проверяется активная левая ветвь: возобновление будет
@@ -332,6 +338,8 @@ Qed.
     продолжения. Это явный сертификат трассы, а не обещание завершения. *)
 Definition future_ready (t : search_tree) : Prop :=
   forall u, tree_reaches t u -> tree_ready u.
+
+(** ** Корректность унификации и подготовки *)
 
 (** Нормализуемость хранилища сохраняется при успешном корректном вызове
     унификации; остальные части [state_wf] также наследуются. *)
@@ -408,6 +416,8 @@ Proof.
   exact (RP.prepare_opened_wf B level s S env q n a d vs a' d' sigma s'
     Prepared A D).
 Qed.
+
+(** ** Прогресс готового дерева *)
 
 (** Один локально готовый лист имеет конечный следующий такт либо ответ.
     Завершимость отдельной унификации берётся из сертифицированного
@@ -635,6 +645,8 @@ Proof.
         -- exact I.
 Defined.
 
+(** ** Построение исполнения из будущей готовности *)
+
 (** Готовность всех конечных продолжений даёт следующий такт. *)
 Lemma future_ready_progress : forall t,
     future_ready t ->
@@ -684,6 +696,8 @@ Proof.
     + eapply Executes_step; [exact S|apply CIH].
     + eapply Executes_step; [exact S|apply CIH].
 Qed.
+
+(** ** Эквивалентность ответов на исходной границе *)
 
 (** Семантическое наблюдение ответа на исходной границе сравнивает множества
     допустимых моделей только по старым переменным. Счётчики и конкретные имена

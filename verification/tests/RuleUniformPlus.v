@@ -504,7 +504,7 @@ Lemma plus_atom_no_base : forall n l,
   ~ uniform n l [] Empty_set closed_environment (PF.GAtom 0 (Cst 0)).
 Proof.
   intros n l U.
-  destruct (herbrand_uniform_atomic_back _ _ _ _ _ _ U)
+  destruct (uniform_atomic_back _ _ _ _ _ _ U)
     as [c [Member _]].
   inversion Member.
 Qed.

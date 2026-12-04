@@ -113,7 +113,7 @@ Proof.
   - assert (NoConstant :
       ~ uniform 2 0 [fact] Empty_set closed_environment (GAtom 0 (Cst 1))).
     { intro U.
-      destruct (herbrand_uniform_atomic_back 2 0 [fact] Empty_set
+      destruct (uniform_atomic_back 2 0 [fact] Empty_set
         closed_environment (GAtom 0 (Cst 1)) U) as [c [I Back]].
       simpl in I. destruct I as [E|[]]. subst c.
       unfold fact in Back. simpl in Back.

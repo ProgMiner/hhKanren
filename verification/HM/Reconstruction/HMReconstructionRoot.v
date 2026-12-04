@@ -27,6 +27,8 @@ Module RB := RuleTranslationContext.
     сохранив локальный стек и программный суффикс по позициям. Список
     имён стека не следует путать с конечной синтаксической опорой. *)
 
+(** ** Поточечная факторизация и разбиение исходного контекста *)
+
 (** Факторизация на большей границе является поточечным совпадением
     композитного и исходного решений на меньшей сырой границе. *)
 Lemma hm_root_factor_same_below :
@@ -139,6 +141,8 @@ Proof.
     Positions) as (source_local & source_suffix & Local & Suffix & Whole).
   exists source_local, source_suffix. repeat split; assumption.
 Qed.
+
+(** ** Формальный параметр в паре и тройке термов *)
 
 (** Если раскрытие терма под одним связующим равно произвольному
     переданному терму, этот терм буквально является новым связующим.
@@ -305,6 +309,8 @@ Proof.
   reflexivity.
 Qed.
 
+(** ** Перенос сохранённого закона в исходный контекст *)
+
 (** Формальные голова и посылка сохранённого закона сохраняют точный
     eigen-ключ, ground RHS и список имён при произвольной подстановке.
     Новый свидетель [w] подаётся непосредственно и не факторизуется через
@@ -449,6 +455,8 @@ Proof.
   eapply hm_root_lexical_law_pointwise; [exact Related|].
   simpl. now apply hm_root_lexical_law_solution.
 Qed.
+
+(** ** Перенос фактных и мономорфных кадров *)
 
 (** Фактная форма переносится между буквально одинаковыми формулами
     с поточечно равными окружениями; свидетели под кванторами не меняются. *)
@@ -605,6 +613,8 @@ Proof.
   eapply hm_root_fact_tree_environment_pointwise; eauto.
 Qed.
 
+(** ** Восстановление исходного стека и сравнение рангов *)
+
 (** Весь позиционно сопоставленный локальный контекст имеет тот же
     стёртый скелет кадров: схемы и мономорфные факты сохраняют ключи,
     а законы дополнительно сохраняют точный RHS и старые имена. *)
@@ -718,10 +728,10 @@ Theorem hm_root_cost_reconstruction :
       (erase_context
         (target_local ++ marked_solution_context pi
           (marked_translate_context hm_context))) ->
-    proof_term target_bound level (hm_names names) ->
-    proof_term target_bound level (subst_logical pi typ) ->
+    runtime_term_wf target_bound level (hm_names names) ->
+    runtime_term_wf target_bound level (subst_logical pi typ) ->
     (forall x, In x (hm_layout_slots out) ->
-      proof_term target_bound (snd x) (pi x)) ->
+      runtime_term_wf target_bound (snd x) (pi x)) ->
     ranked_uniform height rank source_bound level
       (source_local ++ marked_solution_context rho
         (marked_translate_context hm_context))

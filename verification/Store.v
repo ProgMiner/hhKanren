@@ -33,6 +33,8 @@ Proof.
   destruct (variable_eqb x y); split; congruence.
 Qed.
 
+(** ** Интерфейс хранилища и каноническое перечисление ключей *)
+
 (** Интерфейс задаёт поиск, обновление и перечисление видимых ключей,
     не раскрывая представления. Перечисление канонично: если результаты
     поиска совпадают на всех ключах, совпадают и списки ключей, а не только
@@ -223,12 +225,12 @@ Definition store_below n (s : StoreImpl.t) :=
     а листья их значений проверяются раздельно по двум предикатам. *)
 Definition store_leaves_in L R (s : StoreImpl.t) : Prop :=
   forall x t, StoreImpl.lookup x s = Some t ->
-    L x /\ term_leaves_in L R t.
+    L x /\ term_names_satisfy L R t.
 
 (** Обновление допустимым ключом и значением сохраняет инвариант. *)
 Lemma store_leaves_in_set : forall L R s x t,
   store_leaves_in L R s ->
-  L x -> term_leaves_in L R t ->
+  L x -> term_names_satisfy L R t ->
   store_leaves_in L R (StoreImpl.set x t s).
 Proof.
   intros L R s x t S X T y u Lookup.
@@ -247,12 +249,14 @@ Proof.
   destruct (B _ _ L); lia.
 Qed.
 
+(** ** Согласование связей при переименовании *)
+
 (** В целевом хранилище нет лишних видимых ключей, в том числе в промежутке
     сдвига. В обе стороны сравниваются только видимые записи. *)
 Definition search_store_rel (f : variable -> variable)
     (s s' : StoreImpl.t) :=
   (forall x, StoreImpl.lookup (f x) s' =
-    option_map (search_rename_term f) (StoreImpl.lookup x s)) /\
+    option_map (rename_free_term f) (StoreImpl.lookup x s)) /\
   (forall y t, StoreImpl.lookup y s' = Some t -> exists x, y = f x).
 
 (** Видимые обновления связанных хранилищ согласованы при инъективном
@@ -260,7 +264,7 @@ Definition search_store_rel (f : variable -> variable)
 Lemma search_store_set_rel : forall f st st' x t,
     (forall a b, f a = f b -> a = b) -> search_store_rel f st st' ->
     search_store_rel f (StoreImpl.set x t st)
-      (StoreImpl.set (f x) (search_rename_term f t) st').
+      (StoreImpl.set (f x) (rename_free_term f t) st').
 Proof.
   intros f st st' x t Inj [Forward Range]. split.
   - intros y. destruct (variable_eq_dec y x) as [->|N].
@@ -295,6 +299,8 @@ Proof.
   - intros y t H. exists y. symmetry. apply search_rename_var_old.
     exact (proj1 (Below _ _ H)).
 Qed.
+
+(** ** Расширение хранилища и отсутствие имён *)
 
 (** Расширение сохраняет все прежние видимые связи без изменения значений. *)
 Definition lookup_extends (s out : StoreImpl.t) : Prop :=

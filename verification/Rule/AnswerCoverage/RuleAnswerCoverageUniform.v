@@ -4,7 +4,7 @@ Require Import Terms Streams Substitution.Substitution Substitution.Substitution
   Pure.Search.PureSearchFairness Pure.Search.PureSearchLifting
   Pure.Search.PureSearchFactorization.
 
-(** * Покрытие моделей хранилища одним чистым ответом
+(** * Покрытие моделей хранилища по равномерному выводу
 
     Чтобы покрыть все модели одного хранилища, не нужно повторять
     чистый поиск для каждой модели. Достаточно получить

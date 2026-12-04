@@ -52,6 +52,8 @@ Module SG := RulePreparationSymbolicGeneralization.
     В другом направлении строим помеченный равномерный вывод из
     типизации и применяем семантическую корректность чистого исчисления. *)
 
+(** ** Символические кадры и восстановление сортированной модели *)
+
 (** Код типа удовлетворяет контракту сертификата и различает два сорта
     одноимённых runtime-листьев. *)
 Local Lemma open_context_eigen_cert_code :
@@ -387,14 +389,16 @@ Proof.
     rewrite <- Expr in Canonical.
     eapply open_context_ranked_complete; [exact Rep|exact Canonical].
   - intros [E [Expr Typing]].
-    assert (NamesWF : proof_term bound level (hm_names keys)).
+    assert (NamesWF : runtime_term_wf bound level (hm_names keys)).
     { cbn [typeof RuleTranslation.translate_goal solution_goal args3
-        solution_term goal_wf Terms.term_fold] in GoalWF.
+         solution_term goal_wf TermBinders.formula_term_wf Terms.term_fold]
+         in GoalWF.
       rewrite !solution_term_runtime, Env in GoalWF.
       apply open_runtime_formula_wf_reverse. tauto. }
-    assert (TypeWF : proof_term bound level (hm_open_eigen_encode_type T)).
+    assert (TypeWF : runtime_term_wf bound level (hm_open_eigen_encode_type T)).
     { cbn [typeof RuleTranslation.translate_goal solution_goal args3
-        solution_term goal_wf Terms.term_fold] in GoalWF.
+         solution_term goal_wf TermBinders.formula_term_wf Terms.term_fold]
+         in GoalWF.
       rewrite !solution_term_runtime, TypeEq in GoalWF.
       apply open_runtime_formula_wf_reverse. tauto. }
     assert (CanonicalWF : context_wf bound level
@@ -415,6 +419,8 @@ Proof.
     eapply (proj1 ranked_uniform_pointwise_mutual);
       [exact Marked|exact (hm_decl_context_pointwise_sym _ _ ContextRel)|intros []].
 Qed.
+
+(** ** Декларативный тип из сырого результата *)
 
 (** Канонические кадры схем имеют пустые окружения, поэтому конечный
     список кадров вместе со статической программой имеет общую границу. *)
@@ -519,9 +525,10 @@ Proof.
     as [_ [_ [_ Goal]]].
   assert (Scope : scoped_term level (Terms.subst_logical rho t)).
   { apply subst_logical_scoped; [exact Scoped|].
-    assert (WF : proof_term (next_id s) level t).
+    assert (WF : runtime_term_wf (next_id s) level t).
     { apply open_runtime_formula_wf_reverse.
-      cbn [typeof RuleTranslation.translate_goal args3 goal_wf Terms.term_fold]
+       cbn [typeof RuleTranslation.translate_goal args3 goal_wf
+         TermBinders.formula_term_wf Terms.term_fold]
         in Goal.
       tauto. }
     exact (proj2 WF). }
@@ -543,6 +550,8 @@ Proof.
   eapply (proj1 ranked_uniform_pointwise_mutual);
     [exact D|exact ContextRel|intros []].
 Qed.
+
+(** ** Общезначимость и декларативный экземпляр *)
 
 (** Для произвольных трёх входных термов общезначимость единого экземпляра
     секвенции эквивалентна типизации декодированного выражения в

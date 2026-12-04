@@ -51,6 +51,8 @@ Require Import Substitution.SubstitutionCanonical.
     Действие на именах переносится на термы под той же границей.
     Факторизация в обе стороны позволяет сравнить их равенства. *)
 
+(** ** Равенства термов на исходной границе *)
+
 (** Факторизация на всех старых именах переносится на любой терм,
     ограниченный той же границей. Остаток применяется после представителя,
     а не к исходному терму. *)
@@ -114,6 +116,8 @@ Proof.
     as [[r1 [_ [_ F1]]] [r2 [_ [_ F2]]]].
   eapply symbolic_bifactor_bounded_equations; eassumption.
 Qed.
+
+(** ** Взаимное переименование живых имён в образах *)
 
 (** Если двойная подстановка возвращает терм буквально, то на каждой его
     живой логической переменной первая подстановка даёт переменную, а вторая
@@ -286,6 +290,8 @@ Proof.
   intros t T. eapply symbolic_bifactor_term_live_renaming; eauto.
 Qed.
 
+(** ** Перенос списка обобщения при переименовании *)
+
 (** Принадлежность образа конечного списка отражается обратно, если у
     переименования есть левый обратный только на данном списке и на самом
     проверяемом имени. Глобальная инъективность не требуется. *)
@@ -351,6 +357,8 @@ Proof.
   - rewrite (R x Fresh). tauto.
   - tauto.
 Qed.
+
+(** ** Свежие имена ответа и происхождение обобщаемых имён *)
 
 (** Сильный инвариант фактического ответа подготовленного запроса:
     выделенные имена отсутствуют в его store как ключи и внутри всех
@@ -486,6 +494,8 @@ Proof.
   eapply symbolic_generalized_image_origin; exact H.
 Qed.
 
+(** ** Конечность изменений и границы поддержки *)
+
 (** Поточечная конечность подстановки: вне некоторого конечного списка имён
     она тождественна. Это свойство пока не добавляется к символическим
     суждениям и не предполагается от пользовательской цели. *)
@@ -546,10 +556,10 @@ Qed.
 Lemma symbolic_fresh_fixed_above :
   forall old level count (alpha : variable -> runtime_term),
     (forall x, old <= fst x -> alpha x = LVar x) ->
-    forall x, In x (Terms.symbolic_fresh old level count) -> alpha x = LVar x.
+    forall x, In x (Terms.variable_block old level count) -> alpha x = LVar x.
 Proof.
   intros old level count alpha Fixed x InX.
-  unfold Terms.symbolic_fresh in InX.
+  unfold Terms.variable_block in InX.
   apply in_map_iff in InX as [i [<- InI]].
   apply Fixed. simpl. lia.
 Qed.

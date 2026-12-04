@@ -38,7 +38,7 @@ Theorem hm_cover_fixed_law_rhs_replay :
         marked_solution_context source (marked_translate_context hm_context))
       B env c p target ->
     exists witness hb,
-      hm_ground_expression value /\ proof_term n level witness /\ hb < h /\
+      hm_ground_expression value /\ runtime_term_wf n level witness /\ hb < h /\
       p = hm_binding /\ target = Con (EVar key) witness /\
       ranked_uniform hb r n level
         (old ++ marked_solution_context source
@@ -60,7 +60,7 @@ Proof.
         D names key value witness (All witness))
         as (hb & Less & Pred & Target & RHS)
   end.
-  exists witness, hb. split; [exact Ground|]. split; [exact H|].
+  exists witness, hb. split; [exact Ground|]. split; [assumption|].
   split; [lia|]. split; [exact Pred|]. split; [exact Target|].
   subst d. eapply hm_ranked_typing_delete_later; eauto.
 Qed.
@@ -99,7 +99,7 @@ Theorem hm_cover_fixed_law_encoded_model :
       context_wf context_bound old_level (erase_context old)) ->
     hm_layout_stack_linear frames ->
     exists witness hb model xs,
-      proof_term n level witness /\ hb < h /\ p = hm_binding /\
+      runtime_term_wf n level witness /\ hb < h /\ p = hm_binding /\
       target = Con (EVar key) witness /\
       scoped_instance model /\ same_below (fst slot) model rho /\
       guided_absorbs model alpha /\ equations_model model (hm_layout_work out) /\

@@ -248,12 +248,14 @@ Proof.
   { cbn [args3 apply_bound_env subst_logical] in Head. now inversion Head. }
   assert (TypeHead : subst_logical pi (apply_bound_env env typ) = subst_logical pi target).
   { cbn [args3 apply_bound_env subst_logical] in Head. now inversion Head. }
-  assert (RawNames : proof_term old level (apply_bound_env env ns)).
+  assert (RawNames : runtime_term_wf old level (apply_bound_env env ns)).
   { eapply instantiate_wf; [|exact RawEnv|reflexivity].
-    cbn [RF.goal_wf args3 Terms.term_fold] in RawGoal. tauto. }
-  assert (RawType : proof_term old level (apply_bound_env env typ)).
+     cbn [RF.goal_wf args3 TermBinders.formula_term_wf Terms.term_fold]
+       in RawGoal. tauto. }
+  assert (RawType : runtime_term_wf old level (apply_bound_env env typ)).
   { eapply instantiate_wf; [|exact RawEnv|reflexivity].
-    cbn [RF.goal_wf args3 Terms.term_fold] in RawGoal. tauto. }
+     cbn [RF.goal_wf args3 TermBinders.formula_term_wf Terms.term_fold]
+       in RawGoal. tauto. }
   pose proof (open_rectangle_instance_wf (apply_bound_env env ns) old level pi
     PiScoped RawNames) as NamesWF.
   pose proof (open_rectangle_instance_wf (apply_bound_env env typ) old level pi
@@ -265,12 +267,12 @@ Proof.
     (Nat.max slotBound (open_rectangle_bound old level pi))
     PiScoped RawContext RawEnv RawGoal)
     as (wfBound & OldBound & MinimumBound & ContextWF & EnvWF & GoalWF).
-  assert (NamesWitness : proof_term wfBound level (hm_names names)).
+  assert (NamesWitness : runtime_term_wf wfBound level (hm_names names)).
   { eapply runtime_wf_mono; [|apply Nat.le_refl|exact NamesWF]. lia. }
-  assert (TypeWitness : proof_term wfBound level (subst_logical pi target)).
+  assert (TypeWitness : runtime_term_wf wfBound level (subst_logical pi target)).
   { eapply runtime_wf_mono; [|apply Nat.le_refl|exact TypeWF]. lia. }
   assert (SlotsWitness : forall x, In x (hm_layout_slots out) ->
-    proof_term wfBound (snd x) (pi x)).
+    runtime_term_wf wfBound (snd x) (pi x)).
   { intros x InSlot. split.
     - eapply ids_below_mono with
         (n := open_solution_bound (hm_layout_slots out) pi).
